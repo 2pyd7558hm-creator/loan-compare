@@ -185,6 +185,7 @@ tr.removed td { color: var(--muted) }
     <div class="banner" id="sfPending" hidden></div>
     <form id="bForm" hidden style="display:grid; gap:12px">
       <div class="banner" id="sfNote" hidden></div>
+      <div class="banner" id="auNote" hidden><span id="auText"></span> <button class="tbtn" type="button" id="auUse">Use Arrive's numbers</button></div>
       <div class="row">
         <label>Borrower name(s) as printed <input id="bName" required placeholder="John &amp; Jane Johnson"></label>
         <label>Loan type
@@ -432,10 +433,30 @@ function openForm(b) {
   const sf = b?.surefire;
   $("sfNote").hidden = !b?.needsReview;
   if (b?.needsReview) $("sfNote").textContent = (b.source === "arive" ? "From Arrive" : "From Surefire") + (sf?.receivedAt ? " on " + new Date(sf.receivedAt).toLocaleDateString() : "") +
-    (sf?.loanStatus ? ". Loan status: " + sf.loanStatus : "") + (sf?.buyingAgent ? ". Agent: " + sf.buyingAgent : "") +
+    (sf?.loanStatus ? ". Loan status: " + statusLabel(sf.loanStatus) : "") + (sf?.buyingAgent ? ". Agent: " + sf.buyingAgent : "") +
     ". Check every limit against the approval in Arrive and set the approval expiration before confirming.";
+  const au = !b?.needsReview && b?.ariveUpdate?.changed ? b.ariveUpdate : null;
+  $("auNote").hidden = !au;
+  if (au) $("auText").textContent = "Arrive sent different numbers" + (au.loanStatus ? " at " + statusLabel(au.loanStatus) : "") +
+    (au.receivedAt ? " on " + new Date(au.receivedAt).toLocaleDateString() : "") + ": " +
+    Object.entries(au.changed).map(([k, v]) => `${AU_LABEL[k] || k} ${fmtAu(k, v.mine)} → ${fmtAu(k, v.arive)}`).join(", ") +
+    ". Your limits still apply. Saving keeps what's in the form and clears this note.";
   $("bName").focus();
 }
+const AU_LABEL = { name: "Name", loanType: "Loan type", maxPrice: "Max price", maxLoan: "Max loan", maxLtv: "Max LTV", term: "Term" };
+const fmtAu = (k, v) => v == null || v === "" ? "—" : (k === "maxPrice" || k === "maxLoan") ? money0(v) : k === "maxLtv" ? v + "%" : String(v);
+const STATUS_LABEL = { APPLICATION_INTAKE: "App Intake", QUALIFICATION: "Qualification", PREAPPROVED: "Pre-Approved" };
+function statusLabel(s) { s = String(s || "").toUpperCase(); return STATUS_LABEL[s] || s.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, m => m.toUpperCase()) }
+$("auUse").onclick = () => {
+  const b = borrowers.find(x => x.id === editingId); const ch = b?.ariveUpdate?.changed || {};
+  if (ch.name) $("bName").value = ch.name.arive;
+  if (ch.loanType) $("bType").value = ch.loanType.arive;
+  if (ch.maxPrice) $("bMaxPrice").value = Number(ch.maxPrice.arive).toLocaleString();
+  if (ch.maxLoan) $("bMaxLoan").value = Number(ch.maxLoan.arive).toLocaleString();
+  if (ch.maxLtv) $("bMaxLtv").value = ch.maxLtv.arive;
+  if (ch.term) $("bTerm").value = ch.term.arive;
+  $("bMsg").textContent = "Filled in Arrive's numbers. Check them, then save."; $("bMsg").className = "msg";
+};
 $("newB").onclick = () => openForm(null);
 $("bCancel").onclick = () => { $("bForm").hidden = true };
 $("bForm").addEventListener("submit", async e => {
@@ -444,7 +465,7 @@ $("bForm").addEventListener("submit", async e => {
   delete prev.id;
   const body = {
     ...prev,
-    needsReview: false,
+    needsReview: false, ariveUpdate: null,
     name: $("bName").value.trim(), loanType: $("bType").value,
     maxPrice: num($("bMaxPrice").value), maxLoan: num($("bMaxLoan").value), maxLtv: num($("bMaxLtv").value),
     term: $("bTerm").value.trim(), rate: $("bRate").value.trim(),
@@ -484,9 +505,9 @@ function renderBorrowers() {
     <td class="num">${Number.isFinite(b.maxLtv) ? b.maxLtv + "%" : "—"}</td>
     <td><span class="pill bad" title="${esc(b.archivedReason || "")}">${/arrive/i.test(b.archivedReason || "") ? "Loan closed" : "Removed"}</span></td>
     <td><button class="tbtn" data-restore="${esc(b.id)}">Restore</button></td></tr>` : `<tr>
-    <td>${esc(b.name)}</td><td>${esc(b.loanType)}</td><td class="num">${money0(b.maxPrice)}</td><td class="num">${money0(b.maxLoan)}</td>
+    <td>${esc(b.name)}${(b.loanStatus || b.surefire?.loanStatus) ? `<br><small class="sub">Arrive: ${esc(statusLabel(b.loanStatus || b.surefire.loanStatus))}</small>` : ""}</td><td>${esc(b.loanType)}</td><td class="num">${money0(b.maxPrice)}</td><td class="num">${money0(b.maxLoan)}</td>
     <td class="num">${Number.isFinite(b.maxLtv) ? b.maxLtv + "%" : "—"}</td>
-    <td>${b.needsReview ? '<span class="pill warn">Confirm limits</span>' : `<span class="pill ${b.expiresOn >= t ? "ok" : "bad"}">${usDate(b.expiresOn)}</span>`}</td>
+    <td>${b.needsReview ? '<span class="pill warn">Confirm limits</span>' : `<span class="pill ${b.expiresOn >= t ? "ok" : "bad"}">${usDate(b.expiresOn)}</span>`}${!b.needsReview && b.ariveUpdate?.changed ? ` <span class="pill warn" title="Arrive sent different numbers. Tap Edit to compare.">Arrive changed</span>` : ""}</td>
     <td>${b.needsReview ? `<button class="tbtn" data-edit="${esc(b.id)}">Review</button>` : `<button class="tbtn" data-use="${esc(b.id)}">Use</button> · <button class="tbtn" data-edit="${esc(b.id)}">Edit</button>`} · <button class="tbtn" data-arch="${esc(b.id)}">Remove</button></td></tr>`).join("");
   const pending = active.filter(b => b.needsReview).length;
   $("sfPending").hidden = !pending;

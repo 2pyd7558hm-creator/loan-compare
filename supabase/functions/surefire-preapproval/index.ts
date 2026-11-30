@@ -1,8 +1,10 @@
 // Supabase Edge Function: surefire-preapproval
 // Receives Surefire's outbound contact webhook (CRM Settings > Webhooks), and the Arive status Zap's
-// PREAPPROVED step (same field names, plus source "arive" and loanLOSGUID), and adds or updates that borrower
-// on the pre-approval letter desk (preapproval.html). Imported borrowers always arrive as "confirm limits":
-// staff must check the numbers and the expiration date before any letter can be made for them.
+// webhook step (same field names, plus source "arive" and loanLOSGUID; sent for App Intake, Qualification and
+// Pre-Approved), and adds or updates that borrower on the pre-approval letter desk (preapproval.html).
+// New borrowers arrive as "confirm limits": staff must check the numbers and the expiration date before any
+// letter can be made for them. Once staff have confirmed a borrower, later imports never change the confirmed
+// limits: Arive's newer numbers are kept beside them (data.ariveUpdate) for staff to accept or ignore.
 //
 // Deploy without JWT checks (Surefire can't sign in):  supabase functions deploy surefire-preapproval --no-verify-jwt
 // Secret:  SUREFIRE_WEBHOOK_TOKEN  (any long random string; paste the same value into Surefire's webhook screen)
@@ -98,12 +100,49 @@ Deno.serve(async (req) => {
       results.push(error ? { surefireId, losGuid, error: error.message } : { surefireId, losGuid, ok: true, archived: true });
       continue;
     }
-    const data = {
-      ...prev,
+    const incoming = {
       name: borrowerName(c),
       loanType: loanType(str(c.loanType) || str(c.loanProduct)),
-      maxPrice: price ?? prev.maxPrice ?? null, maxLoan: loan ?? prev.maxLoan ?? null, maxLtv: ltv ?? prev.maxLtv ?? null,
+      maxPrice: price, maxLoan: loan, maxLtv: ltv,
       term: term(c),
+    };
+    const snapshot = {                                         // what was sent, shown to staff while they confirm
+      receivedAt: today.toISOString(),
+      loanStatus: str(c.loanStatus), preApproval: c.loanPreApproval ?? null,
+      loanAmount: loan, purchasePrice: price, ltv, loanType: str(c.loanType), loanProduct: str(c.loanProduct),
+      buyingAgent: str(c.loanBuyingAgentFullName), buyingAgentEmail: str(c.loanBuyingAgentEmail),
+      owner: str((c.user as Record<string, unknown> | undefined)?.fullName),
+    };
+    // Staff already confirmed this borrower: keep their limits and name, and park Arive's numbers beside them
+    if (existing && prev.needsReview === false && !prev.archived) {
+      const changed: Record<string, { mine: unknown; arive: unknown }> = {};
+      for (const [k, v] of Object.entries(incoming)) {
+        if (v == null || v === "") continue;
+        if (String(v).toLowerCase() !== String(prev[k] ?? "").toLowerCase()) changed[k] = { mine: prev[k] ?? null, arive: v };
+      }
+      const keep = {
+        ...prev,
+        surefire: snapshot,
+        loanStatus: str(c.loanStatus) || prev.loanStatus || null,
+        loanNumber: prev.loanNumber || str(c.loanFileNumber) || "",
+        losGuid: prev.losGuid || losGuid || null,
+        surefireId: prev.surefireId || surefireId || null,
+        ariveUpdate: Object.keys(changed).length ? { receivedAt: today.toISOString(), loanStatus: str(c.loanStatus), changed } : null,
+        updatedAt: today.toISOString(),
+      };
+      const row: Record<string, unknown> = { data: keep };
+      if (surefireId && !prev.surefireId) row.surefire_id = surefireId;
+      const { error } = await sb.from("preapproval_borrowers").update(row).eq("id", existing.id);
+      results.push(error ? { surefireId, losGuid, error: error.message } : { surefireId, losGuid, ok: true, updated: true, keptConfirmedLimits: true, ariveChanged: Object.keys(changed) });
+      continue;
+    }
+    const data = {
+      ...prev,
+      name: incoming.name,
+      loanType: incoming.loanType,
+      maxPrice: price ?? prev.maxPrice ?? null, maxLoan: loan ?? prev.maxLoan ?? null, maxLtv: ltv ?? prev.maxLtv ?? null,
+      term: incoming.term,
+      loanStatus: str(c.loanStatus) || prev.loanStatus || null,
       rate: prev.rate || "Floating",
       approvedOn: prev.approvedOn || isoDay(today),
       expiresOn: prev.expiresOn || isoDay(new Date(today.getTime() + 90 * 864e5)),
@@ -113,14 +152,9 @@ Deno.serve(async (req) => {
       source: str(c.source) === "arive" ? "arive" : (prev.source || "surefire"),
       surefireId: surefireId || prev.surefireId || null,
       losGuid: losGuid || prev.losGuid || null,
-      surefire: {                                              // what Surefire sent, shown to staff while they confirm
-        receivedAt: today.toISOString(),
-        loanStatus: str(c.loanStatus), preApproval: c.loanPreApproval ?? null,
-        loanAmount: loan, purchasePrice: price, ltv, loanType: str(c.loanType), loanProduct: str(c.loanProduct),
-        buyingAgent: str(c.loanBuyingAgentFullName), buyingAgentEmail: str(c.loanBuyingAgentEmail),
-        owner: str((c.user as Record<string, unknown> | undefined)?.fullName),
-      },
-      needsReview: true,                                       // every import (and every change) must be confirmed by staff
+      surefire: snapshot,
+      ariveUpdate: null,
+      needsReview: true,                                       // new (or not yet confirmed) imports must be confirmed by staff
       archived: false, archivedAt: null, archivedReason: null,  // a new pre-approval brings an archived borrower back
       updatedAt: today.toISOString(),
     };
