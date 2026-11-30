@@ -9,6 +9,9 @@ on:
   schedule:
     - cron: "17 15 */3 * *"   # about 9 AM Mountain, every 3 days
   workflow_dispatch: {}        # "Run workflow" button for a manual check
+  pull_request:                # also test it whenever this file is changed
+    paths:
+      - .github/workflows/keep-supabase-awake.yml
 
 permissions:
   contents: read
