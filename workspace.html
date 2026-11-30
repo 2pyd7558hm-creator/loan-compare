@@ -1677,7 +1677,7 @@ function noteBasics(text) {
     if (!st && capsOk && US_STATES.includes(up) && up !== "VA") { st = up; continue; }
     if (!st && up === "VA" && parts.filter((x) => /\bva\b/i.test(x)).length > 1) { st = up; continue; }
     // a street address starts with a number, but "700 score", "2 extra payments" or "3000 rent" aren't addresses
-    if (!addr && /^\d+\s+\S+/.test(p) && !/^\$?\d[\d,]*(\.\d+)?\s*(k|m)?$/i.test(p) && !OPT_WORD.test(p) && !/\b(score|fico|credit|mid|extra|payments?|rent|income|months?|days?|units?|beds?|baths?|kids?|years?|people)\b/i.test(p)) { addr = p; continue; }
+    if (!addr && /^\d+\s+\S+/.test(p) && !/^\$?\d[\d,]*(\.\d+)?\s*(k|m)?$/i.test(p) && !OPT_WORD.test(p) && !/\b(score|fico|credit|mid|extra|payments?|pmts?|rent|income|months?|days?|units?|beds?|baths?|kids?|years?|people|loans?|debts?|student|car|cards?|cc|saved|savings|down|dn|balance|owes?|heloc|mo|monthly)\b/i.test(p) && !/\d\.\d|%/.test(p)) { addr = p; continue; }
     let q = p.replace(/^(?:buyers?|borrowers?|clients?|names?|for)\s*[:\-]?\s+/i, "");
     // "Stephanie Jones Purchase": keep the name, drop the loan words after it (needs two name words first, so "Eagle County" isn't a name)
     const qw = q.split(/\s+/), cut = qw.findIndex((w) => NAME_STOP.test(w.replace(/[.]/g, "")));
@@ -1820,6 +1820,15 @@ function noteFacts(text) {
   if (wm) { const k = { a: 1, one: 1, two: 2, six: 6 }[wm[1].toLowerCase()] || +wm[1]; F.wait_months = /^y/i.test(wm[2]) ? k * 12 : k; }
   const bid = n(text.match(/\$?\s*(\d[\d,]*)\s*(k)?\s+(?:over|above)\s+(?:asking|ask|list)/i)); if (bid >= 1000) F.bid_over = bid;
   const debts = n(text.match(/\b(?:debts?|debt payments?)\s*(?:are|is|of|:)?\s*\$?\s*(\d[\d,]*)(k)?\s*(?:\/\s*mo|a month|per month|monthly)/i)); if (debts >= 10 && debts < 20000) F.monthly_debts = debts;
+  // "300 student loans", "car pmt 450": small amounts next to a debt are monthly payments (added up)
+  if (!F.monthly_debts) {
+    const DEBT = String.raw`(?:student\s+loans?|car\s+(?:pmt|payment|loan)|auto\s+(?:pmt|payment|loan)|truck\s+(?:pmt|payment)|credit\s+cards?|cards?|cc)`;
+    let sum = 0;
+    for (const m of text.matchAll(new RegExp(String.raw`\$?\s*(\d[\d,]*)\s*(?:\/\s*mo\s*)?(?:in\s+|for\s+)?` + DEBT + String.raw`\b|\b` + DEBT + String.raw`\s*(?:pmts?|payments?)?\s*(?:is|of|:)?\s*\$?\s*(\d[\d,]*)\b(?!\s*k)`, "gi"))) {
+      const v = +String(m[1] || m[2]).replace(/,/g, ""); if (v >= 10 && v < 5000) sum += v;
+    }
+    if (sum) F.monthly_debts = sum;
+  }
   return F;
 }
 // Refinance loan amount from a note: "owes 300k" / "balance of $300,000", plus "credit cards 40k" / "pay off $25k of debt" being consolidated
