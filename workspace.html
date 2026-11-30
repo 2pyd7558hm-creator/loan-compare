@@ -795,8 +795,9 @@ function feeShares(it, a) {
 }
 // Template rules that follow the state: NH's transfer tax is split between buyer and seller
 const PREPAID_DAYS = 15;
-function normFeeItems(items, st) {
-  if (!items.some((it) => /prepaid interest/i.test(it.name))) items.push({ name: "Prepaid Interest", amt: 0, pct: 0, by: "B", apr: false, prepaid: true });
+const isCashTpl = (t) => /\bcash\b/i.test((t && t.name) || "");
+function normFeeItems(items, st, cash) {
+  if (!cash && !items.some((it) => /prepaid interest/i.test(it.name))) items.push({ name: "Prepaid Interest", amt: 0, pct: 0, by: "B", apr: false, prepaid: true });
   const r = STAMP_RULE[(st || "").toUpperCase()];
   for (const it of items) if (r && r.split && /deed|transfer|stamp|documentary/i.test(it.name) && it.auto !== false && it.by !== "X") { it.by = "X"; it.split = r.split; it.splitBy = "%"; }
   return items;
@@ -1097,10 +1098,14 @@ const DEFAULT_FEE_TEMPLATES = [
   {"name":"Xpert Condo Purchase","state":"CO","items":[{"name":"Underwriting Fee","amt":1695,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Appraisal Fee","amt":800,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Flood Certification Fee","amt":8,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Credit Report","amt":120,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Condo/PUD Certification","amt":400,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Lender's Title Insurance","amt":650,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Owner's Title Insurance","amt":1850,"pct":0,"by":"S","apr":false,"prepaid":false},{"name":"Closing Fee","amt":650,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Recording Fees","amt":191,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Tax Service Fee","amt":85,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"State Deed Tax Stamp","amt":0,"pct":0.01,"by":"B","apr":false,"prepaid":false},{"name":"Closing Protection Letter","amt":25,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"MERS Registration","amt":25,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Hazard Insurance Reserves","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true},{"name":"Taxes Reserves","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true},{"name":"Hazard Insurance Premium","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true}]},
   {"name":"Xpert Refinance","state":"CO","items":[{"name":"Underwriting Fee","amt":1695,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Appraisal Fee","amt":800,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Flood Certification Fee","amt":8,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Credit Report","amt":120,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Lender's Title Insurance","amt":750,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Closing Fee","amt":350,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Recording Fees","amt":191,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Closing Protection Letter","amt":25,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Tax Service Fee","amt":85,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"MERS Registration","amt":25,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Hazard Insurance Reserves","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true},{"name":"Taxes Reserves","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true},{"name":"Hazard Insurance Premium","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true}]},
   {"name":"Broker Purchase UWM","state":"CO","items":[{"name":"Underwriting Fee","amt":1110,"pct":0,"by":"L","apr":true,"prepaid":false},{"name":"Appraisal Fee","amt":750,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Credit Report","amt":120,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Flood Certification Fee","amt":7,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"MERS Registration","amt":24,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Tax Service Fee","amt":85,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Closing Protection Letter","amt":25,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Tax Service Fee (second line, check)","amt":650,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Lender's Title Insurance","amt":650,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Misc Title Services","amt":100,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Recording Fees","amt":191,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"State Deed Tax Stamp","amt":0,"pct":0.01,"by":"B","apr":false,"prepaid":false},{"name":"Hazard Insurance Reserves","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true},{"name":"Taxes Reserves","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true},{"name":"Hazard Insurance Premium","amt":0,"pct":0,"by":"B","apr":false,"prepaid":true}]},
+  // Cash purchase: only what a cash buyer still pays at closing (no lender fees, no lender's title, no appraisal, no escrow reserves).
+  // Same title and closing figures as Xpert Purchase / NH Purchase; recording is the deed only (no deed of trust). The Cost of paying cash tab uses these.
+  {"name":"Cash Purchase","state":"CO","items":[{"name":"Closing Fee","amt":650,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Owner's Title Insurance","amt":2450,"pct":0,"by":"S","apr":false,"prepaid":false},{"name":"Recording Fees","amt":30,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"State Deed Tax Stamp","amt":0,"pct":0.01,"by":"B","apr":false,"prepaid":false}]},
+  {"name":"NH Cash Purchase","state":"NH","items":[{"name":"Closing Fee","amt":650,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Owner's Title Insurance","amt":500,"pct":0,"by":"S","apr":false,"prepaid":false},{"name":"Recording Fees","amt":30,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"State Deed Tax Stamp","amt":0,"pct":0.77,"by":"B","apr":false,"prepaid":false}]},
   {"name":"NH Purchase","state":"NH","items":[{"name":"Underwriting Fee","amt":1695,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Appraisal Fee","amt":715,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Flood Certification Fee","amt":8,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Credit Report","amt":120,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Lender's Title Insurance","amt":650,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Owner's Title Insurance","amt":500,"pct":0,"by":"S","apr":false,"prepaid":false},{"name":"Closing Fee","amt":650,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Recording Fees","amt":191,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"State Deed Tax Stamp","amt":0,"pct":0.77,"by":"B","apr":false,"prepaid":false},{"name":"Closing Protection Letter","amt":25,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"MERS Registration","amt":25,"pct":0,"by":"B","apr":true,"prepaid":false},{"name":"Tax Service Fee","amt":85,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Tax Service Fee (second line, check)","amt":195,"pct":0,"by":"B","apr":false,"prepaid":false},{"name":"Hazard Insurance Premium","amt":1550.04,"pct":0,"by":"B","apr":false,"prepaid":true},{"name":"Hazard Insurance Reserves","amt":258.34,"pct":0,"by":"B","apr":false,"prepaid":true},{"name":"Taxes Reserves","amt":648,"pct":0,"by":"B","apr":false,"prepaid":true}]}
 ];
 let feeTemplates = DEFAULT_FEE_TEMPLATES.slice();
-feeTemplates.forEach((t) => normFeeItems(t.items, t.state));
+feeTemplates.forEach((t) => normFeeItems(t.items, t.state, isCashTpl(t)));
 const hasClosing = () => !!(state.closing && state.closing.items.length);
 const BY = [["B", "Borrower"], ["S", "Seller"], ["L", "Lender"], ["X", "Split"]];
 // "Borrower pays [50] [% | $]" under a Split fee; the seller pays the rest
@@ -1184,9 +1189,9 @@ $("feeAdd").addEventListener("click", () => {
 $("feeToggle").addEventListener("click", () => { state.closing.open = !state.closing.open; render(); });
 $("feeClear").addEventListener("click", () => { state.closing = { template: "", items: [] }; renderCards(); render(); });
 function fillFeeTemplateSelect() {
-  const sel = $("feeTpl"), states = [...new Set(feeTemplates.map((t) => t.state || "Other"))].sort();
+  const sel = $("feeTpl"), states = [...new Set(feeTemplates.filter((t) => !isCashTpl(t)).map((t) => t.state || "Other"))].sort();
   sel.innerHTML = `<option value="">Choose a fee template…</option>` + states.map((st) => `<optgroup label="${escAttr(st)}">` +
-    feeTemplates.map((t, i) => (t.state || "Other") === st ? `<option value="${i}">${escAttr(t.name)}</option>` : "").join("") + `</optgroup>`).join("");
+    feeTemplates.map((t, i) => (t.state || "Other") === st && !isCashTpl(t) ? `<option value="${i}">${escAttr(t.name)}</option>` : "").join("") + `</optgroup>`).join("");
 }
 // Loan options start with our own fee template: Xpert Purchase (Xpert Condo Purchase or Xpert Refinance when they fit)
 function defaultTemplate(refi, condo) {
@@ -1230,7 +1235,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261120h"></script>
+<script src="calcs.js?v=20261130c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -1435,8 +1440,12 @@ let tplFromDb = false;
 async function loadFeeTemplates() {
   const { data, error } = await sb.from("fee_templates").select("id, name, state, items").order("state").order("name");
   if (error || !data || !data.length) { tplFromDb = !error && !!data; feeTemplates = DEFAULT_FEE_TEMPLATES.slice(); }
-  else { tplFromDb = true; feeTemplates = data; }
-  feeTemplates.forEach((t) => normFeeItems(t.items, t.state));
+  else {
+    tplFromDb = true; feeTemplates = data;
+    // The cash-purchase templates come with the page until someone saves a change to them (then they live in the database)
+    for (const d of DEFAULT_FEE_TEMPLATES) if (isCashTpl(d) && !feeTemplates.some((t) => t.name === d.name)) feeTemplates.push(JSON.parse(JSON.stringify(d)));
+  }
+  feeTemplates.forEach((t) => normFeeItems(t.items, t.state, isCashTpl(t)));
   fillFeeTemplateSelect();
   if (!$("tplManageBox").hidden && !tplEdit) { drawTplList(); if (tplFromDb) say("tplManageStatus", ""); }
   if (!current && !(state.closing && state.closing.template)) applyDefaultTemplate();
@@ -1520,9 +1529,10 @@ $("tplList").addEventListener("click", async (e) => {
   if (e.target.closest("[data-tsave]") && tplEdit) {
     const t = feeTemplates[tplEdit.i], name = tplEdit.name.trim(), st = tplEdit.state.trim().toUpperCase() || null;
     if (!name) { say("tplManageStatus", "Give the template a name.", true); return; }
-    if (!tplFromDb || !t || !t.id) { say("tplManageStatus", "This template can't be changed right now.", true); return; }
+    if (!tplFromDb || !t) { say("tplManageStatus", "This template can't be changed right now.", true); return; }
     if (feeTemplates.some((x) => x !== t && x.name === name)) { say("tplManageStatus", `There's already a template named “${name}”.`, true); return; }
-    const { error } = await sb.from("fee_templates").update({ name, state: st, items: tplEdit.items }).eq("id", t.id);
+    const row = { name, state: st, items: tplEdit.items };
+    const { error } = t.id ? await sb.from("fee_templates").update(row).eq("id", t.id) : await sb.from("fee_templates").insert(row);
     if (error) { say("tplManageStatus", "Not saved: " + error.message, true); return; }
     const old = t.name; tplEdit = null;
     await loadFeeTemplates(); drawTplList();
@@ -1870,10 +1880,25 @@ function creditReportsFrom(text, raw) {
   if (!co.test(t)) return 1;
   return /\b(?:three|3)\s+(?:borrowers|buyers|of us)\b/i.test(t) ? 3 : 2;
 }
-// Closing costs a cash buyer still pays (title, closing and recording fees, deed tax), taken from the comparison's fee template.
-// A cash-purchase fee template will replace this later.
+// Closing costs a cash buyer still pays, from the Cash Purchase fee template for the file's state (Manage > Edit changes it).
+function cashTemplate() {
+  const st = feeState();
+  return feeTemplates.find((t) => isCashTpl(t) && (t.state || "").toUpperCase() === st) || feeTemplates.find((t) => /^cash purchase$/i.test(t.name)) || null;
+}
 function cashClosing() {
+  const tpl = cashTemplate(), price = +state.price || 0;
   let t = 0;
+  if (tpl) {
+    const r = STAMP_RULE[(tpl.state || "").toUpperCase()];
+    for (const it of tpl.items) {
+      if (it.prepaid) continue;
+      let a = (+it.amt || 0) + price * (+it.pct || 0) / 100;
+      if (r && /deed|transfer|stamp|documentary/i.test(it.name) && it.auto !== false) a = Math.max(r.min, price * r.pct / 100);
+      t += feeShares(it, a).b;
+    }
+    return Math.round(t);
+  }
+  // No cash template: the title, closing and recording fees and deed tax from the comparison's fee template
   for (const it of (state.closing && state.closing.items) || []) {
     if (it.prepaid || it.by === "S" || it.by === "L") continue;
     if (/closing fee|settlement|escrow fee|recording|deed|transfer|stamp|owner'?s title|survey|inspection|attorney/i.test(it.name)) t += feeShares(it, feeAmount(it, 0).a).b;
