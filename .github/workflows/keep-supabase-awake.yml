@@ -1,0 +1,39 @@
+# Keeps the free Supabase project from auto-pausing (it pauses after 7 days
+# with no activity). Every 3 days this makes one small read from the database.
+# Uses only the public "publishable" key that is already in the website pages.
+# No secrets and no client data: row-level security returns nothing to this key,
+# but the request still runs a real database query, which counts as activity.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 15 */3 * *"   # about 9 AM Mountain, every 3 days
+  workflow_dispatch: {}        # "Run workflow" button for a manual check
+  pull_request:                # also test it whenever this file is changed
+    paths:
+      - .github/workflows/keep-supabase-awake.yml
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Small database read
+        env:
+          SUPABASE_URL: https://qrtyewmkarwtphcoqlko.supabase.co
+          SUPABASE_KEY: sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /tmp/out.txt -w "%{http_code}" \
+              "$SUPABASE_URL/rest/v1/fee_templates?select=id&limit=1" \
+              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" || echo 000)
+            echo "Attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then echo "Supabase is awake."; exit 0; fi
+            sleep 20
+          done
+          echo "::error::Supabase did not answer. It may be paused: open supabase.com, pick tmc-loan-compare, click Restore project."
+          cat /tmp/out.txt | head -c 300
+          exit 1
