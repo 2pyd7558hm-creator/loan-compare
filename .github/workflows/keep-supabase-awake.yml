@@ -29,11 +29,12 @@ jobs:
           for attempt in 1 2 3; do
             code=$(curl -s -o /tmp/out.txt -w "%{http_code}" \
               "$SUPABASE_URL/rest/v1/fee_templates?select=id&limit=1" \
-              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" || echo 000)
+              -H "apikey: $SUPABASE_KEY" || echo 000)
             echo "Attempt $attempt: HTTP $code"
             if [ "$code" = "200" ]; then echo "Supabase is awake."; exit 0; fi
             sleep 20
           done
           echo "::error::Supabase did not answer. It may be paused: open supabase.com, pick tmc-loan-compare, click Restore project."
+          # A publishable key is not a login token, so it goes only in the apikey header.
           cat /tmp/out.txt | head -c 300
           exit 1
