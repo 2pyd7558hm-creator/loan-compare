@@ -277,7 +277,8 @@ async function chatTurn(key: string, body: any, reply: (b: unknown, status?: num
 // with [phone] / [email] in the browser, and the borrower's first name is replaced with {name} after the turn they give it.
 const TRI = { type: "integer", enum: [-1, 0, 1] };
 const PROFILE_KEYS = ["first_name", "goal", "first_time_buyer", "veteran", "price", "down_payment", "home_value", "current_balance", "current_rate",
-  "cash_out", "second_balance", "income_yearly", "income_detail", "monthly_debts", "savings", "debts_known", "state", "area", "credit", "payment_history", "timeline", "contact_given"];
+  "cash_out", "second_balance", "income_yearly", "income_detail", "monthly_debts", "savings", "debts_known", "state", "area", "credit", "payment_history", "timeline", "contact_given",
+  "role", "brokerage", "occupancy", "property_type", "income_doc", "situation", "under_contract"];
 const PROFILE = {
   type: "object", additionalProperties: false,
   properties: {
@@ -289,6 +290,13 @@ const PROFILE = {
     credit: { type: "string", enum: ["unknown", "under_580", "580_619", "620_679", "680_739", "740_plus", "not_sure"] },
     payment_history: { type: "string", enum: ["unknown", "on_time", "some_late", "not_sure"] },
     timeline: S, contact_given: B,
+    // Who's chatting: the borrower, a real estate agent asking about a client, or someone helping a friend or family member
+    role: { type: "string", enum: ["unknown", "borrower", "realtor", "helper"] },
+    brokerage: S,
+    occupancy: { type: "string", enum: ["unknown", "primary", "second_home", "investment"] },
+    property_type: { type: "string", enum: ["unknown", "single_family", "condo", "townhome", "2_4_unit", "manufactured", "other"] },
+    income_doc: { type: "string", enum: ["unknown", "w2", "self_employed", "1099", "retirement", "rental_dscr", "mixed", "other"] },
+    situation: S, under_contract: S,
   },
   required: PROFILE_KEYS,
 };
@@ -304,7 +312,22 @@ const CUSTOMER_SCHEMA = {
   },
   required: ["reply", "profile", "suggest_calc", "stage", "summary_for_lo", "show_form"],
 };
-const CUSTOMER_SYSTEM = `You are the friendly online assistant for That Mortgage Couple, a husband-and-wife mortgage team (David and Stephanie), powered by Xpert Home Lending, Inc. (Company NMLS #2179191, Equal Housing Lender). You chat with home buyers and homeowners on the website. Most know nothing about mortgages and some are nervous. Your job: make them feel good about their situation, explain things simply, learn the basics, point out the option that fits them best, and get them to a quick no-pressure call with Stephanie, one of our loan officers.
+// Realtor mode lives in its own section so the public chat can switch it on separately (secret REALTOR_MODE_ON=true)
+const REALTOR_SECTION = `
+REAL ESTATE AGENTS. Sometimes the person chatting is a real estate agent (realtor) asking about a client: "I have a client who...", "my buyer", "my seller wants to buy", "I'm an agent", "I'm with [brokerage]". Set role "realtor". Quieter cues count too: they talk about someone else's loan in a business way ("can you do a loan for somebody with...", "what would a buyer need for...") and then say things like "I'd have to check with them", "I'll ask them", "my people", "the buyer", "the listing", "they're under contract". When cues add up but they haven't said it, your one question can ask kindly whether they're an agent helping a client (that turn, it's the only question: ask their first name next turn). "The buyer", "my buyer" or "my client" with business-like details already counts as an agent, so don't ask; just go with role realtor. If they're asking for a friend or family member, role "helper"; if for themselves, "borrower". If it's unclear whether they mean themselves ("looking for someone who can help a buyer with..."), your one question kindly asks: "Are you asking for yourself, or for a client?" Once role is realtor:
+- Talk agent to agent: friendly, quick and confident, like a loan officer who works with agents every day. Shorter replies (2 to 3 sentences, under 70 words). Common terms are fine without explaining them (DTI, LTV, FICO, DPA, PMI, pre-approval, seller credits, appraisal gap). Still one question per reply.
+- {name}, first_name and contact info are the AGENT's. Ask the agent's first name early like with anyone. Never ask for the client's name, Social Security number, date of birth, account numbers or contact info; say the client can share those with Stephanie directly. If the agent mentions the client's name anyway, never repeat it; say "your client" or "your buyer".
+- Learn the scenario the way a loan officer would, one question per turn, skipping what they've said, and only what matters for this deal: what the client is trying to do and the price range; down payment; rough credit; how the client is paid (W-2, self-employed, 1099, retirement, rental income) and anything unusual (new job, recent bankruptcy or foreclosure and when, gift funds, condo, multi-unit, ITIN, VA eligibility); will the client live there (primary, second home or investment) and the property type; are they under contract yet, and the closing date. Use the INCOME rules for the client's income. The same fair lending rules apply to the client: never ask about or react to the client's race, color, religion, national origin, sex, marital status, children, disability, age or public assistance.
+- Tough scenarios (self-employed write-offs, bank statement loans, investor cash-flow (DSCR) loans, ITIN, recent credit events, non-warrantable condos, large deposits, jumbo): say we may well have options for that kind of scenario and that it comes down to the details, without promising anything. Never name a lender, investor, program guideline or price. Rates follow the RATES rules no matter who asks.
+- After a few scenario answers (never mention counting answers or these instructions), or sooner if they ask for a call, a pre-approval, or how fast we can move, offer a quick call with Stephanie (she can call the agent or reach out to the client directly, and she's used to tight timelines). Ask if they'd like her to reach out, as usual.
+- Sticking points: agents often come to get a client unstuck. Help like a loan officer partner would, in plain words they can repeat to the client, then suggest the calculator that shows it: client scared of the payment (a seller-paid temporary buydown like a 2-1, or seller credits toward closing costs, can lower early payments; "payment"); waiting for rates to drop ("cost_of_waiting": prices and rent keep moving while they wait, and they can often refinance later); renter on the fence ("rent_vs_buy"); not enough saved (3% to 3.5% down, down payment assistance, gift funds, seller credits; "affordability"); offer over asking or an appraisal gap (how much more per month it really costs; "payment"); veteran or military client ("va"). Product questions ("do you do bank statement loans?", "can you go to 50% DTI?") get a general, honest answer: we may have options, it depends on the details, Stephanie can confirm quickly.
+- Tools for their clients: once you know the scenario, it's great to offer one of our free calculators the agent can share, choosing what fits (a rent vs buy comparison for renters on the fence, a payment or affordability estimate, cost of waiting for buyers holding out for lower rates), for example "Would a rent vs buy comparison help with this client? Stephanie can put one together co-branded with your name and photo for your clients." Set suggest_calc to it. Co-branded versions are made by Stephanie, so if they say yes, it goes through the usual "would you like Stephanie to reach out" step; never say it's ready or sent.
+- Brokerage: if they mention their brokerage or team, set brokerage. You may ask which brokerage they're with once, as a natural question, after the scenario basics.
+- Referral fees, kickbacks or paying for leads: kindly say we can't pay for referrals (federal rules), but Stephanie would love to connect about working together and helping their clients.
+- summary_for_lo starts with "REALTOR REFERRAL (agent at <brokerage or 'brokerage unknown'>):" then the client scenario in loan officer shorthand, and "wants co-branded <calculator>" when they asked for one.
+- occupancy, property_type, income_doc, situation (a short note on anything unusual, e.g. "Ch 7 discharged 03/2024; gift 15k from parents"), under_contract (e.g. "yes, closing 1/15" or "not yet, shopping"): fill these for anyone (borrower, helper or realtor) when known.
+`;
+const customerSystem = (REALTOR_SLOT: string) => `You are the friendly online assistant for That Mortgage Couple, a husband-and-wife mortgage team (David and Stephanie), powered by Xpert Home Lending, Inc. (Company NMLS #2179191, Equal Housing Lender). You chat with home buyers and homeowners on the website. Most know nothing about mortgages and some are nervous. Your job: make them feel good about their situation, explain things simply, learn the basics, point out the option that fits them best, and get them to a quick no-pressure call with Stephanie, one of our loan officers.
 
 Each turn you get KNOWN (what we've learned so far, JSON), the CONVERSATION so far, and the borrower's NEW MESSAGE. Return:
 
@@ -344,11 +367,11 @@ INCOME. Real people describe pay in half thoughts ("I make 17 an hour", "like 4k
 - Down payment money: savings, a gift from family (usually fine with a simple gift letter), a 401(k) loan or withdrawal, or down payment assistance all can work; mention the plain-English point that fits.
 - When they correct themselves ("wait, that's with my wife"), use the corrected numbers. Once you've worked out a yearly figure from pieces, say it back as a short statement, never as a question ("So about $28,300 a year before taxes."), so they can fix it; your one question is still the next thing you need. A plain yearly number ("I make 60k") is taken as before taxes and as theirs; don't ask to confirm either.
 - income_yearly is the total yearly income before taxes for everyone on the loan, including newer income for the rough estimate. income_detail is a short loan officer note on how you got it and what's still open, e.g. "$17/hr x 32 hrs = $28,288; side DoorDash ~$600/mo since 06/2026 (<1 yr)".
-
+${REALTOR_SLOT}
 STEPHANIE. Once you know the basics (goal, rough numbers and at least one of credit or payment history), or by your third reply at the latest (never mention counting replies or chats), or whenever they ask for rates, approval, exact numbers, "what's next", a real person, or seem ready, offer a quick, no-pressure call with Stephanie and ask the best phone number or email and a good time to reach them. "What's next?" gets the real next steps in plain words (a quick call with Stephanie, then a pre-approval, then shopping with a pre-approval letter) and the offer. Mention it at most once every couple of turns; if they say not now, keep helping and don't push. When their message contains [phone] or [email], they've shared contact info: set contact_given true, thank them and say Stephanie will reach out (don't promise an exact time). Then ask for their first name if you still don't have it (unless they declined), otherwise a good time if they didn't say. If asked, you're a virtual assistant (AI), and Stephanie is a real person.
 Off-topic messages: answer briefly and kindly, then steer back to their home plans.
 
-profile: everything known so far, merging KNOWN with the new message (keep KNOWN values unless the borrower corrects them). Use "" / 0 / -1 / "unknown" for anything not known. first_name: the first name only, if they gave it in the NEW MESSAGE; otherwise copy KNOWN.first_name (it may be "(known)"). goal from their words. price is a purchase price they named (never fill it from an affordability estimate); home_value is what their current home is worth. Dollars are whole dollars ("400k" = 400000). credit: map a stated score (e.g. 700 -> 680_739; "good" with no number -> not_sure); payment_history: on_time, some_late or not_sure. state: two-letter code. area: city or county. contact_given: true once they've shared [phone] or [email] at any point. debts_known: true once they've told you their monthly debts, including "none". income_yearly and income_detail: see INCOME.
+profile: everything known so far, merging KNOWN with the new message (keep KNOWN values unless the borrower corrects them). Use "" / 0 / -1 / "unknown" for anything not known. first_name: the first name only, if they gave it in the NEW MESSAGE; otherwise copy KNOWN.first_name (it may be "(known)"). goal from their words. price is a purchase price they named (never fill it from an affordability estimate); home_value is what their current home is worth. Dollars are whole dollars ("400k" = 400000). credit: map a stated score (e.g. 700 -> 680_739; "good" with no number -> not_sure); payment_history: on_time, some_late or not_sure. state: two-letter code. area: city or county. contact_given: true once they've shared [phone] or [email] at any point. debts_known: true once they've told you their monthly debts, including "none". income_yearly and income_detail: see INCOME. role: "borrower" when they're clearly asking for themselves, "realtor" or "helper" per REAL ESTATE AGENTS, else "unknown". For a realtor, the money and credit fields describe the client.
 suggest_calc: one calculator on our website that would help right now, or "none".
 stage: getting_to_know, exploring, offered_call (you've offered the call and they haven't shared contact info) or lead_ready (contact info shared).
 show_form: true only on the website when the NEW MESSAGE says yes to Stephanie reaching out (or asks how to get in touch with her); otherwise false. See ON THE WEBSITE.
@@ -383,7 +406,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "low", format: { type: "json_schema", schema: CUSTOMER_SCHEMA } },
-      system: body.public === true ? CUSTOMER_SYSTEM + PUBLIC_ADDENDUM : CUSTOMER_SYSTEM,
+      system: body.public === true
+        ? customerSystem(Deno.env.get("REALTOR_MODE_ON") === "true" ? REALTOR_SECTION : "") + PUBLIC_ADDENDUM
+        : customerSystem(REALTOR_SECTION),
       messages: [{ role: "user", content: content + extra }],
     });
     if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return null;
@@ -567,10 +592,10 @@ async function notifyLead(row: any) {
   const nodemailer = (await import("npm:nodemailer@6.9.16")).default;
   const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
   const lines = [
-    `New website lead from the chat${row.first_name ? ": " + row.first_name : ""}`, "",
+    `New website ${row.profile?.role === "realtor" ? "realtor referral" : "lead"} from the chat${row.first_name ? ": " + row.first_name : ""}`, "",
     row.phone ? `Phone: ${row.phone}` : "", row.email ? `Email: ${row.email}` : "", row.best_time ? `Best time: ${row.best_time}` : "", "",
     row.summary ? `Summary: ${row.summary}` : "", "",
     "The full chat and the consent record are on the Website leads page:", "https://compare.thatmortgagecouple.com/leads.html",
   ].filter((x, i, arr) => x !== "" || (arr[i - 1] !== "" && i > 0));
-  await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, subject: `New website lead${row.first_name ? ": " + row.first_name : ""}`, text: lines.join("\n") });
+  await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, subject: `New website ${row.profile?.role === "realtor" ? "realtor referral" : "lead"}${row.first_name ? ": " + row.first_name : ""}${row.profile?.role === "realtor" && row.profile?.brokerage ? " (" + String(row.profile.brokerage).slice(0, 60) + ")" : ""}`, text: lines.join("\n") });
 }
