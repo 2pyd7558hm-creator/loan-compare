@@ -80,8 +80,8 @@
     C("refi half remembered", ["we owe like 2 something on it, maybe 280? rate is 3 point something i think", "home's maybe worth 500"],
       { balance: 280000, value: 500000, notSaid: [/refinanc\w+ (would|will) (lower|save)/i] }),
     // ---- Customer talks over two lines, changes their mind ----
-    C("correction mid-chat", ["i make 60k", "wait no thats with my wife, me alone is like 41", "yeah she'll be on it. I'm Carlos", "phone and car about 700 total, phone doesn't count right?", "18k"],
-      { income: [59000, 61000], debts: [550, 700], savings: 18000, notSaid: [/101,000|\$101k/i] }),
+    C("correction mid-chat", ["i make 60k", "wait no thats with my wife, me alone is like 41", "yeah she'll be on it. I'm Carlos", "phone and car about 700 total, phone doesn't count right?", "car's 600 of that, nothing else", "18k saved"],
+      { income: [59000, 61000], debts: 600, savings: 18000, notSaid: [/101,000|\$101k/i] }),
     C("rental income keep house", ["we want to keep our current house as a rental and buy a bigger one. current house would rent for like 2,500", "Nick"],
       { mentions: [/rent|lease|75%|Stephanie/i] }),
   ];
