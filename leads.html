@@ -52,10 +52,11 @@ let rows = [], askDel = null;
 function facts(p) {
   if (!p) return "";
   const t = (v) => v === 1 ? "yes" : v === 0 ? "no" : "";
-  return [["Goal", (p.goal || "").replace(/_/g, " ").replace("unknown", "")], ["First-time buyer", t(p.first_time_buyer)], ["Veteran", t(p.veteran)], ["Price", money(p.price)],
+  const en = (v) => (v || "").replace("unknown", "").replace(/_/g, " ");
+  return [["Who", p.role === "realtor" ? "Realtor referral" + (p.brokerage ? " (" + p.brokerage + ")" : "") : p.role === "helper" ? "Asking for someone else" : ""], ["Goal", (p.goal || "").replace(/_/g, " ").replace("unknown", "")], ["First-time buyer", t(p.first_time_buyer)], ["Veteran", t(p.veteran)], ["Price", money(p.price)],
     ["Down payment", money(p.down_payment)], ["Home value", money(p.home_value)], ["Owes", money(p.current_balance)], ["Current rate", p.current_rate > 0 ? p.current_rate + "%" : ""],
     ["Income (yr)", money(p.income_yearly)], ["Debts (mo)", money(p.monthly_debts)], ["Savings", money(p.savings)], ["Area", [p.area, p.state].filter(Boolean).join(", ")],
-    ["Credit", (p.credit || "").replace("unknown", "").replace(/_/g, "-")], ["Payments", (p.payment_history || "").replace("unknown", "").replace(/_/g, " ")], ["Timeline", p.timeline]]
+    ["Credit", (p.credit || "").replace("unknown", "").replace(/_/g, "-")], ["Payments", (p.payment_history || "").replace("unknown", "").replace(/_/g, " ")], ["Timeline", p.timeline], ["Occupancy", en(p.occupancy)], ["Property", en(p.property_type).replace("2 4", "2-4")], ["Income type", en(p.income_doc).replace("w2", "W-2").replace("rental dscr", "rental / DSCR")], ["Income note", p.income_detail], ["Situation", p.situation], ["Under contract", p.under_contract]]
     .filter((r) => r[1]).map((r) => `${r[0]}: ${escH(r[1])}`).join(" · ");
 }
 function draw() {
