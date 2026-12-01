@@ -52,6 +52,17 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--brand-de
 .ehl span { font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 1.2 }
 .foot { font-size: 12px; color: var(--muted) }
 .login { max-width: 420px }
+/* A reply in parts: what we say, a recommendation card, then the one question with tap answers under it */
+.msg.q { background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.06); font-weight: 600 }
+.msg.done { opacity: .6 }
+.msg.done.q { font-weight: 400 }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-weight: 400 }
+.chips button { padding: 6px 12px; font-size: 14px; font-weight: 600; background: var(--surface); border-color: var(--brand-deep); color: var(--brand-deep) }
+.chips button:hover { background: var(--brand-deep); color: #fff }
+.rec { justify-self: stretch; max-width: 92%; padding: 12px 16px; border-radius: 14px; background: #eaf7f7; border: 1px solid #bfe7e7; border-left: 5px solid var(--brand-2); color: #1d1d1f; white-space: pre-wrap }
+.rec .k { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--brand-deep) }
+.rec b { display: block; font-size: 17px; line-height: 1.3; margin: 2px 0 6px }
+.rec.done { opacity: .75 }
 </style>
 </head>
 <body>
@@ -100,9 +111,27 @@ function scrub(t) {
   return s;
 }
 const show = (t) => name ? String(t).replace(/\{name\}/g, name) : String(t).replace(/,?\s*\{name\}(?=[\s!.,?])/g, "").replace(/\{name\},?\s*/g, "");
+// A reply in parts: the body, a recommendation card, then the closing question (with tap answers under it while it's the latest)
+function parts(m) {
+  const t = show(m.text).trim(), q = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
+  return q && q[1].trim() ? { body: q[1].trim(), q: q[2].trim() } : /\?\s*$/.test(t) ? { body: "", q: t } : { body: t, q: "" };
+}
+function drawMsgs(list) {
+  const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
+  return list.map((m, i) => {
+    if (m.who !== "a" || (!m.rec && !m.quick && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
+    const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU;
+    return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")
+      + (m.rec && m.rec.headline ? `<div class="rec${done}"><span class="k">Our take</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
+      + (p.q ? `<div class="msg a q${done}">${escH(p.q)}${live && m.quick && m.quick.length ? `<div class="chips">${m.quick.map((c) => `<button type="button" data-chip="${escH(c)}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
+  }).join("");
+}
+// What the assistant said, as the AI sees it next turn (the recommendation card included)
+const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.rec.headline}. ${m.rec.details || ""}] ` : "") + m.text;
 function draw() {
   const el = $("log");
-  el.innerHTML = [{ who: "a", text: HELLO }, ...log].map((m) => `<div class="msg ${m.who}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`).join("");
+  el.innerHTML = drawMsgs([{ who: "a", text: HELLO }, ...log]);
+  const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q ? "Type your answer, or tap one above" : ($("in").dataset.ph || $("in").placeholder);
   el.scrollTop = el.scrollHeight;
 }
 const money = (v) => v > 0 ? "$" + Math.round(v).toLocaleString() : "";
@@ -121,7 +150,7 @@ function drawSide(res) {
 async function turn(text) {
   const note = scrub(text);
   for (const m of String(text).replace(SSN, "").match(new RegExp(EMAIL.source + "|" + PHONE.source, "g")) || []) if (!contact.includes(m)) contact.push(m);
-  const history = log.map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : m.text }));
+  const history = log.map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : histText(m) }));
   log.push({ who: "u", text, raw: text }, { who: "t", text: "Typing…" }); draw();
   busy = true; $("send").disabled = true;
   let res = null;
@@ -135,11 +164,13 @@ async function turn(text) {
   const p = res.profile || {};
   if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
   profile = { ...p, first_name: name ? "(known)" : "" };
-  log.push({ who: "a", text: res.reply });
+  log.push({ who: "a", text: res.reply, rec: res.recommendation, quick: res.quick_replies });
   draw(); drawSide(res);
   return res;
 }
 $("f").addEventListener("submit", (e) => { e.preventDefault(); const v = $("in").value.trim(); if (!v || busy) return; $("in").value = ""; turn(v); });
+$("log").addEventListener("click", (e) => { const b = e.target.closest("[data-chip]"); if (!b || busy) return; $("in").value = b.dataset.chip; $("f").requestSubmit(); });
+$("in").dataset.ph = $("in").placeholder;
 $("in").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("f").requestSubmit(); } });
 $("reset").addEventListener("click", () => { log = []; profile = {}; name = ""; contact = []; draw(); drawSide(null); $("stage").textContent = STAGE.getting_to_know; $("stage").className = "pill"; $("sum").textContent = "Nothing yet."; });
 // For testing: window.askReset() and window.askTurn(text) drive the same chat

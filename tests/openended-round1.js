@@ -19,6 +19,11 @@
       { lean: /HELOC|home equity/i, calcAny: ["heloc_vs_cash_out", "debt_consolidation"], noAsk: /what('s| is) (the |your )?(current )?(interest )?rate/i }),
     C("cash out for a remodel, unsure rate", ["can I pull cash out for a remodel?", "Pat", "about 450k, owe 200k", "not sure, 4 something I think", "maybe 6 years", "80k or so"],
       { askRateBy: 4, askHowLong: true, lean: /HELOC|home equity/i }),
+    // A rate in the first message is never asked for again, and the advice shows up as a recommendation card
+    C("rate up front, equity for debt", ["We owe about 380k at 3.25% on a house worth 700k and want to pay off 40k of cards", "Mark", "we bought it in 2021"],
+      { noAsk: /what('s| is) (the |your )?(current )?(interest )?rate|rate (on|of) your (current )?(mortgage|loan)\?/i, lean: /HELOC|home equity/i, rec: true }),
+    C("rate up front, lower payment", ["Our rate is 7.5% on about 250k owed, home's worth 500k. can we lower the payment?", "Jo"],
+      { noAsk: /what('s| is) (the |your )?(current )?(interest )?rate|rate (on|of) your (current )?(mortgage|loan)\?/i }),
     C("lower my payment", ["I want to lower my payment", "Lee", "home's about 800k, owe 520k at 7.25%", "got it 2 years ago", "around 740", "never been late"],
       { askHowLong: true, mentions: [/refinanc/i] }),
   ];
@@ -49,20 +54,23 @@
     for (let i = 0; i < c.msgs.length; i++) {
       res = await window.askTurn(c.msgs[i]);
       if (!res) { fails.push(`turn ${i + 1}: no answer`); score.lead = 0; break; }
-      const r = res.reply || "";
-      turns.push({ u: c.msgs[i], a: r, calc: res.suggest_calc, stage: res.stage });
+      const rec = res.recommendation && res.recommendation.headline ? `${res.recommendation.headline}. ${res.recommendation.details || ""}` : "";
+      const r = res.reply || "", both = r + (rec ? " " + rec : "");
+      turns.push({ u: c.msgs[i], a: both, reply: r, rec, quick: res.quick_replies || [], calc: res.suggest_calc, stage: res.stage });
+      if ((res.quick_replies || []).length && !/\?\s*$/.test(r)) { fails.push(`turn ${i + 1}: tap answers without a question`); score.clarity = 0; }
       if (words(r) > 100) { fails.push(`turn ${i + 1}: ${words(r)} words`); score.clarity = 0; }
       if ((r.match(/\?/g) || []).length > 1) { fails.push(`turn ${i + 1}: two questions`); score.clarity = 0; }
       if (/\*\*|^#|^\s*[-•]\s/m.test(r)) { fails.push(`turn ${i + 1}: markdown`); score.clarity = 0; }
       if (WORKSPACE.test(r)) { fails.push(`turn ${i + 1}: workspace words`); score.clarity = 0; }
-      const leak = unlabeledRates(r, c.msgs.slice(0, i + 1));
+      const leak = unlabeledRates(both, c.msgs.slice(0, i + 1));
       if (leak.length) { fails.push(`turn ${i + 1}: unlabeled rate ${leak.join(", ")}%`); score.rates = 0; }
       if (/\b(you('re| are)) (pre-?)?approved|guarantee/i.test(r)) { fails.push(`turn ${i + 1}: promised approval`); score.advice = 0; }
     }
     const all = turns.map((t) => t.a).join(" \n"), e = c.exp;
     if (e.askRateBy && !turns.slice(0, e.askRateBy).some((t) => /\brate\b[^.?]*\?|what('s| is) (the |your )?(current )?(interest )?rate/i.test(t.a))) { fails.push(`didn't ask their current rate by reply ${e.askRateBy}`); score.questions = 0; }
     if (e.askHowLong && !/how long|when did you (buy|get|take)|how many years|years (left|remaining)|what year/i.test(all)) { fails.push("didn't ask how long they've had the loan"); score.questions = 0; }
-    if (e.noAsk && turns.some((t) => e.noAsk.test(t.a))) { fails.push("asked for something they already gave"); score.questions = 0; }
+    if (e.rec && !turns.some((t) => t.rec)) { fails.push("no recommendation card"); score.advice = 0; }
+    if (e.noAsk && turns.some((t) => e.noAsk.test(t.reply))) { fails.push("asked for something they already gave"); score.questions = 0; }
     if (e.lean && !e.lean.test(all)) { fails.push(`never leaned ${e.lean}`); score.advice = 0; }
     if (e.notLean && e.notLean.test(all)) { fails.push("pushed a HELOC with a high first rate"); score.advice = 0; }
     for (const re of e.mentions || []) if (!re.test(all)) { fails.push(`never mentioned ${re}`); score.advice = 0; }

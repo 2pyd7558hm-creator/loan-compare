@@ -294,6 +294,28 @@ body.readonly .cash-steps, body.readonly .cs-open { display: none }
 .as-msg.u { background: var(--brand-deep); color: #fff; justify-self: end; border-bottom-right-radius: 6px }
 :root[data-theme="dark"] .as-msg.a { background: #2c2c2e; color: #f5f5f7 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .as-msg.a { background: #2c2c2e; color: #f5f5f7 } }
+.as-msg.done, .as-q.done { opacity: .55; font-size: 14px }
+.as-q { justify-self: start; max-width: 82%; padding: 12px 14px; border-radius: 16px; background: #fff; border: 1px solid #d2d2d7; box-shadow: 0 1px 3px rgba(0,0,0,.06); font-size: 15px; line-height: 1.45; font-weight: 600; white-space: pre-wrap; color: #1d1d1f }
+.as-q .as-step { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--brand-deep); margin-bottom: 4px }
+.as-q.done .as-step { color: #6e6e73 }
+.as-q .as-btns { margin-top: 10px }
+.as-rec { justify-self: stretch; padding: 12px 16px; border-radius: 14px; background: #eaf7f7; border: 1px solid #bfe7e7; border-left: 5px solid #3cc0c1; color: #1d1d1f; white-space: normal }
+.as-rec .as-rec-k { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--brand-deep) }
+.as-rec .as-rec-h { font-size: 17px; font-weight: 700; margin: 2px 0 8px; line-height: 1.3 }
+.as-rec table { border-collapse: collapse; width: 100%; font-size: 14px; margin-bottom: 8px }
+.as-rec td { padding: 5px 8px 5px 0; border-top: 1px solid #cdeaea; vertical-align: top }
+.as-rec td.n { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums }
+.as-rec tr.best td:first-child::before { content: "✓ "; color: var(--brand-deep); font-weight: 700 }
+.as-rec .as-rec-w { font-size: 14px; color: #3a3a3c; line-height: 1.45 }
+:root[data-theme="dark"] .as-q { background: #2c2c2e; border-color: #3a3a3c; color: #f5f5f7 }
+:root[data-theme="dark"] .as-rec { background: #12302f; border-color: #1f5554; color: #f5f5f7 } :root[data-theme="dark"] .as-rec .as-rec-w { color: #d1d1d6 } :root[data-theme="dark"] .as-rec td { border-color: #1f5554 }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .as-q { background: #2c2c2e; border-color: #3a3a3c; color: #f5f5f7 } :root:not([data-theme="light"]) .as-rec { background: #12302f; border-color: #1f5554; color: #f5f5f7 } :root:not([data-theme="light"]) .as-rec .as-rec-w { color: #d1d1d6 } :root:not([data-theme="light"]) .as-rec td { border-color: #1f5554 } }
+.as-note summary { cursor: pointer; list-style: none } .as-note summary::-webkit-details-marker { display: none }
+.as-note summary::after { content: "Show"; float: right; font-size: 12px; font-weight: 600; color: var(--brand-deep); text-transform: none; letter-spacing: 0 }
+.as-note[open] summary::after { content: "Hide" }
+.as-note .as-note-s { font-size: 13px; color: #6e6e73; font-weight: 400; text-transform: none; letter-spacing: 0; display: block; margin-top: 2px }
+.as-note[open] .as-note-s { display: none }
+.as-note ul { margin-top: 6px }
 .as-note { justify-self: stretch; max-width: 100%; padding: 10px 14px; border: 1px solid #d2d2d7; border-left: 4px solid var(--brand-deep); border-radius: 12px; background: #fbfbfd; font-size: 14px; line-height: 1.45; white-space: normal; color: #1d1d1f }
 .as-note .as-note-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #6e6e73; margin-bottom: 4px }
 .as-note ul { margin: 0; padding-left: 18px } .as-note li { margin: 2px 0 }
@@ -1761,8 +1783,8 @@ function quickDraft(text, ai) {
   if (!county) { const cm = text.match(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+County\b/); if (cm) county = cm[1]; }
   file.county = county || undefined; file.st = st || undefined;
   // Use the options exactly as typed when there are at least two; otherwise fall back to a common comparison
-  let specs = ai && ai.opts ? null : optionSpecs(text.replace(CASH_RE, " "));
-  if (ai && ai.opts && !ai.opts.length) { const sp = optionSpecs(raw.replace(CASH_RE, " ")); if (sp.length) specs = sp; }
+  let specs = ai && ai.opts ? null : optionSpecs((refi ? stripCurrentRate(text) : text).replace(CASH_RE, " "));
+  if (ai && ai.opts && !ai.opts.length) { const sp = optionSpecs((refi ? stripCurrentRate(raw) : raw).replace(CASH_RE, " ")); if (sp.length) specs = sp; }
   let optText, guessed = false;
   const overLimit = [];
   if (specs ? specs.length >= (ai ? 1 : 2) : ai.opts.length >= 1) {
@@ -1832,7 +1854,7 @@ function quickDraft(text, ai) {
     state.scenarios.forEach((x) => { if (x.est) { x.rate = +(+x.rate + CASHOUT_ADJ).toFixed(3); bumped = true; } });
     if (bumped) { draftInfo.cashOutAdj = true; renderCards(); render(); }
     // Like a loan officer: before settling on a cash-out refi, find out what their first mortgage looks like
-    asEq = { owed: rq.owed || 0, second: rq.second || 0, cash: (rq.debt || 0) + (rq.cashOut || 0), rate: +F.current_rate || refiRate(raw), had: null, left: +F.current_years_left || null };
+    asEq = { owed: rq.owed || 0, second: rq.second || 0, cash: (rq.debt || 0) + (rq.cashOut || 0), rate: +F.current_rate || refiRate(raw), had: refiAge(raw), left: +F.current_years_left || null };
     draftInfo.equity = true;
   } else asEq = null;
   // State's FHFA home value growth (5-yr average) for the equity chart
@@ -2095,15 +2117,35 @@ function followUp(text) {
 let draftInfo = null, asLog = [], asPending = null, asQueue = [], asDeclined = new Set();
 const AS_HELLO = "Tell me about the client and the loans you want to compare. I'll fill in the form below and ask about anything missing.";
 function asRender() {
-  const el = $("asLog"), last = asLog[asLog.length - 1];
-  el.innerHTML = (asLog.length ? asLog.slice(-10) : [{ who: "a", text: AS_HELLO }]).map((m) => m.note ? `<div class="as-note"><div class="as-note-h">${escH(m.note.title)}</div><ul>${m.note.items.map((x) => `<li>${escH(x)}</li>`).join("")}</ul>${m.note.foot ? `<div class="as-note-f">${escH(m.note.foot)}</div>` : ""}</div>` : `<div class="as-msg ${m.who}">${escH(m.text)}${m === last && m.buttons ? `<div class="as-btns">${m.buttons.map((b, j) => `<button type="button" class="btn${j ? "" : " primary"}" data-as="${j}">${escH(b.label)}</button>`).join("")}</div>` : ""}</div>`).join("");
+  const el = $("asLog"), list = asLog.length ? asLog.slice(-10) : [{ who: "a", text: AS_HELLO }], last = list[list.length - 1];
+  const btns = (m) => m === last && m.buttons ? `<div class="as-btns">${m.buttons.map((b, j) => `<button type="button" class="btn${j ? "" : " primary"}" data-as="${j}">${escH(b.label)}</button>`).join("")}</div>` : "";
+  el.innerHTML = list.map((m, i) => {
+    // Anything the assistant asked earlier fades once there's an answer after it
+    const done = i < list.length - 1 && list.slice(i + 1).some((x) => x.who === "u") ? " done" : "";
+    if (m.note) return `<details class="as-note"><summary><span class="as-note-h">${escH(m.note.title)}</span><span class="as-note-s">${escH(m.note.items.slice(0, 3).join(" · "))}${m.note.items.length > 3 ? " …" : ""}</span></summary><ul>${m.note.items.map((x) => `<li>${escH(x)}</li>`).join("")}</ul>${m.note.foot ? `<div class="as-note-f">${escH(m.note.foot)}</div>` : ""}</details>`;
+    if (m.rec) return `<div class="as-rec"><div class="as-rec-k">Recommendation</div><div class="as-rec-h">${escH(m.rec.headline)}</div>${m.rec.rows && m.rec.rows.length ? `<table>${m.rec.rows.map((r) => `<tr${r.best ? ' class="best"' : ""}><td>${escH(r.label)}</td><td class="n">${escH(r.value)}</td><td>${escH(r.note || "")}</td></tr>`).join("")}</table>` : ""}${m.rec.why ? `<div class="as-rec-w">${escH(m.rec.why)}</div>` : ""}</div>`;
+    if (m.q) return `<div class="as-q${done}">${m.step ? `<span class="as-step">${escH(m.step)}</span>` : ""}${escH(m.text)}${btns(m)}</div>`;
+    return `<div class="as-msg ${m.who}${m.who === "a" ? done : ""}">${escH(m.text)}${btns(m)}</div>`;
+  }).join("");
   el.scrollTop = el.scrollHeight;
+  // The text box says what it's waiting for
+  const q = last && last.q && last.who === "a" ? last : null, inp = $("quickIn");
+  if (!inp.dataset.ph) inp.dataset.ph = inp.placeholder;
+  inp.placeholder = q ? (q.hint ? `Type your answer here, e.g. ${q.hint}` : "Type your answer here") + (q.buttons && q.buttons.length ? ", or tap a button above" : "") : inp.dataset.ph;
   const who = $("cName").value.trim();
   $("asFor").textContent = current || who ? "Working on " + (who || "this comparison") + " · click + New client to start someone else" : "New client";
 }
+// A recommendation card: a headline, the numbers side by side and one line on why (its text still goes to the AI as history)
+function asRec(rec) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; asLog.push({ who: "a", text: "Recommendation: " + rec.headline + ". " + (rec.rows || []).map((r) => `${r.label}: ${r.value}${r.note ? " (" + r.note + ")" : ""}`).join("; ") + ". " + (rec.why || ""), rec }); asRender(); }
 // A notes card: what the assistant filled in, kept apart from the conversation (its text still goes to the AI as history)
 function asNote(title, items, foot) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; asLog.push({ who: "a", text: title + ": " + items.join("; ") + (foot ? ". " + foot : ""), note: { title, items, foot } }); asRender(); }
-function asSay(text, buttons, pending) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; if (asStep) { text = asStep + text; asStep = ""; } asLog.push({ who: "a", text, buttons }); asPending = pending || null; asRender(); }
+// A question (anything waiting on an answer) shows as its own card with its buttons under it; opts.hint is an example answer for the text box
+function asSay(text, buttons, pending, opts) {
+  const last = asLog[asLog.length - 1]; if (last) last.buttons = null;
+  const q = !!(pending || (buttons && buttons.length) || (opts && opts.q));
+  asLog.push({ who: "a", text, buttons, q, step: q ? asStep : "", hint: (opts && opts.hint) || (pending && pending.hint) || "" }); asStep = "";
+  asPending = pending || null; asRender();
+}
 function asUser(text) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; asLog.push({ who: "u", text }); asRender(); }
 function asReset(hello) { asLog = []; asPending = null; asQueue = []; asDeclined = new Set(); if (hello) asLog.push({ who: "a", text: hello }); asRender(); }
 $("asLog").addEventListener("click", (e) => {
@@ -2125,13 +2167,13 @@ function asAfterDraft(ok) {
   if (ok === false) return;
   // What's still missing, as a numbered list; then one question at a time, in the same order
   const todo = [];
-  if (info.noPrice) todo.push([/^refinance/i.test($("cTitle").value) ? "Home value (I used $450,000 for now)" : "Purchase price (I used $450,000 for now)", asAskPrice]);
-  if (info.refiAsk) todo.push([info.refiAsk.owed ? "Any second mortgage or HELOC to pay off?" : "Current loan balance, and any second mortgage (I used 80% of the value for now)", () => asAskBalance(info.refiAsk)]);
-  if (info.equity && asEq) todo.push(["Their current rate and how long they've had the loan (to weigh a HELOC against a cash-out refi)", asAskCurrent]);
-  if (info.overLimit) todo.push(["County, since a loan is over the conforming limit (high balance or jumbo?)", asAskCounty]);
-  if (info.guessed && info.guessed.length) todo.push([`Today's rate${info.guessed.length > 1 ? "s" : ""} for ${info.guessed.map((i) => LETTERS[i]).join(" and ")} (I used ${info.guessed.length > 1 ? "estimates" : "an estimate"} for now)`, () => asAskRates(info.guessed, info.sample, info.cashOutAdj)]);
-  if (todo.length > 1) asSay("Still needed:\n\n" + todo.map(([t], i) => `${i + 1}) ${t}`).join("\n\n"));
-  todo.forEach(([, fn], i) => asQueue.push(() => { asStep = todo.length > 1 ? `${i + 1} of ${todo.length}: ` : ""; fn(); asStep = ""; }));
+  if (info.noPrice) todo.push(asAskPrice);
+  if (info.refiAsk) todo.push(() => asAskBalance(info.refiAsk));
+  if (info.equity && asEq) todo.push(asAskCurrent);
+  if (info.overLimit) todo.push(asAskCounty);
+  if (info.guessed && info.guessed.length) todo.push(() => asAskRates(info.guessed, info.sample, info.cashOutAdj));
+  // One question at a time, each labeled "Question 1 of 3" so it's clear what the text box is answering
+  todo.forEach((fn, i) => asQueue.push(() => { asStep = todo.length > 1 ? `Question ${i + 1} of ${todo.length}` : ""; fn(); asStep = ""; }));
   asQueue.push(asSuggest);
   asNext();
 }
@@ -2139,11 +2181,21 @@ var asStep = "", draftNotes = null, asEq = null;
 // Estimated rates: the workspace's built-in starting rates, not today's market; a cash-out refinance adds about this much
 const CASHOUT_ADJ = 0.5, HELOC_EST = 8.5;
 // "first is at 3.25%", "current rate 3.5", "they have a 2.875% rate"
+// How long they've had the loan: "had it 4 years", "bought in 2021", "since 2019", "4 years ago"
+function refiAge(t) {
+  const s = String(t || ""), yr = new Date().getFullYear();
+  const y = s.match(/\b(?:bought|purchased|closed|got (?:it|the loan)|refi(?:nanced)?|since|in)\s+(?:it\s+)?(?:in\s+)?((?:19|20)\d\d)\b/i) || s.match(/^\s*((?:19|20)\d\d)\s*$/);
+  if (y && +y[1] <= yr && +y[1] > yr - 40) return yr - +y[1];
+  const n = s.match(/\b(?:had (?:it|the loan|that loan)(?: for)?|for)\s+(?:about|around|~)?\s*(\d{1,2})\s*(?:yrs?|years?)\b/i) || s.match(/\b(\d{1,2})\s*(?:yrs?|years?)\s+ago\b/i);
+  return n ? +n[1] : null;
+}
+// The current loan's rate ("owes 380k at 3.25%") is never a new loan option
+const stripCurrentRate = (t) => String(t || "").replace(/\b(owe[sd]?|owing|balance(?:\s+of)?|payoff|current(?:\s+(?:loan|mortgage|rate))?|existing(?:\s+loan)?|first(?:\s+mortgage)?)\b([^,.;%]{0,30}?)\s*(?:at|@)\s*\d+(?:\.\d+)?\s*%?/gi, "$1$2");
 function refiRate(t) { const m = String(t || "").match(/\b(?:current(?:ly)?|first|existing|their|has|have|at|rate(?:\s+is)?|locked)\b[^.%\d]{0,25}?(\d(?:\.\d{1,3})?)\s*%/i); const r = m ? +m[1] : null; return r >= 1 && r <= 12 ? r : null; }
 const compareTab = () => file.calcs.find((c) => c.kind === "compare");
 function toCompare() { const c = compareTab(); if (c && file.active !== c.id) { syncActive(); file.active = c.id; showCalc(); } return c; }
 function asAskPrice() {
-  asSay("What's the purchase price or home value? I used $450,000 for now.", [{ label: "Keep $450,000", fn: asNext }], { kind: "price", answer: (t) => {
+  asSay("What's the purchase price or home value? I'm using $450,000 until you tell me.", [{ label: "Keep $450,000", fn: asNext }], { kind: "price", hint: "$525,000", answer: (t) => {
     const p = noteBasics(t).price || (+(t.replace(/[^\d.]/g, "")) >= 10000 ? +(t.replace(/[^\d.]/g, "")) : null);
     if (p && toCompare()) { setPrice(p); render(); syncActive(); asSay(`Price set to ${usd.format(p)}. Taxes and insurance moved with it.`); }
     else asSay("I didn't catch a price there, so I left it. You can change it under The home.");
@@ -2184,14 +2236,14 @@ function asAskBalance(r) {
   };
   const unsure = () => { asSay("OK, I kept the loan at 80% of the value. Change it on the cards when you know the balance."); asNext(); };
   if (r.owed) {
-    asSay(`Is there a second mortgage or HELOC to pay off too? Type its balance, or say no.`, [{ label: "No second", fn: () => setLoan(r.owed, 0) }], { kind: "balance", answer: (t) => {
+    asSay(`Does your client have a second mortgage or HELOC to pay off too?`, [{ label: "No second", fn: () => setLoan(r.owed, 0) }], { kind: "balance", hint: "a $45,000 HELOC", answer: (t) => {
       const sec = /^\s*(?:no|nope|none|n\/?a)\b/i.test(t) ? 0 : refiSecond(t) ?? refiAmt(t.match(new RegExp(AMT, "i")));
       setLoan(r.owed, sec >= 1000 ? sec : 0);
     } });
     return;
   }
-  asSay(`What's the current loan balance${debtTxt ? " (I'll add the debts being paid off)" : ""}? And is there a second mortgage or HELOC? For example: "320k, no second" or "320k and a 45k HELOC". I used 80% of the value for now.`,
-    [{ label: "Not sure, use 80%", fn: unsure }], { kind: "balance", answer: (t) => {
+  asSay(`What does your client owe on the current loan${debtTxt ? " (I'll add the debts being paid off)" : ""}, and is there a second mortgage or HELOC? I'm using 80% of the value until you tell me.`,
+    [{ label: "Not sure, use 80%", fn: unsure }], { kind: "balance", hint: "320k, no second", answer: (t) => {
       if (/not\s+sure|unsure|don'?t\s+know|no\s+idea|idk/i.test(t)) return unsure();
       const sec = refiSecond(t);
       const rest = t.replace(new RegExp(String.raw`\b(?:second|2nd|heloc)(?:\s+(?:mortgage|loan|lien))?\s*(?:of|is|for|balance|:|at)?\s*(?:about|around|~)?\s*` + AMT, "i"), " ").replace(new RegExp(AMT + String.raw`\s*(?:on\s+(?:a|the)\s+|in\s+(?:a|the)\s+)?(?:second|2nd|heloc)\b`, "i"), " ");
@@ -2203,29 +2255,41 @@ function asAskBalance(r) {
 // Cash-out or debt payoff: ask about the first mortgage like a loan officer would, then weigh a HELOC against a cash-out refi
 function asAskCurrent() {
   if (asEq.rate && (asEq.had != null || asEq.left)) return asHelocMath();
-  asSay(`Before settling on a cash-out refi: what's the rate on their current first mortgage, and about how many years have they had it? For example: "3.25%, about 4 years".`,
-    [{ label: "Not sure", fn: () => { asSay("OK. Worth asking them: when the first mortgage rate is well under today's rates, a HELOC or second for the cash usually beats a cash-out refi."); asNext(); } }],
-    { kind: "current", answer: (t) => {
+  const needRate = !asEq.rate, needAge = asEq.had == null && !asEq.left;
+  const q = needRate && needAge ? "What's your client's current mortgage rate, and about how long have they had the loan?"
+    : needRate ? "What's the rate on your client's current mortgage?"
+    : `Got the ${asEq.rate}% rate. About how long has your client had that loan? It shows how far into the payoff they are.`;
+  asSay(q, [{ label: "Not sure", fn: () => { asSay("No problem. When your client's rate is well under today's rates, a HELOC or second for the cash usually beats a cash-out refi."); asNext(); } }],
+    { kind: "current", hint: needRate && needAge ? "3.25%, about 4 years" : needRate ? "3.25%" : "4 years, or bought in 2021", answer: (t) => {
       const r = refiRate(t) ?? (() => { const m = t.match(/(?:^|\s)(\d(?:\.\d{1,3})?)\s*%?/); const v = m ? +m[1] : null; return v >= 1 && v <= 12 && /\.|%/.test(m[0]) ? v : null; })();
-      const y = t.match(/(\d{1,2})\s*(?:\+\s*)?(?:yrs?|years?)\b/i) || t.match(/,\s*(?:about|around|~)?\s*(\d{1,2})\s*$/);
+      const age = refiAge(t) ?? (() => { const y = t.match(/(\d{1,2})\s*(?:\+\s*)?(?:yrs?|years?)\b/i) || (needAge && !needRate ? t.match(/^\s*(?:about|around|~)?\s*(\d{1,2})\s*$/) : null) || t.match(/,\s*(?:about|around|~)?\s*(\d{1,2})\s*$/); return y ? +y[1] : null; })();
       const left = /\bleft\b|\bremaining\b/i.test(t);
-      if (r) asEq.rate = r;
-      if (y) { if (left) asEq.left = +y[1]; else asEq.had = +y[1]; }
-      if (!asEq.rate) { asSay("I didn't catch a rate there. When their first mortgage rate is well under today's rates, a HELOC or second usually beats a cash-out refi."); return asNext(); }
+      if (r && needRate) asEq.rate = r;
+      if (age != null) { if (left) asEq.left = age; else asEq.had = age; }
+      if (!asEq.rate) { asSay("I didn't catch a rate there. When your client's rate is well under today's rates, a HELOC or second for the cash usually beats a cash-out refi."); return asNext(); }
       asHelocMath();
     } });
 }
 function asHelocMath() {
   const e = asEq, opt = (window.hubOptions() || [])[0], a = state.scenarios[0];
-  if (!e.owed || !opt || !a) { asSay(`Noted: their first is at ${e.rate}%. Once the balance is in, I can show the HELOC math.`); return asNext(); }
+  if (!e.owed || !opt || !a) { asSay(`Got it, your client's rate is ${e.rate}%. Once the balance is in, I'll show the HELOC math.`); return asNext(); }
   const amt = e.cash + (e.second || 0), left = e.left || (e.had != null ? Math.max(1, 30 - e.had) : 30);
   const cur = pmt(e.owed, e.rate, left), heloc = pmt(amt, HELOC_EST, 15), keep = cur + heloc;
-  const blend = (e.owed * e.rate + amt * HELOC_EST) / (e.owed + amt), est = a.est ? "an estimated " : "";
-  const lean = e.rate <= +a.rate - 1.5 ? `With their first at ${e.rate}%, keeping it and adding a HELOC or second for the cash usually makes more sense: a cash-out refi moves all ${usd.format(e.owed)} to today's higher rate.`
-    : e.rate >= +a.rate - 0.5 ? `Their rate is close to today's, so a cash-out refi is worth showing head to head.` : `It's close, so it's worth showing them both.`;
-  const text = `Here's the quick look (estimates, not today's pricing):\n\nKeep the first + a HELOC: ${usd.format(e.owed)} at ${e.rate}% with about ${left} years left is ${usd.format(cur)} a month, plus a ${usd.format(amt)} HELOC at an estimated ${HELOC_EST}% paid off over 15 years, ${usd.format(heloc)}. Total ${usd.format(keep)} a month, blended rate about ${blend.toFixed(2)}%.\n\nCash-out refi: ${usd.format(Math.round(opt.loan))} at ${est}${+a.rate}% for ${a.term} years, ${usd.format(opt.pi)} a month (principal and interest).\n\n${lean}`;
-  const toNotes = () => { const n = $("cNotes"); n.value = (n.value ? n.value.trim() + "\n\n" : "") + "HELOC vs cash-out (estimates): " + text.replace(/^Here's the quick look \(estimates, not today's pricing\):\s*/, "").replace(/\n\n/g, " "); asSay("Added to Private notes. Click Save to keep it."); asNext(); };
-  asSay(text + " Add this to Private notes?", [{ label: "Add to notes", fn: toNotes }, { label: "No thanks", fn: asNext }],
+  const blend = (e.owed * e.rate + amt * HELOC_EST) / (e.owed + amt), est = a.est ? "estimated " : "";
+  const low = e.rate <= +a.rate - 1.5, close = e.rate >= +a.rate - 0.5;
+  const rec = {
+    headline: low ? `Keep the ${e.rate}% loan and add a ${usd.format(amt)} HELOC` : close ? "A cash-out refi is worth showing side by side" : "Show your client both options",
+    rows: [
+      { label: "Keep current loan + HELOC", value: usd.format(keep) + "/mo", note: `blended rate about ${blend.toFixed(2)}%`, best: low },
+      { label: "Cash-out refi", value: usd.format(opt.pi) + "/mo", note: `${usd.format(Math.round(opt.loan))} at ${est}${+a.rate}%, ${a.term} yrs`, best: close },
+    ],
+    why: (low ? `Your client's ${e.rate}% is well under today's rates, so a cash-out refi would move all ${usd.format(e.owed)} to a higher rate. ` : close ? `Your client's ${e.rate}% is close to today's rates, so replacing the whole loan doesn't cost much. ` : `Your client's ${e.rate}% is a bit under today's rates, so it's close. `)
+      + `Principal and interest only. Their current loan has about ${left} years left; the HELOC uses an estimated ${HELOC_EST}% paid off over 15 years.`,
+  };
+  asRec(rec);
+  const plain = `${rec.headline}. ` + rec.rows.map((r) => `${r.label}: ${r.value} (${r.note})`).join(". ") + ". " + rec.why;
+  const toNotes = () => { const n = $("cNotes"); n.value = (n.value ? n.value.trim() + "\n\n" : "") + "HELOC vs cash-out (estimates): " + plain; asSay("Added to Private notes. Click Save to keep it."); asNext(); };
+  asSay("Want me to add this to your private notes for this client?", [{ label: "Add to notes", fn: toNotes }, { label: "No thanks", fn: asNext }],
     { kind: "suggest", answer: (t) => { /^\s*(y|yes|sure|ok|please|add)\b/i.test(t) ? toNotes() : asNext(); } });
 }
 function asAskRates(idx, sample, cashOut) {
@@ -2233,9 +2297,9 @@ function asAskRates(idx, sample, cashOut) {
   const many = idx.length > 1;
   const why = `${many ? "These are estimates" : "That's an estimate"} from the workspace's built-in starting rates${cashOut ? `, plus about ${CASHOUT_ADJ}% because a cash-out refi usually prices higher` : ""}, not today's pricing.`;
   const keep = () => { asSay(`OK, I'll keep the estimate${many ? "s" : ""} for now. ${many ? "They're" : "It's"} marked as estimated until you type today's rate on the card.`); asNext(); };
-  asSay(`${sample ? "I started from a sample comparison. " : ""}For now I'll use ${list}. ${why} Type today's rate${many ? "s in order, like 6.5, 6.25" : ""}, or keep the estimate${many ? "s" : ""}?`,
+  asSay(`${sample ? "I started from a sample comparison. " : ""}For now I'm using ${list}. ${why} What ${many ? "are today's rates" : "is today's rate"} for your client?`,
     [{ label: many ? "Keep the estimates" : "Keep the estimate", fn: keep }],
-    { kind: "rates", answer: (t) => {
+    { kind: "rates", hint: many ? "6.5, 6.25 (in order)" : "6.5", answer: (t) => {
       const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number).filter((x) => x >= 1 && x <= 15);
       if (!nums.length && /\b(keep|estimate|fine|ok|okay|yes|sure|good)\b/i.test(t)) return keep();
       if (!nums.length || !toCompare()) { asSay("I didn't see a rate there, so I kept the estimates. They stay marked as estimated."); return asNext(); }
@@ -2254,12 +2318,12 @@ function asSuggest() {
   if (sc.length >= 3 && !has("amort")) offer("amort", "Want to show how extra payments could pay one of these off faster?", () => addTab("extra"));
   if (sc.some((x) => x.arm) && !has("arm")) offer("arm", "One option is an ARM. Want an ARM vs fixed tab showing how the payment could change later?", () => addTab("ARM"));
   const refiOrRental = /refi/i.test($("cTitle").value) || has("invest");
-  if (!refiOrRental && sc.some((x) => x.type === "fha" || x.downPct <= 5) && !has("rvb") && out.length < 2 && !asDeclined.has("rvb")) { out.push({ key: "rvb", q: "With a small down payment, a rent vs buy comparison often helps. What's their rent now? Or say no.", rent: true }); asDeclined.add("rvb"); }
+  if (!refiOrRental && sc.some((x) => x.type === "fha" || x.downPct <= 5) && !has("rvb") && out.length < 2 && !asDeclined.has("rvb")) { out.push({ key: "rvb", q: "With a small down payment, a rent vs buy comparison often helps. What's your client's rent now?", rent: true }); asDeclined.add("rvb"); }
   if (!out.length && !has("cow") && !/refi/i.test($("cTitle").value)) offer("cow", "Want a cost of waiting tab, showing what it could cost to wait a year to buy?", () => addTab("wait"));
   if (!out.length) { asNext(); return; }
   out.forEach((o) => asQueue.push(() => {
     const no = { label: "No thanks", fn: () => { asDeclined.add(o.key); asNext(); } };
-    if (o.rent) asSay(o.q, [no], { kind: "rent", answer: (t) => {
+    if (o.rent) asSay(o.q, [no], { kind: "rent", hint: "2400", answer: (t) => {
       const r = +(t.replace(/[^\d.]/g, "")); if (/^\s*no\b/i.test(t) || !(r >= 100)) { asDeclined.add("rvb"); asSay("OK, no rent vs buy."); return asNext(); }
       calcsFromNote("rent " + r, { ...ctx, rent: r }, true); drawTabs(); asSay(`Added rent vs buy with rent of ${usd.format(r)} a month.`); asNext();
     } });
@@ -2376,7 +2440,12 @@ async function asChat(v) {
   applyChat(res);
   const who = $("cName").value.trim();
   const named = (t) => who ? String(t || "").replace(/\bClient A\b/g, who) : String(t || "");
-  if (res.reply) asSay(named(res.reply));
+  if (res.reply) {
+    // A question at the end of the reply gets its own card, so it's clear what the text box is answering
+    const t = named(res.reply).trim(), m = t.match(/^([\s\S]*[.!])\s+([^.!?]*\?)\s*$/);
+    if (m && m[1].trim()) { asSay(m[1].trim()); asSay(m[2].trim(), null, null, { q: true }); }
+    else asSay(t, null, null, { q: /\?\s*$/.test(t) });
+  }
   const k = res.suggest_calc;
   if (k && k !== "none" && CALCS[k] && !file.calcs.some((c) => c.kind === k) && !asDeclined.has(k)) {
     asDeclined.add(k);
