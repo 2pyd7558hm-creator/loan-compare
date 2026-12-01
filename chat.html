@@ -43,6 +43,9 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
 .row .muted { color: var(--muted); font-size: 13px }
 #ts { margin-top: 10px }
 .lead { margin-top: 14px }
+.lead.reveal { animation: leadIn .45s ease-out }
+@keyframes leadIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .lead.reveal { animation: none } }
 .lead h2 { font-size: 18px; margin: 0 0 4px }
 .lead p { margin: 0 0 12px; color: var(--muted); font-size: 14px }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
@@ -158,7 +161,6 @@ async function turn(text) {
   busy = true; $("send").disabled = true;
   const r = await call({ mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, turnstile: verified ? "" : tsToken });
   log.pop(); busy = false; $("send").disabled = false;
-  if (ph || em) openLead();
   const d = r.data;
   if (d.kind === "customer") {
     verified = true; $("ts").hidden = true;
@@ -167,7 +169,8 @@ async function turn(text) {
     profile = { ...p, first_name: name ? "(known)" : "" };
     lastRes = d;
     say(d.reply);
-    if (d.stage === "offered_call" || d.stage === "lead_ready") openLead(true);
+    // The form opens only after the borrower says yes (or shares contact details), a moment after the reply, so it reads as the next step
+    if (d.show_form || ph || em) setTimeout(() => openLead(true), 900);
     return d;
   }
   // Didn't get an answer: take the message back off the screen only when it should be sent again
@@ -208,6 +211,7 @@ function openLead(scroll) {
   if (contact.email && !$("lEmail").value) $("lEmail").value = contact.email;
   if (name && !$("lName").value) $("lName").value = name;
   const was = $("lead").hidden; $("lead").hidden = false; leadReady();
+  if (was) { $("lead").classList.remove("reveal"); void $("lead").offsetWidth; $("lead").classList.add("reveal"); }
   if (scroll && was && !embedded) $("lead").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 function leadReady() { $("lSend").disabled = !($("lOk").checked && ($("lPhone").value.trim() || $("lEmail").value.trim())); }
