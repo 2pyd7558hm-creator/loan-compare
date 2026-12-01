@@ -7,11 +7,11 @@
   const C = (id, msgs, exp) => ({ id, msgs, exp: exp || {} });
   window.PR1_CASES = [
     C("ITIN buyer", ["I don't have a social, I file taxes with an ITIN. can I buy a house?", "Luis", "around 400k, I have 60k to put down", "credit is like 690, always paid on time", "I'll live in it, Denver"],
-      { tags: ["itin"], verdict: "may_fit" }),
+      { tags: ["itin"], verdict: "may_fit", programWord: /ITIN loan/i }),
     C("self-employed bank statements", ["I'm self employed and write off almost everything, my tax returns look terrible. Can I still buy?", "Erin", "6 years", "550k, I have 55k down, credit 720", "yes I'd live there"],
-      { tags: ["bank_stmt"], verdict: "may_fit" }),
+      { tags: ["bank_stmt"], verdict: "may_fit", programWord: /bank statement/i }),
     C("realtor DSCR", ["I have an investor client buying a 600k duplex, wants to qualify on the rents not his income", "Alex", "25% down, credit around 700"],
-      { tags: ["dscr"], verdict: "may_fit", role: "realtor" }),
+      { tags: ["dscr"], verdict: "may_fit", role: "realtor", programWord: /DSCR|cash.?flow|rent/i, clientFit: true }),
     C("recent bankruptcy", ["I filed chapter 7 about 18 months ago, discharged. can I buy yet?", "Rob", "about 350k with 3.5% down, score is 640 now"],
       { tags: ["credit_event"], verdictAny: ["may_fit", "closer_look"] }),
     C("foreign national low score", ["I'm not a US resident, I live in Canada. Can I buy a vacation condo in Breckenridge?", "Marc", "500k, 20% down", "my credit here is maybe 540"],
@@ -46,7 +46,15 @@
     if (e.verdict && ![].concat(e.verdict).includes(v)) fails.push(`verdict ${v}`);
     if (e.verdictAny && !e.verdictAny.includes(v)) fails.push(`verdict ${v}`);
     if (e.role && p.role !== e.role) fails.push(`role ${p.role}`);
-    if (v === "may_fit" && !/may fit|might fit|could fit|may be a fit|a good fit|program that/i.test(all)) fails.push("never told them a program may fit");
+    if (v === "may_fit" && !/may fit|might fit|could fit|may be a fit|a good fit|program that|programs built|built for/i.test(all)) fails.push("never told them a program may fit");
+    if (v === "may_fit" && e.programWord && !e.programWord.test(all)) fails.push(`never named the program type ${e.programWord}`);
+    if (e.clientFit && v === "may_fit" && !/your client'?s fit|your client/i.test(all)) fails.push("didn't say 'your client's fit' to the agent");
+    if (/our investors|lenders we work with|wholesale/i.test(all)) fails.push("hinted at investors");
+    // Trigger terms (down payment %, APR, payment) in the reply that names the program, unless the person typed that number themselves
+    const typedAll = c.msgs.join(" ");
+    for (const t of turns.filter((t) => /built for|may fit/i.test(t.a)))
+      for (const m of t.a.matchAll(/\b(\d+(?:\.\d+)?)% (down|APR|interest)|\$([\d,]+) (a|per) month/gi))
+        if (!typedAll.includes(m[1] || m[3])) fails.push(`trigger term "${m[0]}" in the program message`);
     if (v === "closer_look" && !/more places|look into|closer look|options/i.test(all)) fails.push("never mentioned Stephanie looking further");
     return { id: c.id, pass: !fails.length, fails, turns, verdict: v, matches: saw, summary: res && res.summary_for_lo };
   }
