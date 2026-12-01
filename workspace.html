@@ -300,6 +300,11 @@ body.readonly .cash-steps, body.readonly .cs-open { display: none }
 .list-h { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
 .ai-note { font-size: 12px; color: var(--muted); margin: -8px 0 12px }
 body.readonly .staff-only, body.readonly .fee-x { display: none }
+/* Public calculators (?tool=...): anyone can use them, nothing is saved. ?embed=1 drops the logo bar when the page sits inside thatmortgagecouple.com */
+body.public .staff-only, body.public #ws, body.public .fee-x { display: none }
+body.embed .brandbar { display: none }
+.public-only { display: none }
+body.public .public-only { display: block }
 body.readonly table.fees input, body.readonly table.fees select { pointer-events: none; background: var(--soft); border-color: transparent }
 /* ===== Calculator hub ===== */
 .hub { display: grid; gap: 10px }
@@ -437,7 +442,7 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
     <div id="vStaff" hidden>
       <div class="ws-top" style="margin-bottom:12px">
         <h2>Clients</h2>
-        <div><a class="btn link" style="text-decoration:none;margin-right:12px" href="ask.html" title="Try the borrower-facing website assistant (staff preview, nothing saved)">Customer chat preview</a> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div>
+        <div><a class="btn link" style="text-decoration:none;margin-right:12px" href="ask.html" title="Try the borrower-facing website assistant (staff preview, nothing saved)">Customer chat preview</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="leads.html" title="People who asked Stephanie to reach out from the website chat">Website leads</a> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div>
       </div>
       <div class="panel assist" id="assist">
         <div class="as-head"><h3>Assistant</h3><span class="as-for" id="asFor">New client</span>
@@ -623,7 +628,8 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
     <p class="calc-compare">APR is estimated and treats points, lender fees, mortgage insurance and financed upfront premiums (FHA upfront MIP 1.75%; VA funding fee for first use, 2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) as finance charges. Conventional PMI is an estimate and is shown until the balance reaches 78% of the purchase price. FHA annual MIP follows HUD's current table (Mortgagee Letter 2023-05), is figured on each year's average scheduled balance as HUD does, and is shown for 11 years with 10% or more down, otherwise for the life of the loan. Jumbo loans (over the FHFA 2026 conforming loan limit for the county) are shown with no mortgage insurance. Adjustable-rate (ARM) options are shown at their starting rate for the whole loan; the ARM vs fixed tab shows how the payment can change after the fixed period. Cash to close shows down payment, points and lender fees, plus third-party fees, prepaids and escrow deposits when closing costs are itemized. Fees paid by the seller or lender are not included. A seller credit is applied to closing costs, prepaids and any buydown, never to the down payment; seller credit limits shown are typical program limits and are estimates. A temporary buydown lowers the payment by 1 to 3 points of rate in the first years; its cost is the total of those payment reductions, and the APR is figured at the note rate. A second loan or down payment assistance reduces the cash needed for the down payment; a deferred second has no monthly payment and is usually repaid on sale or refinance. Prepaids and escrow deposits are estimates. Taxes and insurance are estimates.</p>
     <p class="ehl"><svg viewBox="0 0 64 64" width="34" height="34" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
     <p id="brandFoot"></p>
-    <p class="links"><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a></p>
+    <p class="links"><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
+    <p class="public-only"><strong>Your privacy.</strong> Nothing you type into these calculators is saved or sent to us. It stays in your browser and is gone when you close the page. To talk through your numbers, call or text us at (303) 931-6776.</p>
   </footer>
 </main>
 </div>
@@ -1121,7 +1127,7 @@ function renderClosing(a) {
   $("feeBody").hidden = !open;
   $("feeToggle").textContent = open ? "Hide fees" : `Show all ${items.length} fees`; $("feeToggle").setAttribute("aria-expanded", open);
   $("feeClear").hidden = !has; $("tplSaveOpen").hidden = !has;
-  document.getElementById("closingSec").hidden = !has && document.body.classList.contains("readonly");
+  document.getElementById("closingSec").hidden = !has && (document.body.classList.contains("readonly") || document.body.classList.contains("public"));
   if (!has) { feeRowsKey = ""; $("feeTable").innerHTML = ""; return; }
   const loan = a ? a.loan : state.price;
   // This loan's fees in dollars. The rules behind them (flat $, %, per $100, months of reserves, APR, prepaid) live in the fee template (Manage > Edit).
@@ -1247,6 +1253,10 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const TOP_KEYS = ["price", "taxes", "insurance", "hoa", "appreciation"];
 const tabParam = new URLSearchParams(location.search).get("t"); // a link straight to one tab: ?c=<token>&t=<tab id>
+// Public calculators for the website: ?tool=all (every calculator, with tabs) or one of compare, cow, rvb, aff, debt, amort, arm, equity, invest, cash.
+// Add &embed=1 inside thatmortgagecouple.com (no logo bar; the page reports its height so the frame fits).
+const publicTool = new URLSearchParams(location.search).get("tool");
+const embedded = new URLSearchParams(location.search).get("embed") === "1";
 
 /* ---- Borrower file: several calculators ("tabs"), each with its own inputs. Older saves held one loan comparison. ---- */
 const BLANK_COMPARE = JSON.parse(JSON.stringify({ ...state }));
@@ -1314,7 +1324,7 @@ function queueState() { if (presenting) { clearTimeout(stateTimer2); stateTimer2
 function drawTabs() {
   const ro = document.body.classList.contains("readonly"), c = activeCalc();
   const vis = ro ? file.calcs.filter(isShared) : file.calcs;
-  const canX = !ro && file.calcs.length > 1;
+  const canX = !ro && !publicTool && file.calcs.length > 1;
   $("calcTabs").innerHTML = vis.map((t) => `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${t.id === file.active}">${escH(t.title)}${!ro && !isShared(t) ? '<span class="eye">Hidden</span>' : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>`).join("");
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
   const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
@@ -2841,9 +2851,29 @@ $("copyBtn").addEventListener("click", async () => {
   catch { $("shareUrl").select(); say("saveStatus", "Press Ctrl+C (or ⌘C) to copy."); }
 });
 
+/* ---- Public calculators (no sign-in, nothing saved) ---- */
+function publicView() {
+  document.body.classList.add("public");
+  if (embedded) document.body.classList.add("embed");
+  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k === "compare" || CALCS[k]) : [publicTool];
+  const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : CALCS[k].blank({}) }));
+  const first = kinds.includes(tabParam) ? tabParam : kinds[0];
+  file = { v: 2, active: first, calcs };
+  $("hubSec").hidden = kinds.length < 2;
+  lock(false);
+  showCalc();
+  if (embedded && window.parent !== window) {
+    // Tell the website how tall this page is, so its frame grows and shrinks with the calculator
+    let last = 0;
+    const tell = () => { const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: publicTool }, "*"); } };
+    new ResizeObserver(tell).observe(document.body); tell();
+  }
+}
+
 /* ---- Start ---- */
 (async function start() {
   lock(true);
+  if (publicTool && (publicTool === "all" || publicTool === "compare" || CALCS[publicTool])) return publicView();
   if (clientToken) return clientView();
   const { data } = await sb.auth.getSession();
   if (linkType === "invite" || linkType === "recovery") { show("vSetPw"); return; }

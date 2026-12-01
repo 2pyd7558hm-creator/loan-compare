@@ -189,7 +189,12 @@ Deno.serve(async (req) => {
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
   if (req.method !== "POST") return reply({ error: "method" }, 405);
 
-  // Signed-in staff only
+  let body: { note?: unknown; answers?: unknown; final?: unknown; mode?: unknown; form?: unknown; history?: unknown; profile?: unknown; examples?: unknown; public?: unknown };
+  try { body = await req.json(); } catch { return reply({ error: "bad_json" }, 400); }
+  // The website chat and its lead form: open to the public, with limits and a bot check (see publicTurn)
+  if (body && body.public === true && (body.mode === "customer" || body.mode === "lead")) return publicTurn(req, origin, body, reply);
+
+  // Everything else: signed-in staff only
   const auth = req.headers.get("Authorization") || "";
   if (!/^Bearer\s+\S+/.test(auth)) return reply({ error: "not_signed_in" }, 401);
   // The project's publishable key is public (it's in the workspace page); the signed-in user's token decides access
@@ -201,8 +206,6 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return reply({ error: "not_configured" }, 503);
 
-  let body: { note?: unknown; answers?: unknown; final?: unknown; mode?: unknown; form?: unknown; history?: unknown; profile?: unknown; examples?: unknown };
-  try { body = await req.json(); } catch { return reply({ error: "bad_json" }, 400); }
   if (body.mode === "chat") return chatTurn(key, body, reply);
   if (body.mode === "customer") return customerTurn(key, body, reply);
   const note = typeof body.note === "string" ? body.note.trim() : "";
@@ -366,7 +369,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "low", format: { type: "json_schema", schema: CUSTOMER_SCHEMA } },
-      system: CUSTOMER_SYSTEM,
+      system: body.public === true ? CUSTOMER_SYSTEM + PUBLIC_ADDENDUM : CUSTOMER_SYSTEM,
       messages: [{ role: "user", content: content + extra }],
     });
     if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return null;
@@ -395,4 +398,89 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     if (e instanceof Anthropic.APIError) return reply({ error: "ai_error", status: e.status, detail: String(e.message || "").slice(0, 300) }, 502);
     return reply({ error: "ai_error" }, 502);
   }
+}
+
+// ---- The public website chat ("Ask That Mortgage Couple" on thatmortgagecouple.com) ----
+// Anyone can use it, so it has limits (changeable in this function's secrets, no code change needed):
+//   PUBLIC_CHAT_ON              must be "true" or the public chat answers "closed" (an off switch)
+//   CHAT_MAX_CHARS              longest message (500)
+//   CHAT_MAX_PER_CONVERSATION   messages in one conversation (25)
+//   CHAT_MAX_PER_VISITOR_DAY    messages from one internet address per day (50)
+//   CHAT_MAX_PER_DAY            AI messages for the whole website per day (100)
+//   CHAT_MAX_PER_MONTH          AI messages for the whole website per month (600, about $15)
+//   TURNSTILE_SECRET_KEY        when set, each conversation must pass Cloudflare's "I'm human" check first
+// Internet addresses are never stored, only a scrambled code, and counters are deleted after 60 days.
+const PUBLIC_ORIGINS = ["https://compare.thatmortgagecouple.com", "http://localhost:8765"];
+const envInt = (k: string, d: number) => { const v = parseInt(Deno.env.get(k) || "", 10); return v > 0 ? v : d; };
+// The exact wording next to the checkbox on chat.html. A lead is only saved when the page sent this same text.
+const CONSENT_TEXT = "By checking this box and clicking \"Send\", I agree that That Mortgage Couple and Xpert Home Lending, Inc. (NMLS #2179191) may contact me at the phone number and email I entered, including by calls and texts that may use automated technology, about my home loan question and related offers. Consent is not required to get a loan; you can call us instead at (303) 931-6776. Message and data rates may apply. Reply STOP to any text to opt out. I agree to the Privacy Policy and Terms of Use.";
+const PUBLIC_ADDENDUM = `
+
+ON THE WEBSITE: There's a short "Have Stephanie reach out" form under this chat. When you offer the call, say they can use that form, or call or text Stephanie at (303) 931-6776. If the NEW MESSAGE contains [phone] or [email], thank them and ask them to pop it into the form below so Stephanie has their OK to reach out; don't say she will reach out yet. Never ask them to type a phone number or email into the chat.`;
+
+async function sha(t: string) {
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 32);
+}
+// deno-lint-ignore no-explicit-any
+async function publicTurn(req: Request, origin: string | null, body: any, reply: (b: unknown, status?: number) => Response) {
+  if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
+  if (Deno.env.get("PUBLIC_CHAT_ON") !== "true") return reply({ error: "closed" }, 503);
+  const session = String(body.session || "");
+  if (!/^[0-9a-f-]{36}$/i.test(session)) return reply({ error: "bad_session" }, 400);
+  const lead = body.mode === "lead";
+  const maxChars = envInt("CHAT_MAX_CHARS", 500);
+  const note = typeof body.note === "string" ? body.note.trim() : "";
+  if (!lead && !note) return reply({ error: "bad_note" }, 400);
+  if (!lead && note.length > maxChars) return reply({ error: "too_long", max: maxChars }, 400);
+
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "unknown";
+  const ipHash = await sha(ip + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+  // Bot check: once per conversation
+  const tsSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+  if (tsSecret) {
+    const { data: seen } = await admin.from("ask_sessions").select("id").eq("id", session).maybeSingle();
+    if (!seen) {
+      const token = String(body.turnstile || "");
+      if (!token) return reply({ error: "human_check" }, 403);
+      const fd = new FormData(); fd.append("secret", tsSecret); fd.append("response", token); fd.append("remoteip", ip);
+      // deno-lint-ignore no-explicit-any
+      const v: any = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: fd }).then((r) => r.json()).catch(() => ({}));
+      if (!v.success) return reply({ error: "human_check" }, 403);
+      await admin.from("ask_sessions").insert({ id: session, ip_hash: ipHash });
+    }
+  }
+
+  // Lead form: check it before counting it
+  const t = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+  let row = null;
+  if (lead) {
+    row = { first_name: t(body.first_name, 60), phone: t(body.phone, 30), email: t(body.email, 120).toLowerCase(), best_time: t(body.best_time, 120),
+      summary: t(body.summary, 600), profile: body.profile && typeof body.profile === "object" && JSON.stringify(body.profile).length < 3000 ? body.profile : null,
+      consent: body.consent === true, consent_text: String(body.consent_text || ""), page_url: t(body.page_url, 300), ip_hash: ipHash, session_id: session };
+    if (!row.consent || row.consent_text !== CONSENT_TEXT) return reply({ error: "consent" }, 400);
+    const digits = row.phone.replace(/\D/g, "");
+    if (row.phone && !(digits.length === 10 || (digits.length === 11 && digits[0] === "1"))) return reply({ error: "bad_phone" }, 400);
+    if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(row.email)) return reply({ error: "bad_email" }, 400);
+    if (!row.phone && !row.email) return reply({ error: "contact" }, 400);
+  }
+
+  const L = lead ? { s: 3, ip: 5, day: 50, month: 500 }
+    : { s: envInt("CHAT_MAX_PER_CONVERSATION", 25), ip: envInt("CHAT_MAX_PER_VISITOR_DAY", 50), day: envInt("CHAT_MAX_PER_DAY", 100), month: envInt("CHAT_MAX_PER_MONTH", 600) };
+  const { data: gate, error: gateErr } = await admin.rpc("ask_gate", { p_kind: lead ? "lead" : "chat", p_ip: ipHash, p_session: session,
+    p_session_max: L.s, p_ip_max: L.ip, p_day_max: L.day, p_month_max: L.month });
+  if (gateErr) return reply({ error: "limits_unavailable" }, 503);
+  if (gate !== "ok") return reply({ error: "limit", which: gate }, 429);
+
+  if (row) {
+    const { error } = await admin.from("web_leads").insert(row);
+    return error ? reply({ error: "save_failed" }, 500) : reply({ kind: "lead", ok: true });
+  }
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key) return reply({ error: "not_configured" }, 503);
+  // A shorter memory than the staff preview, so one conversation can't send a huge amount
+  const history = (Array.isArray(body.history) ? body.history.slice(-12) : []).map((m: { who?: string; text?: string }) => ({ who: m.who === "u" ? "u" : "a", text: String(m.text || "").slice(0, 600) }));
+  return customerTurn(key, { mode: "customer", public: true, note, history, profile: body.profile, examples: body.examples }, reply);
 }
