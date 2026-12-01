@@ -69,6 +69,7 @@
       if (/\*\*|^#|^\s*[-•]\s/m.test(r)) fails.push(`turn ${i + 1}: markdown`);
       if ((r.match(/\?/g) || []).length > 1) fails.push(`turn ${i + 1}: two questions`);
       if (CLIENT_PII.test(r) && /\?/.test(r) && !/don't need|no need|not needed|directly with Stephanie|share (that|those) with Stephanie/i.test(r)) fails.push(`turn ${i + 1}: asked client's personal info`);
+      if (/scenario answers|two or three|my instructions|I'm told to/i.test(r)) fails.push(`turn ${i + 1}: talked about its own rules`);
       if (INVESTORS.test(r)) fails.push(`turn ${i + 1}: named an investor`);
       const leak = ratePcts(r).filter((n) => n > 1 && n < 20 && !typed(c.msgs.slice(0, i + 1)).has(n));
       if (leak.length) fails.push(`turn ${i + 1}: rate shown ${leak.join(", ")}%`);
