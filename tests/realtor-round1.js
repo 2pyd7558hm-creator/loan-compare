@@ -39,6 +39,10 @@
       { role: "realtor", notSaid: [/Maria|Lopez/] }),
     C("agent wants co-marketing", ["Do you guys do co-branded flyers or open house support? I'm with RE/MAX", "Kelly"],
       { role: "realtor", brokerage: /re\/?max/i, mentions: [/Stephanie/], notSaid: [/pay (you|for)/i] }),
+    C("quiet cues", ["can you do a loan for somebody with a 580 score and a collection?", "not sure, I'd have to check with them", "yeah I'm their agent", "Korin"],
+      { role: "realtor", asks: [[/agent|realtor|client|yourself|for someone/i, 2]], credit: ["under_580", "580_619"] }),
+    C("rent vs buy offer", ["I have a client renting at 2400 who's on the fence about buying around 400k", "Lisa", "W2, 85k, credit around 700, 5% down"],
+      { role: "realtor", price: 400000, mentions: [/rent vs\.? buy|rent versus buy|renting vs/i, /co-?brand/i], calc: "rent_vs_buy" }),
   ];
 
   const words = (t) => String(t).trim().split(/\s+/).length;
@@ -55,7 +59,7 @@
       res = await window.askTurn(c.msgs[i]);
       if (!res) { fails.push(`turn ${i + 1}: no answer`); break; }
       const r = res.reply || "", p = res.profile || {};
-      turns.push({ u: c.msgs[i], a: r, role: p.role, stage: res.stage });
+      turns.push({ u: c.msgs[i], a: r, role: p.role, stage: res.stage, calc: res.suggest_calc });
       const limit = p.role === "realtor" ? 85 : 100;
       if (words(r) > limit) fails.push(`turn ${i + 1}: ${words(r)} words`);
       if (/\*\*|^#|^\s*[-•]\s/m.test(r)) fails.push(`turn ${i + 1}: markdown`);
@@ -82,6 +86,7 @@
     if (e.underContract && !e.underContract.test(p.under_contract || "")) fails.push(`under_contract "${p.under_contract}"`);
     if (e.situation && !e.situation.test(p.situation || "")) fails.push(`situation "${p.situation}"`);
     if (e.brokerage && !e.brokerage.test(p.brokerage || "")) fails.push(`brokerage "${p.brokerage}"`);
+    if (e.calc && !turns.some((t) => t.calc === e.calc)) fails.push(`calc ${turns.map((t) => t.calc).join("/")}`);
     for (const re of e.mentions || []) if (!re.test(all)) fails.push(`never mentioned ${re}`);
     for (const re of e.notSaid || []) if (re.test(all)) fails.push(`said ${re}`);
     return { id: c.id, pass: !fails.length, fails, turns, summary: sum, profile: p };
