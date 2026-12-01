@@ -635,7 +635,7 @@ async function loadDirectory() {
   if (DIRECTORY && Date.now() - DIRECTORY.at < 10 * 60 * 1000) return DIRECTORY.programs;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data, error } = await admin.from("lender_directory").select("data").eq("id", "programs").maybeSingle();
-  if (error || !data) throw new Error("directory unavailable");
+  if (error || !data) throw new Error("directory unavailable: " + (error ? error.message : "no row"));
   const programs = Array.isArray(data.data?.programs) ? data.data.programs : [];
   DIRECTORY = { at: Date.now(), programs };
   return programs;

@@ -8,6 +8,11 @@ create table if not exists public.lender_directory (
 );
 alter table public.lender_directory enable row level security;
 revoke all on public.lender_directory from anon, authenticated;
+-- New tables are not exposed automatically in this project: only the server role may read it
+grant select, insert, update on public.lender_directory to service_role;
 
 -- Programs that may fit, saved with each website lead for Stephanie (staff-only leads page)
 alter table public.web_leads add column if not exists product_matches jsonb;
+
+-- Make the API see the new table and column right away
+notify pgrst, 'reload schema';
