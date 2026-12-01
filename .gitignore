@@ -1,0 +1,6 @@
+
+# Lender directory data is private: never commit it (the repo is public)
+programs.json
+roster.json
+*.xlsx
+lender-directory/

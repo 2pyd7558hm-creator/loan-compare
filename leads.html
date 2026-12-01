@@ -49,6 +49,13 @@ const $ = (id) => document.getElementById(id);
 const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const money = (v) => v > 0 ? "$" + Math.round(v).toLocaleString() : "";
 let rows = [], askDel = null;
+// Programs from the lender directory that may fit this lead's situation (matched privately on the server; never shown to the visitor)
+function matches(m) {
+  if (!m || (!m.fits?.length && !m.call?.length)) return m && m.verdict === "none" ? `<p class="meta">Product check: no program matched yet</p>` : "";
+  const list = (a) => a.map((x) => escH(x)).join("<br>");
+  return `<details><summary>Product check: ${m.fits?.length ? m.fits.length + " program(s) may fit" : "worth a call"}</summary>`
+    + (m.fits?.length ? `<p><b>May fit</b><br>${list(m.fits)}</p>` : "") + (m.call?.length ? `<p><b>Worth a call (some limits unknown)</b><br>${list(m.call)}</p>` : "") + `</details>`;
+}
 function facts(p) {
   if (!p) return "";
   const t = (v) => v === 1 ? "yes" : v === 0 ? "no" : "";
@@ -67,6 +74,7 @@ function draw() {
     <div class="contact">${r.phone ? `<a href="tel:${escH(r.phone.replace(/[^\d+]/g, ""))}">${escH(r.phone)}</a>` : ""}${r.email ? `<a href="mailto:${escH(r.email)}">${escH(r.email)}</a>` : ""}</div>
     ${r.summary ? `<p class="sum">${escH(r.summary)}</p>` : ""}
     ${facts(r.profile) ? `<p class="meta">${facts(r.profile)}</p>` : ""}
+    ${matches(r.product_matches)}
     ${r.conversation ? `<details><summary>Chat with the assistant</summary><pre class="chat">${escH(r.conversation)}</pre></details>` : ""}
     <details><summary>Consent on record</summary><p>${escH(r.consent_text)}</p><p>Agreed ${new Date(r.consent_at).toLocaleString()}${r.page_url ? " on " + escH(r.page_url) : ""}</p></details>
     <div class="actions">
