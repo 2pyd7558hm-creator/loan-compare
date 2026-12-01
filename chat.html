@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ask That Mortgage Couple</title>
+<style>
+/* Public website assistant ("Ask That Mortgage Couple"). Add ?embed=1 inside thatmortgagecouple.com: no heading, and the page reports its height to the frame.
+   Phone numbers and emails typed in the chat never leave the browser. Contact details are saved only from the form, with the consent box ticked. */
+:root {
+  --brand-2: #3cc0c1; --brand-deep: #1f7f80;
+  --bg: #f5f5f7; --surface: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --line: #e3e3e8; --soft: #f2f2f5; --bubble: #e9e9eb; --err: #b3261e; --ok: #1f7a4d;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.5 }
+body.embed { background: transparent }
+.wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 32px }
+h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.01em }
+.note { color: var(--muted); font-size: 14px; margin: 0 0 14px }
+body.embed .top { display: none }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px }
+.chat-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 12px }
+.dot { width: 36px; height: 36px; border-radius: 50%; background: var(--brand-2); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none }
+.chat-head b { display: block }
+.chat-head span { color: var(--muted); font-size: 13px }
+.log { display: grid; gap: 8px; min-height: 260px; max-height: 60vh; overflow-y: auto; padding: 2px; align-content: start }
+.msg { max-width: 85%; padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere }
+.msg.a { background: var(--bubble); justify-self: start; border-bottom-left-radius: 6px }
+.msg.u { background: var(--brand-deep); color: #fff; justify-self: end; border-bottom-right-radius: 6px }
+.msg.t { color: var(--muted); background: none; font-style: italic }
+form.send { display: flex; gap: 8px; margin-top: 12px }
+textarea, input[type=text], input[type=tel], input[type=email] { font: inherit; font-size: 16px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0 }
+textarea { flex: 1; resize: none }
+.count { font-size: 12px; color: var(--muted); text-align: right; margin-top: 4px; min-height: 18px }
+.count.over { color: var(--err) }
+button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); padding: 8px 16px; cursor: pointer }
+button.primary { background: var(--brand-deep); border-color: var(--brand-deep); color: #fff }
+button:disabled { opacity: .5; cursor: default }
+textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--brand-deep); outline-offset: 1px }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px }
+.row .muted { color: var(--muted); font-size: 13px }
+#ts { margin-top: 10px }
+.lead { margin-top: 14px }
+.lead h2 { font-size: 18px; margin: 0 0 4px }
+.lead p { margin: 0 0 12px; color: var(--muted); font-size: 14px }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+@media (max-width: 560px) { .fields { grid-template-columns: 1fr } }
+.fields label { display: grid; gap: 4px; font-size: 13px; font-weight: 600 }
+.consent { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 10px; font-size: 13px; color: var(--muted); line-height: 1.45 }
+.consent input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--brand-deep) }
+.consent a, .disclosure a { color: var(--brand-deep) }
+.status { font-size: 14px; min-height: 20px }
+.status.err { color: var(--err) }
+.status.ok { color: var(--ok) }
+.disclosure { font-size: 12px; color: var(--muted); line-height: 1.55; margin-top: 18px; display: grid; gap: 8px }
+.disclosure p { margin: 0 }
+.ehl { display: flex; align-items: center; gap: 8px; color: var(--fg) }
+.ehl span { font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 1.2 }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Ask That Mortgage Couple</h1>
+    <p class="note">Buying, refinancing or just curious? Ask anything about home loans. Our virtual assistant answers right away, and Stephanie can take it from there whenever you like.</p>
+  </div>
+  <div class="panel">
+    <div class="chat-head"><div class="dot" aria-hidden="true">T</div><div><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div></div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div id="ts"></div>
+    <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Ask anything, e.g. We want to buy our first home, maybe $400k. Is that doable?"></textarea><button class="primary" id="send">Send</button></form>
+    <div class="count" id="count"></div>
+    <div class="row"><button type="button" id="leadOpen">Have Stephanie reach out</button><span class="muted">or call or text (303) 931-6776</span></div>
+  </div>
+
+  <form class="panel lead" id="lead" hidden novalidate>
+    <h2>Have Stephanie reach out</h2>
+    <p>Stephanie is one of our licensed loan officers. Leave a phone number or email and she'll get back to you. No pressure.</p>
+    <div class="fields">
+      <label>First name<input type="text" id="lName" autocomplete="given-name" maxlength="60"></label>
+      <label>Mobile phone<input type="tel" id="lPhone" autocomplete="tel" maxlength="30" placeholder="(303) 555-0123"></label>
+      <label>Email<input type="email" id="lEmail" autocomplete="email" maxlength="120"></label>
+      <label>Best time to reach you (optional)<input type="text" id="lTime" maxlength="120" placeholder="e.g. weekdays after 5"></label>
+    </div>
+    <label class="consent"><input type="checkbox" id="lOk"><span id="lText">By checking this box and clicking "Send", I agree that That Mortgage Couple and Xpert Home Lending, Inc. (NMLS #2179191) may contact me at the phone number and email I entered, including by calls and texts that may use automated technology, about my home loan question and related offers. Consent is not required to get a loan; you can call us instead at (303) 931-6776. Message and data rates may apply. Reply STOP to any text to opt out. I agree to the <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Terms of Use</a>.</span></label>
+    <div class="row"><button class="primary" id="lSend" type="submit" disabled>Send</button><button type="button" id="lClose">Not now</button></div>
+    <div class="status" id="lStatus" role="status"></div>
+  </form>
+
+  <footer class="disclosure">
+    <p><strong>About this assistant.</strong> This is a virtual assistant (AI). It gives general information only. It is not a loan offer, a commitment to lend, a rate quote or a Loan Estimate, and it can make mistakes. Rates, programs and approval depend on your full application, credit, property and underwriting, and can change daily. Talk with a licensed loan officer before making decisions.</p>
+    <p><strong>Your privacy.</strong> What you type in the chat is sent to our AI service provider to write each reply and is not saved by us. Phone numbers and email addresses typed into the chat are removed before anything is sent. Please don't share Social Security, account or date-of-birth information. Only what you send with the "Have Stephanie reach out" form is saved, so we can contact you. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+    <p class="ehl"><svg viewBox="0 0 64 64" width="30" height="30" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
+    <p>That Mortgage Couple, powered by Xpert Home Lending, Inc. · Company NMLS #2179191 · Personal NMLS 565968 &amp; 243972 · 8375 Willow St Suite 300, Lone Tree, CO 80124 · (303) 931-6776 · Equal Housing Lender.</p>
+    <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
+  </footer>
+</div>
+<script>
+/* ===== Settings ===== */
+const FN_URL = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
+const PUBLIC_KEY = "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT"; // publishable key: safe in a browser
+// Cloudflare Turnstile ("I'm human" check). Paste the site key here once it's set up; leave "" to skip the check.
+const TURNSTILE_SITE_KEY = "";
+const MAX_CHARS = 500; // keep in step with CHAT_MAX_CHARS in the function
+// Example rates the assistant may show once credit and payment history are known (labelled as examples). Set by David.
+const EXAMPLES = { heloc_rate: 8.5 };
+const HELLO = "Hi! I'm the virtual assistant for That Mortgage Couple. Whether you're buying your first home, thinking about a refinance or just curious, ask me anything. What are you hoping to do?";
+
+const $ = (id) => document.getElementById(id);
+const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const embedded = new URLSearchParams(location.search).get("embed") === "1";
+if (embedded) document.body.classList.add("embed");
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+let session = newId();
+let log = [], profile = {}, name = "", contact = { phone: "", email: "" }, busy = false, lastRes = null, tsToken = "", tsWidget = null, verified = false, ended = false;
+
+// Phone numbers, emails and SSNs never go to the AI; the first name is sent once, then replaced with {name}
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g, PHONE = /\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, SSN = /\b\d{3}-\d{2}-\d{4}\b/g;
+function scrub(t) {
+  let s = String(t).replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  if (name) s = s.replace(new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"), "{name}");
+  return s;
+}
+const show = (t) => name ? String(t).replace(/\{name\}/g, name) : String(t).replace(/,?\s*\{name\}(?=[\s!.,?])/g, "").replace(/\{name\},?\s*/g, "");
+function draw() {
+  const el = $("log");
+  el.innerHTML = [{ who: "a", text: HELLO }, ...log].map((m) => `<div class="msg ${m.who}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`).join("");
+  el.scrollTop = el.scrollHeight;
+}
+function say(text) { log.push({ who: "a", text }); draw(); }
+
+async function call(body) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
+  try {
+    const r = await fetch(FN_URL, { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", apikey: PUBLIC_KEY, Authorization: "Bearer " + PUBLIC_KEY },
+      body: JSON.stringify({ public: true, session, ...body }) });
+    let data = null; try { data = await r.json(); } catch (e) { /* no body */ }
+    return { status: r.status, data: data || {} };
+  } catch (e) { return { status: 0, data: { error: "network" } }; }
+  finally { clearTimeout(timer); }
+}
+
+const LIMIT_MSG = {
+  session: "We've covered a lot in this chat! The best next step is a quick talk with Stephanie. Use the form below and she'll reach out, or call or text (303) 931-6776.",
+  ip: "I've answered a lot of questions today and need to rest until tomorrow. Stephanie is happy to pick it up: use the form below, or call or text (303) 931-6776.",
+  day: "Our assistant is very busy today and is taking a break. Stephanie is happy to help: use the form below, or call or text (303) 931-6776.",
+  month: "Our assistant is taking a break for now. Stephanie is happy to help: use the form below, or call or text (303) 931-6776.",
+};
+async function turn(text) {
+  const note = scrub(text);
+  // Contact details typed into the chat stay here and fill in the form instead
+  const ph = String(text).replace(SSN, "").match(PHONE), em = String(text).match(EMAIL);
+  if (ph) contact.phone = ph[0]; if (em) contact.email = em[0];
+  const history = log.filter((m) => m.who !== "t").map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : m.text }));
+  log.push({ who: "u", text, raw: text }, { who: "t", text: "Typing…" }); draw();
+  busy = true; $("send").disabled = true;
+  const r = await call({ mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, turnstile: verified ? "" : tsToken });
+  log.pop(); busy = false; $("send").disabled = false;
+  if (ph || em) openLead();
+  const d = r.data;
+  if (d.kind === "customer") {
+    verified = true; $("ts").hidden = true;
+    const p = d.profile || {};
+    if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
+    profile = { ...p, first_name: name ? "(known)" : "" };
+    lastRes = d;
+    say(d.reply);
+    if (d.stage === "offered_call" || d.stage === "lead_ready") openLead(true);
+    return d;
+  }
+  // Didn't get an answer: take the message back off the screen only when it should be sent again
+  if (d.error === "human_check") { log.pop(); draw(); $("in").value = text; resetTs(); say("Please finish the quick \"I'm human\" check above, then press Send again."); return null; }
+  if (d.error === "too_long") { log.pop(); draw(); $("in").value = text; say(`That message is a bit long for me. Could you keep it under ${MAX_CHARS} characters?`); return null; }
+  if (d.error === "limit") { say(LIMIT_MSG[d.which] || LIMIT_MSG.month); end(); return null; }
+  say("Sorry, I can't answer right now. Stephanie is happy to help: use the form below, or call or text (303) 931-6776.");
+  if (d.error === "closed") end();
+  openLead(true);
+  return null;
+}
+function end() { ended = true; $("in").disabled = true; $("send").disabled = true; $("in").placeholder = "Chat paused. Use the form below or call (303) 931-6776."; openLead(true); }
+
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault(); const v = $("in").value.trim();
+  if (!v || busy || ended || v.length > MAX_CHARS) return;
+  if (TURNSTILE_SITE_KEY && !verified && !tsToken) { say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
+  $("in").value = ""; counter(); turn(v);
+});
+$("in").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("f").requestSubmit(); } });
+function counter() {
+  const n = $("in").value.length, over = n > MAX_CHARS;
+  $("count").textContent = n > MAX_CHARS - 100 ? `${n} / ${MAX_CHARS}` + (over ? " · please shorten your message" : "") : "";
+  $("count").classList.toggle("over", over); $("send").disabled = busy || ended || over;
+}
+$("in").addEventListener("input", counter);
+
+/* ---- Lead form ---- */
+let leadSent = false;
+function openLead(scroll) {
+  if (leadSent) return;
+  if (contact.phone && !$("lPhone").value) $("lPhone").value = contact.phone;
+  if (contact.email && !$("lEmail").value) $("lEmail").value = contact.email;
+  if (name && !$("lName").value) $("lName").value = name;
+  const was = $("lead").hidden; $("lead").hidden = false; leadReady();
+  if (scroll && was && !embedded) $("lead").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function leadReady() { $("lSend").disabled = !($("lOk").checked && ($("lPhone").value.trim() || $("lEmail").value.trim())); }
+["lOk", "lPhone", "lEmail"].forEach((id) => $(id).addEventListener("input", leadReady));
+$("lOk").addEventListener("change", leadReady);
+$("leadOpen").addEventListener("click", () => openLead(true));
+$("lClose").addEventListener("click", () => { $("lead").hidden = true; });
+$("lead").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const st = $("lStatus"), msg = (t, cls) => { st.textContent = t; st.className = "status " + (cls || ""); };
+  const phone = $("lPhone").value.trim(), email = $("lEmail").value.trim(), digits = phone.replace(/\D/g, "");
+  if (!$("lOk").checked) return msg("Please tick the box so we have your OK to contact you.", "err");
+  if (!phone && !email) return msg("Please enter a phone number or an email.", "err");
+  if (phone && !(digits.length === 10 || (digits.length === 11 && digits[0] === "1"))) return msg("Please check the phone number (10 digits).", "err");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return msg("Please check the email address.", "err");
+  if (TURNSTILE_SITE_KEY && !verified && !tsToken) return msg("Please finish the quick \"I'm human\" check above first.", "err");
+  $("lSend").disabled = true; msg("Sending…");
+  const r = await call({ mode: "lead", turnstile: verified ? "" : tsToken, first_name: $("lName").value.trim(), phone, email, best_time: $("lTime").value.trim(),
+    summary: lastRes ? lastRes.summary_for_lo : "", profile: lastRes ? { ...profile, first_name: undefined } : null,
+    consent: true, consent_text: $("lText").textContent.replace(/\s+/g, " ").trim(), page_url: embedded ? document.referrer || location.href : location.href });
+  if (r.data.ok) {
+    verified = true; leadSent = true;
+    msg("Thank you! Stephanie will reach out soon.", "ok");
+    ["lName", "lPhone", "lEmail", "lTime", "lOk", "lSend"].forEach((id) => $(id).disabled = true);
+    return;
+  }
+  $("lSend").disabled = false;
+  if (r.data.error === "human_check") { resetTs(); return msg("Please finish the quick \"I'm human\" check above, then press Send again.", "err"); }
+  if (r.data.error === "limit") return msg("We already have your request. Stephanie will be in touch, or call or text (303) 931-6776.", "err");
+  msg("Sorry, that didn't go through. Please call or text Stephanie at (303) 931-6776.", "err");
+});
+
+/* ---- "I'm human" check (Cloudflare Turnstile), once per conversation ---- */
+function resetTs() { tsToken = ""; $("ts").hidden = false; if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); }
+window.tmcTsLoaded = () => {
+  tsWidget = window.turnstile.render("#ts", { sitekey: TURNSTILE_SITE_KEY, appearance: "interaction-only", action: "chat",
+    callback: (t) => { tsToken = t; }, "expired-callback": () => { tsToken = ""; }, "error-callback": () => { tsToken = ""; } });
+};
+if (TURNSTILE_SITE_KEY) {
+  const s = document.createElement("script");
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=tmcTsLoaded&render=explicit"; s.async = true; document.head.appendChild(s);
+}
+
+/* ---- Inside the website: tell the page how tall this is, so the frame fits ---- */
+if (embedded && window.parent !== window) {
+  let last = 0;
+  const tell = () => { const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: "chat" }, "*"); } };
+  new ResizeObserver(tell).observe(document.body); tell();
+}
+// For testing: the same chat, driven from the console
+window.askTurn = turn; window.askState = () => ({ log, profile, name, contact, session, verified });
+draw();
+</script>
+</body>
+</html>
