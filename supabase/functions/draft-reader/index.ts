@@ -278,7 +278,9 @@ async function chatTurn(key: string, body: any, reply: (b: unknown, status?: num
 const TRI = { type: "integer", enum: [-1, 0, 1] };
 const PROFILE_KEYS = ["first_name", "goal", "first_time_buyer", "veteran", "price", "down_payment", "home_value", "current_balance", "current_rate",
   "cash_out", "second_balance", "income_yearly", "income_detail", "monthly_debts", "savings", "debts_known", "state", "area", "credit", "payment_history", "timeline", "contact_given",
-  "role", "brokerage", "occupancy", "property_type", "income_doc", "situation", "under_contract"];
+  "role", "brokerage", "occupancy", "property_type", "income_doc", "situation", "under_contract", "product_tags"];
+// Situation codes from the lender program directory (same codes as programs.json "tags"), used for the private product check
+const PRODUCT_TAGS = ["bank_stmt", "1099", "pnl", "asset", "no_income", "dscr", "itin", "fn", "credit_event", "low_fico", "high_dti", "nonwarr", "str", "multi5", "rural", "manufactured", "jumbo", "second", "dpa", "reno", "construction", "bridge", "reverse", "commercial", "cross", "entity", "cannabis"];
 const PROFILE = {
   type: "object", additionalProperties: false,
   properties: {
@@ -297,6 +299,7 @@ const PROFILE = {
     property_type: { type: "string", enum: ["unknown", "single_family", "condo", "townhome", "2_4_unit", "manufactured", "other"] },
     income_doc: { type: "string", enum: ["unknown", "w2", "self_employed", "1099", "retirement", "rental_dscr", "mixed", "other"] },
     situation: S, under_contract: S,
+    product_tags: { type: "array", items: { type: "string", enum: PRODUCT_TAGS } },
   },
   required: PROFILE_KEYS,
 };
@@ -368,6 +371,9 @@ INCOME. Real people describe pay in half thoughts ("I make 17 an hour", "like 4k
 - When they correct themselves ("wait, that's with my wife"), use the corrected numbers. Once you've worked out a yearly figure from pieces, say it back as a short statement, never as a question ("So about $28,300 a year before taxes."), so they can fix it; your one question is still the next thing you need. A plain yearly number ("I make 60k") is taken as before taxes and as theirs; don't ask to confirm either.
 - income_yearly is the total yearly income before taxes for everyone on the loan, including newer income for the rough estimate. income_detail is a short loan officer note on how you got it and what's still open, e.g. "$17/hr x 32 hrs = $28,288; side DoorDash ~$600/mo since 06/2026 (<1 yr)".
 ${REALTOR_SLOT}
+SPECIAL SITUATIONS (product_tags). Set product_tags to the codes that clearly apply from what they've said, for anyone (borrower, helper or realtor); [] when none. Only special situations count, never ordinary ones: bank_stmt (self-employed qualifying on bank statements, or self-employed who write off a lot), 1099 (1099 income), pnl (qualifying on a profit and loss statement), asset (qualifying on savings or investments instead of income), no_income (no income documents), dscr (investment property qualifying on the rent), itin (ITIN instead of a Social Security number), fn (foreign national, not a US resident), credit_event (bankruptcy, foreclosure or short sale in roughly the last 4 years), low_fico (score under 620), high_dti (debts very high compared with income), nonwarr (non-warrantable condo or condotel, e.g. HOA lawsuit or lots of rentals), str (short-term rental / Airbnb), multi5 (5+ units or mixed use), rural (land, acreage, rural), manufactured (manufactured or mobile home), jumbo (loan above the local conforming limit, roughly over $832,750 in most areas), second (they want a HELOC or second mortgage), dpa (down payment assistance), reno (renovation loan), construction (building or a lot), bridge (bridge loan or fix and flip), reverse (reverse mortgage, 62+, only when they bring it up), commercial, cross (several properties on one loan), entity (buying in an LLC), cannabis (income from the cannabis industry).
+PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them warmly that it looks like we have a program that may fit what they're describing, and that Stephanie can confirm the details and next steps; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. Never name a lender, investor or program, never quote a program's limits, and never promise approval. Mention the result once; after that, refer back to it only if they ask.
+
 STEPHANIE. Once you know the basics (goal, rough numbers and at least one of credit or payment history), or by your third reply at the latest (never mention counting replies or chats), or whenever they ask for rates, approval, exact numbers, "what's next", a real person, or seem ready, offer a quick, no-pressure call with Stephanie and ask the best phone number or email and a good time to reach them. "What's next?" gets the real next steps in plain words (a quick call with Stephanie, then a pre-approval, then shopping with a pre-approval letter) and the offer. Mention it at most once every couple of turns; if they say not now, keep helping and don't push. When their message contains [phone] or [email], they've shared contact info: set contact_given true, thank them and say Stephanie will reach out (don't promise an exact time). Then ask for their first name if you still don't have it (unless they declined), otherwise a good time if they didn't say. If asked, you're a virtual assistant (AI), and Stephanie is a real person.
 Off-topic messages: answer briefly and kindly, then steer back to their home plans.
 
@@ -448,6 +454,16 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       if (r2 && fill(r2.out)) { r = r2; retried = true; }
       else r.out.reply = String(r.out.reply).replace(/[^.!?]*\{afford_[^.!?]*[.!?]?\s*/g, "").trim() || "Thanks! To give you a good estimate, what are your total monthly debt payments, like a car, student loans or credit card minimums?";
     }
+    // Private product check: matches never go to the AI or the public page, only a one-word result
+    const prevCheck = String((body.profile || {}).product_check || "");
+    const pc = await productCheck(body, r.out.profile || {}).catch((e) => { console.error("product check failed", String(e).slice(0, 200)); return null; });
+    if (pc && (pc.verdict === "may_fit" || pc.verdict === "closer_look") && pc.verdict !== prevCheck && prevCheck !== "may_fit") {
+      const r2 = await ask(`\n\nPRODUCT CHECK: ${pc.verdict}\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nRewrite it following PRODUCT CHECK, keeping everything else that still fits.`);
+      if (r2 && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
+    }
+    if (r.out.profile) r.out.profile.product_check = pc && pc.verdict !== "not_run" ? (prevCheck === "may_fit" ? "may_fit" : pc.verdict) : prevCheck;
+    if (pc && pc.verdict !== "not_run") r.out.summary_for_lo = `${String(r.out.summary_for_lo || "")} Product check: ${pc.verdict === "may_fit" ? `${pc.fits.length} program(s) may fit` : pc.verdict === "closer_look" ? "worth a call, nothing confirmed" : "no match yet"} (see the leads page).`.trim();
+    if (body.public !== true && pc) (r.out as Record<string, unknown>).product_matches = { verdict: pc.verdict, scenario: pc.scenario, fits: pc.fits.slice(0, 10), call: pc.call.slice(0, 10) };
     if (leak.length) {
       const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nIt states ${leak.join("%, ")}%, which the borrower didn't give. Rewrite it without stating any interest rate we chose, following RATES.`);
       if (r2) { r = r2; retried = true; }
@@ -536,6 +552,9 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   if (gate !== "ok") return reply({ error: "limit", which: gate }, 429);
 
   if (row) {
+    const pcl = row.profile && Deno.env.get("PRODUCT_CHECK_ON") === "true" ? await productCheck({ public: true }, row.profile).catch(() => null) : null;
+    // deno-lint-ignore no-explicit-any
+    if (pcl && pcl.verdict !== "not_run") (row as any).product_matches = { verdict: pcl.verdict, scenario: pcl.scenario, fits: pcl.fits.slice(0, 12), call: pcl.call.slice(0, 12) };
     const { error } = await admin.from("web_leads").insert(row);
     if (error) return reply({ error: "save_failed" }, 500);
     await notifyLead(row).catch((e) => console.error("lead email failed", String(e).slice(0, 200)));
@@ -595,7 +614,101 @@ async function notifyLead(row: any) {
     `New website ${row.profile?.role === "realtor" ? "realtor referral" : "lead"} from the chat${row.first_name ? ": " + row.first_name : ""}`, "",
     row.phone ? `Phone: ${row.phone}` : "", row.email ? `Email: ${row.email}` : "", row.best_time ? `Best time: ${row.best_time}` : "", "",
     row.summary ? `Summary: ${row.summary}` : "", "",
+    row.product_matches?.fits?.length ? `Programs that may fit: ${row.product_matches.fits.slice(0, 6).join("; ")}` : row.product_matches?.call?.length ? `Worth a call: ${row.product_matches.call.slice(0, 6).join("; ")}` : "", "",
     "The full chat and the consent record are on the Website leads page:", "https://compare.thatmortgagecouple.com/leads.html",
   ].filter((x, i, arr) => x !== "" || (arr[i - 1] !== "" && i > 0));
   await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, subject: `New website ${row.profile?.role === "realtor" ? "realtor referral" : "lead"}${row.first_name ? ": " + row.first_name : ""}${row.profile?.role === "realtor" && row.profile?.brokerage ? " (" + String(row.profile.brokerage).slice(0, 60) + ")" : ""}`, text: lines.join("\n") });
+}
+
+
+// ---- Private product check against the lender program directory ----
+// The directory (programs.json from David's "Searchable Investor Directory" project) lives in the private table lender_directory
+// (id 'programs'), readable only with the service key. The repo is public, so the data is never in GitHub. The matching follows the
+// directory's own finder: every selected situation tag, score >= min_fico, LTV/CLTV under the cap (lowered by caps / occ_caps),
+// loan amount in range, occupancy. "Fits" = agency rule, or verified with nothing unknown; other survivors are "worth a call".
+// Left out on purpose (known false matches): doctor-only programs, HELOCs / 2nd liens unless they asked for one, lender overviews
+// with no numbers, and programs whose notes say they're not offered in the borrower's state. The public chat runs it only when the
+// secret PRODUCT_CHECK_ON=true; the staff preview always does.
+// deno-lint-ignore no-explicit-any
+let DIRECTORY: { at: number; programs: any[] } | null = null;
+async function loadDirectory() {
+  if (DIRECTORY && Date.now() - DIRECTORY.at < 10 * 60 * 1000) return DIRECTORY.programs;
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data, error } = await admin.from("lender_directory").select("data").eq("id", "programs").maybeSingle();
+  if (error || !data) throw new Error("directory unavailable");
+  const programs = Array.isArray(data.data?.programs) ? data.data.programs : [];
+  DIRECTORY = { at: Date.now(), programs };
+  return programs;
+}
+const STATE_NAMES: Record<string, string> = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
+  DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana",
+  ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada",
+  NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon",
+  PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia",
+  WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming" };
+const NICHE_NAMES: [RegExp, string][] = [[/cannabis/i, "cannabis"], [/\bITIN\b/i, "itin"], [/foreign national|\bFN\b/i, "fn"], [/DSCR|investor cash ?flow/i, "dscr"],
+  [/reverse|HECM/i, "reverse"], [/construction|\blot\b/i, "construction"], [/bridge|fix.{0,5}flip/i, "bridge"], [/commercial/i, "commercial"], [/condotel/i, "nonwarr"],
+  [/short.?term rental|airbnb/i, "str"], [/manufactured|mobile/i, "manufactured"], [/renovation|rehab/i, "reno"]];
+const SCORE_FLOOR: Record<string, number> = { "740_plus": 740, "680_739": 680, "620_679": 620, "580_619": 580, "under_580": 540 };
+// deno-lint-ignore no-explicit-any
+export function scenarioOf(p: any) {
+  const tags = (Array.isArray(p.product_tags) ? p.product_tags : []).filter((t: string) => PRODUCT_TAGS.includes(t));
+  const score = SCORE_FLOOR[p.credit] ?? null;
+  const refi = /refi|cash_out|heloc/.test(String(p.goal || ""));
+  const value = refi ? (+p.home_value || 0) : (+p.price || 0);
+  let loan = 0;
+  if (refi) loan = (+p.current_balance || 0) + (+p.cash_out || 0);
+  else if (value && +p.down_payment > 0) loan = value - +p.down_payment;
+  const ltv = value && loan ? Math.round(loan / value * 1000) / 10 : null;
+  const occ = ({ primary: "Primary", second_home: "Second", investment: "Investment" } as Record<string, string>)[p.occupancy] || (p.goal === "investment" ? "Investment" : null);
+  return { tags, score, loan: loan || null, ltv, occ, state: typeof p.state === "string" && STATE_NAMES[p.state] ? p.state : null, wantsSecond: tags.includes("second") || p.goal === "heloc" };
+}
+// deno-lint-ignore no-explicit-any
+export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>) {
+  const fits: string[] = [], call: string[] = [];
+  const sorted = [...programs].sort((a, b) => (b.top30 ? 1 : 0) - (a.top30 ? 1 : 0) || String(a.lender).localeCompare(String(b.lender)));
+  for (const g of sorted) {
+    const tags: string[] = Array.isArray(g.tags) ? g.tags : [];
+    if (g.status === "from your list") continue;
+    if (/doctor|physician|medical pro|\bMD\b|medpro/i.test(String(g.program))) continue;
+    if (tags.includes("second") && !sc.wantsSecond) continue;
+    // A program named for a niche (cannabis income, ITIN, DSCR, reverse...) only counts when that niche was asked about
+    if (NICHE_NAMES.some(([re, t]) => re.test(String(g.program)) && !sc.tags.includes(t))) continue;
+    if (/\bHELOC\b|\bHELOAN\b/i.test(String(g.program)) && !sc.wantsSecond) continue;
+    if (!sc.tags.every((t) => tags.includes(t))) continue;
+    const unknown: string[] = [];
+    if (sc.score != null) { if (g.min_fico == null) unknown.push("score"); else if (g.min_fico > sc.score) continue; }
+    if (sc.ltv != null) {
+      let cap = g.max_ltv ?? g.max_cltv ?? null;
+      if (cap != null) {
+        for (const t of sc.tags) if (g.caps && g.caps[t] != null) cap = Math.min(cap, g.caps[t]);
+        if (sc.occ && g.occ_caps && g.occ_caps[sc.occ] != null) cap = Math.min(cap, g.occ_caps[sc.occ]);
+        if (sc.ltv > cap) continue;
+      } else unknown.push("ltv");
+    }
+    if (sc.loan != null) {
+      if (g.min_loan != null && sc.loan < g.min_loan) continue;
+      if (g.max_loan != null && sc.loan > g.max_loan) continue;
+      if (g.min_loan == null && g.max_loan == null && g.status !== "agency") unknown.push("loan");
+    }
+    if (sc.occ && g.occupancy && !String(g.occupancy).includes(sc.occ)) continue;
+    if (sc.state) {
+      const nm = STATE_NAMES[sc.state];
+      if (new RegExp(`not (available|offered|allowed|eligible) in [^.;]*\\b(${nm}|${sc.state})\\b`, "i").test(`${g.notes || ""} ${g.states || ""}`)) continue;
+    }
+    const label = `${g.lender}: ${g.program}`;
+    // Agency rows can't see bankruptcy / foreclosure waiting periods (2 to 7 years), so those stay "worth a call"
+    if (sc.tags.includes("credit_event") && (g.status === "agency" || tags.includes("agency"))) unknown.push("seasoning");
+    if (g.status === "agency" && !unknown.length || (g.status === "verified" && !unknown.length)) fits.push(label); else call.push(label);
+  }
+  return { fits, call };
+}
+// deno-lint-ignore no-explicit-any
+async function productCheck(body: any, profile: any) {
+  if (body.public === true && Deno.env.get("PRODUCT_CHECK_ON") !== "true") return null;
+  const sc = scenarioOf(profile || {});
+  // Only for special situations, and only once there's at least a score or a loan size to check
+  if (!sc.tags.length || (sc.score == null && sc.ltv == null)) return { verdict: "not_run", scenario: sc, fits: [] as string[], call: [] as string[] };
+  const m = matchPrograms(await loadDirectory(), sc);
+  return { verdict: m.fits.length ? "may_fit" : m.call.length ? "closer_look" : "none", scenario: sc, ...m };
 }

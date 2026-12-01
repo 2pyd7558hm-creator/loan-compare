@@ -73,7 +73,7 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--brand-de
     <div class="panel side">
       <h3>What Stephanie would see</h3>
       <p><span class="pill" id="stage">Getting to know them</span></p>
-      <p class="sum" id="sum">Nothing yet.</p>
+      <p class="sum" id="sum" style="white-space:pre-line">Nothing yet.</p>
       <dl id="facts"></dl>
       <button type="button" id="reset">Start over</button>
     </div>
@@ -116,7 +116,7 @@ function drawSide(res) {
     ["Payments", (p.payment_history || "").replace("unknown", "").replace(/_/g, " ")], ["Timeline", p.timeline], ["Contact", contact.length ? contact.join(", ") : ""],
     ["Suggested calculator", res && CALC[res.suggest_calc] || ""]].filter((r) => r[1]);
   $("facts").innerHTML = rows.map((r) => `<dt>${escH(r[0])}</dt><dd>${escH(r[1])}</dd>`).join("");
-  if (res) { $("stage").textContent = STAGE[res.stage] || res.stage; $("stage").className = "pill" + (res.stage === "lead_ready" ? " hot" : ""); $("sum").textContent = res.summary_for_lo || ""; }
+  if (res) { $("stage").textContent = STAGE[res.stage] || res.stage; $("stage").className = "pill" + (res.stage === "lead_ready" ? " hot" : ""); $("sum").textContent = (res.summary_for_lo || "") + (res.product_matches && res.product_matches.verdict !== "not_run" ? "\n\nProduct check (staff only): " + res.product_matches.verdict + "\nMay fit: " + (res.product_matches.fits.join("; ") || "none") + "\nWorth a call: " + (res.product_matches.call.join("; ") || "none") : ""); }
 }
 async function turn(text) {
   const note = scrub(text);
