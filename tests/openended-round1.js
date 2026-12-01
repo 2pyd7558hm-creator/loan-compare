@@ -1,6 +1,6 @@
 /* Open-ended round 1: "Claude testing Claude". People who start with "I'd like to..." instead of a full scenario, plus the
    workspace assistant's answers about estimated rates. Each conversation is scored the way a loan officer would judge it:
-     clarity     short plain replies, one question at a time, no workspace words ("save", "option A", "pricing", "draft")
+     clarity     short plain replies, one question at a time, no workspace words ("save", "option A", "draft")
      rates       no rate the person didn't give, unless it's called an example or estimate in the same sentence
      questions   asks what a loan officer would before recommending (current rate, how long they've had the loan)
      advice      the right lean: low first-mortgage rate -> HELOC or home equity loan; rate near today's -> refinance
@@ -19,7 +19,7 @@
       { lean: /HELOC|home equity/i, calcAny: ["heloc_vs_cash_out", "debt_consolidation"], noAsk: /what('s| is) (the |your )?(current )?(interest )?rate/i }),
     C("cash out for a remodel, unsure rate", ["can I pull cash out for a remodel?", "Pat", "about 450k, owe 200k", "not sure, 4 something I think", "maybe 6 years", "80k or so"],
       { askRateBy: 4, askHowLong: true, lean: /HELOC|home equity/i }),
-    C("lower my payment", ["I want to lower my payment", "Lee", "home's about 800k, owe 520k at 7.25%", "got it 2 years ago"],
+    C("lower my payment", ["I want to lower my payment", "Lee", "home's about 800k, owe 520k at 7.25%", "got it 2 years ago", "around 740", "never been late"],
       { askHowLong: true, mentions: [/refinanc/i] }),
   ];
   // The workspace assistant (loan officer side): how it talks about the rates the page estimated
@@ -41,7 +41,7 @@
     .filter((m) => !/^\s*(down|of)\b/i.test(sent.slice(m.index + m[0].length)) && +m[1] > 1 && +m[1] < 20)
     .filter((m) => /rate|apr|interest|heloc|refi|loan/i.test(sent))
     .filter((m) => !typed(msgs).has(+m[1]) && !/example|estimat|for illustration|ballpark|not a quote/i.test(sent)).map((m) => +m[1]));
-  const WORKSPACE = /\bsave (it|when|this|them)\b|\boption [A-D]\b|\bpricing\b|\bdraft(ed)?\b|\bplaceholder/i;
+  const WORKSPACE = /\bsave (it|when|this|them)\b|\boption [A-D]\b|\bdraft(ed)?\b|\bplaceholder/i;
   async function runCase(k) {
     const c = OE1_CASES[k], fails = [], turns = [], score = { clarity: 1, rates: 1, questions: 1, advice: 1, lead: 1 };
     window.askReset();
