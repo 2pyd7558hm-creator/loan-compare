@@ -294,6 +294,12 @@ body.readonly .cash-steps, body.readonly .cs-open { display: none }
 .as-msg.u { background: var(--brand-deep); color: #fff; justify-self: end; border-bottom-right-radius: 6px }
 :root[data-theme="dark"] .as-msg.a { background: #2c2c2e; color: #f5f5f7 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .as-msg.a { background: #2c2c2e; color: #f5f5f7 } }
+.as-note { justify-self: stretch; max-width: 100%; padding: 10px 14px; border: 1px solid #d2d2d7; border-left: 4px solid var(--brand-deep); border-radius: 12px; background: #fbfbfd; font-size: 14px; line-height: 1.45; white-space: normal; color: #1d1d1f }
+.as-note .as-note-h { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #6e6e73; margin-bottom: 4px }
+.as-note ul { margin: 0; padding-left: 18px } .as-note li { margin: 2px 0 }
+.as-note .as-note-f { margin-top: 6px; color: #6e6e73; font-size: 13px }
+:root[data-theme="dark"] .as-note { background: #1c1c1e; border-color: #3a3a3c; color: #f5f5f7 }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .as-note { background: #1c1c1e; border-color: #3a3a3c; color: #f5f5f7 } }
 .as-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; white-space: normal }
 .as-btns .btn { padding: 5px 10px; font-size: 13px }
 .new-client { width: 100% }
@@ -906,7 +912,7 @@ function renderCards() {
         ${field("Loan type", "type", i, s, { select: [["conv", "Conv."], ["jumbo", "Jumbo"], ["fha", "FHA"], ["va", "VA"]] })}
         ${field("Rate type", "arm", i, s, { select: [[0, "Fixed"], [5, "5/6 ARM"], [7, "7/6 ARM"], [10, "10/6 ARM"]] })}
         ${field("Term", "term", i, s, { select: [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"], [10, "10 years"]] })}
-        ${field("Interest rate", "rate", i, s, { suf: "%", step: 0.125 })}
+        ${field(s.est ? "Interest rate (estimated)" : "Interest rate", "rate", i, s, { suf: "%", step: 0.125 })}
         ${field("Points", "points", i, s, { suf: "%", step: 0.125 })}
         ${field(hasClosing() ? "Extra lender fees" : "Lender fees", "fees", i, s, { pre: "$", step: 50 })}
         ${field("Down payment", "downPct", i, s, { suf: "%", step: 0.5 })}
@@ -955,7 +961,7 @@ $("cards").addEventListener("input", (e) => {
   const t = e.target, i = t.dataset.i, k = t.dataset.k;
   if (i === undefined) return;
   const s = state.scenarios[i];
-  if (k === "rate") s.est = false;
+  if (k === "rate" && s.est) { s.est = false; const l = t.closest("label"); if (l && l.firstChild && l.firstChild.nodeType === 3) l.firstChild.textContent = "Interest rate"; }
   if (k === "fthb") { s.fthb = t.checked; s.mi = miOf(s); syncMI(+i); render(); return; }
   if (k === "name") s[k] = t.value.replace(/\s*\n\s*/g, " ");
   else if (k === "type") {
@@ -1817,8 +1823,18 @@ function quickDraft(text, ai) {
     applyPreset(preset);
     optText = $("preset").querySelector(`option[value="${preset}"]`).textContent;
     draftInfo.guessed = state.scenarios.map((x, i) => i); draftInfo.sample = true;
-    state.scenarios.forEach((x) => { x.est = true; });
+    state.scenarios.forEach((x) => { x.est = true; }); renderCards();
   }
+  // Cash-out or debt payoff: estimated rates go up about 0.5%, since a cash-out refinance usually prices higher than a purchase
+  const rq = refi && state.price ? refiNumbers(raw, F) : null;
+  if (rq && (rq.debt || rq.cashOut)) {
+    let bumped = false;
+    state.scenarios.forEach((x) => { if (x.est) { x.rate = +(+x.rate + CASHOUT_ADJ).toFixed(3); bumped = true; } });
+    if (bumped) { draftInfo.cashOutAdj = true; renderCards(); render(); }
+    // Like a loan officer: before settling on a cash-out refi, find out what their first mortgage looks like
+    asEq = { owed: rq.owed || 0, second: rq.second || 0, cash: (rq.debt || 0) + (rq.cashOut || 0), rate: +F.current_rate || refiRate(raw), had: null, left: +F.current_years_left || null };
+    draftInfo.equity = true;
+  } else asEq = null;
   // State's FHFA home value growth (5-yr average) for the equity chart
   if (st && fhfaRate(st, DEFAULT_SRC) !== null) { state.appreciation = fhfaRate(st, DEFAULT_SRC); $("appreciation").value = state.appreciation; render(); }
   file.st = st || undefined; file.rent = rent || undefined;
@@ -1829,7 +1845,9 @@ function quickDraft(text, ai) {
   const bits = [name && "client " + name, price && "price " + usd.format(price), st && "state " + st, "options: " + optText, added.length && "also added " + added.join(", "), state.creditReports > 1 && `credit report for ${state.creditReports} (the buyers aren't a couple, so each gets a report)`];
   const limNote = overLimit.length ? ` ${overLimit.length === 1 ? "One loan is" : "Some loans are"} over the ${usd.format(CLL_BASE)} conforming limit: add the ${st ? "county" : "state and county"} (e.g. "Eagle County, CO") to tell high balance from jumbo.` : "";
   autoTitle();
-  say("saveStatus", "Drafted " + bits.filter(Boolean).join(", ") + "." + limNote + (guessed ? " Rates you didn't type are placeholders, so enter today's pricing" : " Check the pricing") + ", then save.");
+  draftNotes = [name && "Client: " + name, price && (refi ? "Home value: " : "Price: ") + usd.format(price), st && "State: " + st, "Loan options: " + optText,
+    guessed && "Rates you didn't type are estimates, not today's pricing", added.length && "Calculators added: " + added.join(", "), state.creditReports > 1 && `Credit reports: ${state.creditReports} (the buyers aren't a couple, so each gets one)`].filter(Boolean);
+  say("saveStatus", "Drafted " + bits.filter(Boolean).join(", ") + "." + limNote + (guessed ? " Rates you didn't type are estimates, so enter today's pricing" : " Check the pricing") + ". Nothing is saved yet: click Save under Private notes to keep it.");
 }
 // Numbers for the calculator tabs that the typed rules can read; the AI reader's facts take their place when it's on
 function noteFacts(text) {
@@ -1866,7 +1884,8 @@ function refiSecond(text) {
 function refiParts(text) {
   const owed = refiAmt(text.match(new RegExp(String.raw`\b(?:owes?|owed|owing|balance(?:\s+(?:is|of))?|payoff(?:\s+(?:is|of))?|current\s+(?:loan|mortgage)(?:\s+(?:is|of))?|first(?:\s+mortgage)?(?:\s+(?:is|of))?)\s*(?:about|around|~)?\s*` + AMT, "i")));
   const debt = refiAmt(text.match(new RegExp(String.raw`\b(?:credit\s+cards?|cards|cc|debts?|car\s+loan|student\s+loans?)\s*(?:of|is|are|:|total(?:ing)?)?\s*(?:about|around|~)?\s*` + AMT, "i")))
-    || refiAmt(text.match(/\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k)?\s+(?:in|of)\s+(?:credit\s+card|card|consumer)?\s*debts?\b/i));
+    || refiAmt(text.match(/\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k)?\s+(?:in|of)\s+(?:credit\s+card|card|consumer)?\s*debts?\b/i))
+    || refiAmt(text.match(new RegExp(AMT + String.raw`\s+(?:(?:in|of)\s+)?(?:credit\s+cards?|cards|cc)\b`, "i")));
   const co = refiAmt(text.match(new RegExp(String.raw`\bcash[- ]?out\s*(?:of|is|:)?\s*(?:about|around|~)?\s*` + AMT, "i"))) || refiAmt(text.match(new RegExp(AMT + String.raw`\s*(?:cash[- ]?out|cash\s+back|(?:in\s+)?cash\b(?!\s+(?:purchase|buyer|offer)))`, "i")));
   return { owed: owed >= 1000 ? owed : 0, second: refiSecond(text), debt: debt >= 100 ? debt : 0, cashOut: co >= 1000 ? co : 0 };
 }
@@ -2055,7 +2074,7 @@ function followUp(text) {
       state.scenarios.push(...opts.map((o) => o.s)); renderCards(); render(); syncActive(); autoTitle();
       const n0 = state.scenarios.length - opts.length;
       draftInfo = { guessed: opts.map((o, i) => o.guessed ? n0 + i : -1).filter((i) => i >= 0), noPrice: false, overLimit: 0 };
-      did.push((opts.length === 1 ? "loan option " : "loan options ") + opts.map((o) => o.s.name).join(", ") + (opts.some((o) => o.guessed) ? " (rate is a placeholder, so enter today's pricing)" : ""));
+      did.push((opts.length === 1 ? "loan option " : "loan options ") + opts.map((o) => o.s.name).join(", ") + (opts.some((o) => o.guessed) ? " (estimated rate, not today's pricing)" : ""));
     }
   }
   // "paying cash" with no "pay": "add the cost of paying cash" / "add cash"
@@ -2069,7 +2088,7 @@ function followUp(text) {
   }
   const who = $("cName").value.trim() || "this comparison";
   if (!did.length) { say("saveStatus", `I couldn't tell what to add to ${who}. Try "add paying cash", "add a 15 yr at 6%" or "add rent vs buy, rent 2400". To start a different client, click + New client first.`, true); return false; }
-  say("saveStatus", `Added to ${who}: ${did.join("; ")}. Save to keep it.`);
+  say("saveStatus", `Added to ${who}: ${did.join("; ")}. Click Save under Private notes to keep it.`);
   return true;
 }
 /* ---- Assistant: a short conversation above the form. It fills the form, asks about what's missing, and suggests calculators. ---- */
@@ -2077,11 +2096,13 @@ let draftInfo = null, asLog = [], asPending = null, asQueue = [], asDeclined = n
 const AS_HELLO = "Tell me about the client and the loans you want to compare. I'll fill in the form below and ask about anything missing.";
 function asRender() {
   const el = $("asLog"), last = asLog[asLog.length - 1];
-  el.innerHTML = (asLog.length ? asLog.slice(-10) : [{ who: "a", text: AS_HELLO }]).map((m) => `<div class="as-msg ${m.who}">${escH(m.text)}${m === last && m.buttons ? `<div class="as-btns">${m.buttons.map((b, j) => `<button type="button" class="btn${j ? "" : " primary"}" data-as="${j}">${escH(b.label)}</button>`).join("")}</div>` : ""}</div>`).join("");
+  el.innerHTML = (asLog.length ? asLog.slice(-10) : [{ who: "a", text: AS_HELLO }]).map((m) => m.note ? `<div class="as-note"><div class="as-note-h">${escH(m.note.title)}</div><ul>${m.note.items.map((x) => `<li>${escH(x)}</li>`).join("")}</ul>${m.note.foot ? `<div class="as-note-f">${escH(m.note.foot)}</div>` : ""}</div>` : `<div class="as-msg ${m.who}">${escH(m.text)}${m === last && m.buttons ? `<div class="as-btns">${m.buttons.map((b, j) => `<button type="button" class="btn${j ? "" : " primary"}" data-as="${j}">${escH(b.label)}</button>`).join("")}</div>` : ""}</div>`).join("");
   el.scrollTop = el.scrollHeight;
   const who = $("cName").value.trim();
   $("asFor").textContent = current || who ? "Working on " + (who || "this comparison") + " · click + New client to start someone else" : "New client";
 }
+// A notes card: what the assistant filled in, kept apart from the conversation (its text still goes to the AI as history)
+function asNote(title, items, foot) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; asLog.push({ who: "a", text: title + ": " + items.join("; ") + (foot ? ". " + foot : ""), note: { title, items, foot } }); asRender(); }
 function asSay(text, buttons, pending) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; if (asStep) { text = asStep + text; asStep = ""; } asLog.push({ who: "a", text, buttons }); asPending = pending || null; asRender(); }
 function asUser(text) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; asLog.push({ who: "u", text }); asRender(); }
 function asReset(hello) { asLog = []; asPending = null; asQueue = []; asDeclined = new Set(); if (hello) asLog.push({ who: "a", text: hello }); asRender(); }
@@ -2094,23 +2115,31 @@ function asNext() { asPending = null; const q = asQueue.shift(); if (q) q(); }
 // After a draft or a follow-up: say what was done, then ask about what's missing, one thing at a time
 function asAfterDraft(ok) {
   // The assistant asks about the county and the rates itself, so the draft summary leaves those reminders out
-  const msg = $("saveStatus").textContent.replace(/ (?:One loan is|Some loans are) over the .*?high balance from jumbo\./, "").replace(/ Rates you didn't type are placeholders, so enter today's pricing/, " Check the pricing"); say("saveStatus", "");
-  // The AI reader's notes go on their own lines instead of running on after the summary
-  if (msg) { const [main, notes] = msg.split(/ AI reader notes: /); asSay(main + (notes ? "\n\nNotes:\n" + notes.split(/(?<=\.)\s+(?=[A-Z])/).map((x) => "• " + x).join("\n") : "")); }
+  const msg = $("saveStatus").textContent.replace(/ (?:One loan is|Some loans are) over the .*?high balance from jumbo\./, "").replace(/ Rates you didn't type are estimates, so enter today's pricing/, " Check the pricing"); say("saveStatus", "");
+  // A new draft: what was filled in goes on a notes card, apart from the conversation; the AI reader's notes join it
+  const [main, aiNotes] = msg.split(/ AI reader notes: /), extra = aiNotes ? aiNotes.split(/(?<=\.)\s+(?=[A-Z])/).map((x) => x.replace(/\.$/, "")) : [];
+  if (draftNotes && /^Drafted\b/.test(main)) asNote("What I've filled in", [...draftNotes, ...extra], "Nothing is saved yet. Click Save under Private notes to keep this client.");
+  else if (main) asSay(main + (extra.length ? "\n\nNotes:\n" + extra.map((x) => "• " + x).join("\n") : ""));
+  draftNotes = null;
   const info = draftInfo || {}; draftInfo = null; asQueue = [];
   if (ok === false) return;
   // What's still missing, as a numbered list; then one question at a time, in the same order
   const todo = [];
   if (info.noPrice) todo.push([/^refinance/i.test($("cTitle").value) ? "Home value (I used $450,000 for now)" : "Purchase price (I used $450,000 for now)", asAskPrice]);
   if (info.refiAsk) todo.push([info.refiAsk.owed ? "Any second mortgage or HELOC to pay off?" : "Current loan balance, and any second mortgage (I used 80% of the value for now)", () => asAskBalance(info.refiAsk)]);
+  if (info.equity && asEq) todo.push(["Their current rate and how long they've had the loan (to weigh a HELOC against a cash-out refi)", asAskCurrent]);
   if (info.overLimit) todo.push(["County, since a loan is over the conforming limit (high balance or jumbo?)", asAskCounty]);
-  if (info.guessed && info.guessed.length) todo.push([`Rate${info.guessed.length > 1 ? "s" : ""} for ${info.guessed.map((i) => LETTERS[i]).join(" and ")} (I estimated ${info.guessed.length > 1 ? "them" : "it"})`, () => asAskRates(info.guessed, info.sample)]);
+  if (info.guessed && info.guessed.length) todo.push([`Today's rate${info.guessed.length > 1 ? "s" : ""} for ${info.guessed.map((i) => LETTERS[i]).join(" and ")} (I used ${info.guessed.length > 1 ? "estimates" : "an estimate"} for now)`, () => asAskRates(info.guessed, info.sample, info.cashOutAdj)]);
   if (todo.length > 1) asSay("Still needed:\n\n" + todo.map(([t], i) => `${i + 1}) ${t}`).join("\n\n"));
   todo.forEach(([, fn], i) => asQueue.push(() => { asStep = todo.length > 1 ? `${i + 1} of ${todo.length}: ` : ""; fn(); asStep = ""; }));
   asQueue.push(asSuggest);
   asNext();
 }
-var asStep = "";
+var asStep = "", draftNotes = null, asEq = null;
+// Estimated rates: the workspace's built-in starting rates, not today's market; a cash-out refinance adds about this much
+const CASHOUT_ADJ = 0.5, HELOC_EST = 8.5;
+// "first is at 3.25%", "current rate 3.5", "they have a 2.875% rate"
+function refiRate(t) { const m = String(t || "").match(/\b(?:current(?:ly)?|first|existing|their|has|have|at|rate(?:\s+is)?|locked)\b[^.%\d]{0,25}?(\d(?:\.\d{1,3})?)\s*%/i); const r = m ? +m[1] : null; return r >= 1 && r <= 12 ? r : null; }
 const compareTab = () => file.calcs.find((c) => c.kind === "compare");
 function toCompare() { const c = compareTab(); if (c && file.active !== c.id) { syncActive(); file.active = c.id; showCalc(); } return c; }
 function asAskPrice() {
@@ -2147,6 +2176,7 @@ function asAskBalance(r) {
   const setLoan = (owed, second) => {
     if (!toCompare()) return asNext();
     state.payoff = owed + second + (r.debt || 0);
+    if (asEq) Object.assign(asEq, { owed, second });
     const loan = Math.min(state.payoff + (r.cashOut || 0), state.price * 0.97);
     setRefiLoan(loan); renderCards(); render(); syncActive();
     asSay(`Loan amount set to ${usd.format(Math.round(loan))}: balance ${usd.format(owed)}${second ? ` + second ${usd.format(second)}` : ""}${r.debt ? ` + ${usd.format(r.debt)} debts` : ""}.`);
@@ -2170,14 +2200,45 @@ function asAskBalance(r) {
       setLoan(owed, sec || r.second || 0);
     } });
 }
-function asAskRates(idx, sample) {
-  const list = idx.map((i) => `${LETTERS[i]} (${state.scenarios[i].name}, ${+state.scenarios[i].rate}%)`).join(", ");
+// Cash-out or debt payoff: ask about the first mortgage like a loan officer would, then weigh a HELOC against a cash-out refi
+function asAskCurrent() {
+  if (asEq.rate && (asEq.had != null || asEq.left)) return asHelocMath();
+  asSay(`Before settling on a cash-out refi: what's the rate on their current first mortgage, and about how many years have they had it? For example: "3.25%, about 4 years".`,
+    [{ label: "Not sure", fn: () => { asSay("OK. Worth asking them: when the first mortgage rate is well under today's rates, a HELOC or second for the cash usually beats a cash-out refi."); asNext(); } }],
+    { kind: "current", answer: (t) => {
+      const r = refiRate(t) ?? (() => { const m = t.match(/(?:^|\s)(\d(?:\.\d{1,3})?)\s*%?/); const v = m ? +m[1] : null; return v >= 1 && v <= 12 && /\.|%/.test(m[0]) ? v : null; })();
+      const y = t.match(/(\d{1,2})\s*(?:\+\s*)?(?:yrs?|years?)\b/i) || t.match(/,\s*(?:about|around|~)?\s*(\d{1,2})\s*$/);
+      const left = /\bleft\b|\bremaining\b/i.test(t);
+      if (r) asEq.rate = r;
+      if (y) { if (left) asEq.left = +y[1]; else asEq.had = +y[1]; }
+      if (!asEq.rate) { asSay("I didn't catch a rate there. When their first mortgage rate is well under today's rates, a HELOC or second usually beats a cash-out refi."); return asNext(); }
+      asHelocMath();
+    } });
+}
+function asHelocMath() {
+  const e = asEq, opt = (window.hubOptions() || [])[0], a = state.scenarios[0];
+  if (!e.owed || !opt || !a) { asSay(`Noted: their first is at ${e.rate}%. Once the balance is in, I can show the HELOC math.`); return asNext(); }
+  const amt = e.cash + (e.second || 0), left = e.left || (e.had != null ? Math.max(1, 30 - e.had) : 30);
+  const cur = pmt(e.owed, e.rate, left), heloc = pmt(amt, HELOC_EST, 15), keep = cur + heloc;
+  const blend = (e.owed * e.rate + amt * HELOC_EST) / (e.owed + amt), est = a.est ? "an estimated " : "";
+  const lean = e.rate <= +a.rate - 1.5 ? `With their first at ${e.rate}%, keeping it and adding a HELOC or second for the cash usually makes more sense: a cash-out refi moves all ${usd.format(e.owed)} to today's higher rate.`
+    : e.rate >= +a.rate - 0.5 ? `Their rate is close to today's, so a cash-out refi is worth showing head to head.` : `It's close, so it's worth showing them both.`;
+  const text = `Here's the quick look (estimates, not today's pricing):\n\nKeep the first + a HELOC: ${usd.format(e.owed)} at ${e.rate}% with about ${left} years left is ${usd.format(cur)} a month, plus a ${usd.format(amt)} HELOC at an estimated ${HELOC_EST}% paid off over 15 years, ${usd.format(heloc)}. Total ${usd.format(keep)} a month, blended rate about ${blend.toFixed(2)}%.\n\nCash-out refi: ${usd.format(Math.round(opt.loan))} at ${est}${+a.rate}% for ${a.term} years, ${usd.format(opt.pi)} a month (principal and interest).\n\n${lean}`;
+  const toNotes = () => { const n = $("cNotes"); n.value = (n.value ? n.value.trim() + "\n\n" : "") + "HELOC vs cash-out (estimates): " + text.replace(/^Here's the quick look \(estimates, not today's pricing\):\s*/, "").replace(/\n\n/g, " "); asSay("Added to Private notes. Click Save to keep it."); asNext(); };
+  asSay(text + " Add this to Private notes?", [{ label: "Add to notes", fn: toNotes }, { label: "No thanks", fn: asNext }],
+    { kind: "suggest", answer: (t) => { /^\s*(y|yes|sure|ok|please|add)\b/i.test(t) ? toNotes() : asNext(); } });
+}
+function asAskRates(idx, sample, cashOut) {
+  const list = idx.map((i) => `${LETTERS[i]} (${state.scenarios[i].name}) at an estimated ${+state.scenarios[i].rate}%`).join(", ");
   const many = idx.length > 1;
-  asSay(`${sample ? "I started from a sample comparison. " : ""}I estimated the rate for ${list}. Type your rate${many ? "s in order, like 6.5, 6.25" : ""}, or should I keep my estimate${many ? "s" : ""}?`,
-    [{ label: many ? "Keep the estimates" : "Keep the estimate", fn: () => { asSay("OK. Update them on the cards when you have today's pricing."); asNext(); } }],
+  const why = `${many ? "These are estimates" : "That's an estimate"} from the workspace's built-in starting rates${cashOut ? `, plus about ${CASHOUT_ADJ}% because a cash-out refi usually prices higher` : ""}, not today's pricing.`;
+  const keep = () => { asSay(`OK, I'll keep the estimate${many ? "s" : ""} for now. ${many ? "They're" : "It's"} marked as estimated until you type today's rate on the card.`); asNext(); };
+  asSay(`${sample ? "I started from a sample comparison. " : ""}For now I'll use ${list}. ${why} Type today's rate${many ? "s in order, like 6.5, 6.25" : ""}, or keep the estimate${many ? "s" : ""}?`,
+    [{ label: many ? "Keep the estimates" : "Keep the estimate", fn: keep }],
     { kind: "rates", answer: (t) => {
       const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number).filter((x) => x >= 1 && x <= 15);
-      if (!nums.length || !toCompare()) { asSay("I didn't see a rate there, so I kept the estimates."); return asNext(); }
+      if (!nums.length && /\b(keep|estimate|fine|ok|okay|yes|sure|good)\b/i.test(t)) return keep();
+      if (!nums.length || !toCompare()) { asSay("I didn't see a rate there, so I kept the estimates. They stay marked as estimated."); return asNext(); }
       const done = [];
       idx.forEach((i, k) => { const r = nums.length === 1 ? nums[0] : nums[k]; if (r == null) return; const x = state.scenarios[i]; x.rate = r; x.est = false; x.name = x.name.replace(/ at \d+(?:\.\d+)?%/, ` at ${r}%`); done.push(`${LETTERS[i]} ${r}%`); });
       renderCards(); render(); syncActive();
@@ -2189,7 +2250,7 @@ function asSuggest() {
   const has = (k) => file.calcs.some((c) => c.kind === k), sc = state.scenarios, out = [];
   const offer = (key, q, fn) => { if (!asDeclined.has(key) && out.length < 2) { out.push({ key, q, fn }); asDeclined.add(key); } };
   const ctx = { refi: false, rent: null, income: null, extraYearN: null, extraMonth: null, specs: null };
-  const addTab = (txt) => { const added = calcsFromNote(txt, ctx, true); drawTabs(); asSay(`Added ${added.join(", ")} as a tab below. Save when it looks right.`); asNext(); };
+  const addTab = (txt) => { const added = calcsFromNote(txt, ctx, true); drawTabs(); asSay(`Added ${added.join(", ")} as a tab below. Click Save under Private notes when it looks right.`); asNext(); };
   if (sc.length >= 3 && !has("amort")) offer("amort", "Want to show how extra payments could pay one of these off faster?", () => addTab("extra"));
   if (sc.some((x) => x.arm) && !has("arm")) offer("arm", "One option is an ARM. Want an ARM vs fixed tab showing how the payment could change later?", () => addTab("ARM"));
   const refiOrRental = /refi/i.test($("cTitle").value) || has("invest");
@@ -2207,7 +2268,7 @@ function asSuggest() {
   asNext();
 }
 /* ---- Assistant turns read by the AI: it sees the form as it is now and the recent conversation, and sends back changes ---- */
-function clientOpen() { return !!current || !!$("cName").value.trim() || asLog.some((m) => m.who === "a" && /^(Drafted|Added to|Opened)/.test(m.text)); }
+function clientOpen() { return !!current || !!$("cName").value.trim() || asLog.some((m) => m.who === "a" && (m.note || /^(Drafted|Added to|Opened)/.test(m.text))); }
 function formForAi() {
   syncActive();
   const comp = compareTab(), d = comp ? comp.data : state, pays = window.hubOptions();
@@ -2320,7 +2381,7 @@ async function asChat(v) {
   if (k && k !== "none" && CALCS[k] && !file.calcs.some((c) => c.kind === k) && !asDeclined.has(k)) {
     asDeclined.add(k);
     asSay(named(res.suggest_text) || `Want to add ${KIND_LABEL[k]}?`, [
-      { label: "Yes, add it", fn: () => { const t = addCalcKind(k); drawTabs(); asSay(t ? `Added ${KIND_LABEL[k]} as a tab below. Save when it looks right.` : "That one's already there."); } },
+      { label: "Yes, add it", fn: () => { const t = addCalcKind(k); drawTabs(); asSay(t ? `Added ${KIND_LABEL[k]} as a tab below. Click Save under Private notes when it looks right.` : "That one's already there."); } },
       { label: "No thanks", fn: () => asSay("OK.") },
     ]);
   }
@@ -2399,7 +2460,7 @@ $("quickForm").addEventListener("submit", (e) => {
   // Shown in the conversation; names stay in the browser
   asUser(v);
   if (clientByName(v)) return;
-  if (asPending && (asPending.kind === "pick" || asPending.kind === "balance")) { const h = asPending; asPending = null; h.answer(v); return; }
+  if (asPending && (asPending.kind === "pick" || asPending.kind === "balance" || asPending.kind === "current" || (asPending.kind === "rates" && /^\s*(?:\d|keep|yes|ok|okay|sure|fine)/i.test(v)))) { const h = asPending; asPending = null; h.answer(v); return; }
   if ($("aiOn").checked && clientOpen()) {
     const b = noteBasics(v), cur = $("cName").value.trim().toLowerCase();
     // A different client only when the note names someone (capitalized, like "Mike Brown") and gives a price or loan options
