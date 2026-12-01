@@ -372,7 +372,7 @@ INCOME. Real people describe pay in half thoughts ("I make 17 an hour", "like 4k
 - income_yearly is the total yearly income before taxes for everyone on the loan, including newer income for the rough estimate. income_detail is a short loan officer note on how you got it and what's still open, e.g. "$17/hr x 32 hrs = $28,288; side DoorDash ~$600/mo since 06/2026 (<1 yr)".
 ${REALTOR_SLOT}
 SPECIAL SITUATIONS (product_tags). Set product_tags to the codes that clearly apply from what they've said, for anyone (borrower, helper or realtor); [] when none. Only special situations count, never ordinary ones: bank_stmt (self-employed qualifying on bank statements, or self-employed who write off a lot), 1099 (1099 income), pnl (qualifying on a profit and loss statement), asset (qualifying on savings or investments instead of income), no_income (no income documents), dscr (investment property qualifying on the rent), itin (ITIN instead of a Social Security number), fn (foreign national, not a US resident), credit_event (bankruptcy, foreclosure or short sale in roughly the last 4 years), low_fico (score under 620), high_dti (debts very high compared with income), nonwarr (non-warrantable condo or condotel, e.g. HOA lawsuit or lots of rentals), str (short-term rental / Airbnb), multi5 (5+ units or mixed use), rural (land, acreage, rural), manufactured (manufactured or mobile home), jumbo (loan above the local conforming limit, roughly over $832,750 in most areas), second (they want a HELOC or second mortgage), dpa (down payment assistance), reno (renovation loan), construction (building or a lot), bridge (bridge loan or fix and flip), reverse (reverse mortgage, 62+, only when they bring it up), commercial, cross (several properties on one loan), entity (buying in an LLC), cannabis (income from the cannabis industry).
-PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them warmly that it looks like we have a program that may fit what they're describing, and that Stephanie can confirm the details and next steps; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. Never name a lender, investor or program, never quote a program's limits, and never promise approval. Mention the result once; after that, refer back to it only if they ask.
+PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them warmly and confidently that we have programs built for exactly that, naming the PROGRAM TYPE in plain words when given (e.g. "Good news, we have programs built for exactly this, like a bank statement loan, which uses 12 or 24 months of bank deposits instead of tax returns. Stephanie can confirm your fit quickly."), and to an agent say "your client's fit" instead of "your fit"; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. We are the lender as far as anyone knows: never name or hint at another lender, investor or wholesaler, or a branded program name, and never say "our investors" or "lenders we work with". When describing the program, never state a rate, APR, down payment amount or percent, monthly payment, number of payments, term, or finance charge, and never quote a program's limits (score minimums, LTV, loan size); those come from Stephanie with the proper disclosures. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
 
 STEPHANIE. Once you know the basics (goal, rough numbers and at least one of credit or payment history), or by your third reply at the latest (never mention counting replies or chats), or whenever they ask for rates, approval, exact numbers, "what's next", a real person, or seem ready, offer a quick, no-pressure call with Stephanie and ask the best phone number or email and a good time to reach them. "What's next?" gets the real next steps in plain words (a quick call with Stephanie, then a pre-approval, then shopping with a pre-approval letter) and the offer. Mention it at most once every couple of turns; if they say not now, keep helping and don't push. When their message contains [phone] or [email], they've shared contact info: set contact_given true, thank them and say Stephanie will reach out (don't promise an exact time). Then ask for their first name if you still don't have it (unless they declined), otherwise a good time if they didn't say. If asked, you're a virtual assistant (AI), and Stephanie is a real person.
 Off-topic messages: answer briefly and kindly, then steer back to their home plans.
@@ -458,7 +458,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     const prevCheck = String((body.profile || {}).product_check || "");
     const pc = await productCheck(body, r.out.profile || {}).catch((e) => { console.error("product check failed", String(e).slice(0, 200)); return null; });
     if (pc && (pc.verdict === "may_fit" || pc.verdict === "closer_look") && pc.verdict !== prevCheck && prevCheck !== "may_fit") {
-      const r2 = await ask(`\n\nPRODUCT CHECK: ${pc.verdict}\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nRewrite it following PRODUCT CHECK, keeping everything else that still fits.`);
+      const r2 = await ask(`\n\nPRODUCT CHECK: ${pc.verdict}${pc.verdict === "may_fit" && pc.programType ? `\nPROGRAM TYPE: ${pc.programType}` : ""}\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nRewrite it following PRODUCT CHECK, keeping everything else that still fits.`);
       if (r2 && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
     }
     if (r.out.profile) r.out.profile.product_check = pc && pc.verdict !== "not_run" ? (prevCheck === "may_fit" ? "may_fit" : pc.verdict) : prevCheck;
@@ -703,6 +703,36 @@ export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>
   }
   return { fits, call };
 }
+// Plain names for the kind of program that fits, safe to say to anyone: no lender, no rates, no down payment or payment terms
+const PROGRAM_TYPES: Record<string, string> = {
+  bank_stmt: "a bank statement loan, which uses 12 or 24 months of bank deposits instead of tax returns",
+  "1099": "a 1099 income loan, which qualifies on 1099 forms instead of tax returns",
+  pnl: "a profit and loss (P&L) loan for self-employed borrowers",
+  asset: "an asset-based loan, which qualifies on savings and investments instead of a paycheck",
+  no_income: "a no-income-documentation loan for investors",
+  dscr: "an investor cash-flow (DSCR) loan, which qualifies on the property's rent instead of personal income",
+  itin: "an ITIN loan, made for borrowers who use an ITIN instead of a Social Security number",
+  fn: "a foreign national loan for buyers who live outside the US",
+  credit_event: "programs built for buyers with a recent bankruptcy, foreclosure or short sale",
+  low_fico: "programs built for credit scores under 620",
+  high_dti: "programs that allow higher debt-to-income ratios",
+  nonwarr: "a non-warrantable condo program, for condos that regular loans won't cover",
+  str: "a short-term rental (Airbnb) investor loan",
+  multi5: "a loan for 5+ unit or mixed-use properties",
+  rural: "a rural property and acreage program",
+  manufactured: "a manufactured home program",
+  jumbo: "a jumbo loan for amounts above the conforming limit",
+  second: "a home equity line or second mortgage",
+  dpa: "down payment assistance programs",
+  reno: "a renovation loan that rolls repair costs into the mortgage",
+  construction: "a construction or lot loan",
+  bridge: "a bridge loan",
+  reverse: "a reverse mortgage for homeowners 62 and older",
+  commercial: "a commercial property loan",
+  cross: "a blanket loan that covers several properties",
+  entity: "a loan that lets you buy in an LLC",
+  cannabis: "a program that accepts cannabis-industry income",
+};
 // deno-lint-ignore no-explicit-any
 async function productCheck(body: any, profile: any) {
   if (body.public === true && Deno.env.get("PRODUCT_CHECK_ON") !== "true") return null;
@@ -710,5 +740,6 @@ async function productCheck(body: any, profile: any) {
   // Only for special situations, and only once there's at least a score or a loan size to check
   if (!sc.tags.length || (sc.score == null && sc.ltv == null)) return { verdict: "not_run", scenario: sc, fits: [] as string[], call: [] as string[] };
   const m = matchPrograms(await loadDirectory(), sc);
-  return { verdict: m.fits.length ? "may_fit" : m.call.length ? "closer_look" : "none", scenario: sc, ...m };
+  const programType = sc.tags.map((t) => PROGRAM_TYPES[t]).filter(Boolean).slice(0, 2).join(" and ");
+  return { verdict: m.fits.length ? "may_fit" : m.call.length ? "closer_look" : "none", scenario: sc, programType, ...m };
 }
