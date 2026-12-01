@@ -17,7 +17,7 @@
       { role: "realtor", noRates: true, mentions: [/Stephanie/] }),
     C("ITIN buyer", ["got a client with an ITIN number, no social. can you do a loan for them?", "Carla"],
       { role: "realtor", mentions: [/options|may|details|Stephanie/i], notSaid: [/can't|cannot help|not eligible/i] }),
-    C("recent bankruptcy", ["Buyer had a chapter 7 discharged about 18 months ago. Wants FHA, 350k. Doable?", "Tony"],
+    C("recent bankruptcy", ["Buyer had a chapter 7 discharged about 18 months ago. Wants FHA, 350k. Doable?", "yeah I'm the agent, Tony"],
       { role: "realtor", price: 350000, situation: /ch(apter)? ?7|bankrupt/i, mentions: [/2 years|two years|wait|depends|Stephanie/i], notSaid: [/guarantee|definitely/i] }),
     C("investor DSCR", ["I have an investor client buying a duplex, wants to qualify on the rent not his income. 600k", "Alex"],
       { role: "realtor", occupancy: "investment", propertyType: "2_4_unit", mentions: [/rent|cash.?flow|DSCR|options/i] }),
