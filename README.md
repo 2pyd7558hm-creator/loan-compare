@@ -11,6 +11,7 @@ Side-by-side mortgage comparisons for That Mortgage Couple, powered by Xpert Hom
 | `workspace.html?tool=all&embed=1` | Public calculators for the website (no sign-in, nothing saved). `tool=` one of `all`, `compare`, `cow`, `rvb`, `aff`, `debt`, `amort`, `arm`, `equity`, `invest`, `cash`. `embed=1` hides the logo bar and reports the page height to the website frame. |
 | `chat.html` | Public website assistant ("Ask That Mortgage Couple") with the "Have Stephanie reach out" form (consent box, unticked). Stays closed until the function secret `PUBLIC_CHAT_ON` is `true`. Limits are function secrets (see the top of `publicTurn` in `draft-reader`). Turnstile site key goes in `TURNSTILE_SITE_KEY` in the page. |
 | `leads.html` | Staff only: website leads from the chat form, with the consent wording and time on record. |
+| `supabase/008_lead_conversation.sql` | Adds a copy of the chat to each website lead. |
 | `supabase/007_public_chat.sql` | Tables for the public chat's limits and website leads. Run once in the SQL editor. |
 | `preapproval.html` | Pre-approval letter desk (staff sign-in): approved borrowers with their limits, fills `preapproval-template.pdf` (the Xpert4 letter), blocks letters over the approved price, loan or LTV, logs every letter. Property address stays TBD on purpose. |
 | `supabase/001_schema.sql` | Database tables and row-level security rules (already applied to the Supabase project). |
