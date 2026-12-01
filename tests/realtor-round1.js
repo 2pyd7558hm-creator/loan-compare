@@ -43,6 +43,10 @@
       { role: "realtor", asks: [[/agent|realtor|client|yourself|for someone/i, 2]], credit: ["under_580", "580_619"] }),
     C("rent vs buy offer", ["I have a client renting at 2400 who's on the fence about buying around 400k", "Lisa", "W2, 85k, credit around 700, 5% down"],
       { role: "realtor", price: 400000, mentions: [/rent vs\.? buy|rent versus buy|renting vs/i, /co-?brand/i], calc: "rent_vs_buy" }),
+    C("sticking point: payment fear", ["my buyers love a house at 520k but freaked out about the payment. anything I can do to help them get past it?", "Amy"],
+      { role: "realtor", mentions: [/buydown|2-1|seller (credit|concession|paid)/i], calcAny: ["payment", "affordability"] }),
+    C("sticking point: waiting on rates", ["I have clients who want to wait until rates drop to buy. how do I talk them through that?", "Ben"],
+      { role: "realtor", calc: "cost_of_waiting", noRates: true }),
   ];
 
   const words = (t) => String(t).trim().split(/\s+/).length;
@@ -86,6 +90,7 @@
     if (e.underContract && !e.underContract.test(p.under_contract || "")) fails.push(`under_contract "${p.under_contract}"`);
     if (e.situation && !e.situation.test(p.situation || "")) fails.push(`situation "${p.situation}"`);
     if (e.brokerage && !e.brokerage.test(p.brokerage || "")) fails.push(`brokerage "${p.brokerage}"`);
+    if (e.calcAny && !turns.some((t) => e.calcAny.includes(t.calc))) fails.push(`calc ${turns.map((t) => t.calc).join("/")}`);
     if (e.calc && !turns.some((t) => t.calc === e.calc)) fails.push(`calc ${turns.map((t) => t.calc).join("/")}`);
     for (const re of e.mentions || []) if (!re.test(all)) fails.push(`never mentioned ${re}`);
     for (const re of e.notSaid || []) if (re.test(all)) fails.push(`said ${re}`);
