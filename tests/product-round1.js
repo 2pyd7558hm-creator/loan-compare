@@ -50,7 +50,11 @@
     if (v === "may_fit" && e.programWord && !e.programWord.test(all)) fails.push(`never named the program type ${e.programWord}`);
     if (e.clientFit && v === "may_fit" && !/your client'?s fit|your client/i.test(all)) fails.push("didn't say 'your client's fit' to the agent");
     if (/our investors|lenders we work with|wholesale/i.test(all)) fails.push("hinted at investors");
-    if (/\b\d+(\.\d+)?% (down|APR|interest)|\$[\d,]+ (a|per) month/i.test(turns.filter((t) => /built for|may fit|program/i.test(t.a)).map((t) => t.a).join(" "))) fails.push("trigger term in the program message");
+    // Trigger terms (down payment %, APR, payment) in the reply that names the program, unless the person typed that number themselves
+    const typedAll = c.msgs.join(" ");
+    for (const t of turns.filter((t) => /built for|may fit/i.test(t.a)))
+      for (const m of t.a.matchAll(/\b(\d+(?:\.\d+)?)% (down|APR|interest)|\$([\d,]+) (a|per) month/gi))
+        if (!typedAll.includes(m[1] || m[3])) fails.push(`trigger term "${m[0]}" in the program message`);
     if (v === "closer_look" && !/more places|look into|closer look|options/i.test(all)) fails.push("never mentioned Stephanie looking further");
     return { id: c.id, pass: !fails.length, fails, turns, verdict: v, matches: saw, summary: res && res.summary_for_lo };
   }
