@@ -26,6 +26,7 @@ a { color: var(--brand-deep) }
 .contact { margin: 8px 0; display: flex; gap: 16px; flex-wrap: wrap; font-weight: 500 }
 .sum { margin: 6px 0 10px }
 details { font-size: 13px; color: var(--muted) }
+pre.chat { white-space: pre-wrap; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--soft); border-radius: 10px; padding: 10px 12px; margin: 6px 0 }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px }
 button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); padding: 6px 14px; cursor: pointer }
 button.danger { color: var(--err) }
@@ -65,6 +66,7 @@ function draw() {
     <div class="contact">${r.phone ? `<a href="tel:${escH(r.phone.replace(/[^\d+]/g, ""))}">${escH(r.phone)}</a>` : ""}${r.email ? `<a href="mailto:${escH(r.email)}">${escH(r.email)}</a>` : ""}</div>
     ${r.summary ? `<p class="sum">${escH(r.summary)}</p>` : ""}
     ${facts(r.profile) ? `<p class="meta">${facts(r.profile)}</p>` : ""}
+    ${r.conversation ? `<details><summary>Chat with the assistant</summary><pre class="chat">${escH(r.conversation)}</pre></details>` : ""}
     <details><summary>Consent on record</summary><p>${escH(r.consent_text)}</p><p>Agreed ${new Date(r.consent_at).toLocaleString()}${r.page_url ? " on " + escH(r.page_url) : ""}</p></details>
     <div class="actions">
       <button type="button" data-act="toggle" data-id="${r.id}">${r.status === "contacted" ? "Mark as new" : "Mark contacted"}</button>

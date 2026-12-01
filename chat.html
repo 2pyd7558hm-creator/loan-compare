@@ -77,7 +77,7 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
 
   <form class="panel lead" id="lead" hidden novalidate>
     <h2>Have Stephanie reach out</h2>
-    <p>Stephanie is one of our licensed loan officers. Leave a phone number or email and she'll get back to you. No pressure.</p>
+    <p>Stephanie is one of our licensed loan officers. Leave a phone number or email and she'll get back to you. No pressure. A copy of this chat comes with your request, so you won't have to repeat yourself.</p>
     <div class="fields">
       <label>First name<input type="text" id="lName" autocomplete="given-name" maxlength="60"></label>
       <label>Mobile phone<input type="tel" id="lPhone" autocomplete="tel" maxlength="30" placeholder="(303) 555-0123"></label>
@@ -91,7 +91,7 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
 
   <footer class="disclosure">
     <p><strong>About this assistant.</strong> This is a virtual assistant (AI). It gives general information only. It is not a loan offer, a commitment to lend, a rate quote or a Loan Estimate, and it can make mistakes. Rates, programs and approval depend on your full application, credit, property and underwriting, and can change daily. Talk with a licensed loan officer before making decisions.</p>
-    <p><strong>Your privacy.</strong> What you type in the chat is sent to our AI service provider to write each reply and is not saved by us. Phone numbers and email addresses typed into the chat are removed before anything is sent. Please don't share Social Security, account or date-of-birth information. Only what you send with the "Have Stephanie reach out" form is saved, so we can contact you. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+    <p><strong>Your privacy.</strong> What you type in the chat is sent to our AI service provider to write each reply. Phone numbers and email addresses typed into the chat are removed before anything is sent. Please don't share Social Security, account or date-of-birth information. We don't keep the chat unless you send the "Have Stephanie reach out" form; then we save your contact details and a copy of this chat so Stephanie knows what you discussed. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
     <p class="ehl"><svg viewBox="0 0 64 64" width="30" height="30" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
     <p>That Mortgage Couple, powered by Xpert Home Lending, Inc. · Company NMLS #2179191 · Personal NMLS 565968 &amp; 243972 · 8375 Willow St Suite 300, Lone Tree, CO 80124 · (303) 931-6776 · Equal Housing Lender.</p>
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
@@ -196,6 +196,11 @@ function counter() {
 $("in").addEventListener("input", counter);
 
 /* ---- Lead form ---- */
+// A copy of the chat goes with the lead so Stephanie knows what was discussed. Phone numbers, emails and SSNs are taken out.
+function transcript() {
+  const clean = (t) => String(t).replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  return log.filter((m) => m.who !== "t").map((m) => (m.who === "u" ? "Borrower: " + clean(m.text) : "Assistant: " + clean(show(m.text)))).join("\n").slice(-8000);
+}
 let leadSent = false;
 function openLead(scroll) {
   if (leadSent) return;
@@ -221,7 +226,7 @@ $("lead").addEventListener("submit", async (e) => {
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) return msg("Please finish the quick \"I'm human\" check above first.", "err");
   $("lSend").disabled = true; msg("Sending…");
   const r = await call({ mode: "lead", turnstile: verified ? "" : tsToken, first_name: $("lName").value.trim(), phone, email, best_time: $("lTime").value.trim(),
-    summary: lastRes ? lastRes.summary_for_lo : "", profile: lastRes ? { ...profile, first_name: undefined } : null,
+    summary: lastRes ? lastRes.summary_for_lo : "", conversation: transcript(), profile: lastRes ? { ...profile, first_name: undefined } : null,
     consent: true, consent_text: $("lText").textContent.replace(/\s+/g, " ").trim(), page_url: embedded ? document.referrer || location.href : location.href });
   if (r.data.ok) {
     verified = true; leadSent = true;

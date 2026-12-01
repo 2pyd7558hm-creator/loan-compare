@@ -388,7 +388,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     const leak = ratePcts(r.out.reply).filter((n) => n > 1 && n < 20 && !theirs.has(n) && !(unlocked && exRates.length && n >= lo && n <= hi));
     let retried = false;
     // Affordability estimate: the reply carries {afford_...} placeholders and the math happens here, the same way every time
-    const fill = (out: { reply: string; profile?: Record<string, unknown> }) => {
+    const fill = (out: { reply: string; profile?: Record<string, unknown>; summary_for_lo?: string }) => {
       if (!/\{afford_/.test(out.reply)) return true;
       const a = affordEstimate(out.profile || {});
       if (!a) return false;
@@ -396,6 +396,12 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       if (a.priceLow === a.priceHigh) out.reply = out.reply.replace(/\{afford_price_low\}\s*(?:to|-|–)\s*\{afford_price_high\}/g, "{afford_price_high}");
       out.reply = out.reply.replace(/\{afford_budget_low\}/g, a.budgetLow).replace(/\{afford_budget_high\}/g, a.budgetHigh)
         .replace(/\{afford_price_low\}/g, a.priceLow).replace(/\{afford_price_high\}/g, a.priceHigh);
+      if (a.cashNote) {
+        // Put the savings note just before the closing question
+        const q = out.reply.lastIndexOf("?"), start = q < 0 ? -1 : Math.max(out.reply.lastIndexOf(". ", q), out.reply.lastIndexOf("! ", q));
+        out.reply = start > 0 ? out.reply.slice(0, start + 2) + a.cashNote + " " + out.reply.slice(start + 2) : out.reply + " " + a.cashNote;
+      }
+      out.summary_for_lo = (String(out.summary_for_lo || "") + ` Estimate shown: ${a.budgetLow}-${a.budgetHigh}/mo, ${a.priceLow}-${a.priceHigh} price${a.cashNote ? "; savings short of 3% down + closing at that price" : ""}.`).trim();
       return !/\{afford_/.test(out.reply);
     };
     if (!fill(r.out)) {
@@ -474,7 +480,7 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   let row = null;
   if (lead) {
     row = { first_name: t(body.first_name, 60), phone: t(body.phone, 30), email: t(body.email, 120).toLowerCase(), best_time: t(body.best_time, 120),
-      summary: t(body.summary, 600), profile: body.profile && typeof body.profile === "object" && JSON.stringify(body.profile).length < 3000 ? body.profile : null,
+      summary: t(body.summary, 800), conversation: t(body.conversation, 8000), profile: body.profile && typeof body.profile === "object" && JSON.stringify(body.profile).length < 3000 ? body.profile : null,
       consent: body.consent === true, consent_text: String(body.consent_text || ""), page_url: t(body.page_url, 300), ip_hash: ipHash, session_id: session };
     if (!row.consent || row.consent_text !== CONSENT_TEXT) return reply({ error: "consent" }, 400);
     const digits = row.phone.replace(/\D/g, "");
@@ -492,7 +498,9 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
 
   if (row) {
     const { error } = await admin.from("web_leads").insert(row);
-    return error ? reply({ error: "save_failed" }, 500) : reply({ kind: "lead", ok: true });
+    if (error) return reply({ error: "save_failed" }, 500);
+    await notifyLead(row).catch((e) => console.error("lead email failed", String(e).slice(0, 200)));
+    return reply({ kind: "lead", ok: true });
   }
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return reply({ error: "not_configured" }, 503);
@@ -505,7 +513,8 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
 // Payment budget: 36% (comfortable) to 45% (most lenders' upper limit) of gross monthly income, minus monthly debts,
 // covering principal and interest, mortgage insurance, property taxes (0.80% of price a year) and home insurance (0.55%).
 // Uses a conservative 30-year rate (ESTIMATE_RATE secret, default 7%) that is never shown to the borrower.
-// Savings cover the down payment plus about 3% of the price for closing costs, with at least 3% down.
+// The price range comes from income (down payment = savings beyond ~3% closing costs, at least 3%). When savings wouldn't
+// cover 3% down plus closing costs at that price, a cash note says so and mentions the usual ways to bridge the gap.
 function affordEstimate(p: Record<string, unknown>) {
   const income = +(p.income_yearly as number) || 0, debts = Math.max(0, +(p.monthly_debts as number) || 0);
   const cash = Math.max(+(p.savings as number) || 0, +(p.down_payment as number) || 0);
@@ -516,8 +525,7 @@ function affordEstimate(p: Record<string, unknown>) {
   const monthly = (P: number) => { const d = Math.min(0.5, Math.max(0.03, (cash - 0.03 * P) / P)); return P * (1 - d) * (pi + mi(d) / 12) + P * 0.001125; };
   const priceFor = (budget: number) => {
     if (budget <= 0) return 0;
-    let lo = 0, hi = cash / 0.06; // savings must cover at least 3% down plus about 3% closing costs
-    if (monthly(hi) <= budget) return hi;
+    let lo = 0, hi = 5000000;
     for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (monthly(m) <= budget) lo = m; else hi = m; }
     return lo;
   };
@@ -525,5 +533,30 @@ function affordEstimate(p: Record<string, unknown>) {
   if (bHigh <= 0) return null;
   const pLow = priceFor(bLow), pHigh = priceFor(bHigh);
   const rd = (v: number, step: number) => "$" + (Math.round(Math.max(0, v) / step) * step).toLocaleString("en-US");
-  return { budgetLow: rd(bLow, 50), budgetHigh: rd(bHigh, 50), priceLow: rd(pLow, 5000), priceHigh: rd(pHigh, 5000) };
+  const cashCap = cash / 0.06; // 3% down plus about 3% closing costs
+  const cashNote = cashCap < pLow * 0.97
+    ? `One thing to plan for: about ${rd(cash, 500)} saved covers 3% down plus closing costs on roughly a ${rd(cashCap, 5000)} home today, but down payment assistance, seller-paid closing costs or gift funds can often bridge that gap, and Stephanie can check what you qualify for.`
+    : "";
+  return { budgetLow: rd(bLow, 50), budgetHigh: rd(bHigh, 50), priceLow: rd(pLow, 5000), priceHigh: rd(pHigh, 5000), cashNote };
+}
+
+// ---- Email Stephanie when a website lead comes in (Gmail, the same account as the sign-in emails) ----
+// Secrets: GMAIL_APP_PASSWORD (required to send; without it, leads are only saved), optional LEAD_EMAIL_FROM
+// (default thecrammgroup@gmail.com) and LEAD_EMAIL_TO (default scramm@xperthomelending.com, comma-separated for more).
+// The email has the contact details and the short summary; the full chat stays on the Website leads page (staff sign-in).
+// deno-lint-ignore no-explicit-any
+async function notifyLead(row: any) {
+  const pass = Deno.env.get("GMAIL_APP_PASSWORD");
+  if (!pass) return;
+  const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
+  const to = Deno.env.get("LEAD_EMAIL_TO") || "scramm@xperthomelending.com";
+  const nodemailer = (await import("npm:nodemailer@6.9.16")).default;
+  const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
+  const lines = [
+    `New website lead from the chat${row.first_name ? ": " + row.first_name : ""}`, "",
+    row.phone ? `Phone: ${row.phone}` : "", row.email ? `Email: ${row.email}` : "", row.best_time ? `Best time: ${row.best_time}` : "", "",
+    row.summary ? `Summary: ${row.summary}` : "", "",
+    "The full chat and the consent record are on the Website leads page:", "https://compare.thatmortgagecouple.com/leads.html",
+  ].filter((x, i, arr) => x !== "" || (arr[i - 1] !== "" && i > 0));
+  await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, subject: `New website lead${row.first_name ? ": " + row.first_name : ""}`, text: lines.join("\n") });
 }
