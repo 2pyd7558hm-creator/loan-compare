@@ -277,7 +277,7 @@ async function chatTurn(key: string, body: any, reply: (b: unknown, status?: num
 // with [phone] / [email] in the browser, and the borrower's first name is replaced with {name} after the turn they give it.
 const TRI = { type: "integer", enum: [-1, 0, 1] };
 const PROFILE_KEYS = ["first_name", "goal", "first_time_buyer", "veteran", "price", "down_payment", "home_value", "current_balance", "current_rate",
-  "cash_out", "second_balance", "income_yearly", "monthly_debts", "savings", "state", "area", "credit", "payment_history", "timeline", "contact_given"];
+  "cash_out", "second_balance", "income_yearly", "monthly_debts", "savings", "debts_known", "state", "area", "credit", "payment_history", "timeline", "contact_given"];
 const PROFILE = {
   type: "object", additionalProperties: false,
   properties: {
@@ -285,7 +285,7 @@ const PROFILE = {
     goal: { type: "string", enum: ["unknown", "buy_first_home", "buy_home", "refi_lower_payment", "cash_out", "heloc", "va_purchase", "va_refi", "investment", "just_curious"] },
     first_time_buyer: TRI, veteran: TRI,
     price: N, down_payment: N, home_value: N, current_balance: N, current_rate: N, cash_out: N, second_balance: N,
-    income_yearly: N, monthly_debts: N, savings: N, state: S, area: S,
+    income_yearly: N, monthly_debts: N, savings: N, debts_known: B, state: S, area: S,
     credit: { type: "string", enum: ["unknown", "under_580", "580_619", "620_679", "680_739", "740_plus", "not_sure"] },
     payment_history: { type: "string", enum: ["unknown", "on_time", "some_late", "not_sure"] },
     timeline: S, contact_given: B,
@@ -328,14 +328,14 @@ BETTER FITS. Point out the option that may fit better, in plain words:
 - Veterans and active military (or a surviving spouse): VA loans often allow 0% down and have no monthly mortgage insurance. If they're buying and haven't said, it's fine to ask once whether anyone on the loan has served in the military.
 - First-time buyers: conventional loans can go as low as 3% down and FHA 3.5%; down payment assistance programs may help in many areas. A $400k home is very doable for many people.
 - Nervous or overwhelmed: slow down, reassure ("You don't need to have it all figured out, that's our job."), explain the next small step, no pressure.
-- "How much can I afford?": ask for yearly income, monthly debt payments and savings, then suggest "affordability". Once you have income and debts, give a rate-free monthly ballpark: lenders often allow total monthly debts, including the new house payment, up to about 45% of income before taxes, so the house payment budget (with taxes and insurance) is about income / 12 x 0.45 minus their monthly debts (e.g. $85k a year with $650 in debts: $7,083 x 0.45 = $3,187, minus $650 = about $2,540 a month). Say a comfortable budget may be lower, and that turning it into a price depends on the rate, which Stephanie can pin down.
+- "How much can I afford?" (or "what price range", "what can we qualify for", "how much house"): don't guess, assume or comment on a price they didn't give, and don't talk about down payment programs yet. Work it out like our affordability calculator, one question per turn, in this order, skipping anything already known: (1) yearly household income before taxes (everyone on the loan); (2) total monthly debt payments: car, student loans, credit card minimums, other loans, not rent or utilities ("none" counts: set debts_known true and monthly_debts 0); (3) how much they've saved for the down payment and closing costs. For this question, ask the income first and save their first name for later. As soon as income, debts (debts_known true) and savings are all known, give the estimate in that same reply, using these placeholders exactly as written (the page fills in the math, so never work out these numbers yourself): "a comfortable house payment of about {afford_budget_low} to {afford_budget_high} a month, including taxes and insurance, which works out to roughly a {afford_price_low} to {afford_price_high} home". Say it's a rough estimate and the real number depends on credit and the rate. Then, in the same reply, your one question offers a quick, no-pressure pre-approval with Stephanie (she can get started without a hard credit check) and asks the best phone number or email to reach them; set stage "offered_call" and suggest_calc "affordability". Never use the {afford_...} placeholders in any other situation.
 - Investment property (they won't live there): usually 15% down for a single-family home and 25% for 2 to 4 units. If they'll live in one unit of a 2 to 4 unit home: FHA 3.5%, conventional often 5% for a duplex (more for 3 to 4 units), VA 0% for eligible veterans.
 - Renting and unsure: suggest "rent_vs_buy". Thinking of waiting: "cost_of_waiting". Paying extra: "extra_payments".
 
 STEPHANIE. Once you know the basics (goal, rough numbers and at least one of credit or payment history), or by your third reply at the latest (never mention counting replies or chats), or whenever they ask for rates, approval, exact numbers, "what's next", a real person, or seem ready, offer a quick, no-pressure call with Stephanie and ask the best phone number or email and a good time to reach them. "What's next?" gets the real next steps in plain words (a quick call with Stephanie, then a pre-approval, then shopping with a pre-approval letter) and the offer. Mention it at most once every couple of turns; if they say not now, keep helping and don't push. When their message contains [phone] or [email], they've shared contact info: set contact_given true, thank them and say Stephanie will reach out (don't promise an exact time). Then ask for their first name if you still don't have it (unless they declined), otherwise a good time if they didn't say. If asked, you're a virtual assistant (AI), and Stephanie is a real person.
 Off-topic messages: answer briefly and kindly, then steer back to their home plans.
 
-profile: everything known so far, merging KNOWN with the new message (keep KNOWN values unless the borrower corrects them). Use "" / 0 / -1 / "unknown" for anything not known. first_name: the first name only, if they gave it in the NEW MESSAGE; otherwise copy KNOWN.first_name (it may be "(known)"). goal from their words. price is a purchase price; home_value is what their current home is worth. Dollars are whole dollars ("400k" = 400000). credit: map a stated score (e.g. 700 -> 680_739; "good" with no number -> not_sure); payment_history: on_time, some_late or not_sure. state: two-letter code. area: city or county. contact_given: true once they've shared [phone] or [email] at any point.
+profile: everything known so far, merging KNOWN with the new message (keep KNOWN values unless the borrower corrects them). Use "" / 0 / -1 / "unknown" for anything not known. first_name: the first name only, if they gave it in the NEW MESSAGE; otherwise copy KNOWN.first_name (it may be "(known)"). goal from their words. price is a purchase price they named (never fill it from an affordability estimate); home_value is what their current home is worth. Dollars are whole dollars ("400k" = 400000). credit: map a stated score (e.g. 700 -> 680_739; "good" with no number -> not_sure); payment_history: on_time, some_late or not_sure. state: two-letter code. area: city or county. contact_given: true once they've shared [phone] or [email] at any point. debts_known: true once they've told you their monthly debts, including "none".
 suggest_calc: one calculator on our website that would help right now, or "none".
 stage: getting_to_know, exploring, offered_call (you've offered the call and they haven't shared contact info) or lead_ready (contact info shared).
 summary_for_lo: one or two sentences for Stephanie in loan officer shorthand: who, goal, numbers, credit and payment history, best fit, open questions. No name, phone or email.`;
@@ -387,6 +387,22 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     const lo = Math.min(...theirs, ...exRates), hi = Math.max(...theirs, ...exRates);
     const leak = ratePcts(r.out.reply).filter((n) => n > 1 && n < 20 && !theirs.has(n) && !(unlocked && exRates.length && n >= lo && n <= hi));
     let retried = false;
+    // Affordability estimate: the reply carries {afford_...} placeholders and the math happens here, the same way every time
+    const fill = (out: { reply: string; profile?: Record<string, unknown> }) => {
+      if (!/\{afford_/.test(out.reply)) return true;
+      const a = affordEstimate(out.profile || {});
+      if (!a) return false;
+      // Savings can cap the price: then show one figure instead of "$135,000 to $135,000"
+      if (a.priceLow === a.priceHigh) out.reply = out.reply.replace(/\{afford_price_low\}\s*(?:to|-|–)\s*\{afford_price_high\}/g, "{afford_price_high}");
+      out.reply = out.reply.replace(/\{afford_budget_low\}/g, a.budgetLow).replace(/\{afford_budget_high\}/g, a.budgetHigh)
+        .replace(/\{afford_price_low\}/g, a.priceLow).replace(/\{afford_price_high\}/g, a.priceHigh);
+      return !/\{afford_/.test(out.reply);
+    };
+    if (!fill(r.out)) {
+      const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nIt used {afford_...} placeholders, but income, monthly debts (debts_known) and savings aren't all known yet. Rewrite it: ask for the next missing one instead, with no placeholders.`);
+      if (r2 && fill(r2.out)) { r = r2; retried = true; }
+      else r.out.reply = String(r.out.reply).replace(/[^.!?]*\{afford_[^.!?]*[.!?]?\s*/g, "").trim() || "Thanks! To give you a good estimate, what are your total monthly debt payments, like a car, student loans or credit card minimums?";
+    }
     if (leak.length) {
       const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nIt states ${leak.join("%, ")}%, which the borrower didn't give. Rewrite it without stating any interest rate we chose, following RATES.`);
       if (r2) { r = r2; retried = true; }
@@ -483,4 +499,31 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   // A shorter memory than the staff preview, so one conversation can't send a huge amount
   const history = (Array.isArray(body.history) ? body.history.slice(-12) : []).map((m: { who?: string; text?: string }) => ({ who: m.who === "u" ? "u" : "a", text: String(m.text || "").slice(0, 600) }));
   return customerTurn(key, { mode: "customer", public: true, note, history, profile: body.profile, examples: body.examples }, reply);
+}
+
+// ---- Affordability estimate for the customer chat (same idea as the affordability calculator) ----
+// Payment budget: 36% (comfortable) to 45% (most lenders' upper limit) of gross monthly income, minus monthly debts,
+// covering principal and interest, mortgage insurance, property taxes (0.80% of price a year) and home insurance (0.55%).
+// Uses a conservative 30-year rate (ESTIMATE_RATE secret, default 7%) that is never shown to the borrower.
+// Savings cover the down payment plus about 3% of the price for closing costs, with at least 3% down.
+function affordEstimate(p: Record<string, unknown>) {
+  const income = +(p.income_yearly as number) || 0, debts = Math.max(0, +(p.monthly_debts as number) || 0);
+  const cash = Math.max(+(p.savings as number) || 0, +(p.down_payment as number) || 0);
+  if (income <= 0 || p.debts_known !== true || cash <= 0) return null;
+  const rate = parseFloat((typeof Deno !== "undefined" && Deno.env.get("ESTIMATE_RATE")) || "") || 7, r = rate / 1200, n = 360;
+  const pi = r / (1 - Math.pow(1 + r, -n));
+  const mi = (d: number) => d >= 0.2 ? 0 : d >= 0.15 ? 0.0025 : d >= 0.1 ? 0.0035 : d >= 0.05 ? 0.0045 : 0.0055;
+  const monthly = (P: number) => { const d = Math.min(0.5, Math.max(0.03, (cash - 0.03 * P) / P)); return P * (1 - d) * (pi + mi(d) / 12) + P * 0.001125; };
+  const priceFor = (budget: number) => {
+    if (budget <= 0) return 0;
+    let lo = 0, hi = cash / 0.06; // savings must cover at least 3% down plus about 3% closing costs
+    if (monthly(hi) <= budget) return hi;
+    for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (monthly(m) <= budget) lo = m; else hi = m; }
+    return lo;
+  };
+  const bLow = income / 12 * 0.36 - debts, bHigh = income / 12 * 0.45 - debts;
+  if (bHigh <= 0) return null;
+  const pLow = priceFor(bLow), pHigh = priceFor(bHigh);
+  const rd = (v: number, step: number) => "$" + (Math.round(Math.max(0, v) / step) * step).toLocaleString("en-US");
+  return { budgetLow: rd(bLow, 50), budgetHigh: rd(bHigh, 50), priceLow: rd(pLow, 5000), priceHigh: rd(pHigh, 5000) };
 }
