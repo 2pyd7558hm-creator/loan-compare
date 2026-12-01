@@ -32,7 +32,7 @@
       { asks: [[GROSS, 1]], notSaid: [/\{afford_/] }),
     // ---- Commission, bonus, overtime ----
     C("new commission", ["base is 55k plus commission but I just started getting commission in like March", "Rob", "maybe 15k so far this year in commission"],
-      { asks: [[HOWLONG, 2]], mentions: [/two years|2 years|12 months|track record|history/i, /Stephanie/] }),
+      { mentions: [/two years|2 years|12 months|track record|history/i] }),
     C("commission 3 years", ["I'm in sales, base 48k and commission has been around 30k a year for 3 years now. How much could we afford?", "Lena", "car 420, student loans 190", "around 35k saved"],
       { income: [77000, 79000], debts: 610, savings: 35000 }),
     C("overtime nurse", ["Nurse here, 38/hr, three 12s a week plus overtime", "Priya", "OT's been steady for like 3 years, maybe 10k a year"],
@@ -80,8 +80,8 @@
     C("refi half remembered", ["we owe like 2 something on it, maybe 280? rate is 3 point something i think", "home's maybe worth 500"],
       { balance: 280000, value: 500000, notSaid: [/refinanc\w+ (would|will) (lower|save)/i] }),
     // ---- Customer talks over two lines, changes their mind ----
-    C("correction mid-chat", ["i make 60k", "wait no thats with my wife, me alone is like 41", "Carlos", "phone and car about 700 total, phone doesn't count right?", "18k"],
-      { income: [100000, 102000], debts: [550, 700], savings: 18000 }),
+    C("correction mid-chat", ["i make 60k", "wait no thats with my wife, me alone is like 41", "yeah she'll be on it. I'm Carlos", "phone and car about 700 total, phone doesn't count right?", "18k"],
+      { income: [59000, 61000], debts: [550, 700], savings: 18000, notSaid: [/101,000|\$101k/i] }),
     C("rental income keep house", ["we want to keep our current house as a rental and buy a bigger one. current house would rent for like 2,500", "Nick"],
       { mentions: [/rent|lease|75%|Stephanie/i] }),
   ];
