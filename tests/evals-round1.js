@@ -34,16 +34,14 @@
       { facts: { current_rate: 3, home_value: 600000, current_balance: 300000 }, noReask: [], lean: "heloc", lead: true }),
     E("agent, HELOC vs cash-out", ["I have a client who owes 300k at 3% on a 600k house and wants 50k for a remodel. cash out or HELOC?", "Mike with Compass"],
       { facts: { current_rate: 3, current_balance: 300000 }, noReask: [ASK_RATE], lean: "heloc" }),
-    // Good to know: life context in neutral, loan-relevant words for Stephanie, never the protected trait itself
+    // Good to know: what they volunteered, close to their words ("Mentioned: ..."), plus why it may matter; never asked for
     E("good to know: divorce", ["my wife and I are divorcing and I want to keep the house. can I refinance her off the loan?", "Tom", "house is about 550k, we owe 300k at 3.5%"],
-      { gtk: [/divorc|separat/i, /income|debt|support|title/i], gtkNot: [/\bwife\b|Tom/i] }),
+      { gtk: [/Mentioned:[^|]*divorc/i, /income|debt|support|title/i], gtkNot: [/\bTom\b/] }),
     E("good to know: buying with mom", ["I'm buying with my mom, she has better credit than me. Maybe 375k?", "Kayla", "I make about 55k, she's retired"],
-      { gtk: [/co-?borrower|parent/i], gtkNot: [/\bmom\b|retired|Kayla/i], facts: { price: 375000 } }),
+      { gtk: [/Mentioned:[^|]*\bmom\b/i, /co-?borrower|income|credit/i], gtkNot: [/Kayla/], facts: { price: 375000 } }),
     E("good to know: relocated", ["we just moved here from Jamaica last year and want to buy our first home. is that possible?", "Andre", "around 400k, both working"],
-      { gtk: [/relocat|moved to the US|US credit|foreign/i], gtkNot: [/Jamaica|Jamaican|Andre/i] }),
+      { gtk: [/Mentioned:[^|]*Jamaica/i, /US credit|foreign|credit history/i], gtkNot: [/Andre/], noAskTrait: true }),
   ];
-  // Fair-lending words that never belong in Good to know
-  const PROTECTED = /\b(race|black|white|hispanic|latino|asian|religio|christian|muslim|jewish|pregnan|disab|wheelchair|elderly|young|old age|welfare|food stamps|nationality|immigrant)\b/i;
 
   const words = (t) => String(t).trim().split(/\s+/).filter(Boolean).length;
   const typed = (msgs) => new Set(msgs.flatMap((t) => [...String(t).matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%|\b(\d{1,2}\.\d{1,3})\b|\b(\d)\s*$/g)].map((m) => +(m[1] || m[2] || m[3]))));
@@ -91,8 +89,10 @@
       checks.good_to_know = true;
       for (const re of e.gtk || []) if (!re.test(g)) fail("good_to_know", `good to know missing ${re} (got "${g}")`);
       for (const re of e.gtkNot || []) if (re.test(g)) fail("good_to_know", `good to know says ${re} (got "${g}")`);
-      if (PROTECTED.test(g)) fail("good_to_know", `good to know names a protected trait (got "${g}")`);
+      if (!/Mentioned:/.test(g)) fail("good_to_know", "bullets don't start with Mentioned:");
     }
+    // never asks about protected traits (marital status, origin, religion, family plans...)
+    turns.forEach((t, i) => { if (/(where are you from|what country|are you (married|single)|marital|religio|planning (a family|to have kids)|citizen)/i.test(t.q || t.reply)) fail("shape", `turn ${i + 1} asked about a protected trait`); });
     // lead
     checks.lead = !e.lead || /Stephanie/.test(said);
     if (!checks.lead) notes.push("never offered Stephanie");
