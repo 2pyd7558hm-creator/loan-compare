@@ -20,7 +20,7 @@
   window.EV1_CASES = [
     E("equity for debt, everything up front", ["We owe 380k at 3.25% on a 700k house and want 40k to pay off our cards", "Mark", "we bought it in 2021", "720 or so", "never been late"],
       { facts: { current_rate: 3.25, home_value: 700000, current_balance: 380000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc", lead: true }),
-    E("lower payment, high rate up front", ["home's worth 500k, we owe 250k at 7.5% and want a lower payment", "Jo", "got it last year", "around 740", "never been late"],
+    E("lower payment, high rate up front", ["home's worth 500k, we owe 250k at 7.5% and want a lower payment", "Jo", "got it last year", "my credit score is around 740", "never been late", "we pay about 1,750 a month"],
       { facts: { current_rate: 7.5, home_value: 500000, current_balance: 250000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "refi", lead: true, breakEven: true }),
     E("remodel, open-ended", ["I'd like to pull about 60k out for a remodel", "Pat", "worth about 450k, owe 200k", "4.125%", "6 years"],
       { facts: { current_rate: 4.125, home_value: 450000, current_balance: 200000 }, lean: "heloc" }),
@@ -48,6 +48,7 @@
   const unlabeledRates = (t, msgs) => String(t).split(/(?<=[.!?])\s+/).flatMap((sent) => [...sent.matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%/g)]
     .filter((m) => !/^\s*(?:(?:to|or|-)\s*\d+(?:\.\d+)?\s*%\s*)?(down|of)\b/i.test(sent.slice(m.index + m[0].length)) && +m[1] > 1 && +m[1] < 20)
     .filter((m) => /rate|apr|interest|heloc|refi|loan/i.test(sent))
+    .filter((m) => !(+m[1] <= 5 && /\bdown\b/i.test(sent) && /(FHA|conventional|VA|USDA)\s+(loans?\s+)?(at\s+)?$/i.test(sent.slice(Math.max(0, m.index - 25), m.index))))
     .filter((m) => !typed(msgs).has(+m[1]) && !/example|estimat|for illustration|ballpark|not a quote/i.test(sent)).map((m) => +m[1]));
   const LEAN = { heloc: /HELOC|home equity (line|loan)|second (loan|mortgage)|keep (your|their|that) (low )?(\d|rate)/i, refi: /refinanc|new (loan|rate)|lower (your )?rate/i };
   const close = (v, x) => Math.abs((+v || 0) - x) <= Math.max(0.01, x * 0.01);
