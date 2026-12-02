@@ -63,6 +63,7 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--brand-de
 .rec .k { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--brand-deep) }
 .rec b { display: block; font-size: 17px; line-height: 1.3; margin: 2px 0 6px }
 .rec.done { opacity: .75 }
+#facts .gtk-h { grid-column: 1 / -1; margin-top: 8px; font-weight: 600 } #facts .gtk { grid-column: 1 / -1; text-align: left; margin: 0 } #facts .gtk ul { margin: 4px 0 0; padding-left: 18px } #facts .gtk li { margin: 2px 0 }
 </style>
 </head>
 <body>
@@ -145,7 +146,8 @@ function drawSide(res) {
     ["Credit", (p.credit || "").replace("unknown", "").replace(/_/g, "-").replace("-plus", "+").replace("not-sure", "Not sure")],
     ["Payments", (p.payment_history || "").replace("unknown", "").replace(/_/g, " ")], ["Timeline", p.timeline], ["Contact", contact.length ? contact.join(", ") : ""],
     ["Suggested calculator", res && CALC[res.suggest_calc] || ""]].filter((r) => r[1]);
-  $("facts").innerHTML = rows.map((r) => `<dt>${escH(r[0])}</dt><dd>${escH(r[1])}</dd>`).join("");
+  $("facts").innerHTML = rows.map((r) => `<dt>${escH(r[0])}</dt><dd>${escH(r[1])}</dd>`).join("")
+    + (Array.isArray(p.good_to_know) && p.good_to_know.length ? `<dt class="gtk-h">Good to know</dt><dd class="gtk"><ul>${p.good_to_know.map((x) => `<li>${escH(x)}</li>`).join("")}</ul></dd>` : "");
   if (res) { $("stage").textContent = STAGE[res.stage] || res.stage; $("stage").className = "pill" + (res.stage === "lead_ready" ? " hot" : ""); $("sum").textContent = (res.summary_for_lo || "") + (res.product_matches && res.product_matches.verdict !== "not_run" ? "\n\nProduct check (staff only): " + res.product_matches.verdict + "\nMay fit: " + (res.product_matches.fits.join("; ") || "none") + "\nWorth a call: " + (res.product_matches.call.join("; ") || "none") : ""); }
 }
 async function turn(text) {

@@ -321,7 +321,7 @@ async function gradeTurn(key: string, body: any, reply: (b: unknown, status?: nu
 const TRI = { type: "integer", enum: [-1, 0, 1] };
 const PROFILE_KEYS = ["first_name", "goal", "first_time_buyer", "veteran", "price", "down_payment", "home_value", "current_balance", "current_rate",
   "cash_out", "second_balance", "income_yearly", "income_detail", "monthly_debts", "savings", "debts_known", "state", "area", "credit", "payment_history", "timeline", "contact_given",
-  "role", "brokerage", "occupancy", "property_type", "income_doc", "situation", "under_contract", "product_tags"];
+  "role", "brokerage", "occupancy", "property_type", "income_doc", "situation", "under_contract", "product_tags", "good_to_know"];
 // Situation codes from the lender program directory (same codes as programs.json "tags"), used for the private product check
 const PRODUCT_TAGS = ["bank_stmt", "1099", "pnl", "asset", "no_income", "dscr", "itin", "fn", "credit_event", "low_fico", "high_dti", "nonwarr", "str", "multi5", "rural", "manufactured", "jumbo", "second", "dpa", "reno", "construction", "bridge", "reverse", "commercial", "cross", "entity", "cannabis"];
 const PROFILE = {
@@ -343,6 +343,8 @@ const PROFILE = {
     income_doc: { type: "string", enum: ["unknown", "w2", "self_employed", "1099", "retirement", "rental_dscr", "mixed", "other"] },
     situation: S, under_contract: S,
     product_tags: { type: "array", items: { type: "string", enum: PRODUCT_TAGS } },
+    // Life context that matters for the loan, in neutral words, for Stephanie's call (never shown to the borrower)
+    good_to_know: { type: "array", items: S },
   },
   required: PROFILE_KEYS,
 };
@@ -383,7 +385,7 @@ Each turn you get KNOWN (what we've learned so far, JSON), the CONVERSATION so f
 
 reply: what you say back. Rules:
 - Warm, upbeat and plain English, like a helpful friend who happens to know mortgages. 2 to 4 short sentences, under 90 words. No markdown, no bullet lists, no headings, no emoji.
-- Start by reacting to what they said with something encouraging and true ("Not crazy at all, lots of first-time buyers start right around there." / "Great, we have options there."). Briefly sum up what they've told you when it helps ("So you're looking around $400k with about $20k saved.").
+- Start by reacting to what they said with something encouraging and true ("Not crazy at all, lots of first-time buyers start right around there." / "Great, we have options there."). Sum up their numbers at most once in the whole chat, when it helps (don't restate them every turn, and greet them by name once, not with "Nice to meet you" plus a recap) ("So you're looking around $400k with about $20k saved.").
 - Explain any mortgage word you use in a few plain words (e.g. "mortgage insurance, a small monthly fee when you put less than 20% down").
 - Ask exactly ONE question, at the end, with one question mark. Don't stack questions or tack a second one on ("...? By the way, what's your first name?" is two).
 - Never write the borrower's name. Write {name} where you'd use it (the page fills it in), but only once you know it: KNOWN.first_name is "(known)" or they just gave it in the NEW MESSAGE. Use it now and then, not every message.
@@ -433,6 +435,7 @@ LAYOUT. The page shows your answer in parts, so it reads like a person talking, 
 - quick_replies: 2 to 4 short tap answers to that question, written the way they'd say it ("Under 5%", "5% to 6.5%", "Not sure"; "Yes, please", "Not yet"). Use [] when the question needs a typed answer (their name, a dollar amount, a phone number) or there's no question.
 - recommendation: when you're pointing them toward a path (for example: keep their low rate and add a home equity line, or a refinance is worth a look), put it here and not in reply. headline: under 12 words, plain and specific to them ("Keep your 3.25% and add a home equity line"). details: one or two sentences with their numbers and the why. reply then just leads into it in a few words ("Here's what I'd look at.") before the next question. All the usual rules apply to it: no rate we chose, no approval promises, no lender names. Otherwise headline "" and details "". At most one recommendation every few replies; don't repeat one already shown.
 - Never ask again for something they already told you, including a rate in their first message ("we owe 380k at 3.25%" means current_rate 3.25).
+GOOD TO KNOW (profile.good_to_know, for Stephanie's conversation only; the borrower never sees it, and it's never used for any loan decision, estimate or match). When they volunteer life context that could come up on the call, add a short bullet: "Mentioned: " + what they said, close to their own words, then " - " + why it may matter for the loan. Examples: "Mentioned: going through a divorce - may affect income, debts, support or title"; "Mentioned: buying with mom - she may be a co-borrower (her income and credit may count)"; "Mentioned: moved from Jamaica last year - may have limited US credit history or foreign income"; "Mentioned: new job starting in March - start date and offer letter matter"; "Mentioned: selling their condo first - sale may fund the down payment". Only what they said on their own: never ask about marital status, national origin, religion, race, sex, family plans, disability, age or public assistance, and never comment on those in reply. No names, phone numbers or emails in these bullets. Merge with KNOWN.good_to_know: keep earlier bullets, add new ones, no duplicates, at most 8, each under 25 words.
 suggest_calc: one calculator on our website that would help right now, or "none".
 stage: getting_to_know, exploring, offered_call (you've offered the call and they haven't shared contact info) or lead_ready (contact info shared).
 show_form: true only on the website when the NEW MESSAGE says yes to Stephanie reaching out (or asks how to get in touch with her); otherwise false. See ON THE WEBSITE.
@@ -604,7 +607,7 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   let row = null;
   if (lead) {
     row = { first_name: t(body.first_name, 60), phone: t(body.phone, 30), email: t(body.email, 120).toLowerCase(), best_time: t(body.best_time, 120),
-      summary: t(body.summary, 800), conversation: t(body.conversation, 8000), profile: body.profile && typeof body.profile === "object" && JSON.stringify(body.profile).length < 3000 ? body.profile : null,
+      summary: t(body.summary, 800), conversation: t(body.conversation, 8000), profile: body.profile && typeof body.profile === "object" && JSON.stringify(body.profile).length < 4000 ? body.profile : null,
       consent: body.consent === true, consent_text: String(body.consent_text || ""), page_url: t(body.page_url, 300), ip_hash: ipHash, session_id: session };
     if (!row.consent || row.consent_text !== CONSENT_TEXT) return reply({ error: "consent" }, 400);
     const digits = row.phone.replace(/\D/g, "");
@@ -683,6 +686,7 @@ async function notifyLead(row: any) {
     `New website ${row.profile?.role === "realtor" ? "realtor referral" : "lead"} from the chat${row.first_name ? ": " + row.first_name : ""}`, "",
     row.phone ? `Phone: ${row.phone}` : "", row.email ? `Email: ${row.email}` : "", row.best_time ? `Best time: ${row.best_time}` : "", "",
     row.summary ? `Summary: ${row.summary}` : "", "",
+    Array.isArray(row.profile?.good_to_know) && row.profile.good_to_know.length ? "Good to know:\n" + row.profile.good_to_know.slice(0, 8).map((x: unknown) => "• " + String(x).slice(0, 160)).join("\n") : "", "",
     row.product_matches?.fits?.length ? `Programs that may fit: ${row.product_matches.fits.slice(0, 6).join("; ")}` : row.product_matches?.call?.length ? `Worth a call: ${row.product_matches.call.slice(0, 6).join("; ")}` : "", "",
     "The full chat and the consent record are on the Website leads page:", "https://compare.thatmortgagecouple.com/leads.html",
   ].filter((x, i, arr) => x !== "" || (arr[i - 1] !== "" && i > 0));
