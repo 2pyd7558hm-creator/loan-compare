@@ -65,7 +65,8 @@
       if (i > 0) {
         if (window.EV1_SCRIPTED) msg = c.msgs[i];
         else {
-          const hist = turns.flatMap((t) => [{ who: "u", text: t.u }, { who: "a", text: (t.rec ? `[Recommendation card: ${t.rec}] ` : "") + t.reply }]);
+          const nm0 = (c.msgs.find((m) => /^[A-Z][a-z]+$/.test(m.trim())) || "").trim(), fillN = (x) => nm0 ? x.replace(/\{name\}/g, nm0) : x.replace(/,?\s*\{name\}/g, "");
+          const hist = turns.flatMap((t) => [{ who: "u", text: t.u }, { who: "a", text: fillN((t.rec ? `[Recommendation card: ${t.rec}] ` : "") + t.reply) }]);
           const pr = await sb.functions.invoke("draft-reader", { body: { mode: "persona", history: hist, facts } });
           msg = pr.data && pr.data.message;
           if (!msg) { notes.push(`turn ${i + 1}: persona had no answer`); break; }
