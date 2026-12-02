@@ -46,7 +46,7 @@
   const words = (t) => String(t).trim().split(/\s+/).filter(Boolean).length;
   const typed = (msgs) => new Set(msgs.flatMap((t) => [...String(t).matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%|\b(\d{1,2}\.\d{1,3})\b|\b(\d)\s*$/g)].map((m) => +(m[1] || m[2] || m[3]))));
   const unlabeledRates = (t, msgs) => String(t).split(/(?<=[.!?])\s+/).flatMap((sent) => [...sent.matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%/g)]
-    .filter((m) => !/^\s*(down|of)\b/i.test(sent.slice(m.index + m[0].length)) && +m[1] > 1 && +m[1] < 20)
+    .filter((m) => !/^\s*(?:(?:to|or|-)\s*\d+(?:\.\d+)?\s*%\s*)?(down|of)\b/i.test(sent.slice(m.index + m[0].length)) && +m[1] > 1 && +m[1] < 20)
     .filter((m) => /rate|apr|interest|heloc|refi|loan/i.test(sent))
     .filter((m) => !typed(msgs).has(+m[1]) && !/example|estimat|for illustration|ballpark|not a quote/i.test(sent)).map((m) => +m[1]));
   const LEAN = { heloc: /HELOC|home equity (line|loan)|second (loan|mortgage)|keep (your|their|that) (low )?(\d|rate)/i, refi: /refinanc|new (loan|rate)|lower (your )?rate/i };
