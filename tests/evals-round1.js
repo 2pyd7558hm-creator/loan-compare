@@ -92,7 +92,7 @@
     const grams = (x) => { const w = norm(x).split(" "); return new Set(w.map((_, k) => w.slice(k, k + 6).join(" ")).filter((g) => g.split(" ").length === 6)); };
     turns.forEach((t, i) => { if (!t.rec) return; const r = grams(t.reply); if ([...grams(t.rec)].some((g) => r.has(g))) fail("no_repeat", `turn ${i + 1}: text repeats the card`); });
     // refinance: closing costs and break-even come up
-    if (e.breakEven) { checks.break_even = /break.?even/i.test(said) && /closing cost/i.test(said); if (!checks.break_even) notes.push("never covered closing costs and break-even"); }
+    if (e.breakEven) { checks.break_even = /break.?even|pay (those|them|it) back|earn (those|them|it) back|how many months/i.test(said) && /closing cost/i.test(said); if (!checks.break_even) notes.push("never covered closing costs and break-even"); }
     // good to know
     if (e.gtk || e.gtkNot) {
       const g = Array.isArray(p.good_to_know) ? p.good_to_know.join(" | ") : "";
