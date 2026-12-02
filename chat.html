@@ -280,7 +280,7 @@ $("lead").addEventListener("submit", async (e) => {
 function resetTs() { tsToken = ""; $("ts").hidden = false; if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); }
 window.tmcTsLoaded = () => {
   tsWidget = window.turnstile.render("#ts", { sitekey: TURNSTILE_SITE_KEY, appearance: "interaction-only", action: "chat",
-    callback: (t) => { tsToken = t; }, "expired-callback": () => { tsToken = ""; }, "error-callback": () => { tsToken = ""; } });
+    callback: (t) => { tsToken = t; askStarter(); }, "expired-callback": () => { tsToken = ""; }, "error-callback": () => { tsToken = ""; } });
 };
 if (TURNSTILE_SITE_KEY) {
   const s = document.createElement("script");
@@ -293,6 +293,28 @@ if (embedded && window.parent !== window) {
   const tell = () => { const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: "chat" }, "*"); } };
   new ResizeObserver(tell).observe(document.body); tell();
 }
+/* ---- Starting question from the link: chat.html?embed=1&q=Is%20%24400k%20doable ----
+   Plain text only (shown with the same escaping as anything typed), control characters taken out, at most 300 characters.
+   Phone numbers, emails and SSNs are removed from it, so a link can never fill in or send contact details.
+   It's asked once, after the "I'm human" check passes, and counts toward the same limits as any message. */
+const STARTER_MAX = 300;
+let starter = (() => {
+  let q = ""; try { q = new URLSearchParams(location.search).get("q") || ""; } catch (e) { return ""; }
+  q = q.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
+    .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim();
+  if (q.length > STARTER_MAX) q = q.slice(0, STARTER_MAX).replace(/\s+\S*$/, "") + "…";
+  return /[a-z0-9]/i.test(q) ? q : "";
+})();
+if (starter) {
+  try { const u = new URL(location.href); u.searchParams.delete("q"); history.replaceState(null, "", u); } catch (e) { /* keep going */ }
+  $("in").value = starter; counter();
+}
+function askStarter() {
+  if (!starter || busy || ended || log.length) return;
+  if (TURNSTILE_SITE_KEY && !verified && !tsToken) return; // waits for the check; its callback calls this again
+  const q = starter; starter = ""; $("in").value = ""; counter(); turn(q);
+}
+if (!TURNSTILE_SITE_KEY) askStarter();
 // For testing: the same chat, driven from the console
 window.askTurn = turn; window.askState = () => ({ log, profile, name, contact, session, verified });
 draw();
