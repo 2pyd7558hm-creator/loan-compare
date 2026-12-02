@@ -160,7 +160,7 @@ function draw() {
   const el = $("log");
   el.innerHTML = drawMsgs([{ who: "a", text: HELLO }, ...log]);
   const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q ? "Type your answer, or tap one above" : ($("in").dataset.ph || $("in").placeholder);
-  el.scrollTop = el.scrollHeight;
+  el.scrollTop = el.scrollHeight; requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
 }
 function say(text) { log.push({ who: "a", text }); draw(); }
 
