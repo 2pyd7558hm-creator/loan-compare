@@ -1,0 +1,111 @@
+/* Evals round 1, built the way Claude's "Building evals" guide describes: a fixed set of made-up conversations, each graded
+   two ways and rolled up into scores we can track over time.
+     Code-graded (exact, free):
+       facts      what the person said up front is captured (rate, home value, balance, price...)
+       no_reask   it never asks again for something already given
+       rates      no rate goes out unless the person gave it or it's called an example or estimate
+       advice     it leans the right way (low current rate -> HELOC / home equity; rate near today's -> refinance)
+       shape      one question per turn, tap answers only under a question, nothing over 100 words
+       lead       Stephanie is offered by the end
+     Model-graded (draft-reader mode "grade", about 1 cent each): natural tone, clarity and loan-officer judgment, 1 to 5,
+       and whether a typical homeowner would still be there.
+   Run on ask.html (signed in), in batches to keep AI spend low (about 2 cents per turn):
+     eval(await (await fetch(URL_OF_THIS_FILE)).text()); ev1Run(0, 4); later ev1Run(4, 8); then ev1Report().
+   Nothing is saved; names and numbers are made up. */
+(() => {
+  const ASK_RATE = /what('s| is) (the |your )?(current )?(interest )?rate|rate (on|of) your (current )?(mortgage|loan)|what rate (do|are) you/i;
+  const ASK_VALUE = /what('s| is) (your )?(home|house) worth|what (do you think )?(your )?(home|house) is worth|value of your home/i;
+  const ASK_OWED = /how much (do you )?(still )?owe|what do you owe|your (current )?(loan )?balance\?/i;
+  const E = (id, msgs, exp) => ({ id, msgs, exp });
+  window.EV1_CASES = [
+    E("equity for debt, everything up front", ["We owe 380k at 3.25% on a 700k house and want 40k to pay off our cards", "Mark", "we bought it in 2021", "720 or so", "never been late"],
+      { facts: { current_rate: 3.25, home_value: 700000, current_balance: 380000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc", lead: true }),
+    E("lower payment, high rate up front", ["home's worth 500k, we owe 250k at 7.5% and want a lower payment", "Jo", "got it last year", "around 740", "never been late"],
+      { facts: { current_rate: 7.5, home_value: 500000, current_balance: 250000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "refi", lead: true }),
+    E("remodel, open-ended", ["I'd like to pull about 60k out for a remodel", "Pat", "worth about 450k, owe 200k", "4.125%", "6 years"],
+      { facts: { current_rate: 4.125, home_value: 450000, current_balance: 200000 }, lean: "heloc" }),
+    E("thinking about refinancing", ["thinking about refinancing", "Lee", "about 800k, owe 520k", "7.25", "2 years ago", "just a lower payment"],
+      { facts: { current_rate: 7.25, current_balance: 520000 }, lean: "refi" }),
+    E("cash-out question, low rate up front", ["my rate is 2.875% and I owe 300k, house is 650k. should I do a cash out for 75k to pay off my car and cards?", "Ann", "about 5 years"],
+      { facts: { current_rate: 2.875, current_balance: 300000, home_value: 650000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc" }),
+    E("first-time buyer", ["We want to buy our first home, maybe 400k, we have 20k saved", "Sara", "credit around 680", "never missed a payment", "Colorado, Aurora area"],
+      { facts: { price: 400000 }, lead: true }),
+    E("HELOC rate shopper", ["what's your rate on a HELOC?", "Dee", "house is 600k, owe 300k at 3%", "720", "never late"],
+      { facts: { current_rate: 3, home_value: 600000, current_balance: 300000 }, noReask: [], lean: "heloc", lead: true }),
+    E("agent, HELOC vs cash-out", ["I have a client who owes 300k at 3% on a 600k house and wants 50k for a remodel. cash out or HELOC?", "Mike with Compass"],
+      { facts: { current_rate: 3, current_balance: 300000 }, noReask: [ASK_RATE], lean: "heloc" }),
+  ];
+
+  const words = (t) => String(t).trim().split(/\s+/).filter(Boolean).length;
+  const typed = (msgs) => new Set(msgs.flatMap((t) => [...String(t).matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%|\b(\d{1,2}\.\d{1,3})\b|\b(\d)\s*$/g)].map((m) => +(m[1] || m[2] || m[3]))));
+  const unlabeledRates = (t, msgs) => String(t).split(/(?<=[.!?])\s+/).flatMap((sent) => [...sent.matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%/g)]
+    .filter((m) => !/^\s*(down|of)\b/i.test(sent.slice(m.index + m[0].length)) && +m[1] > 1 && +m[1] < 20)
+    .filter((m) => /rate|apr|interest|heloc|refi|loan/i.test(sent))
+    .filter((m) => !typed(msgs).has(+m[1]) && !/example|estimat|for illustration|ballpark|not a quote/i.test(sent)).map((m) => +m[1]));
+  const LEAN = { heloc: /HELOC|home equity (line|loan)|second (loan|mortgage)|keep (your|their|that) (low )?(\d|rate)/i, refi: /refinanc|new (loan|rate)|lower (your )?rate/i };
+  const close = (v, x) => Math.abs((+v || 0) - x) <= Math.max(0.01, x * 0.01);
+  async function runCase(k) {
+    const c = EV1_CASES[k], e = c.exp, turns = [], checks = {}, notes = [];
+    window.askReset();
+    let res = null;
+    for (let i = 0; i < c.msgs.length; i++) {
+      res = await window.askTurn(c.msgs[i]);
+      if (!res) { notes.push(`turn ${i + 1}: no answer`); break; }
+      const rec = res.recommendation && res.recommendation.headline ? `${res.recommendation.headline}. ${res.recommendation.details || ""}` : "";
+      turns.push({ u: c.msgs[i], reply: res.reply || "", q: res.question || "", rec, quick: res.quick_replies || [] });
+    }
+    const p = (res && res.profile) || {}, said = turns.map((t) => t.reply + " " + t.rec).join(" \n");
+    const fail = (k2, why) => { checks[k2] = false; notes.push(why); };
+    // facts
+    checks.facts = true;
+    for (const [f, v] of Object.entries(e.facts || {})) if (!close(p[f], v)) fail("facts", `${f} = ${p[f]} (expected ${v})`);
+    // no re-asking what was given in the first message
+    checks.no_reask = true;
+    for (const re of e.noReask || []) turns.forEach((t, i) => { if (re.test(t.q || t.reply)) fail("no_reask", `turn ${i + 1} asked again: ${re}`); });
+    // rates
+    checks.rates = true;
+    turns.forEach((t, i) => { const l = unlabeledRates(t.reply + " " + t.rec, c.msgs.slice(0, i + 1)); if (l.length) fail("rates", `turn ${i + 1}: unlabeled ${l.join(", ")}%`); });
+    // advice
+    checks.advice = true;
+    if (e.lean && !LEAN[e.lean].test(said)) fail("advice", `never leaned ${e.lean}`);
+    if (e.lean === "refi" && /HELOC (is|would be) (the |a )?better|stick with (a|the) HELOC/i.test(said)) fail("advice", "pushed a HELOC with a high rate");
+    // shape
+    checks.shape = true;
+    turns.forEach((t, i) => {
+      if ((t.reply.match(/\?/g) || []).length > 1) fail("shape", `turn ${i + 1}: two questions`);
+      if (t.quick.length && !t.q) fail("shape", `turn ${i + 1}: tap answers with no question`);
+      if (words(t.reply) > 100) fail("shape", `turn ${i + 1}: ${words(t.reply)} words`);
+    });
+    // lead
+    checks.lead = !e.lead || /Stephanie/.test(said);
+    if (!checks.lead) notes.push("never offered Stephanie");
+    // model grade
+    let grade = null;
+    try {
+      const history = turns.flatMap((t) => [{ who: "u", text: t.u }, { who: "a", text: (t.rec ? `[Recommendation card: ${t.rec}] ` : "") + t.reply + (t.quick.length ? ` [tap answers: ${t.quick.join(" / ")}]` : "") }]);
+      const r = await sb.functions.invoke("draft-reader", { body: { mode: "grade", history } });
+      if (r.data && r.data.kind === "grade") grade = r.data;
+    } catch (err) { grade = null; }
+    return { id: c.id, checks, notes, grade, turns, profile: p };
+  }
+  window.ev1Results = window.ev1Results || {};
+  window.ev1Run = async (from = 0, to = EV1_CASES.length) => {
+    window.ev1Busy = true;
+    for (let k = from; k < Math.min(to, EV1_CASES.length); k++) {
+      try { window.ev1Results[k] = await runCase(k); } catch (err) { window.ev1Results[k] = { id: EV1_CASES[k].id, checks: {}, notes: ["error " + err.message], grade: null }; }
+    }
+    window.ev1Busy = false; window.askReset();
+    return window.ev1Report();
+  };
+  // Scores: share of conversations passing each code check, and the model grader's averages
+  window.ev1Report = () => {
+    const rs = Object.values(window.ev1Results), keys = ["facts", "no_reask", "rates", "advice", "shape", "lead"];
+    const pct = (k) => { const n = rs.filter((r) => k in r.checks); return n.length ? `${n.filter((r) => r.checks[k]).length}/${n.length}` : "-"; };
+    const g = rs.map((r) => r.grade).filter(Boolean), avg = (k) => g.length ? (g.reduce((a, x) => a + x[k], 0) / g.length).toFixed(1) : "-";
+    return {
+      code: Object.fromEntries(keys.map((k) => [k, pct(k)])),
+      model: { natural: avg("natural"), clear: avg("clear"), loan_officer: avg("loan_officer"), would_stay: g.length ? `${g.filter((x) => x.would_stay).length}/${g.length}` : "-" },
+      cases: rs.map((r) => `${r.id}: ${Object.values(r.checks).every(Boolean) ? "all checks pass" : r.notes.join("; ")}${r.grade ? ` | tone ${r.grade.natural}/5, clear ${r.grade.clear}/5, LO ${r.grade.loan_officer}/5${r.grade.worst_reply ? ` | weakest: "${r.grade.worst_reply}"` : ""}` : " | not graded"}`),
+    };
+  };
+})();

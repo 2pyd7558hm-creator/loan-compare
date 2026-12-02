@@ -140,13 +140,14 @@ function scrub(t) {
 const show = (t) => name ? String(t).replace(/\{name\}/g, name) : String(t).replace(/,?\s*\{name\}(?=[\s!.,?])/g, "").replace(/\{name\},?\s*/g, "");
 // A reply in parts: the body, a recommendation card, then the closing question (with tap answers under it while it's the latest)
 function parts(m) {
+  if (typeof m.q === "string") return { body: show(m.msg || "").trim(), q: show(m.q).trim() };
   const t = show(m.text).trim(), q = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
   return q && q[1].trim() ? { body: q[1].trim(), q: q[2].trim() } : /\?\s*$/.test(t) ? { body: "", q: t } : { body: t, q: "" };
 }
 function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
-    if (m.who !== "a" || (!m.rec && !m.quick && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
+    if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
     const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU;
     return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")
       + (m.rec && m.rec.headline ? `<div class="rec${done}"><span class="k">Our take</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
@@ -197,7 +198,7 @@ async function turn(text) {
     if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
     profile = { ...p, first_name: name ? "(known)" : "" };
     lastRes = d;
-    log.push({ who: "a", text: d.reply, rec: d.recommendation, quick: d.quick_replies }); draw();
+    log.push({ who: "a", text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies }); draw();
     // The form opens only after the borrower says yes (or shares contact details), a moment after the reply, so it reads as the next step
     if (d.show_form || ph || em) setTimeout(() => openLead(true), 900);
     return d;
