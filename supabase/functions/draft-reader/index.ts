@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
   if (req.method !== "POST") return reply({ error: "method" }, 405);
 
-  let body: { note?: unknown; answers?: unknown; final?: unknown; mode?: unknown; form?: unknown; history?: unknown; profile?: unknown; examples?: unknown; public?: unknown; site?: unknown };
+  let body: { note?: unknown; answers?: unknown; final?: unknown; mode?: unknown; form?: unknown; history?: unknown; profile?: unknown; examples?: unknown; public?: unknown; site?: unknown; facts?: unknown };
   try { body = await req.json(); } catch { return reply({ error: "bad_json" }, 400); }
   // The website chat and its lead form: open to the public, with limits and a bot check (see publicTurn)
   if (body && body.public === true && (body.mode === "customer" || body.mode === "lead")) return publicTurn(req, origin, body, reply);
@@ -211,6 +211,7 @@ Deno.serve(async (req) => {
 
   if (body.mode === "chat") return chatTurn(key, body, reply);
   if (body.mode === "grade") return gradeTurn(key, body, reply);
+  if (body.mode === "persona") return personaTurn(key, body, reply);
   if (body.mode === "customer") return customerTurn(key, body, reply);
   const note = typeof body.note === "string" ? body.note.trim() : "";
   if (!note || note.length > 4000) return reply({ error: "bad_note" }, 400);
@@ -308,6 +309,34 @@ async function gradeTurn(key: string, body: any, reply: (b: unknown, status?: nu
     if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return reply({ error: "no_answer" }, 502);
     const out = JSON.parse(msg.content.map((b) => b.type === "text" ? b.text : "").join(""));
     return reply({ kind: "grade", ...out, usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } });
+  } catch (e) {
+    if (e instanceof Anthropic.APIError) return reply({ error: "ai_error", status: e.status, detail: String(e.message || "").slice(0, 300) }, 502);
+    return reply({ error: "ai_error" }, 502);
+  }
+}
+
+// ---- Test persona (staff only): plays a made-up borrower in the evals, answering the assistant's last message from a short
+// fact list, so test conversations follow the questions instead of a fixed script.
+const PERSONA_SYSTEM = `You play a made-up homeowner or home buyer chatting with a mortgage website assistant, for a test. Reply to the assistant's LAST message the way a real, busy, non-expert person texts: short (usually under 15 words), casual, no loan jargon.
+- Answer only what was asked, using FACTS. If several things were asked, answer the one that's easiest. If it asks something not in FACTS, say you're not sure or give a vague, believable answer that doesn't contradict FACTS.
+- Don't volunteer facts that weren't asked, except the life details marked "(volunteer)", which you mention once at a natural moment.
+- If offered a call or help from Stephanie and FACTS don't say otherwise, say yes. If the assistant opens a form or says someone will reach out, say thanks.
+- Never write a phone number or email. Output only your message text.`;
+// deno-lint-ignore no-explicit-any
+async function personaTurn(key: string, body: any, reply: (b: unknown, status?: number) => Response) {
+  const convo = (Array.isArray(body.history) ? body.history.slice(-30) : []) as { who?: string; text?: string }[];
+  const facts = (Array.isArray(body.facts) ? body.facts : []).map((f: unknown) => "- " + String(f).slice(0, 200)).slice(0, 20).join("\n");
+  if (!convo.length) return reply({ error: "bad_note" }, 400);
+  const content = `FACTS:\n${facts || "- (none)"}\n\nCONVERSATION:\n` + convo.map((m) => `${m.who === "u" ? "You" : "Assistant"}: ${String(m.text || "").slice(0, 1200)}`).join("\n");
+  const client = new Anthropic({ apiKey: key });
+  try {
+    const msg = await client.beta.messages.create({
+      model: "claude-sonnet-5-5", max_tokens: 300, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      system: PERSONA_SYSTEM, messages: [{ role: "user", content }],
+    });
+    const text = msg.content.map((b) => b.type === "text" ? b.text : "").join("").trim().slice(0, 400);
+    if (!text) return reply({ error: "no_answer" }, 502);
+    return reply({ kind: "persona", message: text });
   } catch (e) {
     if (e instanceof Anthropic.APIError) return reply({ error: "ai_error", status: e.status, detail: String(e.message || "").slice(0, 300) }, 502);
     return reply({ error: "ai_error" }, 502);
@@ -436,6 +465,8 @@ LAYOUT. The page shows your answer in parts, so it reads like a person talking, 
 - recommendation: when you're pointing them toward a path (for example: keep their low rate and add a home equity line, or a refinance is worth a look), put it here and not in reply. headline: under 12 words, plain and specific to them ("Keep your 3.25% and add a home equity line"). details: one or two sentences with their numbers and the why. When there's a card, reply is at most one short sentence that doesn't repeat the card (no numbers or reasons the card already gives); the page shows reply, then the card, then question, so never write "here's what I'd look at" or refer to the card as if it came earlier. All the usual rules apply to it: no rate we chose, no approval promises, no lender names. Otherwise headline "" and details "". At most one recommendation every few replies; don't repeat one already shown.
 - One thing per turn: a reply carries at most one of these: a card, a recap of their numbers, or the offer of Stephanie. On a turn with a card, the question is a simple next step (not the Stephanie offer plus anything else). Skip compliments and filler ("Great news", "that's a really smart way to look at it", "great to have you here"); a short "Thanks" or "Got it" is enough.
 - If they answer something other than what you asked, use what they gave and move on to the next useful question; don't ask the skipped one again on the next turn. You may come back to it once, later, in a few words, only if you still need it. If an answer is truly unclear (is 740 a credit score or a payment?), confirm it in a few words once.
+- Ask plainly; don't explain why you're asking (no asides about interest vs principal or how loans work) unless they ask why.
+- For a HELOC or cash-out, know roughly how much they want and what it's for before recommending.
 - Vary how replies start. Don't open every reply with "Thanks", "Got it" or their name; often just answer.
 - Never repeat yourself: don't say the same sentence or idea twice in the chat (for example "rates change daily", "Stephanie can price it in a few minutes", "that's a great rate"); say it once, then move on.
 - Never ask again for something they already told you, including a rate in their first message ("we owe 380k at 3.25%" means current_rate 3.25).

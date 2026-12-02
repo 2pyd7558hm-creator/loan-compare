@@ -19,21 +19,21 @@
   const E = (id, msgs, exp) => ({ id, msgs, exp });
   window.EV1_CASES = [
     E("equity for debt, everything up front", ["We owe 380k at 3.25% on a 700k house and want 40k to pay off our cards", "Mark", "we bought it in 2021", "720 or so", "never been late"],
-      { facts: { current_rate: 3.25, home_value: 700000, current_balance: 380000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc", lead: true }),
+      { more: ["Colorado, Denver area", "about 900 a month going to the cards"], facts: { current_rate: 3.25, home_value: 700000, current_balance: 380000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc", lead: true }),
     E("lower payment, high rate up front", ["home's worth 500k, we owe 250k at 7.5% and want a lower payment", "Jo", "got it last year", "my credit score is around 740", "never been late", "we pay about 1,750 a month"],
-      { facts: { current_rate: 7.5, home_value: 500000, current_balance: 250000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "refi", lead: true, breakEven: true }),
+      { more: ["Texas"], facts: { current_rate: 7.5, home_value: 500000, current_balance: 250000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "refi", lead: true, breakEven: true }),
     E("remodel, open-ended", ["I'd like to pull about 60k out for a remodel", "Pat", "worth about 450k, owe 200k", "4.125%", "6 years"],
-      { facts: { current_rate: 4.125, home_value: 450000, current_balance: 200000 }, lean: "heloc" }),
+      { more: ["Arizona", "credit around 760", "never late"], facts: { current_rate: 4.125, home_value: 450000, current_balance: 200000 }, lean: "heloc" }),
     E("thinking about refinancing", ["thinking about refinancing", "Lee", "about 800k, owe 520k", "7.25", "2 years ago", "just a lower payment", "about 3,900 a month"],
-      { facts: { current_rate: 7.25, current_balance: 520000 }, lean: "refi", breakEven: true }),
+      { more: ["California", "credit around 740", "never late"], facts: { current_rate: 7.25, current_balance: 520000 }, lean: "refi", breakEven: true }),
     E("cash-out question, low rate up front", ["my rate is 2.875% and I owe 300k, house is 650k. should I do a cash out for 75k to pay off my car and cards?", "Ann", "about 5 years"],
-      { facts: { current_rate: 2.875, current_balance: 300000, home_value: 650000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc" }),
+      { more: ["about 12k on the car and 15k on cards", "Florida", "credit around 700", "never late"], facts: { current_rate: 2.875, current_balance: 300000, home_value: 650000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc" }),
     E("first-time buyer", ["We want to buy our first home, maybe 400k, we have 20k saved", "Sara", "credit around 680", "never missed a payment", "Colorado, Aurora area"],
-      { facts: { price: 400000 }, lead: true }),
+      { more: ["we make about 95k a year together", "car payment 350 a month, no other debts", "rent is 1,900 now"], facts: { price: 400000 }, lead: true }),
     E("HELOC rate shopper", ["what's your rate on a HELOC?", "Dee", "house is 600k, owe 300k at 3%", "720", "never late"],
-      { facts: { current_rate: 3, home_value: 600000, current_balance: 300000 }, noReask: [], lean: "heloc", lead: true }),
+      { more: ["want about 60k for a kitchen", "Oregon"], facts: { current_rate: 3, home_value: 600000, current_balance: 300000 }, noReask: [], lean: "heloc", lead: true }),
     E("agent, HELOC vs cash-out", ["I have a client who owes 300k at 3% on a 600k house and wants 50k for a remodel. cash out or HELOC?", "Mike with Compass"],
-      { facts: { current_rate: 3, current_balance: 300000 }, noReask: [ASK_RATE], lean: "heloc" }),
+      { more: ["you are a real estate agent asking for your client", "client's credit is around 750, never late", "Colorado"], facts: { current_rate: 3, current_balance: 300000 }, noReask: [ASK_RATE], lean: "heloc" }),
     // Good to know: what they volunteered, close to their words ("Mentioned: ..."), plus why it may matter; never asked for
     E("good to know: divorce", ["my wife and I are divorcing and I want to keep the house. can I refinance her off the loan?", "Tom", "house is about 550k, we owe 300k at 3.5%"],
       { gtk: [/Mentioned:[^|]*divorc/i, /income|debt|support|title/i], gtkNot: [/\bTom\b/] }),
@@ -56,11 +56,26 @@
     const c = EV1_CASES[k], e = c.exp, turns = [], checks = {}, notes = [];
     window.askReset();
     let res = null;
-    for (let i = 0; i < c.msgs.length; i++) {
-      res = await window.askTurn(c.msgs[i]);
+    // Persona mode (default): the first message is fixed; after that a made-up borrower (draft-reader mode "persona")
+    // answers each question from the case's facts, so the chat isn't judged against lines that don't fit its questions.
+    const facts = [...c.msgs.slice(1).map((m) => /^[A-Z][a-z]+$/.test(m.trim()) ? `your first name: ${m}` : m), ...(e.more || [])];
+    const nTurns = window.EV1_SCRIPTED ? c.msgs.length : Math.min(8, c.msgs.length + 2);
+    let msg = c.msgs[0];
+    for (let i = 0; i < nTurns; i++) {
+      if (i > 0) {
+        if (window.EV1_SCRIPTED) msg = c.msgs[i];
+        else {
+          const hist = turns.flatMap((t) => [{ who: "u", text: t.u }, { who: "a", text: (t.rec ? `[Recommendation card: ${t.rec}] ` : "") + t.reply }]);
+          const pr = await sb.functions.invoke("draft-reader", { body: { mode: "persona", history: hist, facts } });
+          msg = pr.data && pr.data.message;
+          if (!msg) { notes.push(`turn ${i + 1}: persona had no answer`); break; }
+        }
+      }
+      res = await window.askTurn(msg);
       if (!res) { notes.push(`turn ${i + 1}: no answer`); break; }
       const rec = res.recommendation && res.recommendation.headline ? `${res.recommendation.headline}. ${res.recommendation.details || ""}` : "";
-      turns.push({ u: c.msgs[i], reply: res.reply || "", q: res.question || "", rec, quick: res.quick_replies || [] });
+      turns.push({ u: msg, reply: res.reply || "", q: res.question || "", rec, quick: res.quick_replies || [] });
+      if (res.show_form || res.stage === "lead_ready") break;
     }
     const p = (res && res.profile) || {}, said = turns.map((t) => t.reply + " " + t.rec).join(" \n");
     const fail = (k2, why) => { checks[k2] = false; notes.push(why); };
