@@ -180,6 +180,7 @@ Return:
 - suggest_calc / suggest_text: when no calculator was asked for this turn, you may suggest ONE calculator that isn't in FORM.tabs and would help this client, with a short yes/no question in suggest_text (for example after three or more options: amort, "Want to show how extra payments could pay one of these off faster?"; with an ARM: arm; with a small down payment or FHA: rvb; when cash or savings come up: cash). Otherwise suggest_calc "none" and suggest_text "". Don't suggest one the conversation shows the loan officer already turned down.
 
 Rates: never invent a rate in update_option or add_option; leave rate 0 unless the loan officer gave one. FORM.options[i].rate_estimated true means the page guessed it from the workspace's built-in starting rates (plus about 0.5% for a cash-out refi), not today's pricing. Whenever you mention a rate that is rate_estimated, call it "the estimated X%" every time, and never sound certain about it (say "I'll keep the estimated 7.375% for A until you type today's rate", never "I'll keep the 7.375% rate"). Never state any other rate unless the loan officer typed it.
+Voice: write to the loan officer as "you" and call the client "your client" (never a bare "their" or "they" without saying whose). Plain facts, not notes to yourself. Put any question last, one at a time.
 Saving: nothing is saved until the loan officer clicks the Save button under Private notes. The button under this chat is Send, so don't say "save when ready"; say "click Save under Private notes to keep it" when it helps.
 Cash-out or debt payoff: if the client has a low rate on their first mortgage (well under today's rates), point out that keeping the first and adding a HELOC or second for the cash often beats a cash-out refi, which moves the whole balance to today's rate; ask for their current rate and how long they've had the loan if you don't know.
 Loan limits: a conventional loan over $832,750 (price minus down payment) may be high balance or jumbo depending on the county, so ask for the county when it's missing.
@@ -314,8 +315,11 @@ const CUSTOMER_SCHEMA = {
     stage: { type: "string", enum: ["getting_to_know", "exploring", "offered_call", "lead_ready"] },
     summary_for_lo: S,
     show_form: B,
+    // Shown under the closing question as tap answers, and a highlighted card for a recommendation
+    quick_replies: { type: "array", items: S },
+    recommendation: { type: "object", additionalProperties: false, properties: { headline: S, details: S }, required: ["headline", "details"] },
   },
-  required: ["reply", "profile", "suggest_calc", "stage", "summary_for_lo", "show_form"],
+  required: ["reply", "profile", "suggest_calc", "stage", "summary_for_lo", "show_form", "quick_replies", "recommendation"],
 };
 // Realtor mode lives in its own section so the public chat can switch it on separately (secret REALTOR_MODE_ON=true)
 const REALTOR_SECTION = `
@@ -382,6 +386,11 @@ STEPHANIE. Once you know the basics (goal, rough numbers and at least one of cre
 Off-topic messages: answer briefly and kindly, then steer back to their home plans.
 
 profile: everything known so far, merging KNOWN with the new message (keep KNOWN values unless the borrower corrects them). Use "" / 0 / -1 / "unknown" for anything not known. first_name: the first name only, if they gave it in the NEW MESSAGE; otherwise copy KNOWN.first_name (it may be "(known)"). goal from their words. price is a purchase price they named (never fill it from an affordability estimate); home_value is what their current home is worth. Dollars are whole dollars ("400k" = 400000). credit: map a stated score (e.g. 700 -> 680_739; "good" with no number -> not_sure); payment_history: on_time, some_late or not_sure. state: two-letter code. area: city or county. contact_given: true once they've shared [phone] or [email] at any point. debts_known: true once they've told you their monthly debts, including "none". income_yearly and income_detail: see INCOME. role: "borrower" when they're clearly asking for themselves, "realtor" or "helper" per REAL ESTATE AGENTS, else "unknown". For a realtor, the money and credit fields describe the client.
+LAYOUT. The page shows your answer in parts, so it reads like a person talking, not a form:
+- reply: talk straight to them ("you", "your home"), warm and short, like Stephanie would in a text. If you ask something, the question is the LAST sentence of reply, and there is only one. The page shows that question on its own, with quick_replies under it.
+- quick_replies: 2 to 4 short tap answers to that closing question, written the way they'd say it ("Under 5%", "5% to 6.5%", "Not sure"; "Yes, please", "Not yet"). Use [] when the question needs a typed answer (their name, a dollar amount, a phone number) or there's no question.
+- recommendation: when you're pointing them toward a path (for example: keep their low rate and add a home equity line, or a refinance is worth a look), put it here and not in reply. headline: under 12 words, plain and specific to them ("Keep your 3.25% and add a home equity line"). details: one or two sentences with their numbers and the why. reply then just leads into it in a few words ("Here's what I'd look at.") before the next question. All the usual rules apply to it: no rate we chose, no approval promises, no lender names. Otherwise headline "" and details "". At most one recommendation every few replies; don't repeat one already shown.
+- Never ask again for something they already told you, including a rate in their first message ("we owe 380k at 3.25%" means current_rate 3.25).
 suggest_calc: one calculator on our website that would help right now, or "none".
 stage: getting_to_know, exploring, offered_call (you've offered the call and they haven't shared contact info) or lead_ready (contact info shared).
 show_form: true only on the website when the NEW MESSAGE says yes to Stephanie reaching out (or asks how to get in touch with her); otherwise false. See ON THE WEBSITE.
@@ -434,7 +443,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     // Once credit and payment history are known, an example rate from the page (and a blend between it and their own rate) is fine
     const exRates = Object.values(ex).filter((v) => typeof v === "number") as number[];
     const lo = Math.min(...theirs, ...exRates), hi = Math.max(...theirs, ...exRates);
-    const leak = ratePcts(r.out.reply).filter((n) => n > 1 && n < 20 && !theirs.has(n) && !(unlocked && exRates.length && n >= lo && n <= hi));
+    // The recommendation card follows the same rate rules as the reply
+    const said = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => `${o.reply || ""} ${o.recommendation?.headline || ""}. ${o.recommendation?.details || ""}`;
+    const leaks = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => ratePcts(said(o)).filter((n) => n > 1 && n < 20 && !theirs.has(n) && !(unlocked && exRates.length && n >= lo && n <= hi));
     let retried = false;
     // Affordability estimate: the reply carries {afford_...} placeholders and the math happens here, the same way every time
     const fill = (out: { reply: string; profile?: Record<string, unknown>; summary_for_lo?: string }) => {
@@ -468,10 +479,15 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     if (r.out.profile) r.out.profile.product_check = pc && pc.verdict !== "not_run" ? (prevCheck === "may_fit" ? "may_fit" : pc.verdict) : prevCheck;
     if (pc && pc.verdict !== "not_run") r.out.summary_for_lo = `${String(r.out.summary_for_lo || "")} Product check: ${pc.verdict === "may_fit" ? `${pc.fits.length} program(s) may fit` : pc.verdict === "closer_look" ? "worth a call, nothing confirmed" : "no match yet"} (see the leads page).`.trim();
     if (body.public !== true && pc) (r.out as Record<string, unknown>).product_matches = { verdict: pc.verdict, scenario: pc.scenario, fits: pc.fits.slice(0, 10), call: pc.call.slice(0, 10) };
+    const leak = leaks(r.out);
     if (leak.length) {
-      const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nIt states ${leak.join("%, ")}%, which the borrower didn't give. Rewrite it without stating any interest rate we chose, following RATES.`);
-      if (r2) { r = r2; retried = true; }
+      const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\nIt states ${leak.join("%, ")}%, which the borrower didn't give. Rewrite it without stating any interest rate we chose, following RATES.`);
+      if (r2 && !leaks(r2.out).length) { r = r2; retried = true; }
+      else if (r.out.recommendation) r.out.recommendation = { headline: "", details: "" };
     }
+    // Tap answers only make sense under a closing question
+    if (!/\?\s*$/.test(String(r.out.reply || ""))) r.out.quick_replies = [];
+    else r.out.quick_replies = (r.out.quick_replies || []).filter((x: unknown) => typeof x === "string" && x.trim() && x.length <= 40).slice(0, 4);
     return reply({ kind: "customer", ...r.out, retried, usage: r.usage });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return reply({ error: "busy" }, 429);
