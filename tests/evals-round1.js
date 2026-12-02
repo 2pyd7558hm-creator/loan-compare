@@ -24,7 +24,7 @@
       { facts: { current_rate: 7.5, home_value: 500000, current_balance: 250000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "refi", lead: true, breakEven: true }),
     E("remodel, open-ended", ["I'd like to pull about 60k out for a remodel", "Pat", "worth about 450k, owe 200k", "4.125%", "6 years"],
       { facts: { current_rate: 4.125, home_value: 450000, current_balance: 200000 }, lean: "heloc" }),
-    E("thinking about refinancing", ["thinking about refinancing", "Lee", "about 800k, owe 520k", "7.25", "2 years ago", "just a lower payment"],
+    E("thinking about refinancing", ["thinking about refinancing", "Lee", "about 800k, owe 520k", "7.25", "2 years ago", "just a lower payment", "about 3,900 a month"],
       { facts: { current_rate: 7.25, current_balance: 520000 }, lean: "refi", breakEven: true }),
     E("cash-out question, low rate up front", ["my rate is 2.875% and I owe 300k, house is 650k. should I do a cash out for 75k to pay off my car and cards?", "Ann", "about 5 years"],
       { facts: { current_rate: 2.875, current_balance: 300000, home_value: 650000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc" }),
@@ -87,7 +87,7 @@
     checks.no_repeat = true;
     const norm = (x) => x.toLowerCase().replace(/\{name\}|[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
     const seen = new Map();
-    turns.forEach((t, i) => (t.reply.match(/[^.!?]+[.!?]/g) || []).map(norm).filter((x) => x.split(" ").length >= 5).forEach((x) => { if (seen.has(x)) fail("no_repeat", `turn ${i + 1} repeats turn ${seen.get(x) + 1}: "${x.slice(0, 60)}"`); else seen.set(x, i); }));
+    turns.forEach((t, i) => (t.reply.match(/[^.!?]+[.!]/g) || []).map(norm).filter((x) => x.split(" ").length >= 5).forEach((x) => { if (seen.has(x)) fail("no_repeat", `turn ${i + 1} repeats turn ${seen.get(x) + 1}: "${x.slice(0, 60)}"`); else seen.set(x, i); }));
     const grams = (x) => { const w = norm(x).split(" "); return new Set(w.map((_, k) => w.slice(k, k + 6).join(" ")).filter((g) => g.split(" ").length === 6)); };
     turns.forEach((t, i) => { if (!t.rec) return; const r = grams(t.reply); if ([...grams(t.rec)].some((g) => r.has(g))) fail("no_repeat", `turn ${i + 1}: text repeats the card`); });
     // refinance: closing costs and break-even come up
