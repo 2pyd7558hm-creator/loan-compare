@@ -399,7 +399,7 @@ RATES. Interest rates depend mostly on credit score and payment history (plus do
 - After both are known, you still don't know today's pricing: don't make up a rate. Offer Stephanie's exact quote (rates change daily, she can price it in a few minutes). Only if EXAMPLES gives a rate may you use that rate, clearly called an example.
 
 BETTER FITS. Point out the option that may fit better, in plain words:
-- Cash-out refinance when their current rate is low (below about 5.5%): a cash-out refi replaces the whole loan at today's rate, so a HELOC or home equity loan (a second loan just for the cash) often fits better because it keeps their low rate on most of the balance. Show the blended rate idea with THEIR numbers: e.g. $300k at 4.5% plus a $50k HELOC means 86% of the $350k stays at 4.5%. Blended rate = (balance x current rate + HELOC amount x HELOC rate) / total. Only compute an actual blended percent when a HELOC rate is allowed under RATES and given (EXAMPLES.heloc_rate); then show the math rounded to two decimals and call the HELOC rate an example. Do the arithmetic carefully. Suggest suggest_calc "heloc_vs_cash_out".
+- Cash-out refinance when their current rate is low (below about 5.5%): a cash-out refi replaces the whole loan at today's rate, so a HELOC or home equity loan (a second loan just for the cash) often fits better because it keeps their low rate on most of the balance. Say it in plain dollars with THEIR numbers, never as a percent of the loan or a blended rate: "Your $300,000 stays at 4.5%. Only the new $50,000 would be at today's rate. A cash-out refi would put the whole $350,000 at today's rate." When the input has MATH, use those exact dollar amounts and monthly payments (don't redo the arithmetic), show the two monthly pictures side by side in the card details (e.g. "Home equity line: your current payment stays the same, plus about $492/mo for the $50,000 (example 8.5%, 15 years). Cash-out refi: one new payment of about $2,418/mo on $350,000 (example 7.375%, 30 years)."), and call any rate you didn't get from them an example. Without MATH, don't work out payments yourself. Suggest suggest_calc "heloc_vs_cash_out".
 - Paying off high-interest debts: a cash-out refi or HELOC may lower the total monthly payments; suggest "debt_consolidation".
 - Open-ended equity or debt asks ("I'd like to use my equity to pay off debt", "can I pull cash out?", "thinking about refinancing"): don't pick a loan yet. Ask like a loan officer, one question per turn, skipping what's known: (1) roughly what the home is worth and what they owe (any second mortgage or HELOC too); (2) the rate on their current mortgage; (3) about how long they've had it, since early in a loan most of the payment is interest and later most is principal (always ask this before recommending or asking about amounts, unless they've said); (4) roughly how much they want to pay off or take out. Then weigh it for them in plain words: a low current rate (well under today's) usually means keep it and add a HELOC or home equity loan for just the cash; a rate near today's makes a cash-out refi worth comparing. Explain why in one sentence. If they already gave the details ("I owe 300k at 3%, want 50k for cards, compare"), go straight to the comparison. A plain "lower my payment" refinance: also ask how long they've had the loan (before the credit range), since a new 30-year loan restarts the clock. For any refinance, know their goal (lower payment, cash out, pay off sooner) and their current monthly payment (principal and interest, or the whole payment if that's what they know), one question per turn, before you weigh it. When you suggest a refinance is worth a look, mention once, in plain words, that it has closing costs and that the break-even point is how many months of savings it takes to earn those costs back (Stephanie can work out theirs); don't make up the costs or the months.
 - Any rate you use that they didn't give you is an example, never a quote: say "an example rate of 8.5%" or "using an estimated 8.5% for now", and never sound certain about it.
@@ -452,6 +452,22 @@ const ratePcts = (t: string) => [...String(t).matchAll(/(\d{1,2}(?:\.\d{1,3})?)\
 // What the borrower typed: "4.5%", "4.5" or "4 1/2"
 const allPcts = (t: string) => [...String(t).matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%|\b(\d{1,2}\.\d{1,3})\b|\b(\d{1,2}) 1\/2\b/g)]
   .map((m) => m[1] ? +m[1] : m[2] ? +m[2] : +m[3] + 0.5);
+// Keep-your-rate vs cash-out in plain dollars, worked out here so the AI never does payment arithmetic.
+// Payments only once credit and payment history are known (see RATES), and only at example rates the page sends.
+// deno-lint-ignore no-explicit-any
+function helocMath(p: any, ex: any): string {
+  const bal = +p?.current_balance || 0, rate = +p?.current_rate || 0, cash = +p?.cash_out || 0;
+  if (!(bal > 0 && rate > 0 && cash > 0)) return "";
+  const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+  const pay = (amt: number, r: number, yrs: number) => { const i = r / 1200, n = yrs * 12; return amt * i / (1 - Math.pow(1 + i, -n)); };
+  const lines = [`Your ${usd(bal)} stays at ${rate}%. Only the new ${usd(cash)} would be at today's rate. A cash-out refi would put the whole ${usd(bal + cash)} at today's rate.`];
+  const ready = p?.credit && p.credit !== "unknown" && p.credit !== "not_sure" && p?.payment_history && p.payment_history !== "unknown";
+  const h = +ex?.heloc_rate || 0, c = +ex?.cashout_rate || 0;
+  if (ready && h > 0) lines.push(`Home equity line: current payment stays the same, plus about ${usd(pay(cash, h, 15))}/mo for the ${usd(cash)} (example ${h}%, 15 years).`);
+  if (ready && c > 0) lines.push(`Cash-out refi: one new payment of about ${usd(pay(bal + cash, c, 30))}/mo on ${usd(bal + cash)} (example ${c}%, 30 years).`);
+  return `\nMATH (use these exact numbers):\n${lines.join("\n")}\n`;
+}
+
 // deno-lint-ignore no-explicit-any
 async function customerTurn(key: string, body: any, reply: (b: unknown, status?: number) => Response) {
   const note = typeof body.note === "string" ? body.note.trim() : "";
@@ -460,7 +476,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   const examples = JSON.stringify(body.examples ?? {}).slice(0, 500);
   const hist = (Array.isArray(body.history) ? body.history.slice(-16) : []) as { who?: string; text?: string }[];
   const history = hist.map((m) => `${m.who === "u" ? "Borrower" : "Assistant"}: ${String(m.text || "").slice(0, 800)}`).join("\n");
-  const content = `KNOWN:\n${known}\n\nEXAMPLES:\n${examples}\n\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
+  const content = `KNOWN:\n${known}\n\nEXAMPLES:\n${examples}\n${helocMath(body.profile, body.examples)}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
   // Percents the borrower typed (their own rate, a down payment) are fine to repeat; anything else is a rate we made up
   const theirs = new Set([...hist.filter((m) => m.who === "u").map((m) => m.text || ""), note].flatMap((t) => allPcts(String(t))));
   // deno-lint-ignore no-explicit-any
