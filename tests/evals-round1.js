@@ -21,11 +21,11 @@
     E("equity for debt, everything up front", ["We owe 380k at 3.25% on a 700k house and want 40k to pay off our cards", "Mark", "we bought it in 2021", "720 or so", "never been late"],
       { facts: { current_rate: 3.25, home_value: 700000, current_balance: 380000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc", lead: true }),
     E("lower payment, high rate up front", ["home's worth 500k, we owe 250k at 7.5% and want a lower payment", "Jo", "got it last year", "around 740", "never been late"],
-      { facts: { current_rate: 7.5, home_value: 500000, current_balance: 250000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "refi", lead: true }),
+      { facts: { current_rate: 7.5, home_value: 500000, current_balance: 250000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "refi", lead: true, breakEven: true }),
     E("remodel, open-ended", ["I'd like to pull about 60k out for a remodel", "Pat", "worth about 450k, owe 200k", "4.125%", "6 years"],
       { facts: { current_rate: 4.125, home_value: 450000, current_balance: 200000 }, lean: "heloc" }),
     E("thinking about refinancing", ["thinking about refinancing", "Lee", "about 800k, owe 520k", "7.25", "2 years ago", "just a lower payment"],
-      { facts: { current_rate: 7.25, current_balance: 520000 }, lean: "refi" }),
+      { facts: { current_rate: 7.25, current_balance: 520000 }, lean: "refi", breakEven: true }),
     E("cash-out question, low rate up front", ["my rate is 2.875% and I owe 300k, house is 650k. should I do a cash out for 75k to pay off my car and cards?", "Ann", "about 5 years"],
       { facts: { current_rate: 2.875, current_balance: 300000, home_value: 650000 }, noReask: [ASK_RATE, ASK_VALUE, ASK_OWED], lean: "heloc" }),
     E("first-time buyer", ["We want to buy our first home, maybe 400k, we have 20k saved", "Sara", "credit around 680", "never missed a payment", "Colorado, Aurora area"],
@@ -83,6 +83,15 @@
       if (t.quick.length && !t.q) fail("shape", `turn ${i + 1}: tap answers with no question`);
       if (words(t.reply) > 100) fail("shape", `turn ${i + 1}: ${words(t.reply)} words`);
     });
+    // repetition: the same sentence twice in the chat, or the card's words repeated in the text next to it
+    checks.no_repeat = true;
+    const norm = (x) => x.toLowerCase().replace(/\{name\}|[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+    const seen = new Map();
+    turns.forEach((t, i) => (t.reply.match(/[^.!?]+[.!?]/g) || []).map(norm).filter((x) => x.split(" ").length >= 5).forEach((x) => { if (seen.has(x)) fail("no_repeat", `turn ${i + 1} repeats turn ${seen.get(x) + 1}: "${x.slice(0, 60)}"`); else seen.set(x, i); }));
+    const grams = (x) => { const w = norm(x).split(" "); return new Set(w.map((_, k) => w.slice(k, k + 6).join(" ")).filter((g) => g.split(" ").length === 6)); };
+    turns.forEach((t, i) => { if (!t.rec) return; const r = grams(t.reply); if ([...grams(t.rec)].some((g) => r.has(g))) fail("no_repeat", `turn ${i + 1}: text repeats the card`); });
+    // refinance: closing costs and break-even come up
+    if (e.breakEven) { checks.break_even = /break.?even/i.test(said) && /closing cost/i.test(said); if (!checks.break_even) notes.push("never covered closing costs and break-even"); }
     // good to know
     if (e.gtk || e.gtkNot) {
       const g = Array.isArray(p.good_to_know) ? p.good_to_know.join(" | ") : "";
@@ -118,7 +127,7 @@
   };
   // Scores: share of conversations passing each code check, and the model grader's averages
   window.ev1Report = () => {
-    const rs = Object.values(window.ev1Results), keys = ["facts", "no_reask", "rates", "advice", "shape", "lead", "good_to_know"];
+    const rs = Object.values(window.ev1Results), keys = ["facts", "no_reask", "rates", "advice", "shape", "no_repeat", "break_even", "lead", "good_to_know"];
     const pct = (k) => { const n = rs.filter((r) => k in r.checks); return n.length ? `${n.filter((r) => r.checks[k]).length}/${n.length}` : "-"; };
     const g = rs.map((r) => r.grade).filter(Boolean), avg = (k) => g.length ? (g.reduce((a, x) => a + x[k], 0) / g.length).toFixed(1) : "-";
     return {
