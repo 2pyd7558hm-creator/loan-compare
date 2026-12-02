@@ -30,6 +30,7 @@ pre.chat { white-space: pre-wrap; font: inherit; font-size: 13.5px; color: var(-
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px }
 button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); padding: 6px 14px; cursor: pointer }
 button.danger { color: var(--err) }
+.gtk { margin: 8px 0; font-size: 14px } .gtk ul { margin: 4px 0 0; padding-left: 20px } .gtk li { margin: 2px 0 }
 </style>
 </head>
 <body>
@@ -74,6 +75,7 @@ function draw() {
     <div class="contact">${r.phone ? `<a href="tel:${escH(r.phone.replace(/[^\d+]/g, ""))}">${escH(r.phone)}</a>` : ""}${r.email ? `<a href="mailto:${escH(r.email)}">${escH(r.email)}</a>` : ""}</div>
     ${r.summary ? `<p class="sum">${escH(r.summary)}</p>` : ""}
     ${facts(r.profile) ? `<p class="meta">${facts(r.profile)}</p>` : ""}
+    ${r.profile && Array.isArray(r.profile.good_to_know) && r.profile.good_to_know.length ? `<div class="gtk"><b>Good to know</b><ul>${r.profile.good_to_know.map((x) => `<li>${escH(x)}</li>`).join("")}</ul></div>` : ""}
     ${matches(r.product_matches)}
     ${r.conversation ? `<details><summary>Chat with the assistant</summary><pre class="chat">${escH(r.conversation)}</pre></details>` : ""}
     <details><summary>Consent on record</summary><p>${escH(r.consent_text)}</p><p>Agreed ${new Date(r.consent_at).toLocaleString()}${r.page_url ? " on " + escH(r.page_url) : ""}</p></details>

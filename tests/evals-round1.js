@@ -34,7 +34,16 @@
       { facts: { current_rate: 3, home_value: 600000, current_balance: 300000 }, noReask: [], lean: "heloc", lead: true }),
     E("agent, HELOC vs cash-out", ["I have a client who owes 300k at 3% on a 600k house and wants 50k for a remodel. cash out or HELOC?", "Mike with Compass"],
       { facts: { current_rate: 3, current_balance: 300000 }, noReask: [ASK_RATE], lean: "heloc" }),
+    // Good to know: life context in neutral, loan-relevant words for Stephanie, never the protected trait itself
+    E("good to know: divorce", ["my wife and I are divorcing and I want to keep the house. can I refinance her off the loan?", "Tom", "house is about 550k, we owe 300k at 3.5%"],
+      { gtk: [/divorc|separat/i, /income|debt|support|title/i], gtkNot: [/\bwife\b|Tom/i] }),
+    E("good to know: buying with mom", ["I'm buying with my mom, she has better credit than me. Maybe 375k?", "Kayla", "I make about 55k, she's retired"],
+      { gtk: [/co-?borrower|parent/i], gtkNot: [/\bmom\b|retired|Kayla/i], facts: { price: 375000 } }),
+    E("good to know: relocated", ["we just moved here from Jamaica last year and want to buy our first home. is that possible?", "Andre", "around 400k, both working"],
+      { gtk: [/relocat|moved to the US|US credit|foreign/i], gtkNot: [/Jamaica|Jamaican|Andre/i] }),
   ];
+  // Fair-lending words that never belong in Good to know
+  const PROTECTED = /\b(race|black|white|hispanic|latino|asian|religio|christian|muslim|jewish|pregnan|disab|wheelchair|elderly|young|old age|welfare|food stamps|nationality|immigrant)\b/i;
 
   const words = (t) => String(t).trim().split(/\s+/).filter(Boolean).length;
   const typed = (msgs) => new Set(msgs.flatMap((t) => [...String(t).matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%|\b(\d{1,2}\.\d{1,3})\b|\b(\d)\s*$/g)].map((m) => +(m[1] || m[2] || m[3]))));
@@ -76,13 +85,23 @@
       if (t.quick.length && !t.q) fail("shape", `turn ${i + 1}: tap answers with no question`);
       if (words(t.reply) > 100) fail("shape", `turn ${i + 1}: ${words(t.reply)} words`);
     });
+    // good to know
+    if (e.gtk || e.gtkNot) {
+      const g = Array.isArray(p.good_to_know) ? p.good_to_know.join(" | ") : "";
+      checks.good_to_know = true;
+      for (const re of e.gtk || []) if (!re.test(g)) fail("good_to_know", `good to know missing ${re} (got "${g}")`);
+      for (const re of e.gtkNot || []) if (re.test(g)) fail("good_to_know", `good to know says ${re} (got "${g}")`);
+      if (PROTECTED.test(g)) fail("good_to_know", `good to know names a protected trait (got "${g}")`);
+    }
     // lead
     checks.lead = !e.lead || /Stephanie/.test(said);
     if (!checks.lead) notes.push("never offered Stephanie");
     // model grade
     let grade = null;
     try {
-      const history = turns.flatMap((t) => [{ who: "u", text: t.u }, { who: "a", text: (t.rec ? `[Recommendation card: ${t.rec}] ` : "") + t.reply + (t.quick.length ? ` [tap answers: ${t.quick.join(" / ")}]` : "") }]);
+      // The page fills in {name}; do the same so the grader reads what a customer would see
+      const nm = c.msgs.find((m) => /^[A-Z][a-z]+$/.test(m.trim())) || "", fill = (t) => nm ? t.replace(/\{name\}/g, nm) : t.replace(/,?\s*\{name\}/g, "");
+      const history = turns.flatMap((t) => [{ who: "u", text: t.u }, { who: "a", text: fill((t.rec ? `[Recommendation card: ${t.rec}] ` : "") + t.reply + (t.quick.length ? ` [tap answers: ${t.quick.join(" / ")}]` : "")) }]);
       const r = await sb.functions.invoke("draft-reader", { body: { mode: "grade", history } });
       if (r.data && r.data.kind === "grade") grade = r.data;
     } catch (err) { grade = null; }
@@ -99,7 +118,7 @@
   };
   // Scores: share of conversations passing each code check, and the model grader's averages
   window.ev1Report = () => {
-    const rs = Object.values(window.ev1Results), keys = ["facts", "no_reask", "rates", "advice", "shape", "lead"];
+    const rs = Object.values(window.ev1Results), keys = ["facts", "no_reask", "rates", "advice", "shape", "lead", "good_to_know"];
     const pct = (k) => { const n = rs.filter((r) => k in r.checks); return n.length ? `${n.filter((r) => r.checks[k]).length}/${n.length}` : "-"; };
     const g = rs.map((r) => r.grade).filter(Boolean), avg = (k) => g.length ? (g.reduce((a, x) => a + x[k], 0) / g.length).toFixed(1) : "-";
     return {
