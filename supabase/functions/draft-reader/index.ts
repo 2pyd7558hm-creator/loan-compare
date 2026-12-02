@@ -210,6 +210,7 @@ Deno.serve(async (req) => {
   if (!key) return reply({ error: "not_configured" }, 503);
 
   if (body.mode === "chat") return chatTurn(key, body, reply);
+  if (body.mode === "grade") return gradeTurn(key, body, reply);
   if (body.mode === "customer") return customerTurn(key, body, reply);
   const note = typeof body.note === "string" ? body.note.trim() : "";
   if (!note || note.length > 4000) return reply({ error: "bad_note" }, 400);
@@ -274,6 +275,45 @@ async function chatTurn(key: string, body: any, reply: (b: unknown, status?: num
   }
 }
 
+// ---- Grade mode (staff only, for tests/evals-round1.js): a model grader reads one finished test conversation and scores
+// the things code can't check. It never sees real people: the conversations are made-up test cases.
+const GRADE_SCHEMA = {
+  type: "object", additionalProperties: false,
+  properties: {
+    natural: { type: "integer", enum: [1, 2, 3, 4, 5] }, clear: { type: "integer", enum: [1, 2, 3, 4, 5] },
+    loan_officer: { type: "integer", enum: [1, 2, 3, 4, 5] }, would_stay: B, worst_reply: S, reasons: S,
+  },
+  required: ["natural", "clear", "loan_officer", "would_stay", "worst_reply", "reasons"],
+};
+const GRADE_SYSTEM = `You grade a mortgage website assistant's side of a test conversation, the way an experienced loan officer and a typical homeowner would. Score each 1 to 5 (5 = excellent):
+- natural: sounds like a friendly person texting (warm, "you", plain words), not a computer, a form or notes to itself.
+- clear: each turn is easy to follow, says one thing, and asks at most one question; a recommendation stands out and says why.
+- loan_officer: asks what a good loan officer would before advising (value, balance, current rate, how long they've had the loan, the goal), never asks for something already given, and leans the right way (a low current rate means keep it and add a HELOC or home equity loan; a rate near today's means a refinance is worth comparing).
+- would_stay: true if a typical homeowner would still be chatting at the end and not have abandoned it.
+- worst_reply: copy the single weakest assistant line (under 30 words), or "" if none stands out.
+- reasons: two short sentences on what to fix first.
+Be strict: a 5 means you'd show it to customers as an example. Judge only the assistant's lines; the borrower's lines are scripted.`;
+// deno-lint-ignore no-explicit-any
+async function gradeTurn(key: string, body: any, reply: (b: unknown, status?: number) => Response) {
+  const convo = (Array.isArray(body.history) ? body.history.slice(0, 40) : []) as { who?: string; text?: string }[];
+  if (!convo.length) return reply({ error: "bad_note" }, 400);
+  const content = convo.map((m) => `${m.who === "u" ? "Borrower" : "Assistant"}: ${String(m.text || "").slice(0, 1200)}`).join("\n");
+  const client = new Anthropic({ apiKey: key });
+  try {
+    const msg = await client.beta.messages.create({
+      model: "claude-sonnet-5-5", max_tokens: 2000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      output_config: { effort: "low", format: { type: "json_schema", schema: GRADE_SCHEMA } },
+      system: GRADE_SYSTEM, messages: [{ role: "user", content: `CONVERSATION:\n${content}` }],
+    });
+    if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return reply({ error: "no_answer" }, 502);
+    const out = JSON.parse(msg.content.map((b) => b.type === "text" ? b.text : "").join(""));
+    return reply({ kind: "grade", ...out, usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } });
+  } catch (e) {
+    if (e instanceof Anthropic.APIError) return reply({ error: "ai_error", status: e.status, detail: String(e.message || "").slice(0, 300) }, 502);
+    return reply({ error: "ai_error" }, 502);
+  }
+}
+
 // ---- Customer mode: one turn of the borrower-facing assistant ("Ask That Mortgage Couple"). The borrower types; the
 // assistant answers in plain English, learns the basics, holds back rates until credit and payment history are known,
 // points out better fits (like a HELOC) and steers toward a call with Stephanie. Phone numbers and emails are replaced
@@ -310,6 +350,7 @@ const CUSTOMER_SCHEMA = {
   type: "object", additionalProperties: false,
   properties: {
     reply: S,
+    question: S,
     profile: PROFILE,
     suggest_calc: { type: "string", enum: ["none", "affordability", "payment", "rent_vs_buy", "cost_of_waiting", "heloc_vs_cash_out", "debt_consolidation", "extra_payments", "va"] },
     stage: { type: "string", enum: ["getting_to_know", "exploring", "offered_call", "lead_ready"] },
@@ -319,7 +360,7 @@ const CUSTOMER_SCHEMA = {
     quick_replies: { type: "array", items: S },
     recommendation: { type: "object", additionalProperties: false, properties: { headline: S, details: S }, required: ["headline", "details"] },
   },
-  required: ["reply", "profile", "suggest_calc", "stage", "summary_for_lo", "show_form", "quick_replies", "recommendation"],
+  required: ["reply", "question", "profile", "suggest_calc", "stage", "summary_for_lo", "show_form", "quick_replies", "recommendation"],
 };
 // Realtor mode lives in its own section so the public chat can switch it on separately (secret REALTOR_MODE_ON=true)
 const REALTOR_SECTION = `
@@ -387,8 +428,9 @@ Off-topic messages: answer briefly and kindly, then steer back to their home pla
 
 profile: everything known so far, merging KNOWN with the new message (keep KNOWN values unless the borrower corrects them). Use "" / 0 / -1 / "unknown" for anything not known. first_name: the first name only, if they gave it in the NEW MESSAGE; otherwise copy KNOWN.first_name (it may be "(known)"). goal from their words. price is a purchase price they named (never fill it from an affordability estimate); home_value is what their current home is worth. Dollars are whole dollars ("400k" = 400000). credit: map a stated score (e.g. 700 -> 680_739; "good" with no number -> not_sure); payment_history: on_time, some_late or not_sure. state: two-letter code. area: city or county. contact_given: true once they've shared [phone] or [email] at any point. debts_known: true once they've told you their monthly debts, including "none". income_yearly and income_detail: see INCOME. role: "borrower" when they're clearly asking for themselves, "realtor" or "helper" per REAL ESTATE AGENTS, else "unknown". For a realtor, the money and credit fields describe the client.
 LAYOUT. The page shows your answer in parts, so it reads like a person talking, not a form:
-- reply: talk straight to them ("you", "your home"), warm and short, like Stephanie would in a text. If you ask something, the question is the LAST sentence of reply, and there is only one. The page shows that question on its own, with quick_replies under it.
-- quick_replies: 2 to 4 short tap answers to that closing question, written the way they'd say it ("Under 5%", "5% to 6.5%", "Not sure"; "Yes, please", "Not yet"). Use [] when the question needs a typed answer (their name, a dollar amount, a phone number) or there's no question.
+- reply: talk straight to them ("you", "your home"), warm and short, like Stephanie would in a text. No question in reply.
+- question: the one question you're asking this turn (wherever these instructions say to ask something, it goes here), or "" when you're not asking anything. The page shows it on its own, after reply and any recommendation, with quick_replies under it. Everything said about "one question per reply" means this field.
+- quick_replies: 2 to 4 short tap answers to that question, written the way they'd say it ("Under 5%", "5% to 6.5%", "Not sure"; "Yes, please", "Not yet"). Use [] when the question needs a typed answer (their name, a dollar amount, a phone number) or there's no question.
 - recommendation: when you're pointing them toward a path (for example: keep their low rate and add a home equity line, or a refinance is worth a look), put it here and not in reply. headline: under 12 words, plain and specific to them ("Keep your 3.25% and add a home equity line"). details: one or two sentences with their numbers and the why. reply then just leads into it in a few words ("Here's what I'd look at.") before the next question. All the usual rules apply to it: no rate we chose, no approval promises, no lender names. Otherwise headline "" and details "". At most one recommendation every few replies; don't repeat one already shown.
 - Never ask again for something they already told you, including a rate in their first message ("we owe 380k at 3.25%" means current_rate 3.25).
 suggest_calc: one calculator on our website that would help right now, or "none".
@@ -432,6 +474,10 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     });
     if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return null;
     const out = JSON.parse(msg.content.map((b) => b.type === "text" ? b.text : "").join(""));
+    // The question comes in its own field; reply carries it at the end too, so history, the rate check and the placeholders see one text
+    let m = String(out.reply || "").trim(), q = String(out.question || "").trim();
+    if (q && /\?\s*$/.test(m)) m = m.replace(/[^.!?]*\?\s*$/, "").trim();
+    out.reply = [m, q].filter(Boolean).join(" ");
     return { out, usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } };
   };
   try {
@@ -485,6 +531,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       if (r2 && !leaks(r2.out).length) { r = r2; retried = true; }
       else if (r.out.recommendation) r.out.recommendation = { headline: "", details: "" };
     }
+    // The parts the page shows: message, then the recommendation card, then the one question with its tap answers
+    { const t = String(r.out.reply || "").trim(), m = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
+      r.out.message = m ? m[1].trim() : /\?\s*$/.test(t) ? "" : t; r.out.question = m ? m[2].trim() : /\?\s*$/.test(t) ? t : ""; }
     // Tap answers only make sense under a closing question
     if (!/\?\s*$/.test(String(r.out.reply || ""))) r.out.quick_replies = [];
     else r.out.quick_replies = (r.out.quick_replies || []).filter((x: unknown) => typeof x === "string" && x.trim() && x.length <= 40).slice(0, 4);
