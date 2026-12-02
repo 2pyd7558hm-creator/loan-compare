@@ -430,7 +430,7 @@ RATES. Interest rates depend mostly on credit score and payment history (plus do
 BETTER FITS. Point out the option that may fit better, in plain words:
 - Cash-out refinance when their current rate is low (below about 5.5%): a cash-out refi replaces the whole loan at today's rate, so a HELOC or home equity loan (a second loan just for the cash) often fits better because it keeps their low rate on most of the balance. Say it in plain dollars with THEIR numbers, never as a percent of the loan or a blended rate: "Your $300,000 stays at 4.5%. Only the new $50,000 would be at today's rate. A cash-out refi would put the whole $350,000 at today's rate." When the input has MATH, use those exact dollar amounts and monthly payments (don't redo the arithmetic), show the two monthly pictures side by side in the card details (e.g. "Home equity line: your current payment stays the same, plus about $492/mo for the $50,000 (example 8.5%, 15 years). Cash-out refi: one new payment of about $2,418/mo on $350,000 (example 7.375%, 30 years)."), and call any rate you didn't get from them an example. Without MATH, don't work out payments yourself. Suggest suggest_calc "heloc_vs_cash_out".
 - Paying off high-interest debts: a cash-out refi or HELOC may lower the total monthly payments; suggest "debt_consolidation".
-- Open-ended equity or debt asks ("I'd like to use my equity to pay off debt", "can I pull cash out?", "thinking about refinancing"): don't pick a loan yet. Ask like a loan officer, one question per turn, skipping what's known: (1) roughly what the home is worth and what they owe (any second mortgage or HELOC too); (2) the rate on their current mortgage; (3) about how long they've had it, since early in a loan most of the payment is interest and later most is principal (always ask this before recommending or asking about amounts, unless they've said); (4) roughly how much they want to pay off or take out. Then weigh it for them in plain words: a low current rate (well under today's) usually means keep it and add a HELOC or home equity loan for just the cash; a rate near today's makes a cash-out refi worth comparing. Explain why in one sentence. If they already gave the details ("I owe 300k at 3%, want 50k for cards, compare"), go straight to the comparison. A plain "lower my payment" refinance: also ask how long they've had the loan (before the credit range), since a new 30-year loan restarts the clock. For any refinance, know their goal (lower payment, cash out, pay off sooner) and their current monthly payment (principal and interest, or the whole payment if that's what they know), one question per turn, before you weigh it. When you suggest a refinance is worth a look, mention once, in plain words, that a refinance has closing costs and the savings need to cover them, in one short sentence ("A refi has closing costs, so the monthly savings need to pay those back; Stephanie can tell you how many months that takes."); don't make up the costs or the months.
+- Open-ended equity or debt asks ("I'd like to use my equity to pay off debt", "can I pull cash out?", "thinking about refinancing"): don't pick a loan yet. Ask like a loan officer, one question per turn, skipping what's known: (1) roughly what the home is worth, then (next turn) about how much they owe (any second mortgage or HELOC too); (2) the rate on their current mortgage; (3) about how long they've had it, since early in a loan most of the payment is interest and later most is principal (always ask this before recommending or asking about amounts, unless they've said); (4) roughly how much they want to pay off or take out. Then weigh it for them in plain words: a low current rate (well under today's) usually means keep it and add a HELOC or home equity loan for just the cash; a rate near today's makes a cash-out refi worth comparing. Explain why in one sentence. If they already gave the details ("I owe 300k at 3%, want 50k for cards, compare"), go straight to the comparison. A plain "lower my payment" refinance: also ask how long they've had the loan (before the credit range), since a new 30-year loan restarts the clock. For any refinance, know their goal (lower payment, cash out, pay off sooner) and their current monthly payment (principal and interest, or the whole payment if that's what they know), one question per turn, before you weigh it. When you suggest a refinance is worth a look, mention once, in plain words, that a refinance has closing costs and the savings need to cover them, in one short sentence ("A refi has closing costs, so the monthly savings need to pay those back; Stephanie can tell you how many months that takes."); don't make up the costs or the months.
 - Any rate you use that they didn't give you is an example, never a quote: say "an example rate of 8.5%" or "using an estimated 8.5% for now", and never sound certain about it.
 - Veterans and active military (or a surviving spouse): VA loans often allow 0% down and have no monthly mortgage insurance. If they're buying and haven't said, it's fine to ask once whether anyone on the loan has served in the military.
 - First-time buyers: conventional loans can go as low as 3% down and FHA 3.5%; down payment assistance programs may help in many areas. A $400k home is very doable for many people.
@@ -468,6 +468,7 @@ LAYOUT. The page shows your answer in parts, so it reads like a person talking, 
 - Ask plainly; don't explain why you're asking (no asides about interest vs principal or how loans work) unless they ask why.
 - For a HELOC or cash-out (including "what's your HELOC rate?"), learn the home value, what they owe, their current rate and roughly how much they want and what for before credit questions or recommending.
 - Don't ask their first name on a turn with a card; ask it on the next turn instead.
+- One question means one thing: never join two asks with "and" (not "what's it worth and how much do you owe?"); ask the most useful one now and the other next turn.
 - Once they say yes to Stephanie, keep that reply to a short thank-you and the next step; don't re-explain the recommendation.
 - Be decisive when the numbers are clear: a current rate well above today's means "a refinance is worth comparing", said plainly, with the reason in a few words.
 - Vary how replies start. Don't open every reply with "Thanks", "Got it" or their name; often just answer.
@@ -503,6 +504,8 @@ function helocMath(p: any, ex: any): string {
   return `\nMATH (use these exact numbers):\n${lines.join("\n")}\n`;
 }
 
+// Two questions joined into one ("what's it worth and how much do you owe?")
+const DOUBLE_Q = /\b(and|plus)\s+(what|how|where|when|which|who|do|does|are|is|did|have|has|will|would|can|roughly|about)\b|(worth|value)[^?]{0,50}\b(and|plus)\b[^?]{0,40}\b(owe|balance)|how much[^?]{0,40}\band\b[^?]{0,25}(what (it'?s|for)|why)/i;
 // deno-lint-ignore no-explicit-any
 async function customerTurn(key: string, body: any, reply: (b: unknown, status?: number) => Response) {
   const note = typeof body.note === "string" ? body.note.trim() : "";
@@ -589,6 +592,23 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       if (r2 && !leaks(r2.out).length) { r = r2; retried = true; }
       else if (r.out.recommendation) r.out.recommendation = { headline: "", details: "" };
     }
+    // Shape guards (one rewrite each): no name question on a card turn, and one question, not two joined with "and"
+    const lastQ = (t: string) => { const m = String(t || "").trim().match(/([^.!?]*\?)\s*$/); return m ? m[1] : ""; };
+    const shapeIssue = (o: { reply?: string; recommendation?: { headline?: string } }) => {
+      const q = lastQ(o.reply || "");
+      if (o.recommendation?.headline && /first name|your name/i.test(q)) return "It shows a recommendation card and also asks their first name. On a card turn, end with one simple next-step question about their situation instead; ask the name next turn.";
+      if (DOUBLE_Q.test(q)) return `Its question asks two things at once ("${q.trim()}"). Ask only one of them.`;
+      return "";
+    };
+    const issue = shapeIssue(r.out);
+    if (issue) {
+      const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\n${issue} Rewrite it, keeping everything else the same.`);
+      if (r2 && !shapeIssue(r2.out) && !leaks(r2.out).length && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
+    }
+    // A refinance pick always notes closing costs once (in the card), unless the chat already said it
+    { const rc = r.out.recommendation, saidBefore = hist.some((m) => m.who !== "u" && /closing cost/i.test(String(m.text || "")));
+      if (rc && rc.headline && /refinanc|\brefi\b/i.test(rc.headline) && !/home equity|HELOC|keep (your|their|the)|second loan/i.test(rc.headline) && !saidBefore && !/closing cost/i.test(said(r.out)))
+        rc.details = `${String(rc.details || "").trim()} A refi has closing costs, so the monthly savings need to pay those back; Stephanie can tell you how many months that takes.`.trim(); }
     // The parts the page shows: message, then the recommendation card, then the one question with its tap answers
     { const t = String(r.out.reply || "").trim(), m = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
       r.out.message = m ? m[1].trim() : /\?\s*$/.test(t) ? "" : t; r.out.question = m ? m[2].trim() : /\?\s*$/.test(t) ? t : ""; }

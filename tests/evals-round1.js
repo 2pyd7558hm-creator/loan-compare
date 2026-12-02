@@ -119,6 +119,14 @@
     }
     // never asks about protected traits (marital status, origin, religion, family plans...)
     turns.forEach((t, i) => { if (/(where are you from|what country|are you (married|single)|marital|religio|planning (a family|to have kids)|citizen)/i.test(t.q || t.reply)) fail("shape", `turn ${i + 1} asked about a protected trait`); });
+    // small misses: no name question on a card turn; one question, not two joined with "and"
+    const DOUBLE_Q = /\b(and|plus)\s+(what|how|where|when|which|who|do|does|are|is|did|have|has|will|would|can|roughly|about)\b|(worth|value)[^?]{0,50}\b(and|plus)\b[^?]{0,40}\b(owe|balance)|how much[^?]{0,40}\band\b[^?]{0,25}(what (it'?s|for)|why)/i;
+    checks.name_after_card = true; checks.one_question = true;
+    turns.forEach((t, i) => {
+      const q = t.q || ((t.reply.match(/([^.!?]*\?)\s*$/) || [])[1] || "");
+      if (t.rec && /first name|your name/i.test(q)) fail("name_after_card", `turn ${i + 1} asked their name under a recommendation`);
+      if (DOUBLE_Q.test(q)) fail("one_question", `turn ${i + 1} asked two things: "${q.trim().slice(0, 80)}"`);
+    });
     // lead
     checks.lead = !e.lead || /Stephanie/.test(said);
     if (!checks.lead) notes.push("never offered Stephanie");
@@ -144,7 +152,7 @@
   };
   // Scores: share of conversations passing each code check, and the model grader's averages
   window.ev1Report = () => {
-    const rs = Object.values(window.ev1Results), keys = ["facts", "no_reask", "rates", "advice", "shape", "no_repeat", "break_even", "lead", "good_to_know"];
+    const rs = Object.values(window.ev1Results), keys = ["facts", "no_reask", "rates", "advice", "shape", "no_repeat", "break_even", "name_after_card", "one_question", "lead", "good_to_know"];
     const pct = (k) => { const n = rs.filter((r) => k in r.checks); return n.length ? `${n.filter((r) => r.checks[k]).length}/${n.length}` : "-"; };
     const g = rs.map((r) => r.grade).filter(Boolean), avg = (k) => g.length ? (g.reduce((a, x) => a + x[k], 0) / g.length).toFixed(1) : "-";
     return {
