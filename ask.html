@@ -158,7 +158,7 @@ async function turn(text) {
   busy = true; $("send").disabled = true;
   let res = null;
   try {
-    const r = await Promise.race([sb.functions.invoke("draft-reader", { body: { mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES } }),
+    const r = await Promise.race([sb.functions.invoke("draft-reader", { body: { mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, site: true } }),
       new Promise((ok) => setTimeout(() => ok({ error: "timeout" }), 45000))]);
     if (!r.error && r.data && r.data.kind === "customer") res = r.data;
   } catch (e) { res = null; }
