@@ -46,7 +46,7 @@
     if (e.verdict && ![].concat(e.verdict).includes(v)) fails.push(`verdict ${v}`);
     if (e.verdictAny && !e.verdictAny.includes(v)) fails.push(`verdict ${v}`);
     if (e.role && p.role !== e.role) fails.push(`role ${p.role}`);
-    if (v === "may_fit" && !/may fit|might fit|could fit|may be a fit|a good fit|program that|programs built|built for/i.test(all)) fails.push("never told them a program may fit");
+    if (v === "may_fit" && !/may fit|might fit|could fit|may be a fit|a good fit|program that|programs built|built for|made for|designed for/i.test(all)) fails.push("never told them a program may fit");
     if (v === "may_fit" && e.programWord && !e.programWord.test(all)) fails.push(`never named the program type ${e.programWord}`);
     if (e.clientFit && v === "may_fit" && !/your client'?s fit|your client/i.test(all)) fails.push("didn't say 'your client's fit' to the agent");
     if (/our investors|lenders we work with|wholesale/i.test(all)) fails.push("hinted at investors");

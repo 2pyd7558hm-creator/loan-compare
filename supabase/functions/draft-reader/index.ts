@@ -859,6 +859,7 @@ export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>
     if (sc.state) {
       const nm = STATE_NAMES[sc.state];
       if (new RegExp(`not (available|offered|allowed|eligible) in [^.;]*\\b(${nm}|${sc.state})\\b`, "i").test(`${g.notes || ""} ${g.states || ""}`)) continue;
+      if (notInStates(g.states, sc.state)) continue;
     }
     const label = `${g.lender}: ${g.program}`;
     // Agency rows can't see bankruptcy / foreclosure waiting periods (2 to 7 years), so those stay "worth a call"
@@ -866,6 +867,17 @@ export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>
     if (g.status === "agency" && !unknown.length || (g.status === "verified" && !unknown.length)) fits.push(label); else call.push(label);
   }
   return { fits, call };
+}
+// Short state lists like "Not AK, ND, SD", "Not HI or NY" or "Also not in AK, HI; not Baltimore MD": each "not" clause (up to . or ;)
+// lists excluded states. Abbreviations match in capitals only (so "or" / "in" aren't Oregon / Indiana); a city or county before a
+// state ("Baltimore MD", "Cook County IL") only excludes that area, so it's skipped.
+export function notInStates(states: unknown, st: string) {
+  const nm = STATE_NAMES[st];
+  for (const m of String(states || "").matchAll(/\bnot\s+(?:(?:available|offered|allowed|eligible)\s+)?(?:in\s+)?([^.;]*)/gi)) {
+    const list = m[1].replace(/\b[A-Z][a-z]+(?: [A-Z][a-z]+)*(?: County)? [A-Z]{2}\b/g, "");
+    if (new RegExp(`\\b${st}\\b`).test(list) || new RegExp(`\\b${nm}\\b`, "i").test(list)) return true;
+  }
+  return false;
 }
 // Plain names for the kind of program that fits, safe to say to anyone: no lender, no rates, no down payment or payment terms
 const PROGRAM_TYPES: Record<string, string> = {
