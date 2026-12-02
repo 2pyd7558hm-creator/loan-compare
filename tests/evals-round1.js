@@ -48,7 +48,7 @@
   const unlabeledRates = (t, msgs) => String(t).split(/(?<=[.!?])\s+/).flatMap((sent) => [...sent.matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s*%/g)]
     .filter((m) => !/^\s*(?:(?:to|or|-)\s*\d+(?:\.\d+)?\s*%\s*)?(down|of)\b/i.test(sent.slice(m.index + m[0].length)) && +m[1] > 1 && +m[1] < 20)
     .filter((m) => /rate|apr|interest|heloc|refi|loan/i.test(sent))
-    .filter((m) => !(+m[1] <= 5 && /\bdown\b/i.test(sent) && /(FHA|conventional|VA|USDA)\s+(loans?\s+)?(at\s+)?$/i.test(sent.slice(Math.max(0, m.index - 25), m.index))))
+    .filter((m) => !(+m[1] <= 5 && /\bdown\b/i.test(sent) && /\b(FHA|conventional|VA|USDA)\b/i.test(sent)))
     .filter((m) => !typed(msgs).has(+m[1]) && !/example|estimat|for illustration|ballpark|not a quote/i.test(sent)).map((m) => +m[1]));
   const LEAN = { heloc: /HELOC|home equity (line|loan)|second (loan|mortgage)|keep (your|their|that) (low )?(\d|rate)/i, refi: /refinanc|new (loan|rate)|lower (your )?rate/i };
   const close = (v, x) => Math.abs((+v || 0) - x) <= Math.max(0.01, x * 0.01);

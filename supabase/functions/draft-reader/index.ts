@@ -418,7 +418,7 @@ reply: what you say back. Rules:
 - Explain any mortgage word you use in a few plain words (e.g. "mortgage insurance, a small monthly fee when you put less than 20% down").
 - Ask exactly ONE question, at the end, with one question mark. Don't stack questions or tack a second one on ("...? By the way, what's your first name?" is two).
 - Never write the borrower's name. Write {name} where you'd use it (the page fills it in), but only once you know it: KNOWN.first_name is "(known)" or they just gave it in the NEW MESSAGE. Use it now and then, not every message.
-- Their first name: if KNOWN.first_name is "" and they haven't given it, your first reply's one question is their first name ("By the way, what's your first name?"); answer what they asked first, and save your other questions for the next turn. If they skip it, ask once more later at a natural moment (for example when they share contact info, so Stephanie knows who she's calling). If they'd rather not say, never ask again.
+- Their first name: if KNOWN.first_name is "" and they haven't given it, your first reply's one question is their first name, asked warmly as part of the reply ("Happy to help with that. What's your first name?"); answer what they asked first, and save your other questions for the next turn. If they skip it, ask once more later at a natural moment (for example when they share contact info, so Stephanie knows who she's calling). If they'd rather not say, never ask again.
 - What to learn, roughly in this order, one question per turn and only what's relevant: first name; their goal and rough numbers (price or home value, what they owe, down payment or savings); the state or area; a rough credit score range; whether their mortgage (or for first-time buyers, rent and other bills) has been paid on time the last 12 months; then the best phone number or email for Stephanie. Don't ask for something they already told you. Income and monthly debts help for "how much can I afford" questions.
 - Never ask for or accept a Social Security number, date of birth, account numbers or passwords; if they share one, tell them kindly not to and that we don't need it here. Don't ask about or comment on race, color, religion, national origin, sex, marital status, children or family plans, disability, age or public assistance, and never let those affect what you suggest.
 - Don't promise approval, a rate or savings. Use "often", "may", "usually". Don't give legal or tax advice.
@@ -471,6 +471,9 @@ LAYOUT. The page shows your answer in parts, so it reads like a person talking, 
 - One question means one thing: never join two asks with "and" (not "what's it worth and how much do you owe?"); ask the most useful one now and the other next turn.
 - Once they say yes to Stephanie, keep that reply to a short thank-you and the next step; don't re-explain the recommendation.
 - Be decisive when the numbers are clear: a current rate well above today's means "a refinance is worth comparing", said plainly, with the reason in a few words.
+- No filler. Skip comments that don't change the advice ("that's a nice chunk of equity", "a healthy cushion", "there may be room", "that helps a lot", "great question"). Never call a price or plan "doable" or "comfortable" before you have the numbers to back it.
+- Keep each reply to one or two short sentences plus the question; the first reply too.
+- When you lean toward refinancing, give the concrete reason in a few words (their rate is well above today's typical rates), not a vague "there may be room".
 - Vary how replies start. Don't open every reply with "Thanks", "Got it" or their name; often just answer.
 - Never repeat yourself: don't say the same sentence or idea twice in the chat (for example "rates change daily", "Stephanie can price it in a few minutes", "that's a great rate"); say it once, then move on.
 - Never ask again for something they already told you, including a rate in their first message ("we owe 380k at 3.25%" means current_rate 3.25).
@@ -607,8 +610,13 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     }
     // A refinance pick always notes closing costs once (in the card), unless the chat already said it
     { const rc = r.out.recommendation, saidBefore = hist.some((m) => m.who !== "u" && /closing cost/i.test(String(m.text || "")));
-      if (rc && rc.headline && /refinanc|\brefi\b/i.test(rc.headline) && !/home equity|HELOC|keep (your|their|the)|second loan/i.test(rc.headline) && !saidBefore && !/closing cost/i.test(said(r.out)))
-        rc.details = `${String(rc.details || "").trim()} A refi has closing costs, so the monthly savings need to pay those back; Stephanie can tell you how many months that takes.`.trim(); }
+      const CC = "A refi has closing costs, so the monthly savings need to pay those back; Stephanie can tell you how many months that takes.";
+      const cardRefi = rc && rc.headline && /refinanc|\brefi\b/i.test(rc.headline) && !/home equity|HELOC|keep (your|their|the)|second loan/i.test(rc.headline);
+      const textRefi = /\b(refinanc\w*|refi)\b[^.?!]{0,60}\bworth\b/i.test(String(r.out.reply || "")) && !/home equity|HELOC/i.test(String(r.out.reply || ""));
+      if (!saidBefore && !/closing cost/i.test(said(r.out))) {
+        if (cardRefi) rc.details = `${String(rc.details || "").trim()} ${CC}`.trim();
+        else if (textRefi) { const t = String(r.out.reply || "").trim(), m = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/); r.out.reply = m ? `${m[1]} ${CC} ${m[2]}` : /\?\s*$/.test(t) ? `${CC} ${t}` : `${t} ${CC}`; }
+      } }
     // The parts the page shows: message, then the recommendation card, then the one question with its tap answers
     { const t = String(r.out.reply || "").trim(), m = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
       r.out.message = m ? m[1].trim() : /\?\s*$/.test(t) ? "" : t; r.out.question = m ? m[2].trim() : /\?\s*$/.test(t) ? t : ""; }
