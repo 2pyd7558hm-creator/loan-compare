@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
   if (req.method !== "POST") return reply({ error: "method" }, 405);
 
-  let body: { note?: unknown; answers?: unknown; final?: unknown; mode?: unknown; form?: unknown; history?: unknown; profile?: unknown; examples?: unknown; public?: unknown; site?: unknown };
+  let body: { note?: unknown; answers?: unknown; final?: unknown; mode?: unknown; form?: unknown; history?: unknown; profile?: unknown; examples?: unknown; public?: unknown; site?: unknown; facts?: unknown };
   try { body = await req.json(); } catch { return reply({ error: "bad_json" }, 400); }
   // The website chat and its lead form: open to the public, with limits and a bot check (see publicTurn)
   if (body && body.public === true && (body.mode === "customer" || body.mode === "lead")) return publicTurn(req, origin, body, reply);
@@ -211,6 +211,7 @@ Deno.serve(async (req) => {
 
   if (body.mode === "chat") return chatTurn(key, body, reply);
   if (body.mode === "grade") return gradeTurn(key, body, reply);
+  if (body.mode === "persona") return personaTurn(key, body, reply);
   if (body.mode === "customer") return customerTurn(key, body, reply);
   const note = typeof body.note === "string" ? body.note.trim() : "";
   if (!note || note.length > 4000) return reply({ error: "bad_note" }, 400);
@@ -308,6 +309,34 @@ async function gradeTurn(key: string, body: any, reply: (b: unknown, status?: nu
     if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return reply({ error: "no_answer" }, 502);
     const out = JSON.parse(msg.content.map((b) => b.type === "text" ? b.text : "").join(""));
     return reply({ kind: "grade", ...out, usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } });
+  } catch (e) {
+    if (e instanceof Anthropic.APIError) return reply({ error: "ai_error", status: e.status, detail: String(e.message || "").slice(0, 300) }, 502);
+    return reply({ error: "ai_error" }, 502);
+  }
+}
+
+// ---- Test persona (staff only): plays a made-up borrower in the evals, answering the assistant's last message from a short
+// fact list, so test conversations follow the questions instead of a fixed script.
+const PERSONA_SYSTEM = `You play a made-up homeowner or home buyer chatting with a mortgage website assistant, for a test. Reply to the assistant's LAST message the way a real, busy, non-expert person texts: short (usually under 15 words), casual, no loan jargon.
+- Answer only what was asked, using FACTS. If several things were asked, answer the one that's easiest. If it asks something not in FACTS, say you're not sure or give a vague, believable answer that doesn't contradict FACTS.
+- Don't volunteer facts that weren't asked, except the life details marked "(volunteer)", which you mention once at a natural moment.
+- If offered a call or help from Stephanie and FACTS don't say otherwise, say yes. If the assistant opens a form or says someone will reach out, say thanks.
+- Never write a phone number or email. Output only your message text.`;
+// deno-lint-ignore no-explicit-any
+async function personaTurn(key: string, body: any, reply: (b: unknown, status?: number) => Response) {
+  const convo = (Array.isArray(body.history) ? body.history.slice(-30) : []) as { who?: string; text?: string }[];
+  const facts = (Array.isArray(body.facts) ? body.facts : []).map((f: unknown) => "- " + String(f).slice(0, 200)).slice(0, 20).join("\n");
+  if (!convo.length) return reply({ error: "bad_note" }, 400);
+  const content = `FACTS:\n${facts || "- (none)"}\n\nCONVERSATION:\n` + convo.map((m) => `${m.who === "u" ? "You" : "Assistant"}: ${String(m.text || "").slice(0, 1200)}`).join("\n");
+  const client = new Anthropic({ apiKey: key });
+  try {
+    const msg = await client.beta.messages.create({
+      model: "claude-sonnet-5-5", max_tokens: 300, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      system: PERSONA_SYSTEM, messages: [{ role: "user", content }],
+    });
+    const text = msg.content.map((b) => b.type === "text" ? b.text : "").join("").trim().slice(0, 400);
+    if (!text) return reply({ error: "no_answer" }, 502);
+    return reply({ kind: "persona", message: text });
   } catch (e) {
     if (e instanceof Anthropic.APIError) return reply({ error: "ai_error", status: e.status, detail: String(e.message || "").slice(0, 300) }, 502);
     return reply({ error: "ai_error" }, 502);
