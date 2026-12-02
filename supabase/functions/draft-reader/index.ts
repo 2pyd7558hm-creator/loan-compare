@@ -468,6 +468,7 @@ LAYOUT. The page shows your answer in parts, so it reads like a person talking, 
 - Ask plainly; don't explain why you're asking (no asides about interest vs principal or how loans work) unless they ask why.
 - For a HELOC or cash-out (including "what's your HELOC rate?"), learn the home value, what they owe, their current rate and roughly how much they want and what for before credit questions or recommending.
 - Don't ask their first name on a turn with a card; ask it on the next turn instead.
+- One question means one thing: never join two asks with "and" (not "what's it worth and how much do you owe?"); ask the most useful one now and the other next turn.
 - Once they say yes to Stephanie, keep that reply to a short thank-you and the next step; don't re-explain the recommendation.
 - Be decisive when the numbers are clear: a current rate well above today's means "a refinance is worth comparing", said plainly, with the reason in a few words.
 - Vary how replies start. Don't open every reply with "Thanks", "Got it" or their name; often just answer.
@@ -503,6 +504,8 @@ function helocMath(p: any, ex: any): string {
   return `\nMATH (use these exact numbers):\n${lines.join("\n")}\n`;
 }
 
+// Two questions joined into one ("what's it worth and how much do you owe?")
+const DOUBLE_Q = /\b(and|plus)\s+(what|how|where|when|which|who|do|does|are|is|did|have|has|will|would|can|roughly|about)\b|(worth|value)[^?]{0,50}\b(and|plus)\b[^?]{0,40}\b(owe|balance)|how much[^?]{0,40}\band\b[^?]{0,25}(what (it'?s|for)|why)/i;
 // deno-lint-ignore no-explicit-any
 async function customerTurn(key: string, body: any, reply: (b: unknown, status?: number) => Response) {
   const note = typeof body.note === "string" ? body.note.trim() : "";
@@ -589,6 +592,23 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       if (r2 && !leaks(r2.out).length) { r = r2; retried = true; }
       else if (r.out.recommendation) r.out.recommendation = { headline: "", details: "" };
     }
+    // Shape guards (one rewrite each): no name question on a card turn, and one question, not two joined with "and"
+    const lastQ = (t: string) => { const m = String(t || "").trim().match(/([^.!?]*\?)\s*$/); return m ? m[1] : ""; };
+    const shapeIssue = (o: { reply?: string; recommendation?: { headline?: string } }) => {
+      const q = lastQ(o.reply || "");
+      if (o.recommendation?.headline && /first name|your name/i.test(q)) return "It shows a recommendation card and also asks their first name. On a card turn, end with one simple next-step question about their situation instead; ask the name next turn.";
+      if (DOUBLE_Q.test(q)) return `Its question asks two things at once ("${q.trim()}"). Ask only one of them.`;
+      return "";
+    };
+    const issue = shapeIssue(r.out);
+    if (issue) {
+      const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\n${issue} Rewrite it, keeping everything else the same.`);
+      if (r2 && !shapeIssue(r2.out) && !leaks(r2.out).length && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
+    }
+    // A refinance pick always notes closing costs once (in the card), unless the chat already said it
+    { const rc = r.out.recommendation, saidBefore = hist.some((m) => m.who !== "u" && /closing cost/i.test(String(m.text || "")));
+      if (rc && rc.headline && /refinanc|\brefi\b/i.test(rc.headline) && !/home equity|HELOC|keep (your|their|the)|second loan/i.test(rc.headline) && !saidBefore && !/closing cost/i.test(said(r.out)))
+        rc.details = `${String(rc.details || "").trim()} A refi has closing costs, so the monthly savings need to pay those back; Stephanie can tell you how many months that takes.`.trim(); }
     // The parts the page shows: message, then the recommendation card, then the one question with its tap answers
     { const t = String(r.out.reply || "").trim(), m = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
       r.out.message = m ? m[1].trim() : /\?\s*$/.test(t) ? "" : t; r.out.question = m ? m[2].trim() : /\?\s*$/.test(t) ? t : ""; }
