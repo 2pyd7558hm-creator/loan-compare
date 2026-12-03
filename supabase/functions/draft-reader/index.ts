@@ -723,7 +723,9 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
     if (pcl && pcl.verdict !== "not_run") (row as any).product_matches = { verdict: pcl.verdict, scenario: pcl.scenario, fits: pcl.fits.slice(0, 12), call: pcl.call.slice(0, 12) };
     const { error } = await admin.from("web_leads").insert(row);
     if (error) return reply({ error: "save_failed" }, 500);
-    await notifyLead(row).catch((e) => console.error("lead email failed", String(e).slice(0, 200)));
+    // "Talk this over with Stephanie" on the public calculators sends source "calculator" and the calculator's name
+    const calc = body.source === "calculator" ? t(body.calculator, 40).replace(/[^\w &,.()-]/g, "") || "website" : "";
+    await notifyLead(row, calc).catch((e) => console.error("lead email failed", String(e).slice(0, 200)));
     return reply({ kind: "lead", ok: true });
   }
   const key = Deno.env.get("ANTHROPIC_API_KEY");
@@ -769,13 +771,21 @@ function affordEstimate(p: Record<string, unknown>) {
 // (default thecrammgroup@gmail.com) and LEAD_EMAIL_TO (default scramm@xperthomelending.com, comma-separated for more).
 // The email has the contact details and the short summary; the full chat stays on the Website leads page (staff sign-in).
 // deno-lint-ignore no-explicit-any
-async function notifyLead(row: any) {
+async function notifyLead(row: any, calc = "") {
   const pass = Deno.env.get("GMAIL_APP_PASSWORD");
   if (!pass) return;
   const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
   const to = Deno.env.get("LEAD_EMAIL_TO") || "scramm@xperthomelending.com";
   const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
   const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
+  if (calc) {
+    // Calculator leads: the borrower's numbers are short, so they go in the email itself
+    const body = [`New website lead from the ${calc} calculator${row.first_name ? ": " + row.first_name : ""}`, "",
+      row.phone ? `Phone: ${row.phone}` : "", row.email ? `Email: ${row.email}` : "", row.best_time ? `Best time: ${row.best_time}` : "", "",
+      row.conversation, "", "Consent record: https://compare.thatmortgagecouple.com/leads.html"].filter((x, i, arr) => x !== "" || (arr[i - 1] !== "" && i > 0));
+    await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, subject: `New website lead${row.first_name ? ": " + row.first_name : ""} (${calc} calculator)`, text: body.join("\n") });
+    return;
+  }
   const lines = [
     `New website ${row.profile?.role === "realtor" ? "realtor referral" : "lead"} from the chat${row.first_name ? ": " + row.first_name : ""}`, "",
     row.phone ? `Phone: ${row.phone}` : "", row.email ? `Email: ${row.email}` : "", row.best_time ? `Best time: ${row.best_time}` : "", "",
