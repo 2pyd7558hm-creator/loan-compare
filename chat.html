@@ -25,6 +25,12 @@ body.embed .top { display: none }
 .dot { width: 36px; height: 36px; border-radius: 50%; background: var(--brand-2); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none }
 .chat-head b { display: block }
 .chat-head span { color: var(--muted); font-size: 13px }
+.chat-head .short { display: none }
+/* Inside the website the page already has a headline, so the header is one short line */
+body.embed .chat-head { gap: 8px; padding-bottom: 8px; margin-bottom: 10px }
+body.embed .chat-head .dot { display: none }
+body.embed .chat-head .long { display: none }
+body.embed .chat-head .short { display: block; color: var(--muted); font-size: 12px; line-height: 1.35 }
 .log { display: grid; gap: 8px; min-height: 260px; max-height: 60vh; overflow-y: auto; padding: 2px; align-content: start }
 .msg { max-width: 85%; padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere }
 .msg.a { background: var(--bubble); justify-self: start; border-bottom-left-radius: 6px }
@@ -81,7 +87,7 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
     <p class="note">Buying, refinancing or just curious? Ask anything about home loans. Our virtual assistant answers right away, and Stephanie can take it from there whenever you like.</p>
   </div>
   <div class="panel">
-    <div class="chat-head"><div class="dot" aria-hidden="true">T</div><div><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div></div>
+    <div class="chat-head"><div class="dot" aria-hidden="true">T</div><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div id="ts"></div>
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Ask anything, e.g. We want to buy our first home, maybe $400k. Is that doable?"></textarea><button class="primary" id="send">Send</button></form>
@@ -120,6 +126,9 @@ const TURNSTILE_SITE_KEY = "0x4AAAAAAGbkbApInf63ml_s";
 const MAX_CHARS = 500; // keep in step with CHAT_MAX_CHARS in the function
 // Example rates the assistant may show once credit and payment history are known (labelled as examples). Set by David.
 const EXAMPLES = { heloc_rate: 8.5, cashout_rate: 7.375 };
+// Inside the website (embed=1) the page already introduces the assistant, so the greeting is one short line with tap answers
+const HELLO_EMBED = "Hi! What can we help you with?";
+const HELLO_PICKS = ["Buy a home", "Refinance", "Tap my home's equity", "Just a question"];
 const HELLO = "Hi! I'm the virtual assistant for That Mortgage Couple. Whether you're buying your first home, thinking about a refinance or just curious, ask me anything. What are you hoping to do?";
 
 const $ = (id) => document.getElementById(id);
@@ -158,7 +167,7 @@ function drawMsgs(list) {
 const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.rec.headline}. ${m.rec.details || ""}] ` : "") + m.text;
 function draw() {
   const el = $("log");
-  el.innerHTML = drawMsgs([{ who: "a", text: HELLO }, ...log]);
+  el.innerHTML = drawMsgs([embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]);
   const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q ? "Type your answer, or tap one above" : ($("in").dataset.ph || $("in").placeholder);
   el.scrollTop = el.scrollHeight; requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
 }
