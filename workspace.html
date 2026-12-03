@@ -344,6 +344,38 @@ body.readonly .staff-only, body.readonly .fee-x { display: none }
 body.public .staff-only, body.public #ws, body.public .fee-x { display: none }
 body.embed .brandbar { display: none }
 .public-only { display: none }
+/* (i) help buttons, plain-words explanations and the small grey hints under boxes (borrower calculators) */
+.lab, .hl .k { display: inline-flex; align-items: center; gap: 6px }
+button.info, .info.static { display: inline-grid; place-items: center; width: 17px; height: 17px; padding: 0; border-radius: 50%; border: 1.5px solid var(--brand-deep); background: transparent; color: var(--brand-deep);
+  font: italic 600 11px/1 Georgia, "Times New Roman", serif; cursor: pointer; flex: none; text-transform: none; letter-spacing: 0; vertical-align: -3px }
+button.info[aria-expanded=true] { background: var(--brand-deep); color: #fff }
+button.info:focus-visible { outline: 2px solid var(--brand-deep); outline-offset: 2px }
+.help { display: block; margin-top: 4px; padding: 9px 11px; border-radius: 10px; background: var(--soft); color: var(--fg); font-size: 13px; font-weight: 400; line-height: 1.45; text-transform: none; letter-spacing: 0 }
+.help[hidden] { display: none }
+.fields label.f:has(> .help:not([hidden])) { grid-column: span 2 } /* an open explanation gets room to read */
+@media (max-width: 520px) { .fields label.f:has(> .help:not([hidden])) { grid-column: 1 / -1 } }
+.hl .help { margin-top: 8px }
+.hint { font-size: 12px; font-weight: 400; color: var(--muted); min-height: 1em }
+.chips { display: flex; gap: 4px; flex-wrap: wrap }
+.chips button { font: inherit; font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 980px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer }
+.chips button:hover { border-color: var(--brand-deep) }
+body.readonly .edit-only { display: none }
+.fill-note { margin: -6px 0 12px; font-size: 13.5px; color: var(--muted) }
+body.public p.fill-note { display: block }
+td.sumline { font-size: 12.5px; text-align: left !important }
+.print-row { display: none; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px }
+.print-row .status { flex: 1 1 220px; text-align: right }
+.print-row #linkOut { flex: 1 1 260px; font-size: 13px }
+.public-btn { display: none }
+body.public .public-btn { display: inline-block }
+body[data-kind=compare] #linkBtn, body[data-kind=compare] #linkOut { display: none }
+body.public .print-row, body.readonly .print-row { display: flex }
+@media print {
+  body { background: #fff !important }
+  #hubSec, .print-row, button.info, .chips, .fill-note, .seg, .seg-label, .brandbar .ws-top, .as-bar { display: none !important }
+  .hl, .chart, tr { break-inside: avoid }
+  .panel, .hl, .chart, .table-wrap { box-shadow: none !important }
+}
 body.public .public-only { display: block }
 body.readonly table.fees input, body.readonly table.fees select { pointer-events: none; background: var(--soft); border-color: transparent }
 /* ===== Calculator hub ===== */
@@ -661,6 +693,7 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
   <section id="investSec" class="calc-pane" hidden></section>
   <section id="cashSec" class="calc-pane" hidden></section>
 
+  <div class="print-row"><span class="status" id="linkStatus"></span><input type="text" id="linkOut" readonly hidden aria-label="Link to your numbers"><button class="btn public-btn" id="linkBtn" type="button">Copy a link to my numbers</button><button class="btn" id="printBtn" type="button">Print or save as PDF</button></div>
   <footer class="disclosure">
     <p><strong>Disclaimer.</strong> Information and interactive calculators are made available to you as self-help tools for your independent use and are not intended to provide investment advice. We cannot and do not guarantee their applicability or accuracy in regards to your individual circumstances. All examples are hypothetical and are for illustrative purposes. We encourage you to seek personalized advice from qualified professionals regarding all personal finance issues.</p>
     <p><strong>For illustration only.</strong> This is not a loan offer, a commitment to lend, or a Loan Estimate. Figures are estimates based on the inputs shown. Actual rates, APRs, fees and payments depend on credit, property, loan amount, occupancy and market conditions, and are subject to underwriting approval. Rates can change daily.</p>
@@ -1032,11 +1065,13 @@ function niceMax(v) {
   const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
   return [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((c) => f <= c) * p;
 }
-function lineChart(el, series, marker) {
+// span (months, optional): show only the first `span` months, so a short time frame isn't squashed by 30 years of growth
+function lineChart(el, series, marker, span = MONTHS) {
   const W = 640, H = 260, L = 56, R = 14, T = 12, B = 30;
-  const max = niceMax(Math.max(...series.flatMap((s) => s.values)));
-  const min = Math.min(0, ...series.flatMap((s) => s.values));
-  const x = (m) => L + (m / MONTHS) * (W - L - R);
+  const shown = series.map((s) => s.values.slice(0, span + 1));
+  const max = niceMax(Math.max(...shown.flat()));
+  const min = Math.min(0, ...shown.flat());
+  const x = (m) => L + (m / span) * (W - L - R);
   const y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
   const ticks = 4, grid = [];
   for (let k = 0; k <= ticks; k++) {
@@ -1044,10 +1079,12 @@ function lineChart(el, series, marker) {
     grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/>
       <text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${usdK(v)}</text>`);
   }
-  [0, 5, 10, 15, 20, 25, 30].forEach((yr) => grid.push(`<text x="${x(yr * 12)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--muted)">${yr === 0 ? "Today" : yr + " yr"}</text>`));
+  const every = span <= 60 ? 1 : span <= 120 ? 2 : span <= 180 ? 3 : 5, yrs = [];
+  for (let yr = 0; yr * 12 <= span; yr += every) yrs.push(yr);
+  yrs.forEach((yr) => grid.push(`<text x="${x(yr * 12)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="var(--muted)">${yr === 0 ? "Today" : yr + " yr"}</text>`));
   const mk = `<line x1="${x(marker)}" x2="${x(marker)}" y1="${T}" y2="${H - B}" stroke="var(--fg)" stroke-dasharray="3 4" stroke-width="1" opacity=".5"/>`;
   const lines = series.map((s) => {
-    const d = s.values.map((v, m) => (m % 3 === 0 || m === MONTHS) ? `${m ? "L" : "M"}${x(m).toFixed(1)},${y(v).toFixed(1)}` : "").join("");
+    const d = s.values.slice(0, span + 1).map((v, m) => (m % 3 === 0 || m === span) ? `${m ? "L" : "M"}${x(m).toFixed(1)},${y(v).toFixed(1)}` : "").join("");
     return `<path d="${d}" fill="none" stroke="var(${s.color})" stroke-width="2.25" stroke-linejoin="round"/>
       <circle cx="${x(marker)}" cy="${y(s.values[marker])}" r="3.5" fill="var(${s.color})"/>`;
   }).join("");
@@ -1281,7 +1318,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261130c"></script>
+<script src="calcs.js?v=20261203a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -2993,13 +3030,47 @@ $("copyBtn").addEventListener("click", async () => {
   catch { $("shareUrl").select(); say("saveStatus", "Press Ctrl+C (or ⌘C) to copy."); }
 });
 
+// Print the open calculator (the print window also offers "Save as PDF"). Inside the website's frame this prints just the calculator.
+$("printBtn").addEventListener("click", () => window.print());
+// Copy a link to my numbers (public calculators): the numbers ride in the link itself (&n=...). Nothing is stored or sent to us.
+$("linkBtn").addEventListener("click", async () => {
+  syncActive && syncActive();
+  const c = activeCalc(), u = new URL(location.href);
+  u.search = ""; u.hash = "";
+  u.searchParams.set("tool", publicTool === "all" ? "all" : c.kind);
+  if (publicTool === "all") u.searchParams.set("t", c.kind);
+  u.searchParams.set("n", btoa(unescape(encodeURIComponent(JSON.stringify(c.data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+  const link = u.toString(), ok = "Link copied. Paste it into an email or text to yourself, or bookmark it. Your numbers are in the link; we don't keep them.";
+  try { await navigator.clipboard.writeText(link); say("linkStatus", ok); $("linkOut").hidden = true; return; } catch (e) {}
+  const out = $("linkOut"); out.value = link; out.hidden = false; out.focus(); out.select();
+  let copied = false; try { copied = document.execCommand("copy"); } catch (e) {}
+  say("linkStatus", copied ? ok : "Copy this link (press and hold, or Ctrl+C / ⌘C) and paste it into an email or text to yourself.");
+});
+// Read numbers back from a copied link: only keys the calculator already has, numbers or short words, nothing else
+function numbersFromLink(kind, base) {
+  const raw = new URLSearchParams(location.search).get("n");
+  if (!raw || raw.length > 4000 || !CALCS[kind]) return base;
+  try {
+    const got = JSON.parse(decodeURIComponent(escape(atob(raw.replace(/-/g, "+").replace(/_/g, "/")))));
+    Object.keys(base).forEach((k) => {
+      if (k === "realtor" || !(k in got)) return;
+      const v = got[k];
+      if (typeof v === "number" && isFinite(v)) base[k] = v;
+      else if (typeof v === "boolean") base[k] = v;
+      else if (typeof v === "string" && /^[\w .-]{0,12}$/.test(v)) base[k] = v;
+      else if (v === null && /Pct$/.test(k)) base[k] = null;
+    });
+  } catch (e) {}
+  return base;
+}
+
 /* ---- Public calculators (no sign-in, nothing saved) ---- */
 function publicView() {
   document.body.classList.add("public");
   if (embedded) document.body.classList.add("embed");
   const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k === "compare" || CALCS[k]) : [publicTool];
-  const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : CALCS[k].blank({}) }));
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
+  const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));
   file = { v: 2, active: first, calcs };
   $("hubSec").hidden = kinds.length < 2;
   lock(false);
