@@ -133,7 +133,7 @@ const MAX_CHARS = 500; // keep in step with CHAT_MAX_CHARS in the function
 const EXAMPLES = { heloc_rate: 8.5, cashout_rate: 7.375 };
 // Inside the website (embed=1) the page already introduces the assistant, so the greeting is one short line with tap answers
 const HELLO_EMBED = "Hi! What can we help you with?";
-const HELLO_PICKS = ["Buy a home", "Refinance", "Tap my home's equity", "Just a question"];
+const HELLO_PICKS = ["Buy a home", "Refinance", "Tap my home's equity", "Pay off debt", "Just a question"];
 const HELLO = "Hi! I'm the virtual assistant for That Mortgage Couple. Whether you're buying your first home, thinking about a refinance or just curious, ask me anything. What are you hoping to do?";
 
 const $ = (id) => document.getElementById(id);
@@ -236,6 +236,39 @@ $("f").addEventListener("submit", (e) => {
 });
 $("log").addEventListener("click", (e) => { const b = e.target.closest("[data-chip]"); if (!b || busy) return; $("in").value = b.dataset.chip; $("f").requestSubmit(); });
 $("in").dataset.ph = $("in").placeholder;
+/* ---- The empty typing box "types" example questions so it feels alive (David, 2026-12-03) ----
+   Only before the first message, only while the box is empty and not being used. It stops for good once the visitor clicks
+   or taps into the box, a link fills in a starting question (?q=), or the chat starts. Off for people who ask for less motion. */
+const PH_EXAMPLES = [
+  "Can I afford a home in Castle Rock?",
+  "Should I get a HELOC or a cash-out refi?",
+  "Can I use my equity to pay off credit cards?",
+  "I'm self-employed. Can I still buy?",
+  "How much do I need for a down payment?",
+  "Is it worth refinancing right now?",
+];
+const phLive = (() => {
+  const box = $("in"), base = box.dataset.ph;
+  let stopped = false, t = null;
+  const still = () => !stopped && !log.length && !ended && !box.value && document.activeElement !== box;
+  const stop = () => { if (stopped) return; stopped = true; clearTimeout(t); if (!log.length && !ended) box.placeholder = base; };
+  try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) stopped = true; } catch (e) { /* keep going */ }
+  box.addEventListener("focus", stop); box.addEventListener("input", stop); box.addEventListener("pointerdown", stop);
+  let i = 0, n = 0, typing = true;
+  function step() {
+    if (!still()) { stop(); return; }
+    if (document.hidden) { t = setTimeout(step, 1000); return; }
+    const q = PH_EXAMPLES[i];
+    if (typing) {
+      n++; box.placeholder = q.slice(0, n);
+      if (n >= q.length) { typing = false; t = setTimeout(step, 2200); } else t = setTimeout(step, 45 + Math.random() * 45);
+    } else {
+      n = Math.max(0, n - 3); box.placeholder = n ? q.slice(0, n) : base;
+      if (!n) { typing = true; i = (i + 1) % PH_EXAMPLES.length; t = setTimeout(step, 900); } else t = setTimeout(step, 18);
+    }
+  }
+  return { start() { if (!stopped) t = setTimeout(step, 1500); }, stop };
+})();
 $("in").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("f").requestSubmit(); } });
 function counter() {
   const n = $("in").value.length, over = n > MAX_CHARS;
@@ -322,6 +355,7 @@ const STARTER_MAX = 200;
   $("in").value = q; counter();
   try { $("in").focus({ preventScroll: true }); $("in").setSelectionRange(q.length, q.length); } catch (e) { /* keep going */ }
 })();
+phLive.start();
 // For testing: the same chat, driven from the console
 window.askTurn = turn; window.askState = () => ({ log, profile, name, contact, session, verified });
 draw();
