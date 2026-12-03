@@ -15,6 +15,9 @@
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+<link rel="icon" type="image/png" sizes="512x512" href="assets/logo/icon-navy-512.png">
+<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <title>Ask That Mortgage Couple</title>
 <style>
 /* Public website assistant ("Ask That Mortgage Couple"). Add ?embed=1 inside thatmortgagecouple.com: no heading, and the page reports its height to the frame.
@@ -32,15 +35,16 @@ body.embed { background: transparent }
 h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.01em }
 .note { color: var(--muted); font-size: 14px; margin: 0 0 14px }
 body.embed .top { display: none }
+.brand-logo { display: block; width: 340px; max-width: 100%; height: auto; margin: 0 0 10px -6px }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px }
 .chat-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 12px }
-.dot { width: 36px; height: 36px; border-radius: 50%; background: var(--brand-2); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none }
+.dot { width: 36px; height: 36px; border-radius: 9px; display: block; object-fit: contain; flex: none }
 .chat-head b { display: block }
 .chat-head span { color: var(--muted); font-size: 13px }
 .chat-head .short { display: none }
 /* Inside the website the page already has a headline, so the header is one short line */
 body.embed .chat-head { gap: 8px; padding-bottom: 8px; margin-bottom: 10px }
-body.embed .chat-head .dot { display: none }
+body.embed .chat-head .dot { width: 20px; height: 20px; border-radius: 5px }
 body.embed .chat-head .long { display: none }
 body.embed .chat-head .short { display: block; color: var(--muted); font-size: 12px; line-height: 1.35 }
 .log { display: grid; gap: 8px; max-height: 60vh; overflow-y: auto; padding: 2px; align-content: start }
@@ -100,11 +104,12 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
 <body>
 <div class="wrap">
   <div class="top">
+    <img class="brand-logo" src="assets/logo/logo-color.png" width="1580" height="280" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191">
     <h1>Ask That Mortgage Couple</h1>
     <p class="note">Buying, refinancing or just curious? Ask anything about home loans. Our virtual assistant answers right away, and Stephanie can take it from there whenever you like.</p>
   </div>
   <div class="panel">
-    <div class="chat-head"><div class="dot" aria-hidden="true">T</div><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div></div>
+    <div class="chat-head"><img class="dot" src="assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div id="ts"></div>
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
