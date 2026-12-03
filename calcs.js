@@ -19,29 +19,51 @@ function apprLabel(d) {
 
 const usd2 = (v) => "$" + (+v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pmt = (loan, ratePct, years) => { const n = years * 12, r = ratePct / 1200; return loan <= 0 ? 0 : r ? loan * r / (1 - Math.pow(1 + r, -n)) : loan / n; };
-const balAfter = (loan, ratePct, years, m) => { const r = ratePct / 1200, p = pmt(loan, ratePct, years); return r ? Math.max(0, loan * Math.pow(1 + r, m) - p * (Math.pow(1 + r, m) - 1) / r) : Math.max(0, loan - p * m); };
+// Lenders round the monthly payment to the cent, so balances here match a printed amortization schedule to the penny
+const pmtC = (loan, ratePct, years) => Math.round(pmt(loan, ratePct, years) * 100) / 100;
+const balAfter = (loan, ratePct, years, m) => { const r = ratePct / 1200, p = pmtC(loan, ratePct, years); return r ? Math.max(0, loan * Math.pow(1 + r, m) - p * (Math.pow(1 + r, m) - 1) / r) : Math.max(0, loan - p * m); };
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /* Small form builders. Inputs carry data-k so one listener can update the calculator's data. */
 function numIn(label, k, d, o = {}) {
   const pre = o.pre ? `<div class="affix pre"><span>${o.pre}</span>` : `<div class="affix"><span>${o.suf || ""}</span>`;
-  return `<label class="f${o.wide ? " wide" : ""}">${label}${pre}<input type="number" step="${o.step || "any"}" min="${o.min ?? 0}" data-k="${k}" value="${esc(d[k])}"></div></label>`;
+  const lab = o.help ? `<span class="lab">${label}${infoBtn(label)}</span>` : label;
+  return `<label class="f${o.wide ? " wide" : ""}">${lab}${pre}<input type="number" step="${o.step || "any"}" min="${o.min ?? 0}" data-k="${k}" value="${esc(d[k])}"></div>` +
+    `${o.hint ? `<span class="hint" data-hint="${k}"></span>` : ""}${o.after || ""}${o.help ? helpBox(o.help) : ""}</label>`;
 }
-function selIn(label, k, d, opts) {
-  return `<label class="f">${label}<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(d[k]) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+/* (i) buttons: tap to open a short plain-words explanation under the box (works on phones, no hover needed) */
+const infoBtn = (about) => `<button type="button" class="info" aria-expanded="false" aria-label="What is ${esc(String(about).replace(/<[^>]*>/g, "").replace(/&amp;/g, "&"))}?">i</button>`;
+const helpBox = (html) => `<span class="help" hidden>${html}</span>`;
+// Fill the small grey lines under boxes: { key: "text" }
+function setHints(sec, map) { Object.entries(map).forEach(([k, t]) => { const el = sec.querySelector(`[data-hint="${k}"]`); if (el) el.innerHTML = t; }); }
+const FILL_NOTE = `<p class="fill-note public-only">We filled in typical numbers to get you started. Change any box you know, and tap <span class="info static">i</span> to see what a box means.</p>`;
+// Live text for an (i) on a results box: set after each compute
+function setHelp(sec, id, html) { const el = sec.querySelector(`[data-helpid="${id}"]`); if (el) el.innerHTML = html; }
+function selIn(label, k, d, opts, help) {
+  return `<label class="f">${help ? `<span class="lab">${label}${infoBtn(label)}</span>` : label}<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(d[k]) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select>${help ? `<span class="hint" data-hint="${k}"></span>` + helpBox(help) : ""}</label>`;
 }
 function stateSel(d) { return selIn("State", "st", d, Object.keys(FHFA).map((s) => [s, s])); }
 function apprIn(d) {
-  return selIn("Home value growth", "apprSrc", d, APPR_SRC) +
+  return selIn("Home value growth", "apprSrc", d, APPR_SRC, HELP.growth) +
     `<label class="f" data-show="custom">Custom growth<div class="affix"><span>%</span><input type="number" step="0.25" min="-10" data-k="appr" value="${esc(d.appr)}"></div></label>`;
 }
 function segIn(k, d, vals, unit) {
   return `<div class="seg" data-seg="${k}" role="group">${vals.map((v) => `<button type="button" data-v="${v}" aria-pressed="${+d[k] === v}">${v} ${unit}</button>`).join("")}</div>`;
 }
-const hlBox = (k, v, s, cls = "") => `<div class="hl ${cls}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ""}</div></div>`;
+const hlBox = (k, v, s, cls = "", help = "") => `<div class="hl ${cls}"><div class="k">${k}${help ? infoBtn(k) : ""}</div><div class="v">${v}</div><div class="s">${s || ""}</div>${help ? helpBox(help) : ""}</div>`;
 
 // Wire a calculator section: inputs live in .calc-in, results in .calc-out
-function wireCalc(sec, data, compute, changed) {
+function wireCalc(sec, data, compute0, changed) {
+  // Results boxes are redrawn on every edit: keep any (i) explanation the person opened open
+  const open = new Set();
+  const compute = () => {
+    compute0();
+    sec.querySelectorAll("button.info").forEach((i) => {
+      if (!open.has(i.getAttribute("aria-label"))) return;
+      const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help");
+      if (h) { h.hidden = false; i.setAttribute("aria-expanded", "true"); }
+    });
+  };
   const sync = () => {
     sec.querySelectorAll("[data-show]").forEach((el) => {
       const [k, v] = el.dataset.show.includes("=") ? el.dataset.show.split("=") : ["apprSrc", el.dataset.show];
@@ -53,15 +75,60 @@ function wireCalc(sec, data, compute, changed) {
     const t = e.target, k = t.dataset.k; if (!k) return;
     const val = t.type === "checkbox" ? t.checked : t.tagName === "SELECT" || t.type === "text" ? t.value : (t.value === "" ? 0 : +t.value);
     if (t.dataset.row !== undefined) { data[t.dataset.list][+t.dataset.row][k] = val; compute(); changed(); return; }
+    // Taxes and insurance start as a share of the price and keep following it until someone types their own amount
+    if (k === "taxes") data.taxPct = null;
+    if (k === "insurance") data.insPct = null;
+    if (k === "price" && val > 0) [["taxes", "taxPct"], ["insurance", "insPct"]].forEach(([f, pk]) => {
+      if (!data[pk]) return; data[f] = Math.round(val * data[pk]);
+      const box = sec.querySelector(`input[data-k="${f}"]`); if (box) box.value = data[f];
+    });
     data[k] = val;
     sync(); compute(); changed();
   };
   sec.onclick = (e) => {
+    if (e.target.closest(".help, .hint")) { e.preventDefault(); return; } // reading help text shouldn't open the keyboard
+    const i = e.target.closest("button.info");
+    if (i) {
+      e.preventDefault();
+      const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help"); if (!h) return;
+      h.hidden = !h.hidden; i.setAttribute("aria-expanded", String(!h.hidden));
+      open[h.hidden ? "delete" : "add"](i.getAttribute("aria-label"));
+      return;
+    }
+    const chip = e.target.closest("[data-chip]");
+    if (chip && !document.body.classList.contains("readonly")) {
+      e.preventDefault();
+      const [k, from, add] = chip.dataset.chip.split(":"); data[k] = +((+data[from] || 0) + +add).toFixed(3);
+      const box = sec.querySelector(`input[data-k="${k}"]`); if (box) box.value = data[k];
+      sync(); compute(); changed(); return;
+    }
     const b = e.target.closest("[data-seg] button"); if (!b || document.body.classList.contains("readonly")) return;
     data[b.closest("[data-seg]").dataset.seg] = +b.dataset.v; sync(); compute(); changed();
   };
   sync(); compute();
 }
+
+/* Plain-words help for the (i) buttons, shared by the borrower calculators */
+const HELP = {
+  rate: "A sample rate so you can see the math. It isn't a quote: your rate depends on your credit, down payment and loan type. Call or text us at (303) 931-6776 for today's rate.",
+  rateLater: "No one knows where rates will be. Start with the same rate as today, then tap the buttons to see what happens if rates go up or down.",
+  down: "The share of the price you pay up front. Some loans allow as little as 3% down. Putting less than 20% down usually means paying mortgage insurance.",
+  taxes: "Property taxes are set by the county and paid every year, usually as part of your monthly mortgage payment. We start at 0.80% of the price a year. A home's listing shows its actual taxes, so type that in if you have it.",
+  insurance: "Homeowners insurance pays to repair or rebuild after damage like fire, hail or wind, and lenders require it. We start at 0.55% of the price a year. An insurance agent can quote the real cost.",
+  hoa: "Monthly dues some neighborhoods, townhomes and condos charge for shared upkeep. Leave it at $0 if the home doesn't have one. The listing will show it.",
+  mi: "Mortgage insurance (PMI) is required on a conventional loan when you put less than 20% down. It protects the lender, and it comes off once you have 20% equity. The cost depends mostly on your credit score and down payment. 0.55% of the loan a year is a typical estimate. With 20% or more down, there's none.",
+  growth: "How much home prices rise each year. We use the Federal Housing Finance Agency's figures for your state, and the 5-year average is a middle-of-the-road choice. Prices can also fall. Pick Custom to try your own number.",
+  rentGrowth: "How much your rent goes up each year. 3% is a common estimate. If you've rented a while, compare this year's rent with last year's to see your own number.",
+  closing: "One-time costs to get the loan and buy the home: lender and appraisal fees, title insurance and recording, plus some insurance and taxes paid ahead. They usually run 2% to 5% of the price, so 3% is a middle estimate. Sometimes the seller pays part of them.",
+  upkeep: "Owners pay for repairs that a landlord covers for renters: a furnace, water heater, roof, paint and appliances. A common rule of thumb is to set aside 1% of the home's value a year. Newer homes often need less, older homes more."
+};
+const perMo = (yr) => usd.format((+yr || 0) / 12) + "/mo";
+const miHint = (loan, dp, miPct) => dp >= 0.2 ? "None with 20% or more down" : `About ${usd.format(loan * (+miPct || 0) / 1200)}/mo on this loan`;
+const growthHelp = (d) => `${HELP.growth} Right now it's set to ${pct(apprOf(d), 2)} a year.`;
+
+// Starting taxes and insurance as a share of the price, so they follow the price until typed by hand
+const followPct = (b) => { const price = b.price || 450000, tx = b.taxes ?? 3600, ins = b.insurance ?? 2480; return { taxPct: price > 0 ? tx / price : null, insPct: price > 0 ? ins / price : null }; };
+const RATE_CHIPS = (k, from) => `<span class="chips edit-only">${[["-0.5", "0.5% lower"], ["0", "Same"], ["0.5", "0.5% higher"]].map(([a, t]) => `<button type="button" data-chip="${k}:${from}:${a}">${t}</button>`).join("")}</span>`;
 
 /* ---------- Cost of waiting: purchase or refinance ---------- */
 const COW = {
@@ -73,24 +140,24 @@ const COW = {
   note: "Cost of waiting assumes home values grow at the rate shown each year and that property taxes grow with the home's value. Refinance figures compare principal and interest only and leave out closing costs, which you'd pay either way.",
   blank: (b) => ({ mode: "purchase", st: b.st || DEFAULT_STATE, apprSrc: DEFAULT_SRC, appr: 3,
     price: b.price || 450000, downPct: b.downPct ?? 5, rate: b.rate || 6.5, rateLater: b.rate || 6.5, term: 30,
-    taxes: b.taxes ?? 3600, insurance: b.insurance ?? 2480, hoa: b.hoa || 0, mi: b.mi ?? 0.55, months: 12, years: 5,
+    taxes: b.taxes ?? 3600, insurance: b.insurance ?? 2480, hoa: b.hoa || 0, mi: b.mi ?? 0.55, months: 12, years: 5, ...followPct(b),
     curBal: 400000, curRate: 7.5, curYears: 28, newAmt: 400000, newTerm: 30, rateNow: b.rate || 6.25, rateHope: (b.rate || 6.25) - 0.5, wait: 12 }),
   mount(sec, d, changed) {
     const purchase = d.mode !== "refi";
     sec.innerHTML = `
       <div class="calc-head"><h2>${purchase ? "Buying now vs later" : "Refinancing now vs later"}</h2>
         <div class="seg staff-only" id="cowMode" role="group"><button type="button" data-m="purchase" aria-pressed="${purchase}">Purchase</button><button type="button" data-m="refi" aria-pressed="${!purchase}">Refinance</button></div></div>
-      <div class="panel fields calc-in" id="cowIn">${purchase ? `
+      ${purchase ? FILL_NOTE : ""}<div class="panel fields calc-in" id="cowIn">${purchase ? `
         ${numIn("Home price today", "price", d, { pre: "$", step: 1000 })}
-        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5 })}
-        ${numIn("Rate today", "rate", d, { suf: "%", step: 0.125 })}
-        ${numIn("Rate if you wait", "rateLater", d, { suf: "%", step: 0.125 })}
+        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, hint: 1, help: HELP.down })}
+        ${numIn("Rate today", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
+        ${numIn("Rate if you wait", "rateLater", d, { suf: "%", step: 0.125, help: HELP.rateLater, after: RATE_CHIPS("rateLater", "rate") })}
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
         ${numIn("Months you'd wait", "months", d, { step: 1 })}
-        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100 })}
-        ${numIn("Home insurance / yr", "insurance", d, { pre: "$", step: 100 })}
-        ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10 })}
-        ${numIn("PMI rate / yr", "mi", d, { suf: "%", step: 0.05 })}
+        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, hint: 1, help: HELP.taxes })}
+        ${numIn("Home insurance / yr", "insurance", d, { pre: "$", step: 100, hint: 1, help: HELP.insurance })}
+        ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
+        ${numIn("Mortgage insurance (PMI)", "mi", d, { suf: "% / yr", step: 0.05, hint: 1, help: HELP.mi })}
         ${stateSel(d)}${apprIn(d)}` : `
         ${numIn("Current loan balance", "curBal", d, { pre: "$", step: 1000 })}
         ${numIn("Current rate", "curRate", d, { suf: "%", step: 0.125 })}
@@ -137,12 +204,18 @@ const COW = {
       };
       const a = side(+d.price, +d.rate), b = side(pLater, +d.rateLater);
       const paid = a.loan - balAfter(a.loan, d.rate, d.term, m), rise = pLater - d.price;
-      const extra = b.total - a.total;
+      const extra = b.total - a.total, gTxt = pct(apprOf(d), 2), mTxt = `${m} month${m === 1 ? "" : "s"}`, dpTxt = pct(+d.downPct, 2);
+      setHints(sec, { downPct: usd.format(a.down) + " on this price", taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`,
+        insurance: perMo(d.insurance), mi: miHint(a.loan, dp, d.mi) });
       sec.querySelector("#cowHl").innerHTML =
-        hlBox("Equity you'd give up", usd.format(rise + paid), `${usd.format(rise)} price growth + ${usd.format(paid)} loan paid down, by buying now`) +
-        hlBox("Payment change", (extra >= 0 ? "+" : "−") + usd.format(Math.abs(extra)) + "/mo", `${usd.format(a.total)} now vs ${usd.format(b.total)} later`) +
-        hlBox(`Extra paid over ${d.years} yrs`, usd.format(Math.max(0, extra) * 12 * d.years), "from the higher monthly payment") +
-        hlBox("Extra down payment", usd.format(b.down - a.down), `${pct(+d.downPct, 2)} of a ${usd.format(pLater)} price`);
+        hlBox("Equity you'd give up", usd.format(rise + paid), `${usd.format(rise)} price growth + ${usd.format(paid)} loan paid down, by buying now`, "",
+          `Equity is the part of the home you own: its value minus what you still owe. Buying now, you'd build it two ways during the ${mTxt} you'd otherwise wait. The home's value would rise about ${usd.format(rise)} (${usd.format(+d.price)} → ${usd.format(pLater)} at ${gTxt} a year), and your payments would pay ${usd.format(paid)} off the loan. Wait, and you miss both.`) +
+        hlBox("Payment change", (extra >= 0 ? "+" : "−") + usd.format(Math.abs(extra)) + "/mo", `${usd.format(a.total)} now vs ${usd.format(b.total)} later`, "",
+          `Your whole monthly payment (principal, interest, mortgage insurance, taxes, insurance and HOA) if you buy now, compared with buying in ${mTxt}. It changes because the home would cost ${usd.format(rise)} more${+d.rateLater !== +d.rate ? ` and the rate would be ${pct(+d.rateLater)} instead of ${pct(+d.rate)}` : ""}.`) +
+        hlBox(`Extra paid over ${d.years} yrs`, usd.format(Math.max(0, extra) * 12 * d.years), "from the higher monthly payment", "",
+          `The monthly difference of ${usd.format(Math.max(0, extra))} × 12 months × ${d.years} years. Use the buttons above to try other lengths of time.`) +
+        hlBox("More cash for the down payment", "+" + usd.format(Math.max(0, b.down - a.down)), `${usd.format(b.down)} later vs ${usd.format(a.down)} now`, "",
+          `Your down payment is a share of the price (${dpTxt}). If prices rise ${gTxt} a year, a ${usd.format(+d.price)} home would cost about ${usd.format(pLater)} in ${mTxt}. ${dpTxt} of ${usd.format(pLater)} is ${usd.format(b.down)}, vs ${dpTxt} of ${usd.format(+d.price)} = ${usd.format(a.down)} today. That's ${usd.format(Math.max(0, b.down - a.down))} more to save.`);
       const row = (l, f, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
       sec.querySelector("#cowTable").innerHTML = `<thead><tr><th></th><th>Buy now</th><th>Buy in ${m} months</th></tr></thead><tbody>
         ${row("Home price", (s) => usd.format(s.price))}
@@ -167,40 +240,40 @@ const RVB = {
   note: "Rent vs buy counts the down payment, closing costs, principal and interest, mortgage insurance, taxes, insurance, HOA and upkeep, minus home equity (estimated value less loan balance). Taxes, insurance and upkeep grow with the home's value. It leaves out selling costs, tax deductions, and investment returns on cash not used for the down payment.",
   blank: (b) => ({ st: b.st || DEFAULT_STATE, apprSrc: DEFAULT_SRC, appr: 3, rent: b.rent || 2400, rentGrowth: 3,
     price: b.price || 450000, downPct: b.downPct ?? 5, rate: b.rate || 6.5, term: 30, taxes: b.taxes ?? 3600, insurance: b.insurance ?? 2480,
-    hoa: b.hoa || 0, mi: b.mi ?? 0.55, closingPct: 3, maint: 1, years: 7 }),
+    hoa: b.hoa || 0, mi: b.mi ?? 0.55, closingPct: 3, maint: 1, years: 7, ...followPct(b) }),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Rent and home</h2></div>
-      <div class="panel fields calc-in" id="rvbIn">
+      ${FILL_NOTE}<div class="panel fields calc-in" id="rvbIn">
         ${numIn("Rent / mo", "rent", d, { pre: "$", step: 50 })}
-        ${numIn("Rent increase / yr", "rentGrowth", d, { suf: "%", step: 0.5 })}
+        ${numIn("Rent increase / yr", "rentGrowth", d, { suf: "%", step: 0.5, hint: 1, help: HELP.rentGrowth })}
         ${numIn("Home price", "price", d, { pre: "$", step: 1000 })}
-        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5 })}
-        ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125 })}
+        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, hint: 1, help: HELP.down })}
+        ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
-        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100 })}
-        ${numIn("Home insurance / yr", "insurance", d, { pre: "$", step: 100 })}
-        ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10 })}
-        ${numIn("PMI rate / yr", "mi", d, { suf: "%", step: 0.05 })}
-        ${numIn("Closing costs", "closingPct", d, { suf: "% of price", step: 0.5 })}
-        ${numIn("Upkeep / yr", "maint", d, { suf: "% of value", step: 0.25 })}
+        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, hint: 1, help: HELP.taxes })}
+        ${numIn("Home insurance / yr", "insurance", d, { pre: "$", step: 100, hint: 1, help: HELP.insurance })}
+        ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
+        ${numIn("Mortgage insurance (PMI)", "mi", d, { suf: "% / yr", step: 0.05, hint: 1, help: HELP.mi })}
+        ${numIn("Closing costs", "closingPct", d, { suf: "% of price", step: 0.5, hint: 1, help: HELP.closing })}
+        ${numIn("Upkeep / yr", "maint", d, { suf: "% of value", step: 0.25, hint: 1, help: HELP.upkeep })}
         ${stateSel(d)}${apprIn(d)}
       </div>
       <div class="results-head"><h2 id="rvbH">How they compare</h2><div><span class="seg-label">Stay in the home for</span>${segIn("years", d, [3, 5, 7, 10, 15, 30], "yrs")}</div></div>
       <div class="highlights" id="rvbHl"></div>
       <div class="table-wrap"><table id="rvbTable"></table></div>
-      <div class="charts one"><div class="chart"><h3>Total cost over time</h3><p>Rent paid vs the cost of owning after equity. Where the lines cross, buying pulls ahead.</p><div id="rvbChart"></div>
-        <div class="legend"><span><i style="background:var(--s4)"></i>Renting: rent paid</span><span><i style="background:var(--s2)"></i>Buying: cost after equity</span></div></div></div>`;
+      <div class="charts one"><div class="chart"><h3>Your real cost over time</h3><p id="rvbChartP"></p><div id="rvbChart"></div>
+        <div class="legend"><span><i style="background:var(--s4)"></i>Renting: all rent paid so far</span><span><i style="background:var(--s2)"></i>Buying: all you've paid to own, minus the equity you'd keep</span></div></div></div>`;
     const compute = () => {
       const g = apprOf(d) / 100, dp = (+d.downPct || 0) / 100, loan = d.price * (1 - dp), n = d.term * 12, r = d.rate / 1200;
-      const pi = pmt(loan, d.rate, d.term), cash0 = d.price * dp + d.price * d.closingPct / 100;
+      const pi = pmtC(loan, d.rate, d.term), cash0 = d.price * dp + d.price * d.closingPct / 100;
       const rentCum = [0], ownNet = [cash0 - d.price * dp], value = [d.price], bal = [loan], first = {};
       let R = 0, O = cash0, b = loan;
       for (let m = 1; m <= MONTHS; m++) {
         const yr = Math.floor((m - 1) / 12), grow = Math.pow(1 + g, yr);
         const rentM = d.rent * Math.pow(1 + d.rentGrowth / 100, yr);
         let interest = 0, p = 0, mi = 0;
-        if (m <= n && b > 0.005) { interest = b * r; p = Math.min(pi - interest, b); if (dp < 0.2 && b / d.price > 0.78) mi = loan * d.mi / 1200; b -= p; }
+        if (m <= n && b > 0.005) { interest = Math.round(b * r * 100) / 100; p = Math.min(pi - interest, b); if (dp < 0.2 && b / d.price > 0.78) mi = loan * d.mi / 1200; b -= p; }
         const own = (m <= n ? pi : 0) + mi + (d.taxes / 12 + d.insurance / 12 + d.price * d.maint / 1200) * grow + (+d.hoa || 0);
         if (m === 1) Object.assign(first, { rent: rentM, own, pi, mi, rest: own - pi - mi });
         R += rentM; O += own;
@@ -210,12 +283,22 @@ const RVB = {
       const h = d.years * 12, diff = rentCum[h] - ownNet[h];
       let be = null; for (let m = 1; m <= MONTHS; m++) if (ownNet[m] < rentCum[m]) { be = m; break; }
       const beTxt = be === null ? "Not within 30 yrs" : (be >= 12 ? Math.floor(be / 12) + " yr " : "") + (be % 12 ? (be % 12) + " mo" : "");
-      sec.querySelector("#rvbH").textContent = `After ${d.years} years`;
+      const Y = `${d.years} years`, eq = value[h] - bal[h], ownPaid = ownNet[h] + eq, monthly = ownPaid - cash0;
+      const rentTxt = `${usd.format(+d.rent)} a month${+d.rentGrowth ? `, going up ${pct(+d.rentGrowth, 2)} a year` : ""}`;
+      setHints(sec, { rentGrowth: `Next year: ${usd.format(d.rent * (1 + d.rentGrowth / 100))}/mo`, downPct: usd.format(d.price * dp) + " on this price",
+        taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`, insurance: perMo(d.insurance), mi: miHint(loan, dp, d.mi),
+        closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` });
+      sec.querySelector("#rvbH").textContent = `After ${Y}`;
       sec.querySelector("#rvbHl").innerHTML =
-        hlBox(diff >= 0 ? "Buying comes out ahead" : "Renting comes out ahead", usd.format(Math.abs(diff)), `after ${d.years} years`, diff >= 0 ? "good" : "") +
-        hlBox("Home equity", usd.format(value[h] - bal[h]), `home worth ${usd.format(value[h])}, loan ${usd.format(bal[h])}`) +
-        hlBox("Monthly today", `${usd.format(first.own)} <span class="vs">vs ${usd.format(first.rent)}</span>`, "owning vs rent, first month") +
-        hlBox("Buying pulls ahead", beTxt, "when owning's cost after equity drops below rent paid");
+        hlBox(diff >= 0 ? "Buying comes out ahead" : "Renting comes out ahead", usd.format(Math.abs(diff)), `renting costs ${usd.format(rentCum[h])}, owning ${usd.format(ownNet[h])} after equity`, diff >= 0 ? "good" : "",
+          `Over ${Y}, renting costs ${usd.format(rentCum[h])} (all the rent you'd pay). Owning costs ${usd.format(ownPaid)} in total, but you'd keep ${usd.format(eq)} of home equity, so its real cost is ${usd.format(ownPaid)} − ${usd.format(eq)} = ${usd.format(ownNet[h])}. The difference is ${usd.format(Math.abs(diff))} in favor of ${diff >= 0 ? "buying" : "renting"}. The table below shows each piece.`) +
+        hlBox("Home equity", usd.format(eq), `home worth ${usd.format(value[h])} − ${usd.format(bal[h])} still owed`, "",
+          `Equity is what you'd own outright: the home's value minus what you still owe. The loan starts at ${usd.format(loan)} (the ${usd.format(+d.price)} price minus your ${pct(+d.downPct, 2)} down payment). After ${Y} of payments you'd still owe ${usd.format(bal[h])}. If the home's value grows ${pct(apprOf(d), 2)} a year, it would be worth about ${usd.format(value[h])}.`) +
+        hlBox("Monthly today", `${usd.format(first.own)} <span class="vs">vs ${usd.format(first.rent)}</span>`, "owning vs rent, first month", "",
+          `Owning: ${usd.format(first.pi)} principal and interest + ${first.mi ? usd.format(first.mi) + " mortgage insurance + " : ""}${usd.format(first.rest)} taxes, insurance, HOA and upkeep. Renting: your rent of ${usd.format(first.rent)}. Part of each mortgage payment pays down the loan, which comes back to you as equity.`) +
+        hlBox("Buying starts to win", beTxt, be === null ? "renting stays cheaper the whole 30 years" : "from then on, owning has cost less than renting", "",
+          be === null ? "With these numbers, the real cost of owning (everything paid minus equity) stays above total rent paid for all 30 years."
+            : `Early on, owning costs more because of the down payment, closing costs and interest. Each month your equity grows. After about ${beTxt}, the real cost of owning (everything paid minus your equity) drops below the total rent you'd have paid, and stays there. That's where the two lines in the chart cross.`);
       const row = (l, a, b2, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${a}</td><td>${b2}</td></tr>`;
       sec.querySelector("#rvbTable").innerHTML = `<thead><tr><th></th><th>Rent</th><th>Buy</th></tr></thead><tbody>
         <tr class="group"><td colspan="3">First month</td></tr>
@@ -224,13 +307,20 @@ const RVB = {
         ${row("Mortgage insurance", "–", first.mi ? usd.format(first.mi) : "None")}
         ${row("Taxes, insurance, HOA, upkeep", "–", usd.format(first.rest))}
         ${row("Total per month", usd.format(first.rent), usd.format(first.own), "strong")}
-        <tr class="group"><td colspan="3">Over ${d.years} years</td></tr>
-        ${row("Cash up front", "–", `${usd.format(cash0)} <span class="est">down payment + closing</span>`)}
-        ${row("Total paid", usd.format(rentCum[h]), usd.format(ownNet[h] + value[h] - bal[h]))}
-        ${row("Home equity built", "–", usd.format(value[h] - bal[h]))}
-        ${row("Cost after equity", usd.format(rentCum[h]), usd.format(ownNet[h]), "strong")}
+        <tr class="group"><td colspan="3">Over ${Y}</td></tr>
+        ${row(`Rent paid <span class="est">${rentTxt}</span>`, usd.format(rentCum[h]), "–")}
+        ${row(`Down payment and closing costs <span class="est">paid once, up front</span>`, "–", usd.format(cash0))}
+        ${row(`Monthly costs <span class="est">payment, taxes, insurance, HOA, upkeep</span>`, "–", usd.format(monthly))}
+        ${row("Total paid", usd.format(rentCum[h]), usd.format(ownPaid), "strong")}
+        ${row(`Minus home equity you'd keep <span class="est">value ${usd.format(value[h])} − loan ${usd.format(bal[h])}</span>`, "–", "−" + usd.format(eq))}
+        ${row("Real cost", usd.format(rentCum[h]), usd.format(ownNet[h]), "strong")}
         <tr><td>Home value growth</td><td colspan="2">${apprLabel(d)}</td></tr></tbody>`;
-      lineChart(sec.querySelector("#rvbChart"), [{ color: "--s4", values: rentCum }, { color: "--s2", values: ownNet }], h);
+      // Zoom the chart to the years that matter: the years picked, and the crossing point when it's close
+      const span = [5, 10, 15, 30].find((y) => y * 12 >= Math.max(h, be !== null && be <= 360 ? be + 12 : 0)) || 30;
+      sec.querySelector("#rvbChartP").textContent = be === null
+        ? "Orange is the rent you'd pay. Teal is everything you'd pay to own, minus the equity you'd keep. The lower line costs less."
+        : `Orange is the rent you'd pay. Teal is everything you'd pay to own, minus the equity you'd keep. The lower line costs less. They cross at about ${beTxt}: after that, buying costs less.`;
+      lineChart(sec.querySelector("#rvbChart"), [{ color: "--s4", values: rentCum }, { color: "--s2", values: ownNet }], h, span * 12);
     };
     wireCalc(sec, d, compute, changed);
   }
@@ -281,20 +371,20 @@ const AFF = {
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Income and savings</h2></div>
-      <div class="panel fields calc-in" id="affIn">
+      ${FILL_NOTE}<div class="panel fields calc-in" id="affIn">
         ${numIn("Annual income (before taxes)", "income", d, { pre: "$", step: 1000 })}
         ${numIn("Monthly debt payments", "debts", d, { pre: "$", step: 25 })}
         ${numIn("Cash for down payment", "down", d, { pre: "$", step: 1000 })}
         ${selIn("Loan program", "program", d, [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"]])}
-        ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125 })}
+        ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
-        ${numIn("Target debt-to-income", "dti", d, { suf: "%", step: 1 })}
-        ${numIn("Property tax rate", "taxRate", d, { suf: "% / yr", step: 0.05 })}
-        ${numIn("Home insurance / mo", "ins", d, { pre: "$", step: 10 })}
-        ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10 })}
-        ${numIn("PMI rate", "mi", d, { suf: "% / yr", step: 0.05 }).replace('<label class="f"', '<label class="f" data-show="program=conv"')}
-        ${numIn("Closing costs", "cc", d, { suf: "% of price", step: 0.25 })}
-        ${numIn("Prepaids &amp; escrows", "pp", d, { suf: "% of price", step: 0.25 })}
+        ${numIn("Target debt-to-income", "dti", d, { suf: "%", step: 1, help: "Debt-to-income is your monthly debt payments, including the new house payment, as a share of your monthly income before taxes. 36% is comfortable. Some loans allow up to about 45% or more, but the budget gets tighter." })}
+        ${numIn("Property tax rate", "taxRate", d, { suf: "% / yr", step: 0.05, help: "Property taxes are set by the county and paid every year, usually as part of your monthly mortgage payment. We start at 0.80% of the price a year." })}
+        ${numIn("Home insurance / mo", "ins", d, { pre: "$", step: 10, help: "Homeowners insurance pays to repair or rebuild after damage like fire, hail or wind, and lenders require it. An insurance agent can quote the real cost." })}
+        ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
+        ${numIn("Mortgage insurance (PMI)", "mi", d, { suf: "% / yr", step: 0.05, help: HELP.mi }).replace('<label class="f"', '<label class="f" data-show="program=conv"')}
+        ${numIn("Closing costs", "cc", d, { suf: "% of price", step: 0.25, help: "One-time fees to get the loan and buy the home: lender and appraisal fees, title insurance and recording. Prepaids are in the next box. Sometimes the seller pays part of these." })}
+        ${numIn("Prepaids &amp; escrows", "pp", d, { suf: "% of price", step: 0.25, help: "Money paid at closing to start your escrow account: the first year of homeowners insurance, a few months of property taxes and insurance held for future bills, and interest until your first payment." })}
         <label class="f wide staff-only">Realtor partner shown on this tab (optional)<input type="text" data-k="realtor" value="${esc(d.realtor)}" placeholder="e.g. Jane Doe, Modern Real Estate"></label>
       </div>
       <div class="results-head"><h2>What you can afford</h2></div>
@@ -632,16 +722,16 @@ const EQUITY = {
         ${numIn("Asking price", "asking", d, { pre: "$", step: 1000 })}
         ${numIn("Offer over asking", "over", d, { pre: "$", step: 1000 })}
         ${numIn("What it's worth today", "value", d, { pre: "$", step: 1000 })}` : `
-        ${numIn("Home price", "price", d, { pre: "$", step: 1000 })}`}
-        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5 })}
-        ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125 })}
+        ${numIn("Purchase price", "price", d, { pre: "$", step: 1000, help: "The price you're paying for the home (or paid, if you already own it). Everything here starts from the day you buy: the loan, and the value growth from this price." })}`}
+        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, hint: 1, help: HELP.down })}
+        ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
         ${stateSel(d)}${apprIn(d)}
       </div>
       <div class="results-head"><h2 id="eqH"></h2>${bid ? "" : `<div><span class="seg-label">Show</span>${segIn("years", d, [5, 10, 15, 30], "yrs")}</div>`}</div>
       <div class="highlights" id="eqHl"></div>
       ${bid ? `<div class="table-wrap"><table id="eqTable"></table></div>` : `
-      <div class="charts one"><div class="chart"><h3>Where your equity comes from</h3><p>Each line adds one source on top of the one below it. The gap between the top two lines is value growth.</p><div id="eqChart"></div>
+      <div class="charts one"><div class="chart"><h3>Where your equity comes from</h3><p>The bottom line is your down payment. The middle line adds the loan you've paid down. The top line adds the home's value growth, and is your total equity.</p><div id="eqChart"></div>
         <div class="legend"><span><i style="background:var(--s2)"></i>Total equity</span><span><i style="background:var(--s3)"></i>Down payment + loan paid down</span><span><i style="background:var(--s1)"></i>Down payment</span></div></div></div>
       <div class="table-wrap"><table id="eqTable"></table></div>`}`;
     sec.querySelector("#eqMode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.dataset.m === d.mode) return; d.mode = b.dataset.m; EQUITY.mount(sec, d, changed); changed(); };
@@ -670,16 +760,21 @@ const EQUITY = {
         s1.push(down); s2.push(down + (loan - b)); s3.push(down + (loan - b) + (v - d.price));
         if (m % 12 === 0 && m / 12 <= H) rows.push({ y: m / 12, v, b, paid: loan - b, gain: v - d.price, eq: v - b });
       }
-      const last = rows[rows.length - 1];
-      sec.querySelector("#eqH").textContent = `After ${H} years`;
+      const last = rows[rows.length - 1], gTxt = pct(apprOf(d), 2), Y = `${H} years`;
+      setHints(sec, { downPct: `${usd.format(down)} down, loan ${usd.format(loan)}` });
+      sec.querySelector("#eqH").textContent = `After ${Y}`;
       sec.querySelector("#eqHl").innerHTML =
-        hlBox("Home equity", usd.format(last.eq), `home worth ${usd.format(last.v)}`, "good") +
-        hlBox("From value growth", usd.format(last.gain), apprLabel(d)) +
-        hlBox("From loan paid down", usd.format(last.paid), `loan ${usd.format(loan)} → ${usd.format(last.b)}`) +
-        hlBox("From down payment", usd.format(down), pct(+d.downPct, 2) + " down");
-      lineChart(sec.querySelector("#eqChart"), [{ color: "--s2", values: s3 }, { color: "--s3", values: s2 }, { color: "--s1", values: s1 }], H * 12);
-      sec.querySelector("#eqTable").innerHTML = `<thead><tr><th>Year</th><th>Estimated value</th><th>Loan balance</th><th>Loan paid down</th><th>Value growth</th><th>Equity</th></tr></thead><tbody>` +
-        rows.map((r) => `<tr><td>${r.y}</td><td>${usd.format(r.v)}</td><td>${usd.format(r.b)}</td><td>${usd.format(r.paid)}</td><td>${usd.format(r.gain)}</td><td><b>${usd.format(r.eq)}</b></td></tr>`).join("") + `</tbody>`;
+        hlBox("Home equity", usd.format(last.eq), `home worth ${usd.format(last.v)} − ${usd.format(last.b)} still owed`, "good",
+          `Equity is the part of the home you own outright: what it's worth minus what you still owe. It adds up from the three boxes: ${usd.format(down)} down payment + ${usd.format(last.paid)} loan paid down + ${usd.format(last.gain)} value growth = ${usd.format(last.eq)}.`) +
+        hlBox("From value growth", usd.format(last.gain), `price ${usd.format(+d.price)} → worth ${usd.format(last.v)}`, "",
+          `How much more the home could be worth than you paid. If its value rises ${gTxt} a year${FHFA[d.st] && d.apprSrc !== "custom" ? ` (the Federal Housing Finance Agency's ${APPR_SRC.find((x) => x[0] === d.apprSrc)[1].toLowerCase()} for ${d.st})` : ""}, a ${usd.format(+d.price)} home would be worth about ${usd.format(last.v)} after ${Y}: ${usd.format(last.gain)} more. This isn't guaranteed, and prices can also fall.`) +
+        hlBox("From loan paid down", usd.format(last.paid), `loan ${usd.format(loan)} → ${usd.format(last.b)}`, "",
+          `Part of every monthly payment pays down the loan. You'd borrow ${usd.format(loan)}, and after ${Y} of payments you'd owe ${usd.format(last.b)}. The difference is yours. These balances match a standard amortization schedule.`) +
+        hlBox("From down payment", usd.format(down), pct(+d.downPct, 2) + " down", "", `The cash you pay up front (${pct(+d.downPct, 2)} of ${usd.format(+d.price)}) is equity from day one.`);
+      lineChart(sec.querySelector("#eqChart"), [{ color: "--s2", values: s3 }, { color: "--s3", values: s2 }, { color: "--s1", values: s1 }], H * 12, H * 12);
+      sec.querySelector("#eqTable").innerHTML = `<thead><tr><th>Year</th><th>Estimated value</th><th>Loan balance</th><th>Down payment</th><th>Loan paid down</th><th>Value growth</th><th>Equity</th></tr></thead><tbody>` +
+        rows.map((r) => `<tr><td>${r.y}</td><td>${usd.format(r.v)}</td><td>${usd.format(r.b)}</td><td>${usd.format(down)}</td><td>${usd.format(r.paid)}</td><td>${usd.format(r.gain)}</td><td><b>${usd.format(r.eq)}</b></td></tr>`).join("") +
+        `<tr><td colspan="7" class="sumline">Equity = down payment + loan paid down + value growth (also: estimated value − loan balance).</td></tr></tbody>`;
     };
     wireCalc(sec, d, compute, changed);
   }
