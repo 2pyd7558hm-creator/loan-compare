@@ -363,7 +363,12 @@ body.readonly .edit-only { display: none }
 .fill-note { margin: -6px 0 12px; font-size: 13.5px; color: var(--muted) }
 body.public p.fill-note { display: block }
 td.sumline { font-size: 12.5px; text-align: left !important }
-.print-row { display: none; justify-content: flex-end; margin: 4px 0 18px }
+.print-row { display: none; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px }
+.print-row .status { flex: 1 1 220px; text-align: right }
+.print-row #linkOut { flex: 1 1 260px; font-size: 13px }
+.public-btn { display: none }
+body.public .public-btn { display: inline-block }
+body[data-kind=compare] #linkBtn, body[data-kind=compare] #linkOut { display: none }
 body.public .print-row, body.readonly .print-row { display: flex }
 @media print {
   body { background: #fff !important }
@@ -688,7 +693,7 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
   <section id="investSec" class="calc-pane" hidden></section>
   <section id="cashSec" class="calc-pane" hidden></section>
 
-  <div class="print-row"><button class="btn" id="printBtn" type="button">Print or save as PDF</button></div>
+  <div class="print-row"><span class="status" id="linkStatus"></span><input type="text" id="linkOut" readonly hidden aria-label="Link to your numbers"><button class="btn public-btn" id="linkBtn" type="button">Copy a link to my numbers</button><button class="btn" id="printBtn" type="button">Print or save as PDF</button></div>
   <footer class="disclosure">
     <p><strong>Disclaimer.</strong> Information and interactive calculators are made available to you as self-help tools for your independent use and are not intended to provide investment advice. We cannot and do not guarantee their applicability or accuracy in regards to your individual circumstances. All examples are hypothetical and are for illustrative purposes. We encourage you to seek personalized advice from qualified professionals regarding all personal finance issues.</p>
     <p><strong>For illustration only.</strong> This is not a loan offer, a commitment to lend, or a Loan Estimate. Figures are estimates based on the inputs shown. Actual rates, APRs, fees and payments depend on credit, property, loan amount, occupancy and market conditions, and are subject to underwriting approval. Rates can change daily.</p>
@@ -3027,14 +3032,45 @@ $("copyBtn").addEventListener("click", async () => {
 
 // Print the open calculator (the print window also offers "Save as PDF"). Inside the website's frame this prints just the calculator.
 $("printBtn").addEventListener("click", () => window.print());
+// Copy a link to my numbers (public calculators): the numbers ride in the link itself (&n=...). Nothing is stored or sent to us.
+$("linkBtn").addEventListener("click", async () => {
+  syncActive && syncActive();
+  const c = activeCalc(), u = new URL(location.href);
+  u.search = ""; u.hash = "";
+  u.searchParams.set("tool", publicTool === "all" ? "all" : c.kind);
+  if (publicTool === "all") u.searchParams.set("t", c.kind);
+  u.searchParams.set("n", btoa(unescape(encodeURIComponent(JSON.stringify(c.data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+  const link = u.toString(), ok = "Link copied. Paste it into an email or text to yourself, or bookmark it. Your numbers are in the link; we don't keep them.";
+  try { await navigator.clipboard.writeText(link); say("linkStatus", ok); $("linkOut").hidden = true; return; } catch (e) {}
+  const out = $("linkOut"); out.value = link; out.hidden = false; out.focus(); out.select();
+  let copied = false; try { copied = document.execCommand("copy"); } catch (e) {}
+  say("linkStatus", copied ? ok : "Copy this link (press and hold, or Ctrl+C / ⌘C) and paste it into an email or text to yourself.");
+});
+// Read numbers back from a copied link: only keys the calculator already has, numbers or short words, nothing else
+function numbersFromLink(kind, base) {
+  const raw = new URLSearchParams(location.search).get("n");
+  if (!raw || raw.length > 4000 || !CALCS[kind]) return base;
+  try {
+    const got = JSON.parse(decodeURIComponent(escape(atob(raw.replace(/-/g, "+").replace(/_/g, "/")))));
+    Object.keys(base).forEach((k) => {
+      if (k === "realtor" || !(k in got)) return;
+      const v = got[k];
+      if (typeof v === "number" && isFinite(v)) base[k] = v;
+      else if (typeof v === "boolean") base[k] = v;
+      else if (typeof v === "string" && /^[\w .-]{0,12}$/.test(v)) base[k] = v;
+      else if (v === null && /Pct$/.test(k)) base[k] = null;
+    });
+  } catch (e) {}
+  return base;
+}
 
 /* ---- Public calculators (no sign-in, nothing saved) ---- */
 function publicView() {
   document.body.classList.add("public");
   if (embedded) document.body.classList.add("embed");
   const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k === "compare" || CALCS[k]) : [publicTool];
-  const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : CALCS[k].blank({}) }));
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
+  const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));
   file = { v: 2, active: first, calcs };
   $("hubSec").hidden = kinds.length < 2;
   lock(false);
