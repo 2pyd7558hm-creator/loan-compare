@@ -674,7 +674,10 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   if (!lead && !note) return reply({ error: "bad_note" }, 400);
   if (!lead && note.length > maxChars) return reply({ error: "too_long", max: maxChars }, 400);
 
-  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "unknown";
+  // The visitor's address for the per-visitor limit. The first x-forwarded-for entry can be typed in by the visitor, so use
+  // Cloudflare's header, else the last entry (the one Supabase's own proxy adds) (security check-up, 2026-12-03)
+  const xff = (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const ip = req.headers.get("cf-connecting-ip") || xff[xff.length - 1] || "unknown";
   const ipHash = await sha(ip + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -771,7 +774,7 @@ async function notifyLead(row: any) {
   if (!pass) return;
   const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
   const to = Deno.env.get("LEAD_EMAIL_TO") || "scramm@xperthomelending.com";
-  const nodemailer = (await import("npm:nodemailer@6.9.16")).default;
+  const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
   const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
   const lines = [
     `New website ${row.profile?.role === "realtor" ? "realtor referral" : "lead"} from the chat${row.first_name ? ": " + row.first_name : ""}`, "",
