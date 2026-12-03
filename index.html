@@ -517,6 +517,25 @@ $("preset").addEventListener("change", (e) => { applyPreset(e.target.value); e.t
 
 renderCards();
 render();
+
+/* Click or tap a number box: select the whole sample number so typing replaces it (works on phones too) */
+(function selectNumbersOnFocus() {
+  let justFocused = null;
+  const pick = (el) => { try { el.select(); } catch (e) {} };
+  document.addEventListener("focusin", (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || el.type !== "number" || el.readOnly || el.disabled) return;
+    justFocused = el;
+    pick(el);
+    setTimeout(() => { if (document.activeElement === el) pick(el); }, 0); // iPhone/Safari drop the first select
+    setTimeout(() => { if (justFocused === el) justFocused = null; }, 600);
+  });
+  // The click (or tap) that focused the box would otherwise clear the selection when the mouse/finger lifts
+  document.addEventListener("mouseup", (e) => {
+    if (justFocused && e.target === justFocused) { e.preventDefault(); pick(justFocused); }
+    justFocused = null;
+  });
+})();
 </script>
 
 </body>
