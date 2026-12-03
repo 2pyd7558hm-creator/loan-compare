@@ -363,16 +363,38 @@ body.readonly .edit-only { display: none }
 .fill-note { margin: -6px 0 12px; font-size: 13.5px; color: var(--muted) }
 body.public p.fill-note { display: block }
 td.sumline { font-size: 12.5px; text-align: left !important }
-.print-row { display: none; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px }
-.print-row .status { flex: 1 1 220px; text-align: right }
-.print-row #linkOut { flex: 1 1 260px; font-size: 13px }
-.public-btn { display: none }
-body.public .public-btn { display: inline-block }
-body[data-kind=compare] #linkBtn, body[data-kind=compare] #linkOut { display: none }
+/* Next steps under each calculator: talk it over with Stephanie (public), copy a link (public), print (public + client view) */
+.next-steps { display: none; margin: 8px 0 22px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--brand-2); border-radius: var(--radius) }
+body.public .next-steps, body.readonly .next-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px }
+.next-steps > *, .talk > * { min-width: 0 }
+.talk { grid-template-columns: minmax(0, 1fr) }
+.ns-head h2 { font-size: 20px; margin: 0 }
+.ns-head p { margin: 4px 0 0; color: var(--muted); font-size: 14.5px }
+.ns-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.btn.big { display: inline-flex; align-items: center; gap: 8px; font-size: 15.5px; padding: 12px 20px }
+.btn.outline { border: 2px solid var(--brand-deep); color: var(--brand-deep); background: var(--surface) }
+.btn.outline:hover { background: var(--soft) }
+.public-btn { display: none !important }
+body.public .public-btn { display: inline-flex !important }
+body[data-kind=compare] #linkBtn, body[data-kind=compare] #linkOut { display: none !important }
+.next-steps #linkOut { font-size: 13px; width: 100% }
+.next-steps > .status:empty { display: none }
+.talk { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px }
+.talk[hidden] { display: none }
+.talk h3 { margin: 0; font-size: 17px }
+.talk p { margin: 0; color: var(--muted); font-size: 14px }
+.talk .fields .wide { grid-column: 1 / -1 }
+.talk input[type=text], .talk input[type=tel], .talk input[type=email] { width: 100% }
+.talk .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); line-height: 1.45 }
+.talk .consent input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--brand-deep) }
+.talk .consent a { color: var(--brand-deep) }
+.t-what summary { cursor: pointer; font-size: 13px; color: var(--brand-deep); font-weight: 600 }
+.t-what pre { white-space: pre-wrap; font: 12.5px/1.45 var(--font, inherit); color: var(--muted); background: var(--soft); border-radius: 10px; padding: 10px 12px; margin: 6px 0 0; max-height: 260px; overflow: auto }
+.status.ok { color: #1f7a4d } .status.err { color: #b42318 }
 body.public .print-row, body.readonly .print-row { display: flex }
 @media print {
   body { background: #fff !important }
-  #hubSec, .print-row, button.info, .chips, .fill-note, .seg, .seg-label, .brandbar .ws-top, .as-bar { display: none !important }
+  #hubSec, .next-steps, button.info, .chips, .fill-note, .seg, .seg-label, .brandbar .ws-top, .as-bar { display: none !important }
   .hl, .chart, tr { break-inside: avoid }
   .panel, .hl, .chart, .table-wrap { box-shadow: none !important }
 }
@@ -693,7 +715,31 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
   <section id="investSec" class="calc-pane" hidden></section>
   <section id="cashSec" class="calc-pane" hidden></section>
 
-  <div class="print-row"><span class="status" id="linkStatus"></span><input type="text" id="linkOut" readonly hidden aria-label="Link to your numbers"><button class="btn public-btn" id="linkBtn" type="button">Copy a link to my numbers</button><button class="btn" id="printBtn" type="button">Print or save as PDF</button></div>
+  <section class="next-steps" id="nextSteps">
+    <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p></div>
+    <div class="ns-btns">
+      <button class="btn primary big public-btn" id="talkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Talk this over with Stephanie</button>
+      <button class="btn outline big public-btn" id="linkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Copy a link to my numbers</button>
+      <button class="btn outline big" id="printBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
+    </div>
+    <span class="status" id="linkStatus"></span><input type="text" id="linkOut" readonly hidden aria-label="Link to your numbers">
+    <form class="talk" id="talk" hidden novalidate>
+      <h3>Talk this over with Stephanie</h3>
+      <p>Leave a phone number or email and Stephanie will reach out. Your numbers from <b id="tCalc"></b> come with your request, so you won't have to explain them again.</p>
+      <div class="fields">
+        <label class="f">First name<input type="text" id="tName" autocomplete="given-name" maxlength="60"></label>
+        <label class="f">Mobile phone<input type="tel" id="tPhone" autocomplete="tel" maxlength="30" placeholder="(303) 555-0123"></label>
+        <label class="f">Email<input type="email" id="tEmail" autocomplete="email" maxlength="120"></label>
+        <label class="f">Best time to reach you (optional)<input type="text" id="tTime" maxlength="120" placeholder="e.g. weekdays after 5"></label>
+        <label class="f wide">Anything you'd like to ask her? (optional)<input type="text" id="tNote" maxlength="300" placeholder="e.g. Can I really buy with 5% down?"></label>
+      </div>
+      <details class="t-what"><summary>What we'll send Stephanie</summary><pre id="tPreview"></pre></details>
+      <label class="consent"><input type="checkbox" id="tOk"><span id="tText">By checking this box and clicking "Send", I agree that That Mortgage Couple and Xpert Home Lending, Inc. (NMLS #2179191) may contact me at the phone number and email I entered, including by calls and texts that may use automated technology, about my home loan question and related offers. Consent is not required to get a loan; you can call us instead at (303) 931-6776. Message and data rates may apply. Reply STOP to any text to opt out. I agree to the <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Terms of Use</a>.</span></label>
+      <div id="tTs"></div>
+      <div class="ns-btns"><button class="btn primary" id="tSend" type="submit" disabled>Send</button><button class="btn" type="button" id="tClose">Not now</button></div>
+      <div class="status" id="tStatus" role="status"></div>
+    </form>
+  </section>
   <footer class="disclosure">
     <p><strong>Disclaimer.</strong> Information and interactive calculators are made available to you as self-help tools for your independent use and are not intended to provide investment advice. We cannot and do not guarantee their applicability or accuracy in regards to your individual circumstances. All examples are hypothetical and are for illustrative purposes. We encourage you to seek personalized advice from qualified professionals regarding all personal finance issues.</p>
     <p><strong>For illustration only.</strong> This is not a loan offer, a commitment to lend, or a Loan Estimate. Figures are estimates based on the inputs shown. Actual rates, APRs, fees and payments depend on credit, property, loan amount, occupancy and market conditions, and are subject to underwriting approval. Rates can change daily.</p>
@@ -702,7 +748,7 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
     <p class="ehl"><svg viewBox="0 0 64 64" width="34" height="34" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
     <p id="brandFoot"></p>
     <p class="links"><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
-    <p class="public-only"><strong>Your privacy.</strong> Nothing you type into these calculators is saved or sent to us. It stays in your browser and is gone when you close the page. To talk through your numbers, call or text us at (303) 931-6776.</p>
+    <p class="public-only"><strong>Your privacy.</strong> Nothing you type into these calculators is saved or sent to us unless you send the "Talk this over with Stephanie" form. Then we save the contact details you enter and the numbers on that calculator, so Stephanie can help. Otherwise your numbers stay in your browser and are gone when you close the page. You can also call or text us at (303) 931-6776. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
   </footer>
 </main>
 </div>
@@ -1318,7 +1364,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261203a"></script>
+<script src="calcs.js?v=20261203b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -3034,18 +3080,89 @@ $("copyBtn").addEventListener("click", async () => {
 $("printBtn").addEventListener("click", () => window.print());
 // Copy a link to my numbers (public calculators): the numbers ride in the link itself (&n=...). Nothing is stored or sent to us.
 $("linkBtn").addEventListener("click", async () => {
-  syncActive && syncActive();
-  const c = activeCalc(), u = new URL(location.href);
-  u.search = ""; u.hash = "";
-  u.searchParams.set("tool", publicTool === "all" ? "all" : c.kind);
-  if (publicTool === "all") u.searchParams.set("t", c.kind);
-  u.searchParams.set("n", btoa(unescape(encodeURIComponent(JSON.stringify(c.data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
-  const link = u.toString(), ok = "Link copied. Paste it into an email or text to yourself, or bookmark it. Your numbers are in the link; we don't keep them.";
+  const link = calcLink(), ok = "Link copied. Paste it into an email or text to yourself, or bookmark it. Your numbers are in the link; we don't keep them.";
   try { await navigator.clipboard.writeText(link); say("linkStatus", ok); $("linkOut").hidden = true; return; } catch (e) {}
   const out = $("linkOut"); out.value = link; out.hidden = false; out.focus(); out.select();
   let copied = false; try { copied = document.execCommand("copy"); } catch (e) {}
   say("linkStatus", copied ? ok : "Copy this link (press and hold, or Ctrl+C / ⌘C) and paste it into an email or text to yourself.");
 });
+/* ---- Talk this over with Stephanie (public calculators) ----
+   Same consent wording, "I'm human" check, limits, web_leads table and lead email as the website chat (draft-reader, mode "lead").
+   Contact details go only from this form, only after the box is ticked and Send is pressed. */
+const LEAD_FN = SUPABASE_URL + "/functions/v1/draft-reader", TS_KEY = "0x4AAAAAAGbkbApInf63ml_s";
+const talkSession = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+let talkTs = "", talkTsWidget = null, talkVerified = false, talkSent = false;
+function calcLink() {
+  const c = activeCalc(), u = new URL(location.href);
+  u.search = ""; u.hash = "";
+  u.searchParams.set("tool", publicTool === "all" ? "all" : c.kind);
+  if (publicTool === "all") u.searchParams.set("t", c.kind);
+  if (c.kind !== "compare") u.searchParams.set("n", btoa(unescape(encodeURIComponent(JSON.stringify(c.data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+  return u.toString();
+}
+// The calculator's numbers in plain text, read from the page the borrower is looking at: what they typed, then the results
+function calcSummary() {
+  const c = activeCalc(), sec = c.kind === "compare" ? document.querySelector("main") : $(c.kind + "Sec");
+  const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  const ins = [...sec.querySelectorAll(c.kind === "compare" ? "#homeSec label.f, .card label.f" : ".calc-in label.f")].filter((l) => !l.closest("[hidden]") && l.offsetParent !== null).map((l) => {
+    const name = clean((l.querySelector(".lab") || l).childNodes[0].textContent), el = l.querySelector("input, select"); if (!el || !name) return "";
+    const v = el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value, aff = l.querySelector(".affix span");
+    return `  ${name}: ${aff && aff.closest(".pre") ? aff.textContent + v : v + (aff && aff.textContent ? " " + aff.textContent : "")}`;
+  }).filter(Boolean);
+  const kText = (el) => { const x = el.cloneNode(true); x.querySelectorAll("button, .help").forEach((n) => n.remove()); return x.textContent; };
+  const outs = [...sec.querySelectorAll(c.kind === "compare" ? "#highlights .hl" : ".highlights .hl")].map((h) => `  ${clean(kText(h.querySelector(".k")))}: ${clean(h.querySelector(".v").textContent)} (${clean(h.querySelector(".s").textContent)})`);
+  const head = clean(document.querySelector(".intro h1").textContent), when = clean((sec.querySelector(".results-head h2") || {}).textContent);
+  return { title: KIND_LABEL[c.kind] || head, text: `Calculator: ${KIND_LABEL[c.kind] || head} (${head})\n\nWhat they entered:\n${ins.join("\n")}\n\nResults${when ? " – " + when : ""}:\n${outs.join("\n")}`,
+    short: `Used the ${KIND_LABEL[c.kind] || head} calculator. ${outs.slice(0, 2).map((x) => x.trim()).join(" · ")}` };
+}
+function talkReady() { $("tSend").disabled = !($("tOk").checked && ($("tPhone").value.trim() || $("tEmail").value.trim())); }
+["tOk", "tPhone", "tEmail"].forEach((id) => $(id).addEventListener("input", talkReady));
+$("tOk").addEventListener("change", talkReady);
+$("talkBtn").addEventListener("click", () => {
+  const f = $("talk"), was = f.hidden, sm = calcSummary();
+  $("tCalc").textContent = sm.title; $("tPreview").textContent = sm.text + "\n\nLink to these numbers: " + calcLink();
+  f.hidden = false; talkReady();
+  if (was && !talkSent) {
+    if (!talkVerified && !window.turnstile) { const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=tmcTalkTs&render=explicit"; sc.async = true; document.head.appendChild(sc); }
+    f.scrollIntoView({ behavior: "smooth", block: "nearest" }); setTimeout(() => $("tName").focus({ preventScroll: true }), 250);
+  }
+});
+window.tmcTalkTs = () => { talkTsWidget = window.turnstile.render("#tTs", { sitekey: TS_KEY, appearance: "interaction-only", action: "calculator",
+  callback: (t) => { talkTs = t; }, "expired-callback": () => { talkTs = ""; }, "error-callback": () => { talkTs = ""; } }); };
+$("tClose").addEventListener("click", () => { $("talk").hidden = true; });
+$("talk").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const st = $("tStatus"), msg = (t, cls) => { st.textContent = t; st.className = "status " + (cls || ""); };
+  const phone = $("tPhone").value.trim(), email = $("tEmail").value.trim(), digits = phone.replace(/\D/g, "");
+  if (!$("tOk").checked) return msg("Please tick the box so we have your OK to contact you.", "err");
+  if (!phone && !email) return msg("Please enter a phone number or an email.", "err");
+  if (phone && !(digits.length === 10 || (digits.length === 11 && digits[0] === "1"))) return msg("Please check the phone number (10 digits).", "err");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return msg("Please check the email address.", "err");
+  if (!talkVerified && !talkTs) return msg("One moment: we're running a quick \"I'm human\" check. Press Send again in a few seconds.", "err");
+  const sm = calcSummary(), link = calcLink(), note = $("tNote").value.trim().replace(/\d{3}-?\d{2}-?\d{4}/g, "[removed]");
+  $("tSend").disabled = true; msg("Sending…");
+  let data = {};
+  try {
+    const r = await fetch(LEAD_FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
+      body: JSON.stringify({ public: true, session: talkSession, mode: "lead", source: "calculator", calculator: sm.title, turnstile: talkVerified ? "" : talkTs,
+        first_name: $("tName").value.trim(), phone, email, best_time: $("tTime").value.trim(),
+        summary: (note ? `Their question: ${note}\n` : "") + sm.short, conversation: (note ? `Their question: ${note}\n\n` : "") + sm.text + "\n\nOpen their numbers: " + link,
+        profile: null, consent: true, consent_text: $("tText").textContent.replace(/\s+/g, " ").trim(), page_url: link }) });
+    try { data = await r.json(); } catch (er) { data = {}; }
+  } catch (er) { data = { error: "network" }; }
+  if (data.ok) {
+    talkVerified = true; talkSent = true;
+    msg("Thank you! Stephanie will reach out soon.", "ok");
+    ["tName", "tPhone", "tEmail", "tTime", "tNote", "tOk", "tSend"].forEach((id) => $(id).disabled = true);
+    $("talkBtn").textContent = "Sent to Stephanie ✓"; $("talkBtn").disabled = true;
+    return;
+  }
+  $("tSend").disabled = false;
+  if (data.error === "human_check") { talkTs = ""; if (window.turnstile && talkTsWidget !== null) window.turnstile.reset(talkTsWidget); return msg("Please finish the quick \"I'm human\" check above, then press Send again.", "err"); }
+  if (data.error === "limit") return msg("We already have your request. Stephanie will be in touch, or call or text (303) 931-6776.", "err");
+  msg("Sorry, that didn't go through. Please call or text Stephanie at (303) 931-6776.", "err");
+});
+
 // Read numbers back from a copied link: only keys the calculator already has, numbers or short words, nothing else
 function numbersFromLink(kind, base) {
   const raw = new URLSearchParams(location.search).get("n");
