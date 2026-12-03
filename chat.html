@@ -31,7 +31,7 @@ body.embed .chat-head { gap: 8px; padding-bottom: 8px; margin-bottom: 10px }
 body.embed .chat-head .dot { display: none }
 body.embed .chat-head .long { display: none }
 body.embed .chat-head .short { display: block; color: var(--muted); font-size: 12px; line-height: 1.35 }
-.log { display: grid; gap: 8px; min-height: 260px; max-height: 60vh; overflow-y: auto; padding: 2px; align-content: start }
+.log { display: grid; gap: 8px; max-height: 60vh; overflow-y: auto; padding: 2px; align-content: start }
 .msg { max-width: 85%; padding: 10px 14px; border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere }
 .msg.a { background: var(--bubble); justify-self: start; border-bottom-left-radius: 6px }
 .msg.u { background: var(--brand-deep); color: #fff; justify-self: end; border-bottom-right-radius: 6px }
@@ -39,6 +39,11 @@ body.embed .chat-head .short { display: block; color: var(--muted); font-size: 1
 form.send { display: flex; gap: 8px; margin-top: 12px }
 textarea, input[type=text], input[type=tel], input[type=email] { font: inherit; font-size: 16px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0 }
 textarea { flex: 1; resize: none }
+/* The chat typing box stands out: teal border, larger text, soft teal glow when typing (Website project, 2026-12-02) */
+#in { border: 2px solid #3cc0c1; background: #fff; border-radius: 14px; font-size: 17px }
+#in::placeholder { color: #5b6b78; opacity: 1 }
+#in:focus, #in:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(60,192,193,.25) }
+#send { background: #3cc0c1; border-color: #3cc0c1; color: #1b2a3a }
 .count { font-size: 12px; color: var(--muted); text-align: right; margin-top: 4px; min-height: 18px }
 .count.over { color: var(--err) }
 button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); padding: 8px 16px; cursor: pointer }
@@ -90,7 +95,7 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
     <div class="chat-head"><div class="dot" aria-hidden="true">T</div><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div id="ts"></div>
-    <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Ask anything, e.g. We want to buy our first home, maybe $400k. Is that doable?"></textarea><button class="primary" id="send">Send</button></form>
+    <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
     <div class="count" id="count"></div>
     <div class="row"><button type="button" id="leadOpen">Have Stephanie reach out</button><span class="muted">or call or text (303) 931-6776</span></div>
   </div>
@@ -168,7 +173,7 @@ const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.re
 function draw() {
   const el = $("log");
   el.innerHTML = drawMsgs([embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]);
-  const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q ? "Type your answer, or tap one above" : ($("in").dataset.ph || $("in").placeholder);
+  const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? "Type your answer, or tap one above" : ($("in").dataset.ph || $("in").placeholder);
   el.scrollTop = el.scrollHeight; requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
 }
 function say(text) { log.push({ who: "a", text }); draw(); }
