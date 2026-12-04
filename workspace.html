@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <script>
@@ -21,7 +21,7 @@
 <meta name="description" content="Compare mortgage options side by side: monthly payment, cash to close, total cost and break-even. From That Mortgage Couple, powered by Xpert Home Lending, Inc.">
 <title>Loan Comparisons | That Mortgage Couple</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
 /* Layout: brand bar, inputs strip, scenario cards (A–D), then results: horizon picker, summary table, charts, disclosures. */
 :root {
@@ -492,6 +492,195 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
 .ehl span { font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 1.2 }
 @media (prefers-reduced-motion: reduce) { .lo-pointer { transition: none } .live-pill::before { animation: none } }
 </style>
+<style>
+/* ===== 2026-12 look: matches the new thatmortgagecouple.com (sand page, navy header with the Front Range line, teal accent, Lora headlines, Source Sans 3 body) ===== */
+:root, :root[data-theme="light"] {
+  --navy: #1B2A3A; --teal: #3CC0C1; --teal-d: #2E8F90; --sand: #F5F0E8; --sand-2: #EDE4D6; --tint: #E6F7F7; --on-navy: #C9D3DC; --field: #D8CEBE;
+  --brand: #1B2A3A; --brand-ink: #ffffff; --brand-2: #3CC0C1; --brand-deep: #1f7f80;
+  --s1: #1B2A3A; --s2: #3CC0C1; --s3: #6e7f99; --s4: #c98a2e;
+  --bg: #F5F0E8; --surface: #ffffff; --fg: #1B2A3A; --muted: #55606A; --line: #E6DED1; --soft: #F7F2EA;
+  --good: #1f7a4d; --good-bg: #e6f4ec;
+  --font-display: Lora, Georgia, "Times New Roman", serif;
+  --font-body: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --radius: 16px; color-scheme: light;
+}
+body { font-size: 16px; line-height: 1.55 }
+h1, h2, h3 { font-weight: 500; letter-spacing: 0 }
+h1 em, h2 em { color: var(--teal-d); font-style: italic }
+main section h2, .opts-head h2, .results-head h2, .calc-head h2 { font-size: 24px; font-weight: 500 }
+.chart h3, .as-head h3, .talk h3 { font-weight: 600 }
+.sample { color: var(--teal-d); font-weight: 600; letter-spacing: .07em }
+
+/* Header: navy, white logo, Stephanie's number, thin teal Front Range line */
+.brandbar { background: var(--navy); color: #fff; border-bottom: 0; position: relative; overflow: hidden }
+.brandbar .wrap { position: relative; z-index: 1; padding-block: 14px 24px }
+.logo .logo-c { display: none } .logo .logo-w { display: block }
+.logo img { width: 330px }
+.brandbar .meta { color: var(--on-navy); font-size: 14px }
+.brandbar .meta a { color: #fff; font-size: 17px }
+.brandbar .meta a:hover { color: var(--teal) }
+.brandbar .range { position: absolute; left: 0; bottom: 0; width: 100%; height: 30px; opacity: .45; pointer-events: none }
+@media (max-width: 520px) { .logo img { width: 280px } }
+
+/* Buttons: rounded pills; teal with navy text is the main action */
+.btn { border-radius: 999px; font-size: 15px; font-weight: 600; border: 1.5px solid var(--field); background: #fff; color: var(--navy) }
+.btn:hover { border-color: var(--teal-d) }
+.btn.primary { background: var(--teal); border-color: var(--teal); color: var(--navy) }
+.btn.primary:hover { filter: brightness(1.06) }
+.btn.outline { border: 2px solid var(--navy); color: var(--navy); background: transparent }
+.btn.outline:hover { background: #fff }
+.btn.link { border: 0; background: none; color: var(--brand-deep) }
+.btn.live { background: #c2410c; border-color: #c2410c; color: #fff }
+.btn.danger { color: #b42318 }
+
+/* Fields and cards */
+input, select, textarea { border-color: var(--field); border-radius: 10px; font-size: 16px }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 1px }
+.quick textarea:focus-visible { outline: 3px solid var(--teal) }
+label.f, div.f { font-size: 13.5px; font-weight: 600; color: var(--muted) }
+.panel, .card, .hl, .chart, .table-wrap, .cash-steps, .next-steps, .client-banner { border-color: var(--line); border-radius: var(--radius); box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
+.card-head textarea { font-family: var(--font-display); font-weight: 500; font-size: 17px }
+.tag { font-family: var(--font-body) }
+.hl .v { font-family: var(--font-display); font-size: 25px; font-weight: 600 }
+.hl .k { color: var(--teal-d) }
+thead th { font-family: var(--font-body); font-weight: 700; font-size: 14px }
+tr.group td { background: var(--soft); color: var(--teal-d) }
+table { font-size: 15px }
+.add { border-color: var(--field); background: rgba(255,255,255,.45) }
+.add:hover { border-color: var(--teal-d); color: var(--teal-d) }
+
+/* Pickers: pill chips; the chosen one is navy */
+.seg { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px }
+.seg button { border-radius: 999px; font-weight: 600; color: var(--muted) }
+.seg button[aria-pressed=true] { background: var(--navy); color: #fff; box-shadow: none }
+.chips button { border: 1.5px solid #9fdcdc; background: var(--tint); color: var(--navy); font-weight: 600 }
+.chips button:hover { border-color: var(--teal-d) }
+.switch input:checked + .sw { background: var(--teal-d) }
+.seg-tabs { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px; flex: 0 1 auto }
+.seg-tabs .tab { border-radius: 999px; font-weight: 600; font-size: 15px; color: var(--muted) }
+.seg-tabs .tab[aria-current=true] { background: var(--navy); color: #fff; box-shadow: none }
+.seg-tabs .tab[aria-current=true] .x { color: var(--on-navy) }
+.seg-tabs .tab[aria-current=true] .x:hover { background: rgba(255,255,255,.16); color: #fff }
+.seg-tabs .tab[aria-current=true] .eye { background: rgba(255,255,255,.16); color: var(--on-navy) }
+.add-tab { background: var(--teal); color: var(--navy); font-weight: 600 }
+.add-tab:hover { background: #5fcfd0 }
+
+/* Assistant: our messages teal with navy text, like the website chat */
+.as-msg.u { background: var(--teal); color: var(--navy) }
+.as-msg.a { background: #EEF2F5; color: var(--navy) }
+.as-q { border-color: var(--line); color: var(--navy) }
+.as-head h3 { font-family: var(--font-display); font-weight: 500; font-size: 20px }
+
+/* Intro: a navy band with the mountain line (not inside the website, which has its own heading) */
+body:not(.embed) .intro { background: var(--navy); color: var(--on-navy); border-radius: 20px; padding: 22px 26px 40px; position: relative; overflow: hidden }
+body:not(.embed) .intro h1 { color: #fff; font-size: clamp(25px, 3.2vw, 36px) }
+body:not(.embed) .intro h1 em { color: var(--teal) }
+body:not(.embed) .intro p { color: var(--on-navy) }
+body:not(.embed) .intro .sample { color: var(--teal) }
+body:not(.embed) .intro::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; opacity: .45; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V30l30-10 30 10v10M80 40V26l40-14 40 14v14M180 40v-8l40-8 50-12 30 6 40 8 50-6 40 4 60-12 50 8 40-4 60-14 40 10 60 2 50 8 70-10 40 4 60-14 50 10 60 4 50 6' fill='none' stroke='%233CC0C1' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") bottom / 100% 100% no-repeat }
+.next-steps { border-top: 4px solid var(--teal) }
+.ns-head h2 { font-size: 24px }
+
+/* Toolbar that stays at the top while you scroll: calculator tabs, Save / Present live, and (loan comparison) jump links + each option's payment */
+.main-col { display: grid; gap: 26px; min-width: 0; align-content: start }
+.main-col > * { min-width: 0 }
+.tabbar { flex-wrap: nowrap }
+.tb-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none }
+.tb-status { font-size: 13px; color: var(--muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tb-status.err { color: #b42318 }
+#tbPresent { border-color: var(--navy) }
+body:not(.embed) #hubSec { position: sticky; top: 0; z-index: 30; margin: -6px -10px 0; padding: 8px 10px; background: rgba(245,240,232,.95); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s }
+body:not(.embed) #hubSec.stuck { border-bottom-color: var(--line); box-shadow: 0 6px 16px -12px rgba(27,42,58,.35) }
+#hubSec { grid-template-columns: minmax(0, 1fr) }
+#hubSec.one-tab .tabbar { display: none }
+body:not([data-kind=compare]) #hubSec.one-tab, body.embed #hubSec.one-tab { display: none }
+.jump { display: flex; align-items: center; gap: 8px 14px; margin-top: 8px }
+#hubSec.one-tab .jump { margin-top: 0 }
+.jump-links { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; min-width: 0 }
+.jump-links::-webkit-scrollbar, .sum-strip::-webkit-scrollbar { display: none }
+.jump-links a { font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; white-space: nowrap }
+.jump-links a:hover { color: var(--navy); background: #fff }
+.jump-links a.on { color: var(--navy); background: var(--tint); box-shadow: inset 0 0 0 1px #b9e6e6 }
+.sum-strip { display: flex; gap: 6px; margin-left: auto; overflow-x: auto; scrollbar-width: none; min-width: 0 }
+.sum-strip button { display: inline-flex; align-items: center; gap: 7px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px 3px 4px; font: inherit; font-size: 14px; color: var(--navy); cursor: pointer; white-space: nowrap }
+.sum-strip button:hover { border-color: var(--teal-d) }
+.sum-strip .tag { width: 22px; height: 22px; font-size: 11px }
+.sum-strip b { font-weight: 700; font-variant-numeric: tabular-nums }
+.sum-strip small { color: var(--muted); font-size: 12.5px }
+body.embed .jump { display: none }
+body.embed { background: transparent }
+.tab-tools { margin-top: -14px }
+@media (max-width: 760px) {
+  .tb-actions { display: none }
+  .jump { flex-direction: column; align-items: stretch; gap: 6px }
+  .sum-strip { margin-left: 0 }
+  .sum-strip small { display: none }
+}
+
+/* Staff workspace panel: Assistant / Client file / Saved clients, one at a time */
+.rail-tabs { display: flex; gap: 2px; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 999px; margin-bottom: 12px }
+.rail-tabs button { flex: 1; font: inherit; font-size: 14px; font-weight: 600; border: 0; background: none; color: var(--muted); padding: 7px 8px; border-radius: 999px; cursor: pointer; white-space: nowrap }
+.rail-tabs button:hover { color: var(--navy) }
+.rail-tabs button[aria-selected=true] { background: var(--navy); color: #fff }
+.rail-tabs .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); margin-left: 6px; vertical-align: 2px }
+#vStaff > .ws-top { font-size: 13px }
+.as-head .as-for { order: 3; flex-basis: 100% }
+.sum-strip small.cc { display: none }
+@media (min-width: 1500px) { body:not(.staff) .sum-strip small.cc { display: inline } }
+#vStaff > .ws-top h2 { display: none }
+#vStaff > .ws-top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; width: 100% }
+#vStaff > .ws-top .btn.link { margin-right: 0 !important; font-size: 13px; padding: 2px 0 }
+#vStaff > .ws-top .who { font-size: 12.5px; margin-left: 0 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100% }
+body:not(.embed) .intro p { font-size: 16px }
+#vStaff[data-pane=assist] .ws-grid { display: none }
+#vStaff:not([data-pane=assist]) #assist { display: none }
+#vStaff[data-pane=client] #savedPane, #vStaff[data-pane=saved] #clientPane { display: none }
+#vStaff .ws-grid { grid-template-columns: minmax(0, 1fr) }
+.assist { margin-bottom: 0 }
+.client-fields { grid-template-columns: minmax(0, 1fr) }
+.new-client { width: 100% }
+
+/* Computer screens: the workspace panel stays on the left while the calculator scrolls on the right */
+@media (min-width: 1100px) {
+  body.app.staff:not(.locked) > .wrap, body.app.staff .brandbar .wrap { max-width: 1720px }
+  body.app.staff:not(.locked) main { grid-template-columns: minmax(330px, 380px) minmax(0, 1fr); column-gap: 28px; align-items: start }
+  body.app.staff:not(.locked) #ws { position: sticky; top: 12px; height: calc(100vh - 24px); display: flex; flex-direction: column; min-height: 420px }
+  body.app.staff:not(.locked) #vStaff { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+  body.app.staff:not(.locked) #vStaff > .ws-top { margin-bottom: 10px !important }
+  body.app.staff:not(.locked) #assist { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px }
+  body.app.staff:not(.locked) #assist .as-log { flex: 1; max-height: none; min-height: 120px; align-content: start }
+  body.app.staff:not(.locked) #assist .quick { margin-bottom: 8px }
+  body.app.staff:not(.locked) #assist .quick textarea { min-height: 64px }
+  body.app.staff:not(.locked) #assist .quick-help, body.app.staff:not(.locked) #assist .ai-note { margin: 0 0 4px; flex: none }
+  body.app.staff:not(.locked) #vStaff .ws-grid { flex: 1; min-height: 0; display: grid; align-items: stretch }
+  body.app.staff:not(.locked) #vStaff[data-pane=assist] .ws-grid { display: none }
+  body.app.staff:not(.locked) #savedPane, body.app.staff:not(.locked) #clientPane { overflow-y: auto; min-height: 0 }
+  body.app.staff:not(.locked) #savedPane { display: flex; flex-direction: column }
+  body.app.staff:not(.locked) #vStaff[data-pane=client] #savedPane { display: none }
+  body.app.staff:not(.locked) #savedPane .list { max-height: none; flex: 1; min-height: 0 }
+  body.app.staff:not(.locked) .main-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px }
+  body.app.staff:not(.locked) .main-col > * { grid-column: 1 / -1 }
+  body.app.staff:not(.locked)[data-kind=compare] .main-col > #homeSec { grid-column: 1 }
+  body.app.staff:not(.locked)[data-kind=compare] .main-col > #closingSec { grid-column: 2 }
+  body.app.staff:not(.locked) #homeSec .panel.fields { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) }
+  body.app.staff:not(.locked) #homeSec, body.app.staff:not(.locked) #closingSec { align-self: stretch; display: flex; flex-direction: column }
+  body.app.staff:not(.locked) #homeSec > .panel, body.app.staff:not(.locked) #closingSec > .panel:last-child { flex: 1 }
+}
+/* Client link (read only) and wide screens: a little more room */
+@media (min-width: 1100px) { body.app.readonly > .wrap, body.app.readonly .brandbar .wrap { max-width: 1240px } }
+
+@media print {
+  .brandbar { background: #fff !important; color: #1d1d1f }
+  .brandbar .logo-c { display: block !important } .brandbar .logo-w, .brandbar .range { display: none !important }
+  .brandbar .meta, .brandbar .meta a { color: #1f2937 !important }
+  #hubSec, #tabTools, .rail-tabs { display: none !important }
+  body:not(.embed) .intro { background: #fff !important; color: #1d1d1f; padding: 0 } body:not(.embed) .intro::after { display: none }
+  body:not(.embed) .intro h1, body:not(.embed) .intro p { color: #1d1d1f } body:not(.embed) .intro h1 em { color: #1f7f80 }
+  body.app.staff main { display: block } body.app.staff #ws { display: none }
+}
+@media (prefers-reduced-motion: reduce) { body:not(.embed) #hubSec { transition: none } }
+</style>
 <meta name="robots" content="noindex">
 </head>
 <body>
@@ -499,9 +688,10 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
 
 <header class="brandbar">
   <div class="wrap">
-    <div class="logo"><img src="assets/logo/logo-color.png" width="1580" height="280" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></div>
+    <div class="logo"><img class="logo-c" src="assets/logo/logo-color.png" width="1580" height="280" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"><img class="logo-w" src="assets/logo/logo-white.png" width="1580" height="280" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></div>
     <div class="meta" id="brandMeta">Call or text Stephanie<br><a href="tel:+13039316776">(303) 931-6776</a></div>
   </div>
+  <svg class="range" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V44l40-14 40 14v16M100 60V40l50-18 50 18v20M220 60V48l30-10 60-6 50-20 30 8 40 10 40-4 50 6 60-10 40 6 50-14 30 8 60 4 70-16 40 10 50-6 60 12 70-8 50 6 60-18 30 10 70 2 60 8 70-6 80 10" fill="none" stroke="#3CC0C1" stroke-width="1.5"/></svg>
 </header>
 
 <div class="wrap">
@@ -544,6 +734,11 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
         <h2>Clients</h2>
         <div><a class="btn link" style="text-decoration:none;margin-right:12px" href="ask.html" title="Try the borrower-facing website assistant (staff preview, nothing saved)">Customer chat preview</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="leads.html" title="People who asked Stephanie to reach out from the website chat">Website leads</a> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div>
       </div>
+      <div class="rail-tabs" id="railTabs" role="tablist" aria-label="Workspace">
+        <button type="button" role="tab" data-pane="assist" aria-selected="true">Assistant</button>
+        <button type="button" role="tab" data-pane="client" aria-selected="false">Client file</button>
+        <button type="button" role="tab" data-pane="saved" aria-selected="false">Saved clients</button>
+      </div>
       <div class="panel assist" id="assist">
         <div class="as-head"><h3>Assistant</h3><span class="as-for" id="asFor">New client</span>
           <label class="ai-toggle" title="Uses Claude to read your note and ask when something is missing"><input type="checkbox" id="aiOn" checked> AI reader</label></div>
@@ -564,13 +759,13 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
         <p class="ai-note" id="aiNote">The AI reader gets your note without client names or street addresses. Don't type Social Security, account or income numbers.</p>
       </div>
       <div class="ws-grid">
-        <div class="panel">
+        <div class="panel" id="savedPane">
           <button class="btn primary new-client" id="newBtn" type="button">+ New client</button>
           <h3 class="list-h">Saved clients</h3>
           <input id="search" type="search" placeholder="Search by name or code" aria-label="Search saved clients">
           <div class="list" id="list"></div>
         </div>
-        <div class="panel">
+        <div class="panel" id="clientPane">
           <div class="client-fields">
             <label class="f">Client name(s)<input id="cName" type="text" autocomplete="off" placeholder="e.g. Sam & Alex Ray, or Sam Ray and Alex Jones"></label>
             <div class="f code-row" id="codeRow" hidden>Client code<div><b id="cCode"></b> <button class="btn" type="button" id="codeCopy">Copy</button></div></div>
@@ -605,22 +800,28 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
       </div>
     </div>
   </section>
+  <div class="main-col" id="mainCol">
   <section id="hubSec" class="hub" hidden>
     <div class="tabbar">
       <div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div>
       <button class="add-tab staff-only" id="addTabBtn" type="button" aria-expanded="false" aria-controls="bubbles" title="Add a calculator" aria-label="Add a calculator">+</button>
+      <div class="tb-actions staff-only" id="tbActions"><span class="tb-status" id="tbStatus" aria-live="polite"></span><button class="btn" id="tbSave" type="button">Save</button><button class="btn" id="tbPresent" type="button" hidden>Present live</button></div>
+    </div>
+    <div class="jump calc-compare" id="jumpBar">
+      <nav class="jump-links" aria-label="Jump to"><a href="#homeSec" data-to="homeSec">The home</a><a href="#closingSec" data-to="closingSec">Closing costs</a><a href="#optionsSec" data-to="optionsSec">Loan options</a><a href="#resultsSec" data-to="resultsSec">How they compare</a><a href="#chartsBox" data-to="chartsBox">Charts</a></nav>
+      <div class="sum-strip" id="sumStrip" aria-label="Quick summary"></div>
     </div>
     <div class="add-menu staff-only" id="bubbles" hidden></div>
-    <div class="tab-tools staff-only" id="tabTools">
+  </section>
+  <div class="tab-tools staff-only" id="tabTools">
       <label class="switch"><input type="checkbox" id="tabShared"><span class="sw" aria-hidden="true"></span>Borrower sees this tab</label>
       <input type="text" id="tabTitle" class="quiet-input" aria-label="Tab name" placeholder="Tab name" title="Rename this tab">
       <button class="btn link" id="tabLink" type="button">Copy link to this tab</button>
       <span class="status" id="tabStatus"></span>
-    </div>
-  </section>
+  </div>
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
-    <h1>Compare your loan options side by side</h1>
+    <h1>Compare your loan options <em>side by side</em></h1>
     <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
   </div>
 
@@ -702,7 +903,7 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
     </div>
     <div class="highlights" id="highlights"></div>
     <div class="table-wrap"><table id="table"></table></div>
-    <div class="charts">
+    <div class="charts" id="chartsBox">
       <div class="chart"><h3>Monthly payment</h3><p>Principal and interest, mortgage insurance, and taxes, insurance and HOA.</p><div class="bars" id="payChart"></div>
         <div class="legend"><span><i style="background:var(--brand)"></i>Principal &amp; interest</span><span><i style="background:var(--brand-2)"></i>Mortgage insurance</span><span><i style="background:var(--muted);opacity:.45"></i>Taxes, insurance, HOA</span></div></div>
       <div class="chart"><h3 id="costTitle">Total cost</h3><p>Points, fees, financed upfront premiums, interest and mortgage insurance paid. Lower is better.</p><div class="bars" id="costBars"></div></div>
@@ -756,6 +957,7 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
     <p class="links"><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
     <p class="public-only"><strong>Your privacy.</strong> Nothing you type into these calculators is saved or sent to us unless you send the "Talk this over with Stephanie" form. Then we save the contact details you enter and the numbers on that calculator, so Stephanie can help. Otherwise your numbers stay in your browser and are gone when you close the page. You can also call or text us at (303) 931-6776. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
   </footer>
+  </div>
 </main>
 </div>
 
@@ -1426,12 +1628,12 @@ function setState(obj, keepActive) {
   if (!file.calcs.length) return;
   showCalc();
 }
-const INTRO0 = { sample: document.querySelector(".intro .sample").textContent, h1: document.querySelector(".intro h1").textContent, p: document.querySelector(".intro p").textContent };
+const INTRO0 = { sample: document.querySelector(".intro .sample").textContent, h1: document.querySelector(".intro h1").textContent, h1h: document.querySelector(".intro h1").innerHTML, p: document.querySelector(".intro p").textContent };
 function drawIntro() {
   const c = activeCalc(), ro = document.body.classList.contains("readonly"), m = CALCS[c.kind];
   const q = (sel) => document.querySelector(".intro " + sel);
   if (c.kind === "compare") {
-    q(".sample").textContent = ro ? "Your loan comparison" : INTRO0.sample; q("h1").textContent = INTRO0.h1;
+    q(".sample").textContent = ro ? "Your loan comparison" : INTRO0.sample; q("h1").innerHTML = INTRO0.h1h;
     q("p").textContent = ro ? "Your loan officer prepared these options for you. Use the buttons to see how each option compares over the years you expect to keep the loan." : INTRO0.p;
   } else {
     q(".sample").textContent = (ro ? "Prepared for you" : "Estimates") + " · not a rate quote"; q("h1").textContent = m.title(c.data); q("p").textContent = m.intro(c.data);
@@ -1458,11 +1660,11 @@ function drawTabs() {
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
   const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
   if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
-  $("hubSec").hidden = ro && vis.length < 2;
+  $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length < 2);
   if (ro) return;
   $("tabShared").checked = isShared(c); if (document.activeElement !== $("tabTitle")) $("tabTitle").value = c.title;
 }
-function activate(id) { if (id === file.active) return; syncActive(); file.active = id; showCalc(); window.scrollTo({ top: Math.min(scrollY, $("hubSec").offsetTop - 10), behavior: "smooth" }); }
+function activate(id) { if (id === file.active) return; syncActive(); file.active = id; showCalc(); window.scrollTo({ top: Math.min(scrollY, tmcContentTop()), behavior: "smooth" }); }
 // Numbers the calculators share, so a new tab starts from what's already in the file
 function basicsOf() {
   syncActive();
@@ -1543,7 +1745,7 @@ const BLANK = JSON.parse(JSON.stringify(BLANK_COMPARE));
 
 /* ---- Client view (private link) ---- */
 async function clientView() {
-  document.body.classList.add("readonly");
+  document.body.classList.add("readonly", "app");
   const { data, error } = await sb.rpc("get_shared_comparison", { token: clientToken });
   if (error || !data || !data.length) { lock(true); show("vClientMissing"); return; }
   const c = data[0];
@@ -1568,7 +1770,7 @@ async function staffView(session) {
   if (!ok) { lock(true); show("vLogin"); say("loginStatus", "This login isn't set up as staff yet. Ask the account owner to add you.", true); return; }
   $("whoAmI").textContent = session.user.email;
   presenterName = await staffFirstName(session.user);
-  lock(false); show("vStaff"); $("hubSec").hidden = false;
+  document.body.classList.add("app", "staff"); lock(false); show("vStaff"); $("hubSec").hidden = false;
   await loadList();
   newComparison();
   loadFeeTemplates();
@@ -2762,7 +2964,7 @@ async function openComparison(id) {
 }
 async function save() {
   const name = $("cName").value.trim();
-  if (!name) { say("saveStatus", "Add the client's name first.", true); $("cName").focus(); return; }
+  if (!name) { say("saveStatus", "Add the client's name first.", true); railShow("client"); $("cName").focus(); return; }
   const fields = { client_name: name, title: $("cTitle").value.trim() || null, notes: $("cNotes").value.trim() || null, data: getState() };
   // A new comparison for a client we already have keeps that client's code, so Surefire matches one code per client
   if (!current) { const same = rows.find((r) => r.client_code && r.client_name.trim().toLowerCase() === name.toLowerCase()); if (same) fields.client_code = same.client_code; }
@@ -2865,7 +3067,7 @@ function glowAt(t, scroll) {
   if (scroll) {
     const r = t.getBoundingClientRect(), wrap = t.closest(".table-wrap");
     const offX = wrap && (() => { const w = wrap.getBoundingClientRect(); return r.left < w.left || r.right > w.right; })();
-    if (r.top < 70 || r.bottom > innerHeight - 20 || offX) t.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    if (r.top < tmcStickyH() + 20 || r.bottom > innerHeight - 20 || offX) t.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
   }
   clearTimeout(glowTimer); glowTimer = setTimeout(() => t.classList.remove("lo-glow"), 6000);
 }
@@ -2886,7 +3088,7 @@ function showGroup(g, scroll) {
     // bring the group into view (both directions, so a phone's sideways-scrolling table follows too)
     const wrap = u.el.closest(".table-wrap");
     if (wrap) { const wr = wrap.getBoundingClientRect(); if (u.left < wr.left || u.right > wr.right) wrap.scrollBy({ left: (u.left + u.right) / 2 - (wr.left + wr.right) / 2, behavior: "smooth" }); }
-    if (u.top < 70 || u.bottom > innerHeight - 20) window.scrollBy({ top: (u.top + u.bottom) / 2 - innerHeight / 2, behavior: "smooth" });
+    if (u.top < tmcStickyH() + 20 || u.bottom > innerHeight - 20) window.scrollBy({ top: (u.top + u.bottom) / 2 - innerHeight / 2, behavior: "smooth" });
   }
   placeBox(); setTimeout(placeBox, 450); setTimeout(placeBox, 900);
   clearTimeout(boxTimer); boxTimer = setTimeout(() => { if (boxEl) boxEl.hidden = true; boxGroup = null; }, 7000);
@@ -2928,7 +3130,7 @@ mainEl.addEventListener("click", (e) => {
 let lastScroll = 0, scrollTimer = null;
 function sendScroll() {
   if (!presenting) return;
-  const y = 90, el = document.elementFromPoint(Math.min(innerWidth / 2, 400), y);
+  const y = tmcStickyH() + 30, mr = $("mainCol").getBoundingClientRect(), el = document.elementFromPoint(Math.min(mr.left + mr.width / 2, mr.left + 400), y);
   const anchor = el && el.closest("tr, .card, .chart, .hl, .bar-row, .panel, section, .intro, footer");
   const ref = anchor && pathOf(anchor); if (!ref) return;
   const r = anchor.getBoundingClientRect();
@@ -2980,7 +3182,7 @@ function followPresenter() {
       if (payload.top) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
       const t = resolvePath(payload.ref); if (!t) return;
       const r = t.getBoundingClientRect();
-      window.scrollTo({ top: Math.max(0, r.top + scrollY + payload.fy * r.height - 90), behavior: "smooth" });
+      window.scrollTo({ top: Math.max(0, r.top + scrollY + payload.fy * r.height - (tmcStickyH() + 30)), behavior: "smooth" });
     })
     .subscribe((st) => { if (st === "SUBSCRIBED") ch.send({ type: "broadcast", event: "hello", payload: {} }); });
 }
@@ -3195,7 +3397,7 @@ function publicView() {
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
   const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));
   file = { v: 2, active: first, calcs };
-  $("hubSec").hidden = kinds.length < 2;
+  $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", kinds.length < 2);
   lock(false);
   showCalc();
   if (embedded && window.parent !== window) {
@@ -3239,6 +3441,79 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") show("vSetPw");
   if (event === "SIGNED_IN" && session && !$("vLogin").hidden) staffView(session);
 });
+
+/* ===== 2026-12 layout: workspace panel tabs, toolbar that stays on screen, jump links, each option's payment always in view ===== */
+// Height of the toolbar stuck to the top of the screen (0 when it isn't sticky, e.g. inside the website frame)
+function tmcStickyH() {
+  const h = $("hubSec"); if (!h || h.hidden) return 0;
+  const cs = getComputedStyle(h); return cs.display === "none" || cs.position !== "sticky" ? 0 : h.offsetHeight;
+}
+// Where the calculator starts on the page (above the toolbar)
+function tmcContentTop() { return Math.max(0, $("mainCol").getBoundingClientRect().top + scrollY - 10); }
+function railShow(p) {
+  $("vStaff").dataset.pane = p;
+  $("railTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.pane === p)));
+}
+$("railTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-pane]"); if (b) railShow(b.dataset.pane); });
+railShow("assist");
+$("list").addEventListener("click", (e) => { if (e.target.closest("button[data-id]")) railShow("assist"); });
+$("newBtn").addEventListener("click", () => railShow("assist"));
+$("delBtn").addEventListener("click", () => railShow("client"));
+
+// Save and Present live in the toolbar do exactly what the buttons in Client file do
+$("tbSave").addEventListener("click", () => $("saveBtn").click());
+$("tbPresent").addEventListener("click", () => $("presentBtn").click());
+function tbSync() {
+  const pb = $("presentBtn"), st = $("saveStatus");
+  $("tbPresent").hidden = $("presentRow").hidden || $("shareBox").hidden;
+  $("tbPresent").textContent = pb.textContent; $("tbPresent").classList.toggle("live", pb.classList.contains("live"));
+  $("tbStatus").textContent = st.textContent; $("tbStatus").classList.toggle("err", st.classList.contains("err"));
+}
+new MutationObserver(tbSync).observe($("clientPane"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
+tbSync();
+
+// Jump links and the option chips (tap one to see the full comparison)
+$("jumpBar").addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-to]"), b = e.target.closest("button[data-opt]");
+  const t = a ? $(a.dataset.to) : b ? $("resultsSec") : null; if (!t) return;
+  e.preventDefault();
+  window.scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - tmcStickyH() - 14), behavior: "smooth" });
+});
+function drawSum() {
+  if (document.body.dataset.kind !== "compare" || !state.scenarios) return;
+  const res = state.scenarios.map(analyze);
+  $("sumStrip").innerHTML = res.map((r, i) => `<button type="button" data-opt="${i}" title="${escH(state.scenarios[i].name)}: ${usd.format(r.total)} a month, ${usd.format(r.cashToClose)} to close. Click to see how they compare."><span class="tag" style="background:var(${COLORS[i]})">${LETTERS[i]}</span><b>${usd.format(r.total)}</b><small>/mo</small><small class="cc"> · ${usd.format(r.cashToClose)} to close</small></button>`).join("");
+}
+const _renderSum = render;
+render = function () { _renderSum(); try { drawSum(); onScrollLayout(); } catch (e) {} };
+try { drawSum(); } catch (e) {}
+
+// Staff on a computer: the workspace panel fills the screen height beside the calculator
+function railFit() {
+  const ws = $("ws");
+  if (!document.body.classList.contains("staff") || getComputedStyle(ws).position !== "sticky") { ws.style.height = ""; return; }
+  const top = Math.max(12, $("calc").getBoundingClientRect().top + 28);
+  ws.style.height = Math.max(420, innerHeight - top - 12) + "px";
+}
+const JUMPS = ["homeSec", "closingSec", "optionsSec", "resultsSec", "chartsBox"];
+function onScrollLayout() {
+  railFit();
+  const h = $("hubSec"); h.classList.toggle("stuck", scrollY > 0 && tmcStickyH() > 0 && h.getBoundingClientRect().top <= 1);
+  if (document.body.dataset.kind === "compare") {
+    $("jumpBar").querySelectorAll("a[data-to]").forEach((a) => { const t = $(a.dataset.to); a.hidden = !t || t.closest("[hidden]") !== null || getComputedStyle(t).display === "none"; });
+    const line = tmcStickyH() + 60; let on = null;
+    JUMPS.forEach((id) => { const el = $(id); if (el && el.offsetParent && el.getBoundingClientRect().top <= line) on = id; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) on = "chartsBox";
+    $("jumpBar").querySelectorAll("a[data-to]").forEach((a) => {
+      const was = a.classList.contains("on"); a.classList.toggle("on", a.dataset.to === on);
+      if (!was && a.dataset.to === on) { const bar = a.parentElement, l = a.offsetLeft - bar.offsetLeft, r = l + a.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
+    });
+  }
+}
+addEventListener("scroll", onScrollLayout, { passive: true });
+addEventListener("resize", onScrollLayout);
+new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+onScrollLayout();
 </script>
 
 </body>
