@@ -607,11 +607,15 @@ body:not(.embed) #hubSec.stuck { border-bottom-color: var(--line); box-shadow: 0
 body:not([data-kind=compare]) #hubSec.one-tab, body.embed #hubSec.one-tab { display: none }
 .jump { display: flex; align-items: center; gap: 8px 14px; margin-top: 8px }
 #hubSec.one-tab .jump { margin-top: 0 }
-.jump-links { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; min-width: 0 }
+/* Jump links: a white pill bar with navy buttons so they read as buttons, not page text; the section you're in is a navy chip */
+.jump-nav { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0 }
+.jump-lbl { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-d); white-space: nowrap; flex: none }
+.jump-links { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; min-width: 0; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 2px 8px -4px rgba(27,42,58,.25) }
 .jump-links::-webkit-scrollbar, .sum-strip::-webkit-scrollbar { display: none }
-.jump-links a { font-size: 14px; font-weight: 600; color: var(--muted); text-decoration: none; padding: 5px 12px; border-radius: 999px; white-space: nowrap }
-.jump-links a:hover { color: var(--navy); background: #fff }
-.jump-links a.on { color: var(--navy); background: var(--tint); box-shadow: inset 0 0 0 1px #b9e6e6 }
+.jump-links a { font-size: 15px; font-weight: 600; color: var(--navy); text-decoration: none; padding: 7px 15px; border-radius: 999px; white-space: nowrap; transition: background .15s, color .15s }
+.jump-links a:hover { background: var(--tint) }
+.jump-links a.on { color: #fff; background: var(--navy) }
+.jump-links a:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px }
 .sum-strip { display: flex; gap: 6px; margin-left: auto; overflow-x: auto; scrollbar-width: none; min-width: 0 }
 .sum-strip button { display: inline-flex; align-items: center; gap: 7px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px 3px 4px; font: inherit; font-size: 14px; color: var(--navy); cursor: pointer; white-space: nowrap }
 .sum-strip button:hover { border-color: var(--teal-d) }
@@ -625,6 +629,10 @@ body.embed { background: transparent }
   .tb-actions #tbSave, .tb-actions .tb-status { display: none }
   .tb-actions .share-btn #tbShareTxt { font-size: 14px }
   .jump { flex-direction: column; align-items: stretch; gap: 6px }
+  .jump-lbl { display: none }
+  .jump-links a { font-size: 14.5px; padding: 7px 13px }
+  .jump-links { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent) }
+  .jump-links.at-end { -webkit-mask-image: none; mask-image: none }
   .sum-strip { margin-left: 0 }
   .sum-strip small { display: none }
 }
@@ -880,7 +888,7 @@ body:not(.embed) #hubSec { isolation: isolate }
       </div>
     </div>
     <div class="jump calc-compare" id="jumpBar">
-      <nav class="jump-links" aria-label="Jump to"><a href="#homeSec" data-to="homeSec">The home</a><a href="#closingSec" data-to="closingSec">Closing costs</a><a href="#optionsSec" data-to="optionsSec">Loan options</a><a href="#resultsSec" data-to="resultsSec">How they compare</a><a href="#chartsBox" data-to="chartsBox">Charts</a></nav>
+      <div class="jump-nav"><span class="jump-lbl">Jump to</span><nav class="jump-links" aria-label="Jump to"><a href="#homeSec" data-to="homeSec">The home</a><a href="#closingSec" data-to="closingSec">Closing costs</a><a href="#optionsSec" data-to="optionsSec">Loan options</a><a href="#resultsSec" data-to="resultsSec">How they compare</a><a href="#chartsBox" data-to="chartsBox">Charts</a></nav></div>
       <div class="sum-strip" id="sumStrip" aria-label="Quick summary"></div>
     </div>
     <div class="add-menu staff-only" id="bubbles" hidden></div>
@@ -3807,8 +3815,12 @@ function onScrollLayout() {
       const was = a.classList.contains("on"); a.classList.toggle("on", a.dataset.to === on);
       if (!was && a.dataset.to === on) { const bar = a.parentElement, l = a.offsetLeft - bar.offsetLeft, r = l + a.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
     });
+    jumpFade();
   }
 }
+function jumpFade() { const n = document.querySelector(".jump-links"); if (n) n.classList.toggle("at-end", n.scrollLeft + n.clientWidth >= n.scrollWidth - 4); }
+document.querySelector(".jump-links").addEventListener("scroll", jumpFade, { passive: true });
+addEventListener("resize", jumpFade); setTimeout(jumpFade, 0);
 addEventListener("scroll", onScrollLayout, { passive: true });
 addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
