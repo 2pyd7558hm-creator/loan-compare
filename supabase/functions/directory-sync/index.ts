@@ -10,7 +10,8 @@
 // required fields, at least 100 programs, count header matches. Then the same trim the manual "update the lenders" path uses
 // (drop status 'from your list'; keep matching fields; notes = only "not available in ..." sentences) and one database call,
 // replace_lender_directory (supabase/013_directory_sync.sql), which copies the current row to 'programs_previous' and writes
-// the new one in a single transaction. Roll back by running that function with the 'programs_previous' data.
+// the new one in a single transaction. Only that one previous copy is kept (each send overwrites it); roll back by running
+// that function with the 'programs_previous' data.
 // Never logs the body or the token.
 //
 // Deploy with Verify JWT OFF (the sender has no Supabase sign-in). Secret: DIRECTORY_SYNC_TOKEN (long random string David makes).
@@ -40,10 +41,19 @@ async function sha256Hex(bytes: Uint8Array) {
 // Same trim as the manual path (thread "Update lender program directory", 2026-12-04)
 // deno-lint-ignore no-explicit-any
 export function trimDirectory(d: any, captured: string) {
+  // David's rule (2026-12-04): one row per lender + program name, always the newest. If a send repeats a lender + program,
+  // keep the one with the latest captured date (a tie keeps the later row). Older versions are simply not stored.
   // deno-lint-ignore no-explicit-any
-  const out: any[] = [];
+  const newest = new Map<string, any>();
   for (const p of d.programs) {
     if (p.status === "from your list") continue;
+    const key = `${String(p.lender).trim().toLowerCase()}|${String(p.program).trim().toLowerCase()}`;
+    const old = newest.get(key);
+    if (!old || String(p.captured || "") >= String(old.captured || "")) newest.set(key, p);
+  }
+  // deno-lint-ignore no-explicit-any
+  const out: any[] = [];
+  for (const p of newest.values()) {
     // deno-lint-ignore no-explicit-any
     const r: any = {};
     for (const k of KEEP) if (p[k] !== undefined && p[k] !== null) r[k] = p[k];
