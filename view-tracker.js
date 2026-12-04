@@ -1,0 +1,145 @@
+/* View alerts (supabase/011_view_alerts.sql, draft-reader "view" mode).
+ * Client side: while a client has their private link on screen, count seconds per part of the loan comparison and per
+ * calculator tab, and note printing, copying, tapping the phone number and "keep the loan for" years. Sends running
+ * totals every 30 seconds and once more when they leave. Nothing they type and no contact details are sent.
+ * Not counted: any browser where a loan officer has signed in to the workspace, and links opened with &notrack=1.
+ * Staff side: "Viewed ..." in Saved clients and a "Client views" list in Client file.
+ * Uses the workspace page's SUPABASE_URL, SUPABASE_KEY, sb, file, activeCalc() and $(). */
+(function () {
+  const FN = SUPABASE_URL + "/functions/v1/draft-reader";
+  const SECS = ["chartsBox", "resultsSec", "optionsSec", "closingSec", "homeSec"];
+  const LABEL = { homeSec: "The home", closingSec: "Closing costs", optionsSec: "Loan options", resultsSec: "How they compare", chartsBox: "Charts" };
+  const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const newId = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+
+  // A browser where staff signed in never reports views (set in staffView)
+  window.tmcMarkStaffDevice = () => ls.set("tmc_staff_device", "1");
+
+  window.tmcViewTrack = async function (token) {
+    if (!token || ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1") return;
+    try { const { data } = await sb.auth.getSession(); if (data && data.session) return; } catch (e) {}
+    let visitor = ls.get("tmc_v"); if (!visitor) { visitor = newId(); ls.set("tmc_v", visitor); }
+    const key = "tmc_view_" + token.slice(0, 8);
+    const fresh = () => ({ id: null, s: 0, live: 0, sec: {}, tabs: {}, act: {}, at: Date.now() });
+    let v = null; try { v = JSON.parse(ls.get(key) || "null"); } catch (e) {}
+    // Coming back within 30 minutes (a reload, or switching back to the tab) continues the same visit
+    if (!v || typeof v.s !== "number" || Date.now() - v.at > 30 * 60e3) v = fresh();
+    let lastInput = Date.now(), sentAt = 0, sentS = -1, stopped = false, busy = false;
+    ["scroll", "pointerdown", "pointermove", "keydown", "touchstart", "wheel"].forEach((ev) => addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true }));
+    const save = () => { v.at = Date.now(); ls.set(key, JSON.stringify(v)); };
+    const bump = (k) => { v.act[k] = (v.act[k] || 0) + 1; save(); send(false); };
+
+    async function send(end) {
+      if (stopped || v.s < 5 || (!end && (busy || Date.now() - sentAt < 3000))) return;
+      busy = true; sentAt = Date.now(); sentS = v.s;
+      const body = { mode: "view", token, visit: v.id, visitor, seconds: v.s, live_seconds: v.live, sections: v.sec, tabs: v.tabs, actions: v.act, end: !!end };
+      try {
+        const r = await fetch(FN, { method: "POST", keepalive: !!end, headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY }, body: JSON.stringify(body) });
+        const j = await r.json().catch(() => ({}));
+        if (j.error === "gone" || j.error === "limit" || j.error === "origin") { stopped = true; return; }
+        // The last visit was already emailed: this is a new one, so start counting again
+        if (j.visit && v.id && j.visit !== v.id) { const id = j.visit; v = fresh(); v.id = id; }
+        else if (j.visit) v.id = j.visit;
+        save();
+      } catch (e) {} finally { busy = false; }
+    }
+
+    // One tick a second: count only while the page is on screen and someone touched it in the last 5 minutes
+    setInterval(() => {
+      if (stopped || document.visibilityState !== "visible" || Date.now() - lastInput > 5 * 60e3) return;
+      v.s++;
+      if (!$("livePill").hidden) v.live++;
+      const c = file && activeCalc && activeCalc();
+      if (c) { const t = String(c.title || "Calculator").slice(0, 60); if (v.tabs[t] || Object.keys(v.tabs).length < 12) v.tabs[t] = (v.tabs[t] || 0) + 1; }
+      if (document.body.dataset.kind === "compare") {
+        const y = innerHeight * 0.45; let hitResults = false;
+        for (const id of SECS) {
+          const el = $(id); if (!el || !el.offsetParent) continue;
+          const r = el.getBoundingClientRect(); if (r.top > y || r.bottom < y) continue;
+          if (id === "resultsSec" && hitResults) continue;
+          if (id === "chartsBox") hitResults = true;
+          v.sec[id] = (v.sec[id] || 0) + 1;
+        }
+        if (!v.act.bottom && innerHeight + scrollY >= document.documentElement.scrollHeight - 4 && scrollY > 200) v.act.bottom = 1;
+      }
+      if (v.s % 5 === 0) save();
+      if (v.s === 5 || (v.s !== sentS && Date.now() - sentAt > 30e3)) send(false);
+    }, 1000);
+
+    // Leaving (closing the tab, switching apps or tabs): send the totals now
+    const bye = () => { if (v.s !== sentS || !v.id) send(true); };
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") bye(); else lastInput = Date.now(); });
+    addEventListener("pagehide", bye);
+
+    addEventListener("beforeprint", () => bump("print"));
+    document.addEventListener("copy", () => bump("copy"));
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest && e.target.closest("a[href]");
+      if (a) { const h = a.getAttribute("href") || ""; if (/^tel:/i.test(h)) bump("call"); else if (/^sms:/i.test(h)) bump("text"); else if (/^mailto:/i.test(h)) bump("email"); }
+      const hb = e.target.closest && e.target.closest("#horizon button");
+      if (hb) { const yrs = parseInt(hb.textContent, 10); if (yrs > 0) { v.act.years = [...new Set([...(v.act.years || []), yrs])].slice(0, 8); save(); } }
+      if (e.target.closest && e.target.closest("#sumStrip button[data-opt]")) { v.act.chips = (v.act.chips || 0) + 1; save(); }
+    }, true);
+  };
+
+  /* ---- Staff: when clients last looked ---- */
+  let views = null; // comparison id -> visits (newest first), or null when the table isn't set up yet
+  const ago = (t) => {
+    const s = (Date.now() - Date.parse(t)) / 1000;
+    if (s < 120) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " hr ago";
+    if (s < 7 * 86400) { const d = Math.round(s / 86400); return d + (d === 1 ? " day ago" : " days ago"); }
+    return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+  const dur = (s) => s < 60 ? "under 1 min" : s < 3600 ? Math.round(s / 60) + " min" : Math.floor(s / 3600) + " hr " + Math.round((s % 3600) / 60) + " min";
+  const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  const counted = (x) => x.seconds >= 10;
+
+  window.tmcLoadViews = async function () {
+    const { data, error } = await sb.from("comparison_views").select("id, comparison_id, visitor, device, started_at, last_seen_at, ended, seconds, live_seconds, sections, tabs, actions").order("started_at", { ascending: false }).limit(2000);
+    if (error) { views = null; return; }
+    views = {};
+    for (const x of data) (views[x.comparison_id] = views[x.comparison_id] || []).push(x);
+  };
+  // Saved clients: "Viewed 2 hr ago" after the date
+  window.tmcViewChip = function (id) {
+    const list = views && (views[id] || []).filter(counted);
+    if (!list || !list.length) return "";
+    const now = Date.now() - Date.parse(list[0].last_seen_at) < 90e3 && !list[0].ended;
+    return `<span class="chip view-chip${now ? " now" : ""}" title="${list.length} visit${list.length > 1 ? "s" : ""} to the client link">${now ? "Looking now" : "Viewed " + ago(list[0].last_seen_at)}</span>`;
+  };
+  // Client file: the last visits, with where they spent their time
+  window.tmcShowVisits = function (r) {
+    let box = $("viewsBox");
+    if (!box) {
+      box = document.createElement("div"); box.id = "viewsBox"; box.className = "views-box";
+      $("shareBox").insertAdjacentElement("afterend", box);
+    }
+    const list = r && views ? (views[r.id] || []).filter(counted) : [];
+    box.hidden = !r || (!r.shared && !list.length) || !views;
+    if (box.hidden) return;
+    if (!list.length) { box.innerHTML = `<h3>Client views</h3><p class="vb-none">Not opened yet. Stephanie gets an email after they look at the link.</p>`; return; }
+    const devs = new Set(list.map((x) => x.visitor).filter(Boolean)).size;
+    box.innerHTML = `<h3>Client views</h3><p class="vb-sum">Opened ${list.length} time${list.length > 1 ? "s" : ""}${devs > 1 ? ` on ${devs} devices` : ""}. Last: ${esc(ago(list[0].last_seen_at))}.</p>
+      <ul>${list.slice(0, 6).map((x) => {
+        const top = Object.entries(x.sections || {}).sort((a, b) => b[1] - a[1]).filter((e) => e[1] >= 5).slice(0, 2).map((e) => LABEL[e[0]] || e[0]);
+        const tabs = Object.keys(x.tabs || {}); if (!top.length && tabs.length) top.push(...Object.entries(x.tabs).sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]));
+        const a = x.actions || {}, did = [a.print && "printed", a.copy && "copied text", a.call && "tapped the phone number", x.live_seconds >= x.seconds * 0.7 && "during Present live"].filter(Boolean);
+        const live = Date.now() - Date.parse(x.last_seen_at) < 90e3 && !x.ended;
+        return `<li><b>${esc(new Date(x.started_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</b> · ${esc(dur(x.seconds))} · ${esc(x.device || "")}${live ? ' · <span class="vb-now">looking now</span>' : ""}${top.length ? `<br><span>Mostly ${esc(top.join(" and "))}</span>` : ""}${did.length ? `<span>${top.length ? "; " : "<br>"}${esc(did.join(", "))}</span>` : ""}</li>`;
+      }).join("")}</ul>`;
+  };
+
+  const css = document.createElement("style");
+  css.textContent = `.chip.view-chip { background: #eef7f7; color: var(--navy, #1B2A3A); box-shadow: inset 0 0 0 1px #b9e6e6 }
+.chip.view-chip.now { background: #fff3e6; color: #9a3412; box-shadow: inset 0 0 0 1px #fdba74 }
+.views-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #e5e0d6) }
+.views-box h3 { margin: 0 0 4px; font-size: 15px }
+.views-box p { margin: 0 0 6px; font-size: 13px; color: var(--muted, #5b6470) }
+.views-box ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px }
+.views-box li { line-height: 1.35 } .views-box li span { color: var(--muted, #5b6470) }
+.views-box .vb-now { color: #9a3412; font-weight: 600 }
+#list { align-content: start } /* a short list stays at the top instead of spreading out */`;
+  document.head.appendChild(css);
+})();
