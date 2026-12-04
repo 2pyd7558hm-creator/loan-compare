@@ -851,9 +851,12 @@ export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>
     const tags: string[] = Array.isArray(g.tags) ? g.tags : [];
     if (g.status === "from your list") continue;
     if (/doctor|physician|medical pro|\bMD\b|medpro/i.test(String(g.program))) continue;
+    // Disaster-victim programs (FHA 203(h)) only fit someone who lost a home in a declared disaster: never a general match
+    if (/disaster|203\(h\)/i.test(String(g.program))) continue;
     if (tags.includes("second") && !sc.wantsSecond) continue;
     // A program named for a niche (cannabis income, ITIN, DSCR, reverse...) only counts when that niche was asked about
-    if (NICHE_NAMES.some(([re, t]) => re.test(String(g.program)) && !sc.tags.includes(t))) continue;
+    // (Airbnb / short-term rental investors are financed with DSCR loans, so a short-term rental ask also allows DSCR-named programs)
+    if (NICHE_NAMES.some(([re, t]) => re.test(String(g.program)) && !sc.tags.includes(t) && !(t === "dscr" && sc.tags.includes("str")))) continue;
     if (/\bHELOC\b|\bHELOAN\b/i.test(String(g.program)) && !sc.wantsSecond) continue;
     if (!sc.tags.every((t) => tags.includes(t))) continue;
     const unknown: string[] = [];
