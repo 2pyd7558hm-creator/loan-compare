@@ -30,4 +30,9 @@ $$;
 revoke all on function public.get_shared_comparison(uuid) from public;
 grant execute on function public.get_shared_comparison(uuid) to anon, authenticated;
 
+-- The arive-calculators function signs in as service_role; this project doesn't grant new tables to it automatically.
+grant select, insert, update on public.comparisons to service_role;
+grant select on public.staff to service_role;
+grant usage, select on sequence public.client_code_seq to service_role;
+
 notify pgrst, 'reload schema';
