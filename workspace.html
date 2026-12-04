@@ -612,7 +612,8 @@ body.embed .jump { display: none }
 body.embed { background: transparent }
 .tab-tools { margin-top: -14px }
 @media (max-width: 760px) {
-  .tb-actions { display: none }
+  .tb-actions #tbSave, .tb-actions .tb-status { display: none }
+  .tb-actions .share-btn #tbShareTxt { font-size: 14px }
   .jump { flex-direction: column; align-items: stretch; gap: 6px }
   .sum-strip { margin-left: 0 }
   .sum-strip small { display: none }
@@ -697,7 +698,37 @@ body:not(.embed) .intro .top-print { background: transparent; border-color: var(
 body:not(.embed) .intro .top-print:hover { background: rgba(60,192,193,.18) }
 @media (max-width: 560px) { .top-print { float: none; margin: 0 0 12px } }
 @media print { .top-print { display: none !important } }
+/* Share & present box (opens under the toolbar) */
+body:not(.embed) #hubSec { isolation: isolate }
+.share-btn { display: inline-flex; align-items: center; gap: 7px; background: var(--navy); border-color: var(--navy); color: #fff }
+.share-btn:hover { border-color: var(--navy); filter: brightness(1.15) }
+.share-btn.on { background: var(--teal); border-color: var(--teal); color: var(--navy) }
+.share-btn[aria-expanded=true] { box-shadow: 0 0 0 3px rgba(60,192,193,.45) }
+#tbPresent.live { order: 3 }
+.share-pop { position: absolute; right: 10px; top: calc(100% - 2px); width: min(480px, calc(100vw - 24px)); z-index: 40; background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 18px 44px rgba(27,42,58,.2); padding: 16px 18px 18px; display: grid; gap: 12px; animation: pop .18s ease-out }
+.share-pop[hidden] { display: none }
+.sp-head { display: flex; justify-content: space-between; align-items: center }
+.sp-head b { font-family: var(--font-display); font-weight: 500; font-size: 20px }
+.sp-unsaved { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 15px; color: var(--muted) }
+.sp-unsaved[hidden] { display: none }
+.share-pop .share { margin: 0; padding: 0; border: 0; gap: 12px }
+.sp-state { display: flex; align-items: center; gap: 8px; font-size: 15px }
+.sp-dot { width: 10px; height: 10px; border-radius: 50%; background: #c7c0b4 }
+.sp-dot.on { background: #1f9d6b; box-shadow: 0 0 0 4px rgba(31,157,107,.18) }
+.sp-start { display: grid; gap: 6px; justify-items: start }
+.sp-start[hidden], .sp-stop[hidden] { display: none }
+.share-pop .share-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.share-pop .share-row input[readonly] { flex: 1 1 100%; font-size: 13px; color: var(--muted) }
+.share-pop .present-row { margin: 0; padding-top: 12px; border-top: 1px solid var(--line) }
+.sp-stop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--line) }
+.sp-stop .status { flex: 1 1 200px }
+.sp-hint { margin: 14px 0 0 }
+@media (prefers-reduced-motion: reduce) { .share-pop { animation: none } }
 .preset-note #presetUndo { font-weight: 600; padding: 0 0 0 6px }
+#optionsSec .opts-head .preset + #otManage { margin-left: -2px }
+#otBox { margin-bottom: 12px }
+.ot-table { min-width: 860px } .ot-table select { min-width: 128px } .ot-table td input[type=text] { width: 100%; min-width: 170px } .ot-table input.pct { width: 84px }
 </style>
 <meta name="robots" content="noindex">
 </head>
@@ -797,20 +828,7 @@ body:not(.embed) .intro .top-print:hover { background: rgba(60,192,193,.18) }
             <button class="btn danger" id="delYes" type="button">Yes, delete</button>
             <button class="btn" id="delNo" type="button">Keep it</button>
           </div>
-          <div class="share" id="shareBox" hidden>
-            <label class="toggle"><input id="shareOn" type="checkbox"> Client can open their tabs with a private link</label>
-            <div class="share-row" id="shareRow" hidden>
-              <input id="shareUrl" readonly aria-label="Client link">
-              <button class="btn" id="copyBtn" type="button">Copy link</button>
-              <button class="btn" id="msgBtn" type="button" title="Copies an email with a short summary of the options and the link">Copy email</button>
-              <button class="btn" id="txtBtn" type="button" title="Copies a short text message with the summary and the link">Copy text</button>
-            </div>
-            <div class="present-row" id="presentRow" hidden>
-              <button class="btn" id="presentBtn" type="button">Present live</button>
-              <span class="status" id="presentStatus">While your client has the link open, they see your changes, your pointer, and anything you click glow.</span>
-            </div>
-            <span class="status">The link shows the loan options and results only, never your notes. Turn sharing off any time to disable it.</span>
-          </div>
+          <p class="tax-hint sp-hint">To send your client their link or present live, use <b>Share &amp; present</b> at the top of the calculator.</p>
         </div>
       </div>
     </div>
@@ -820,7 +838,30 @@ body:not(.embed) .intro .top-print:hover { background: rgba(60,192,193,.18) }
     <div class="tabbar">
       <div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div>
       <button class="add-tab staff-only" id="addTabBtn" type="button" aria-expanded="false" aria-controls="bubbles" title="Add a calculator" aria-label="Add a calculator">+</button>
-      <div class="tb-actions staff-only" id="tbActions"><span class="tb-status" id="tbStatus" aria-live="polite"></span><button class="btn" id="tbSave" type="button">Save</button><button class="btn" id="tbPresent" type="button" hidden>Present live</button></div>
+      <div class="tb-actions staff-only" id="tbActions"><span class="tb-status" id="tbStatus" aria-live="polite"></span><button class="btn" id="tbSave" type="button">Save</button><button class="btn" id="tbPresent" type="button" hidden>Present live</button><button class="btn share-btn" id="tbShare" type="button" aria-expanded="false" aria-controls="sharePop"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="tbShareTxt">Share &amp; present</span></button></div>
+    </div>
+    <div class="share-pop staff-only" id="sharePop" role="dialog" aria-label="Share with your client" hidden>
+      <div class="sp-head"><b>Share with your client</b><button class="icon-btn" id="spClose" type="button" aria-label="Close">×</button></div>
+      <div class="sp-unsaved" id="spUnsaved"><span>Save this client first, then you can share it.</span> <button class="btn primary" id="spSave" type="button">Save</button></div>
+      <div class="share" id="shareBox" hidden>
+        <div class="sp-state"><span class="sp-dot" id="spDot"></span><b id="spStateTxt">Client link is off</b></div>
+        <label class="toggle" hidden><input id="shareOn" type="checkbox"> Client can open their tabs with a private link</label>
+        <div class="sp-start" id="spStartRow"><button class="btn primary big" id="spStart" type="button">Turn on the client link and copy it</button>
+          <span class="status">Your client can then open the tabs marked "Borrower sees this tab". Never your notes.</span></div>
+        <div class="share-row" id="shareRow" hidden>
+          <input id="shareUrl" readonly aria-label="Client link">
+          <button class="btn primary" id="copyBtn" type="button">Copy link</button>
+          <button class="btn" id="msgBtn" type="button" title="Copies an email with a short summary of the options and the link">Copy email</button>
+          <button class="btn" id="txtBtn" type="button" title="Copies a short text message with the summary and the link">Copy text</button>
+          <button class="btn link" id="tabLink" type="button">Copy link to just this tab</button>
+          <span class="status" id="tabStatus"></span>
+        </div>
+        <div class="present-row" id="presentRow" hidden>
+          <button class="btn" id="presentBtn" type="button">Present live</button>
+          <span class="status" id="presentStatus">While your client has the link open, they see your changes, your pointer, and anything you click glow.</span>
+        </div>
+        <div class="sp-stop" id="spStopRow" hidden><button class="btn danger" id="spStop" type="button">Stop sharing</button><span class="status">Turns the link off (and stops presenting). Turn it on again any time.</span></div>
+      </div>
     </div>
     <div class="jump calc-compare" id="jumpBar">
       <nav class="jump-links" aria-label="Jump to"><a href="#homeSec" data-to="homeSec">The home</a><a href="#closingSec" data-to="closingSec">Closing costs</a><a href="#optionsSec" data-to="optionsSec">Loan options</a><a href="#resultsSec" data-to="resultsSec">How they compare</a><a href="#chartsBox" data-to="chartsBox">Charts</a></nav>
@@ -831,8 +872,6 @@ body:not(.embed) .intro .top-print:hover { background: rgba(60,192,193,.18) }
   <div class="tab-tools staff-only" id="tabTools">
       <label class="switch"><input type="checkbox" id="tabShared"><span class="sw" aria-hidden="true"></span>Borrower sees this tab</label>
       <input type="text" id="tabTitle" class="quiet-input" aria-label="Tab name" placeholder="Tab name" title="Rename this tab">
-      <button class="btn link" id="tabLink" type="button">Copy link to this tab</button>
-      <span class="status" id="tabStatus"></span>
   </div>
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
@@ -907,6 +946,14 @@ body:not(.embed) .intro .top-print:hover { background: rgba(60,192,193,.18) }
           <option value="convfhava">Conventional vs FHA vs VA</option>
         </select>
       </label>
+      <button class="btn link staff-only" id="otManage" type="button">Manage</button>
+    </div>
+    <div class="panel tpl-manage staff-only" id="otBox" hidden>
+      <div class="ws-top"><b>Quick start templates</b><button class="btn link" id="otClose" type="button">Done</button></div>
+      <p class="tax-hint" style="margin:0">Each option's rate is set as a difference from option A's rate (for example −0.25), so a quick start works with today's pricing. Fees come from option A. Leave down payment blank to keep option A's.</p>
+      <div id="otList"></div>
+      <div class="actions" style="margin-top:4px"><button class="btn" id="otNew" type="button">+ New quick start</button><button class="btn" id="otFromScreen" type="button">Save the options on screen as a quick start</button></div>
+      <div class="status" id="otStatus"></div>
     </div>
     <p class="preset-note" id="presetNote" hidden>Filled in with starting values from option A. Adjust rates and fees to today's pricing. <button class="btn link" id="presetUndo" type="button" hidden>Undo: go back to the options I had</button></p>
     <div class="cards" id="cards"></div>
@@ -1565,23 +1612,126 @@ $("feeTpl").addEventListener("change", (e) => { const t = feeTemplates[+e.target
 fillFeeTemplateSelect();
 
 /* ---------- Quick-start presets: build options from option A's rate and fees ---------- */
+// Quick start templates: the six that come with the page; staff can edit, add and delete them (stored in Supabase, table option_templates).
+// Rates are a difference from option A's rate; down_pct null keeps option A's down payment; fees always come from option A.
+const OT_BUILTIN = [
+  { slug: "starter", name: "Conventional 3% vs 5% vs FHA 3.5%", options: [{ name: "Conventional - 3% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 3 }, { name: "Conventional - 5% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 5 }, { name: "FHA - 3.5% down", type: "fha", term: 30, rate_adj: -0.25, points: 0, down_pct: 3.5 }] },
+  { slug: "down", name: "Down payment: 5% vs 10% vs 20%", options: [{ name: "5% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 5 }, { name: "10% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 10 }, { name: "20% down - no PMI", type: "conv", term: 30, rate_adj: -0.125, points: 0, down_pct: 20 }] },
+  { slug: "points", name: "Points: none vs 1 vs 2", options: [{ name: "No points", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: null }, { name: "1 point", type: "conv", term: 30, rate_adj: -0.25, points: 1, down_pct: null }, { name: "2 points", type: "conv", term: 30, rate_adj: -0.5, points: 2, down_pct: null }] },
+  { slug: "convfha", name: "Conventional vs FHA", options: [{ name: "Conventional - 5% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 5 }, { name: "FHA - 3.5% down", type: "fha", term: 30, rate_adj: -0.25, points: 0, down_pct: 3.5 }] },
+  { slug: "term", name: "30-year vs 15-year", options: [{ name: "30-year fixed", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: null }, { name: "15-year fixed", type: "conv", term: 15, rate_adj: -0.5, points: 0, down_pct: null }] },
+  { slug: "convfhava", name: "Conventional vs FHA vs VA", options: [{ name: "Conventional - 5% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 5 }, { name: "FHA - 3.5% down", type: "fha", term: 30, rate_adj: -0.25, points: 0, down_pct: 3.5 }, { name: "VA - 0% down", type: "va", term: 30, rate_adj: -0.375, points: 0, down_pct: 0 }] },
+];
+let optTemplates = JSON.parse(JSON.stringify(OT_BUILTIN)), otFromDb = false, otEdit = null;
+const otKey = (t) => t.slug || "id:" + t.id;
+function fillOptTplSelect() {
+  $("preset").innerHTML = `<option value="">Choose a common comparison…</option>` + optTemplates.map((t) => `<option value="${escAttr(otKey(t))}">${escAttr(t.name)}</option>`).join("");
+}
+async function loadOptTemplates() {
+  const { data, error } = await sb.from("option_templates").select("id, slug, name, options, sort").order("sort").order("name");
+  otFromDb = !error && !!data;
+  optTemplates = !error && data && data.length ? data : JSON.parse(JSON.stringify(OT_BUILTIN));
+  fillOptTplSelect();
+  if (!$("otBox").hidden && !otEdit) drawOtList();
+}
 function applyPreset(kind) {
+  const t = optTemplates.find((x) => otKey(x) === kind) || OT_BUILTIN.find((x) => x.slug === kind);
+  if (!t || !t.options.length) return;
   const a = { ...state.scenarios[0] };
   const r = +a.rate || 6.75, fees = a.fees, down = a.downPct;
-  const conv = (o) => ({ type: "conv", term: 30, rate: r, points: 0, fees, downPct: down, mi: 0.45, ...o });
-  const P = {
-    starter: [conv({ name: "Conventional - 3% down", downPct: 3, mi: 0.45 }), conv({ name: "Conventional - 5% down", downPct: 5, mi: 0.55 }), { name: "FHA - 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }],
-    down: [conv({ name: "5% down", downPct: 5, mi: 0.55 }), conv({ name: "10% down", downPct: 10, mi: 0.45 }), conv({ name: "20% down - no PMI", downPct: 20, rate: +(r - 0.125).toFixed(3) })],
-    points: [conv({ name: "No points" }), conv({ name: "1 point", points: 1, rate: +(r - 0.25).toFixed(3) }), conv({ name: "2 points", points: 2, rate: +(r - 0.5).toFixed(3) })],
-    convfha: [conv({ name: "Conventional - 5% down", downPct: 5, mi: 0.55 }), { name: "FHA - 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }],
-    term: [conv({ name: "30-year fixed" }), conv({ name: "15-year fixed", term: 15, rate: +(r - 0.5).toFixed(3), mi: 0.3 })],
-    convfhava: [conv({ name: "Conventional - 5% down", downPct: 5, mi: 0.55 }), { name: "FHA - 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }, { name: "VA - 0% down", type: "va", term: 30, rate: +(r - 0.375).toFixed(3), points: 0, fees, downPct: 0, mi: 0 }],
-  }[kind];
-  if (!P) return;
-  state.scenarios = P;
+  state.scenarios = t.options.slice(0, 4).map((o) => {
+    const type = o.type || "conv", term = +o.term || 30, dp = o.down_pct === null || o.down_pct === undefined || o.down_pct === "" ? down : +o.down_pct;
+    const sc = { name: o.name || "", type, term, arm: +o.arm || 0, rate: +(r + (+o.rate_adj || 0)).toFixed(3), points: +o.points || 0, fees, downPct: dp };
+    sc.mi = type === "fha" ? 0.55 : type === "va" || type === "jumbo" ? 0 : convPmi(dp, term, dp < 5);
+    return sc;
+  });
   renderCards(); render();
   $("presetNote").hidden = false;
 }
+fillOptTplSelect();
+
+// Manage: list with Edit and Delete; Edit opens the template's options right here
+const OT_TYPES = [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"], ["jumbo", "Jumbo"]], OT_TERMS = [30, 25, 20, 15, 10], OT_ARMS = [[0, "Fixed"], [5, "5/6 ARM"], [7, "7/6 ARM"], [10, "10/6 ARM"]];
+const otSel = (k, list, v) => `<select data-ok="${k}">${list.map(([x, l]) => `<option value="${x}"${String(v) === String(x) ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+function otRowsFromScreen() {
+  const a = state.scenarios[0], ra = +a.rate || 0;
+  return state.scenarios.map((x) => ({ name: x.name || "", type: x.type || "conv", term: +x.term || 30, arm: +x.arm || 0, rate_adj: +((+x.rate || 0) - ra).toFixed(3), points: +x.points || 0, down_pct: +x.downPct }));
+}
+function drawOtList() {
+  $("otList").innerHTML = (otEdit && otEdit.i === -1 ? otEditor() : "") + optTemplates.map((t, i) => otEdit && otEdit.i === i ? otEditor() : `<div class="tpl-row">
+      <span class="nm">${escAttr(t.name)} <span style="color:var(--muted);font-size:12px">· ${t.options.length} option${t.options.length === 1 ? "" : "s"}</span></span>
+      <button class="btn link" type="button" data-oedit="${i}">Edit</button>
+      <button class="btn link danger-link" type="button" data-orm="${i}" aria-label="Delete ${escAttr(t.name)}">Delete</button></div>`).join("");
+}
+function otEditor() {
+  const e = otEdit;
+  return `<div class="tpl-edit">
+    <div class="tpl-edit-top"><label style="flex:1 1 280px">Name in the Quick start list <input type="text" data-otk="name" value="${escAttr(e.name)}"></label></div>
+    <div class="table-wrap"><table class="fees ot-table"><thead><tr><th>Option name</th><th>Loan type</th><th>Term</th><th>Rate type</th><th title="Added to option A's rate">Rate vs A</th><th>Points</th><th title="Blank keeps option A's down payment">Down %</th><th></th></tr></thead><tbody>${e.options.map((o, j) => `<tr data-oj="${j}">
+      <td><input type="text" data-ok="name" value="${escAttr(o.name || "")}" aria-label="Option name"></td>
+      <td>${otSel("type", OT_TYPES, o.type || "conv")}</td>
+      <td>${otSel("term", OT_TERMS.map((y) => [y, y + " yrs"]), o.term || 30)}</td>
+      <td>${otSel("arm", OT_ARMS, o.arm || 0)}</td>
+      <td><input class="pct" type="number" step="0.125" data-ok="rate_adj" value="${+o.rate_adj || 0}" aria-label="Rate difference from option A"></td>
+      <td><input class="pct" type="number" min="0" step="0.125" data-ok="points" value="${+o.points || 0}" aria-label="Points"></td>
+      <td><input class="pct" type="number" min="0" max="100" step="0.5" data-ok="down_pct" value="${o.down_pct === null || o.down_pct === undefined ? "" : o.down_pct}" placeholder="Same as A" aria-label="Down payment percent"></td>
+      <td><button class="icon-btn fee-x" type="button" data-odel="${j}" aria-label="Remove option">×</button></td></tr>`).join("")}</tbody></table></div>
+    <div class="actions">${e.options.length < 4 ? `<button class="btn" type="button" data-oadd>+ Add an option</button>` : ""}
+      <button class="btn primary" type="button" data-osave>Save</button><button class="btn link" type="button" data-ocancel>Cancel</button></div>
+  </div>`;
+}
+function otOpen(edit) { otEdit = edit; $("otBox").hidden = false; drawOtList(); say("otStatus", otFromDb ? "" : "Quick starts can't be saved yet: the database step for them hasn't been done."); }
+$("otManage").addEventListener("click", () => { const box = $("otBox"); if (!box.hidden) { box.hidden = true; return; } otEdit = null; otOpen(null); });
+$("otClose").addEventListener("click", () => { $("otBox").hidden = true; otEdit = null; });
+$("otNew").addEventListener("click", () => otOpen({ i: -1, name: "", options: [{ name: "", type: "conv", term: 30, arm: 0, rate_adj: 0, points: 0, down_pct: null }, { name: "", type: "conv", term: 30, arm: 0, rate_adj: 0, points: 0, down_pct: null }] }));
+$("otFromScreen").addEventListener("click", () => otOpen({ i: -1, name: "", options: otRowsFromScreen() }));
+$("otList").addEventListener("input", (e) => {
+  if (!otEdit) return;
+  const t = e.target;
+  if (t.dataset.otk) { otEdit[t.dataset.otk] = t.value; return; }
+  const tr = t.closest("tr[data-oj]"); if (!tr || !t.dataset.ok) return;
+  const o = otEdit.options[+tr.dataset.oj], k = t.dataset.ok;
+  o[k] = k === "name" || k === "type" ? t.value : k === "down_pct" ? (t.value === "" ? null : +t.value) : (+t.value || 0);
+});
+$("otList").addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-oedit]");
+  if (ed) { const t = optTemplates[+ed.dataset.oedit]; otEdit = { i: +ed.dataset.oedit, name: t.name, options: JSON.parse(JSON.stringify(t.options)) }; drawOtList(); return; }
+  if (e.target.closest("[data-ocancel]")) { otEdit = null; drawOtList(); return; }
+  if (e.target.closest("[data-oadd]") && otEdit) { const last = otEdit.options[otEdit.options.length - 1] || { type: "conv", term: 30, arm: 0, rate_adj: 0, points: 0, down_pct: null }; otEdit.options.push({ ...last, name: "" }); drawOtList(); return; }
+  const od = e.target.closest("[data-odel]");
+  if (od && otEdit) { if (otEdit.options.length > 1) otEdit.options.splice(+od.dataset.odel, 1); drawOtList(); return; }
+  if (e.target.closest("[data-osave]") && otEdit) {
+    const name = otEdit.name.trim(), t = otEdit.i >= 0 ? optTemplates[otEdit.i] : null;
+    if (!name) { say("otStatus", "Give the quick start a name.", true); return; }
+    if (!otFromDb) { say("otStatus", "Quick starts can't be saved yet: the database step for them hasn't been done.", true); return; }
+    if (optTemplates.some((x) => x !== t && x.name === name)) { say("otStatus", `There's already a quick start named “${name}”.`, true); return; }
+    const row = { name, options: otEdit.options.slice(0, 4).map((o) => ({ ...o, name: (o.name || "").trim() })) };
+    let error;
+    if (t && t.id) ({ error } = await sb.from("option_templates").update(row).eq("id", t.id));
+    else ({ error } = await sb.from("option_templates").insert({ ...row, slug: t && t.slug ? t.slug : null, sort: t ? t.sort || 100 : 100 }));
+    if (error) { say("otStatus", "Not saved: " + error.message, true); return; }
+    otEdit = null; await loadOptTemplates(); drawOtList();
+    say("otStatus", `Saved “${name}” for everyone. Pick it from Quick start to use it.`);
+    return;
+  }
+  const rm = e.target.closest("[data-orm]"), yes = e.target.closest("[data-oyes]"), no = e.target.closest("[data-ono]");
+  if (rm) {
+    const t = optTemplates[+rm.dataset.orm], row = rm.closest(".tpl-row");
+    row.querySelectorAll("[data-oedit],[data-orm]").forEach((b) => b.remove());
+    row.insertAdjacentHTML("beforeend", `<span class="sure">Delete “${escAttr(t.name)}” for everyone? <button class="btn danger" type="button" data-oyes="${rm.dataset.orm}">Delete</button><button class="btn link" type="button" data-ono>Keep</button></span>`);
+    return;
+  }
+  if (no) { drawOtList(); return; }
+  if (yes) {
+    const t = optTemplates[+yes.dataset.oyes];
+    if (!otFromDb || !t || !t.id) { say("otStatus", "This quick start can't be removed right now.", true); return; }
+    const { error } = await sb.from("option_templates").delete().eq("id", t.id);
+    if (error) { say("otStatus", "Not removed: " + error.message, true); return; }
+    await loadOptTemplates(); drawOtList();
+    say("otStatus", `Removed “${t.name}”. Comparisons that already used it keep their options.`);
+  }
+});
+
 // Undo a quick start: puts back the options that were there before (for example what the Assistant filled in)
 var presetUndo = null;
 $("preset").addEventListener("change", (e) => {
@@ -1806,6 +1956,7 @@ async function staffView(session) {
   await loadList();
   newComparison();
   loadFeeTemplates();
+  loadOptTemplates();
 }
 
 /* ---- Fee templates (shared by staff, stored in Supabase) ---- */
@@ -2178,7 +2329,7 @@ function quickDraft(text, ai) {
     draftInfo.guessed = [0, 1]; draftInfo.sample = true;
   } else {
     applyPreset(preset);
-    optText = $("preset").querySelector(`option[value="${preset}"]`).textContent;
+    optText = (optTemplates.find((x) => otKey(x) === preset) || OT_BUILTIN.find((x) => x.slug === preset)).name;
     draftInfo.guessed = state.scenarios.map((x, i) => i); draftInfo.sample = true;
     state.scenarios.forEach((x) => { x.est = true; }); renderCards();
   }
@@ -3500,13 +3651,39 @@ $("delBtn").addEventListener("click", () => railShow("client"));
 // Save and Present live in the toolbar do exactly what the buttons in Client file do
 $("tbSave").addEventListener("click", () => $("saveBtn").click());
 $("tbPresent").addEventListener("click", () => $("presentBtn").click());
+// Share & present: one box for the client link (turn on + copy, email, text, one tab), Present live and Stop sharing
 function tbSync() {
-  const pb = $("presentBtn"), st = $("saveStatus");
-  $("tbPresent").hidden = $("presentRow").hidden || $("shareBox").hidden;
-  $("tbPresent").textContent = pb.textContent; $("tbPresent").classList.toggle("live", pb.classList.contains("live"));
-  $("tbStatus").textContent = st.textContent; $("tbStatus").classList.toggle("err", st.classList.contains("err"));
+  // only touch what changed: this runs from a watcher on these same boxes
+  const txt = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+  const hid = (id, v) => { if ($(id).hidden !== v) $(id).hidden = v; };
+  const cls = (id, c, v) => { if ($(id).classList.contains(c) !== v) $(id).classList.toggle(c, v); };
+  const pb = $("presentBtn"), st = $("saveStatus"), live = pb.classList.contains("live");
+  const saved = !$("shareBox").hidden, shared = saved && !$("shareRow").hidden;
+  hid("tbPresent", !live); // while presenting, Stop presenting stays in the bar
+  txt("tbPresent", pb.textContent); cls("tbPresent", "live", live);
+  txt("tbShareTxt", live ? "Presenting" : shared ? "Sharing on" : "Share & present");
+  cls("tbShare", "on", shared && !live);
+  hid("spUnsaved", saved); hid("spStartRow", shared); hid("spStopRow", !shared);
+  txt("spStateTxt", shared ? "Client link is on" : "Client link is off"); cls("spDot", "on", shared);
+  txt("tbStatus", st.textContent); cls("tbStatus", "err", st.classList.contains("err"));
 }
-new MutationObserver(tbSync).observe($("clientPane"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
+[$("clientPane"), $("sharePop")].forEach((el) => new MutationObserver(tbSync).observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] }));
+function sharePop(open) {
+  $("sharePop").hidden = !open; $("tbShare").setAttribute("aria-expanded", String(open));
+}
+$("tbShare").addEventListener("click", () => sharePop($("sharePop").hidden));
+$("spClose").addEventListener("click", () => sharePop(false));
+$("spSave").addEventListener("click", () => $("saveBtn").click());
+document.addEventListener("click", (e) => { if (e.isTrusted && !$("sharePop").hidden && !e.target.closest("#sharePop, #tbShare")) sharePop(false); }); // clicks the page makes for itself (like Save) leave it open
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sharePop").hidden) { sharePop(false); $("tbShare").focus(); } });
+$("spStart").addEventListener("click", async () => {
+  $("shareOn").checked = true; await setShared(true);
+  if (!$("shareRow").hidden) $("copyBtn").click();
+});
+$("spStop").addEventListener("click", async () => {
+  if (presenting) stopPresenting();
+  $("shareOn").checked = false; await setShared(false);
+});
 tbSync();
 
 // Jump links and the option chips (tap one to see the full comparison)
