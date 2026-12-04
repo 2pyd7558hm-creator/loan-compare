@@ -196,6 +196,9 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return reply({ error: "bad_json" }, 400); }
   // The website chat and its lead form: open to the public, with limits and a bot check (see publicTurn)
   if (body && body.public === true && (body.mode === "customer" || body.mode === "lead")) return publicTurn(req, origin, body, reply);
+  // Client links: the borrower's page reports how they're looking at it, and a timer asks for the emails that are due (see viewTurn)
+  if (body && body.mode === "view") return viewTurn(req, origin, body, reply);
+  if (body && body.mode === "view_flush") return viewFlush(reply);
 
   // Everything else: signed-in staff only
   const auth = req.headers.get("Authorization") || "";
@@ -931,4 +934,155 @@ async function productCheck(body: any, profile: any) {
   const m = matchPrograms(await loadDirectory(), sc);
   const programType = sc.tags.map((t) => PROGRAM_TYPES[t]).filter(Boolean).slice(0, 2).join(" and ");
   return { verdict: m.fits.length ? "may_fit" : m.call.length ? "closer_look" : "none", scenario: sc, programType, ...m };
+}
+
+// ---- View alerts: tell Stephanie when a client opens their private link (supabase/011_view_alerts.sql) ----
+// The client's page (view-tracker.js) sends running totals for this visit every 30 seconds while it's on screen, and once
+// more when they leave: seconds on screen, seconds per part of the comparison and per calculator tab, and whether they
+// printed, copied, tapped the phone number or tried other "keep the loan for" years. No internet address is stored.
+// Every 5 minutes a database timer calls view_flush, which emails one summary per visit once the visit is over
+// (at most one email per client per hour; short opens under 10 seconds and visits that were mostly a live presentation
+// don't email). Secrets: GMAIL_APP_PASSWORD (same as leads), optional VIEW_EMAIL_TO (else LEAD_EMAIL_TO, else Stephanie),
+// VIEW_ALERTS_ON ("false" stops the emails; visits are still recorded for Saved clients).
+const VIEW_SECTIONS: Record<string, string> = { homeSec: "The home", closingSec: "Closing costs", optionsSec: "Loan options", resultsSec: "How they compare (the table)", chartsBox: "Charts" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const clampInt = (v: unknown, max: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0; };
+
+function deviceOf(ua: string) {
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && /Mobile\//.test(ua))) return "iPad";
+  if (/iPhone|iPod/.test(ua)) return "iPhone";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Android phone" : "Android tablet";
+  if (/CrOS/.test(ua)) return "Chromebook";
+  if (/Windows/.test(ua)) return "Windows computer";
+  if (/Macintosh|Mac OS X/.test(ua)) return "Mac";
+  if (/Linux/.test(ua)) return "Linux computer";
+  return "unknown device";
+}
+
+// deno-lint-ignore no-explicit-any
+function cleanVisit(b: any) {
+  const seconds = clampInt(b.seconds, 6 * 3600);
+  const sections: Record<string, number> = {};
+  for (const k of Object.keys(VIEW_SECTIONS)) { const n = clampInt(b.sections?.[k], seconds); if (n) sections[k] = n; }
+  const tabs: Record<string, number> = {};
+  if (b.tabs && typeof b.tabs === "object") for (const [k, v] of Object.entries(b.tabs).slice(0, 12)) { const n = clampInt(v, seconds); if (n) tabs[String(k).replace(/[\u0000-\u001f<>]/g, "").slice(0, 60)] = n; }
+  const a = b.actions && typeof b.actions === "object" ? b.actions : {};
+  const actions: Record<string, unknown> = {};
+  for (const k of ["print", "copy", "call", "text", "email", "bottom", "chips"]) { const n = clampInt(a[k], 99); if (n) actions[k] = n; }
+  if (Array.isArray(a.years)) { const y = [...new Set(a.years.map((x: unknown) => clampInt(x, 40)).filter((x: number) => x > 0))].slice(0, 8); if (y.length) actions.years = y; }
+  return { seconds, live_seconds: Math.min(seconds, clampInt(b.live_seconds, 6 * 3600)), sections, tabs, actions };
+}
+
+// deno-lint-ignore no-explicit-any
+async function viewTurn(req: Request, origin: string | null, body: any, reply: (b: unknown, status?: number) => Response) {
+  if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
+  const token = String(body.token || "");
+  if (!UUID.test(token) || /^[0-]+$/.test(token)) return reply({ error: "gone" }, 404);
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data: cmp } = await admin.from("comparisons").select("id").eq("share_token", token).eq("shared", true).maybeSingle();
+  if (!cmp) return reply({ error: "gone" }, 404);
+  const v = cleanVisit(body);
+  const now = Date.now(), visitor = UUID.test(String(body.visitor || "")) ? String(body.visitor) : null;
+
+  if (UUID.test(String(body.visit || ""))) {
+    const { data: old } = await admin.from("comparison_views").select("id, started_at, last_seen_at, notified_at").eq("id", body.visit).eq("comparison_id", cmp.id).maybeSingle();
+    if (old && !old.notified_at && now - Date.parse(old.last_seen_at) < 30 * 60e3) {
+      // Running totals can't be more than the time since the visit started (plus a little for clocks)
+      const cap = Math.floor((now - Date.parse(old.started_at)) / 1000) + 90;
+      const s = Math.min(v.seconds, cap);
+      const { error } = await admin.from("comparison_views").update({ ...v, seconds: s, live_seconds: Math.min(v.live_seconds, s), ended: body.end === true, last_seen_at: new Date(now).toISOString() }).eq("id", old.id).is("notified_at", null);
+      if (!error) return reply({ visit: old.id });
+    }
+  }
+  // A new visit. At most 40 a day per client link, so a stuck page can't fill the table.
+  const { count } = await admin.from("comparison_views").select("id", { count: "exact", head: true }).eq("comparison_id", cmp.id).gte("started_at", new Date(now - 864e5).toISOString());
+  if ((count || 0) >= 40) return reply({ error: "limit" }, 429);
+  const start = new Date(now - Math.min(v.seconds, 120) * 1000).toISOString();
+  const { data: row, error } = await admin.from("comparison_views").insert({ comparison_id: cmp.id, visitor, device: deviceOf(req.headers.get("User-Agent") || ""),
+    ...v, seconds: Math.min(v.seconds, 120), live_seconds: Math.min(v.live_seconds, 120), started_at: start, last_seen_at: new Date(now).toISOString(), ended: body.end === true }).select("id").single();
+  if (error) return reply({ error: "save_failed" }, 500);
+  return reply({ visit: row.id });
+}
+
+const MT = "America/Denver";
+const mins = (s: number) => s < 60 ? `${s} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} hr ${Math.round((s % 3600) / 60)} min`;
+const when = (t: string, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString("en-US", { timeZone: MT, ...o });
+const dayTime = (t: string) => when(t, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const dayOnly = (t: string) => when(t, { weekday: "short", month: "short", day: "numeric" });
+const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+
+// What one visit looked like, in plain words (also used by the tests)
+// deno-lint-ignore no-explicit-any
+export function describeVisit(v: any): string[] {
+  const out = [`${dayTime(v.started_at)} to ${when(v.last_seen_at, { hour: "numeric", minute: "2-digit" })} (Mountain): about ${mins(v.seconds)} on screen, on ${/^[aeiou]/i.test(v.device || "") ? "an" : "a"} ${v.device || "unknown device"}.`];
+  const parts: [string, number][] = Object.entries(v.sections || {}).map(([k, n]) => [VIEW_SECTIONS[k] || k, Number(n)]);
+  const tabs = Object.entries(v.tabs || {}) as [string, number][];
+  const other = tabs.filter(([t]) => !/^loan comparison$/i.test(t));
+  if (tabs.length > 1 || other.length) for (const [t, n] of tabs) if (!parts.length || !/comparison|options/i.test(t)) parts.push([`${t} tab`, Number(n)]);
+  const shown = parts.filter(([, n]) => n >= 5).sort((a, b) => b[1] - a[1]);
+  if (shown.length) out.push("Where they spent time:", ...shown.map(([t, n]) => `  • ${t}: ${mins(n)}`));
+  const a = v.actions || {}, did: string[] = [];
+  if (a.print) did.push("Printed it or saved it as a PDF");
+  if (a.copy) did.push("Copied text from the page (maybe to send to someone)");
+  if (a.call) did.push("Tapped Stephanie's phone number");
+  if (a.text) did.push("Tapped to text Stephanie");
+  if (a.email) did.push("Tapped to email us");
+  if (Array.isArray(a.years) && a.years.length) did.push(`Tried "Keep the loan for" ${a.years.join(", ")} years`);
+  if (a.chips) did.push("Tapped the payment chips at the top to jump to the comparison");
+  if (a.bottom) did.push("Scrolled all the way to the bottom");
+  if (v.live_seconds >= 30) did.push(`About ${mins(v.live_seconds)} of it was during a live presentation`);
+  if (did.length) out.push("They also:", ...did.map((x) => "  • " + x));
+  return out;
+}
+
+// deno-lint-ignore no-explicit-any
+async function viewFlush(reply: (b: unknown, status?: number) => Response) {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data: due, error } = await admin.rpc("claim_due_views");
+  if (error) return reply({ error: "not_set_up" }, 503);
+  // deno-lint-ignore no-explicit-any
+  const groups = new Map<string, any[]>();
+  // deno-lint-ignore no-explicit-any
+  for (const v of (due || []) as any[]) { if (!groups.has(v.comparison_id)) groups.set(v.comparison_id, []); groups.get(v.comparison_id)!.push(v); }
+  const mark = (ids: string[], note: string) => ids.length ? admin.from("comparison_views").update({ note }).in("id", ids) : null;
+  let sent = 0;
+  for (const [cid, list] of groups) {
+    list.sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
+    const short = list.filter((v) => v.seconds < 10), live = list.filter((v) => v.seconds >= 10 && v.live_seconds >= v.seconds * 0.7);
+    const real = list.filter((v) => !short.includes(v) && !live.includes(v));
+    await mark(short.map((v) => v.id), "short"); await mark(live.map((v) => v.id), "live");
+    if (!real.length) continue;
+    const ids = real.map((v) => v.id);
+    const pass = Deno.env.get("GMAIL_APP_PASSWORD");
+    if (!pass || Deno.env.get("VIEW_ALERTS_ON") === "false") { await mark(ids, "no email set up"); continue; }
+    const { data: cmp } = await admin.from("comparisons").select("client_name, client_code, title").eq("id", cid).maybeSingle();
+    if (!cmp) { await mark(ids, "client deleted"); continue; }
+    const { data: before } = await admin.from("comparison_views").select("started_at, visitor, seconds").eq("comparison_id", cid).lt("started_at", real[0].started_at).gte("seconds", 10).order("started_at");
+    const prev = (before || []) as { started_at: string; visitor: string | null }[];
+    const name = String(cmp.client_name || "Your client"), code = cmp.client_code ? ` (${cmp.client_code})` : "";
+    const total = real.reduce((n, v) => n + v.seconds, 0);
+    const lines = [`${name}${code} opened their client link${cmp.title ? ` for "${cmp.title}"` : ""}.`, ""];
+    const n = prev.length + 1;
+    lines.push(prev.length ? `This was their ${ordinal(n)} visit${real.length > 1 ? ` (and ${ordinal(n + real.length - 1)})` : ""}. ${prev.length > 1 ? `First one: ${dayOnly(prev[0].started_at)}; last one before this` : "Last one"}: ${dayOnly(prev[prev.length - 1].started_at)}.` : "This is the first time they've opened it.");
+    const seen = new Set(prev.map((p) => p.visitor).filter(Boolean));
+    if (prev.length && real.some((v) => v.visitor && !seen.has(v.visitor))) lines.push("It was opened on a device we haven't seen on this link before, so they may have shared it with someone (a spouse, co-borrower or agent).");
+    else if (prev.length) lines.push("Same device as an earlier visit.");
+    if (real.length > 1 && new Set(real.map((v) => v.visitor)).size > 1 && !prev.length) lines.push("It was opened on more than one device.");
+    for (const [i, v] of real.entries()) lines.push("", real.length > 1 ? `Visit ${i + 1}: ` + describeVisit(v)[0] : describeVisit(v)[0], ...describeVisit(v).slice(1));
+    lines.push("", "Their file: https://compare.thatmortgagecouple.com/workspace.html (Saved clients > " + name + ").",
+      "Times count only while the page was on screen, so they're close but not exact.");
+    const subject = `Client link viewed: ${name}${code}, ${mins(total)} on ${real[real.length - 1].device || "a device"}`;
+    try {
+      const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
+      const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
+      const to = Deno.env.get("VIEW_EMAIL_TO") || Deno.env.get("LEAD_EMAIL_TO") || "scramm@xperthomelending.com";
+      const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
+      await tx.sendMail({ from: `That Mortgage Couple workspace <${from}>`, to, subject, text: lines.join("\n") });
+      await mark(ids, "emailed"); sent++;
+    } catch (e) {
+      console.error("view email failed", String(e).slice(0, 200));
+      await mark(ids, "failed: " + String(e).slice(0, 80));
+    }
+  }
+  return reply({ ok: true, visits: (due || []).length, emails: sent });
 }
