@@ -17,6 +17,9 @@
 // the header x-webhook-token. Optional secret ARIVE_DEFAULT_OWNER_EMAIL (staff sign-in email that owns new clients when the
 // loan officer's email doesn't match a staff member; otherwise Stephanie).
 
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
+
+// deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 export interface Db {
   byGuid(guid: string): Promise<Row | null>;
@@ -279,7 +282,6 @@ export async function handle(req: Request, db: Db, env: { token: string; default
 
 // Live database (service role; runs only on Supabase)
 async function liveDb(): Promise<Db> {
-  const { createClient } = await import("npm:@supabase/supabase-js@2.119.2");
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   // deno-lint-ignore no-explicit-any
   const must = (r: { data: any; error: { message: string } | null }): any => { if (r.error) throw new Error(r.error.message); return r.data; };
