@@ -192,6 +192,16 @@ table.fees .affix.pre input { width: 100%; padding-left: 20px }
 .list .m { font-size: 12px; color: var(--muted) }
 .list .empty { font-size: 13px; color: var(--muted); padding: 8px 10px }
 .chip { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 99px; padding: 0 7px; background: var(--good-bg); color: var(--good); margin-left: 6px }
+.chip.ar { background: var(--soft); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line) }
+.chip.dup { background: #fff4d6; color: #8a5a00 }
+.chip.arch { background: var(--soft); color: var(--muted) }
+.list-tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 13px }
+.list-tools select { font: inherit; font-size: 13px; padding: 2px 4px }
+.list-tools .btn.link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 13px }
+.arive-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; background: var(--soft) }
+.arive-box b { font-weight: 600 }
+.arive-box .k { color: var(--muted) }
+.arch-box { border-radius: 10px; padding: 10px 12px; font-size: 13px; background: #fff4d6; color: #5c3d00; display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
 .client-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px }
 .client-fields .wide { grid-column: 1 / -1 }
 textarea { font: inherit; font-size: 14px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; width: 100%; min-height: 60px; resize: vertical }
@@ -809,17 +819,23 @@ body:not(.embed) #hubSec { isolation: isolate }
           <button class="btn primary new-client" id="newBtn" type="button">+ New client</button>
           <h3 class="list-h">Saved clients</h3>
           <input id="search" type="search" placeholder="Search by name or code" aria-label="Search saved clients">
+          <div class="list-tools"><label>Sort <select id="listSort" aria-label="Sort saved clients"><option value="new">Newest first</option><option value="az">Last name A to Z</option></select></label>
+            <button class="btn link" id="showArch" type="button" hidden>Show archived</button></div>
           <div class="list" id="list"></div>
         </div>
         <div class="panel" id="clientPane">
           <div class="client-fields">
             <label class="f">Client name(s)<input id="cName" type="text" autocomplete="off" placeholder="e.g. Sam & Alex Ray, or Sam Ray and Alex Jones"></label>
+            <div class="f wide arch-box" id="archBox" hidden><span id="archTxt"></span> <button class="btn" id="restoreBtn" type="button">Restore</button></div>
+            <div class="f wide arive-box" id="ariveBox" hidden></div>
+            <div class="f wide arch-box" id="dupBox" hidden></div>
             <div class="f code-row" id="codeRow" hidden>Client code<div><b id="cCode"></b> <button class="btn" type="button" id="codeCopy">Copy</button></div></div>
             <label class="f wide">Title (client sees this)<input id="cTitle" type="text" placeholder="e.g. Purchase Options: 30 Yr Fixed, 15 Yr Fixed"></label>
             <label class="f wide">Private notes (client never sees these)<textarea id="cNotes"></textarea></label>
           </div>
           <div class="actions">
             <button class="btn primary" id="saveBtn" type="button">Save</button>
+            <button class="btn" id="archBtn" type="button" hidden title="Hide from Saved clients and turn the client link off. Nothing is deleted.">Archive</button>
             <button class="btn danger" id="delBtn" type="button" hidden>Delete</button>
             <span class="status" id="saveStatus"></span>
           </div>
@@ -1944,7 +1960,7 @@ async function clientView() {
 
 /* ---- Staff ---- */
 let current = null; // the saved row being edited, or null for a new one
-let rows = [];
+let rows = [], archivedRows = [], showArchived = false;
 
 async function staffView(session) {
   const { data: ok } = await sb.rpc("is_staff");
@@ -3089,24 +3105,43 @@ asRender();
 $("cName").addEventListener("input", () => asRender());
 
 async function loadList() {
-  // client_code arrives with the 004_client_codes.sql update; until it's run, load the list without it
-  let { data, error } = await sb.from("comparisons").select("id, client_name, client_code, title, shared, updated_at").order("updated_at", { ascending: false }).limit(500);
-  if (error && /client_code/.test(error.message || "")) ({ data, error } = await sb.from("comparisons").select("id, client_name, title, shared, updated_at").order("updated_at", { ascending: false }).limit(500));
+  // archived and Arive columns arrive with 012_arive_sync.sql; until it's run, load the list without them
+  const cols = "id, client_name, client_code, title, shared, updated_at";
+  let { data, error } = await sb.from("comparisons").select(cols + ", archived, archived_reason, arive_guid, arive_status:arive->>statusLabel").order("updated_at", { ascending: false }).limit(1000);
+  if (error && /archived|arive/.test(error.message || "")) ({ data, error } = await sb.from("comparisons").select(cols).order("updated_at", { ascending: false }).limit(1000));
   if (error) { $("list").innerHTML = `<div class="empty">Couldn't load clients: ${error.message}</div>`; return; }
   if (window.tmcLoadViews) await tmcLoadViews();
-  rows = data; drawList();
+  archivedRows = data.filter((r) => r.archived); rows = data.filter((r) => !r.archived); drawList();
   if (current && window.tmcShowVisits) tmcShowVisits(current);
 }
+// Possible duplicate: another saved client (with a different client code) whose name has all the same name words,
+// e.g. "Jane Doe" made by hand and "Jane & John Doe" from Arive. Sort A to Z puts them side by side.
+const nameSet = (n) => [...new Set(nameKey(n))];
+function dupsOf(r) {
+  const a = nameSet(r.client_name); if (a.length < 2) return [];
+  return rows.filter((o) => o.id !== r.id && (!o.client_code || o.client_code !== r.client_code) && (() => {
+    const b = nameSet(o.client_name); if (b.length < 2) return false;
+    const [x, y] = a.length <= b.length ? [a, b] : [b, a]; return x.every((w) => y.includes(w));
+  })());
+}
+const sortKey = (r) => { const w = String(r.client_name || "").trim().split(/\s+/); return (w[w.length - 1] + " " + r.client_name).toLowerCase(); };
 function drawList() {
   const q = $("search").value.trim().toLowerCase();
-  const items = rows.filter((r) => !q || (r.client_name + " " + (r.title || "") + " " + (r.client_code || "")).toLowerCase().includes(q));
+  const pool = showArchived ? archivedRows : rows;
+  $("showArch").hidden = !archivedRows.length && !showArchived;
+  $("showArch").textContent = showArchived ? "Back to saved clients" : `Show archived (${archivedRows.length})`;
+  let items = pool.filter((r) => !q || (r.client_name + " " + (r.title || "") + " " + (r.client_code || "")).toLowerCase().includes(q));
+  if ($("listSort").value === "az") items = [...items].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   $("list").innerHTML = items.length ? items.map((r) => `<button type="button" data-id="${r.id}" aria-current="${current && current.id === r.id}">
-      <span class="n"></span><span class="m"></span></button>`).join("") : `<div class="empty">${rows.length ? "No clients match." : "No saved clients yet. Fill in a calculator below and save."}</div>`;
+      <span class="n"></span><span class="m"></span></button>`).join("") : `<div class="empty">${showArchived ? (archivedRows.length ? "No archived clients match." : "No archived clients.") : rows.length ? "No clients match." : "No saved clients yet. Fill in a calculator below and save."}</div>`;
   [...$("list").children].forEach((b, i) => {
     if (!b.dataset.id) return;
     const r = items[i];
     b.querySelector(".n").textContent = r.client_name;
     if (r.shared) b.querySelector(".n").insertAdjacentHTML("beforeend", '<span class="chip">Shared</span>');
+    if (r.archived) b.querySelector(".n").insertAdjacentHTML("beforeend", '<span class="chip arch">Archived</span>');
+    if (r.arive_guid) b.querySelector(".n").insertAdjacentHTML("beforeend", `<span class="chip ar" title="Comes from Arive">Arive${r.arive_status ? " · " + escH(r.arive_status) : ""}</span>`);
+    if (!r.archived && dupsOf(r).length) b.querySelector(".n").insertAdjacentHTML("beforeend", '<span class="chip dup" title="Another saved client has the same name. Open both, keep one, delete the other.">Possible duplicate</span>');
     if (window.tmcViewChip) b.querySelector(".n").insertAdjacentHTML("beforeend", tmcViewChip(r.id));
     b.querySelector(".m").textContent = (r.client_code ? r.client_code + " · " : "") + (r.title ? r.title + " · " : "") + new Date(r.updated_at).toLocaleDateString("en-US");
   });
@@ -3115,6 +3150,7 @@ function fillClient(r) {
   $("cName").value = r ? r.client_name : "";
   $("cTitle").value = r ? r.title || "" : ""; $("cNotes").value = r ? r.notes || "" : "";
   $("delBtn").hidden = !r; $("delConfirm").hidden = true; $("shareBox").hidden = !r;
+  $("archBtn").hidden = !r || !!r.archived; drawArive(r);
   $("codeRow").hidden = !(r && r.client_code); $("cCode").textContent = r && r.client_code || "";
   if (r) { $("shareOn").checked = r.shared; $("shareUrl").value = location.origin + location.pathname + "?c=" + r.share_token; $("shareRow").hidden = !r.shared; $("presentRow").hidden = !r.shared; }
   if (!r || !r.shared) stopPresenting();
@@ -3146,6 +3182,10 @@ async function openComparison(id) {
   const { data, error } = await sb.from("comparisons").select("*").eq("id", id).single();
   if (error) { say("saveStatus", "Couldn't open it: " + error.message, true); return; }
   titleHand = false; stopPresenting(); current = data; setState(data.data); fillClient(data); drawList();
+  // A client Arive just made has no fee template yet: fill in our default one (Save keeps it)
+  if (data.data && data.data.ariveSeed && state.closing && !state.closing.template && file.active === activeCalc().id && activeCalc().kind === "compare") {
+    applyDefaultTemplate(/^refinance/i.test(data.title || "")); delete file.ariveSeed;
+  }
   asReset(`Opened ${data.client_name}${data.client_code ? " (" + data.client_code + ")" : ""}. Tell me what to add or change, like "add paying cash" or "add a 15 yr at 6%".`);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -3170,6 +3210,51 @@ async function setShared(on) {
   if (error) { $("shareOn").checked = !on; say("saveStatus", "Sharing not changed: " + error.message, true); return; }
   current = data; fillClient(data); say("saveStatus", on ? "Client link is on." : "Client link is off."); loadList();
 }
+/* ---- Arive facts, archive and restore ---- */
+function drawArive(r) {
+  const a = r && r.arive, box = $("ariveBox");
+  const dupBox = $("dupBox"), d = r && !r.archived ? dupsOf(r) : [];
+  dupBox.hidden = !d.length;
+  if (d.length) dupBox.textContent = `Possible duplicate: ${d.map((o) => o.client_name + (o.client_code ? " (" + o.client_code + ")" : "")).join(", ")} has the same name. Open each one, keep the one you want, and delete the other. Tip: sort Saved clients by last name to see them side by side.`;
+  if (r && r.archived) {
+    $("archBox").hidden = false;
+    const when = r.archived_at ? new Date(r.archived_at).toLocaleDateString("en-US") : "";
+    const why = /^Arive/.test(r.archived_reason || "") ? `Arive marked this loan ${(a && a.statusLabel) || (r.archived_reason || "").replace(/^Arive:\s*/, "")}` : "You archived this client";
+    $("archTxt").textContent = `Archived${when ? " " + when : ""}. ${why}. It's hidden from Saved clients and the client link is off. Restore puts it back in the list; turn the link on again in Share & present if you need it.`;
+  } else $("archBox").hidden = true;
+  if (!a) { box.hidden = true; return; }
+  const L = a.loan || {}, P = a.property || {}, D = a.dates || {};
+  const bits = [];
+  if (L.amount) bits.push(usd.format(L.amount) + " loan");
+  if (L.price) bits.push(usd.format(L.price) + (L.refinance ? " value" : " price"));
+  if (L.ltv) bits.push(pct(+L.ltv, 2) + " LTV");
+  if (L.rate) bits.push(pct(+L.rate) + " rate");
+  if (L.type) bits.push(L.type + (L.termMonths ? " " + Math.round(L.termMonths / 12) + " yr" : ""));
+  if (L.purpose) bits.push(L.purpose);
+  const place = [P.city, P.state, P.zip].filter(Boolean).join(", ");
+  const dates = [D.preApprovalExpires && "pre-approval expires " + D.preApprovalExpires, D.lockExpires && "lock expires " + D.lockExpires].filter(Boolean).join(" · ");
+  const ag = a.buyersAgent;
+  box.innerHTML = `<div><b>From Arive</b>${a.loanNumber ? " · Loan #" + escH(a.loanNumber) : ""}${a.statusLabel ? " · " + escH(a.statusLabel) : ""}<span class="k"> · updated ${escH(new Date(a.receivedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span></div>`
+    + (bits.length ? `<div>Arive's latest: ${escH(bits.join(" · "))}</div>` : "")
+    + (place ? `<div class="k">Property: ${escH(place)}</div>` : "")
+    + (dates ? `<div class="k">${escH(dates)}</div>` : "")
+    + (ag ? `<div class="k">Buyer's agent: ${escH([ag.name, ag.company, ag.phone, ag.email].filter(Boolean).join(" · "))}</div>` : "")
+    + `<div class="k">${a.seed ? "Arive keeps this client's tabs up to date until someone saves a change here. After that, your tabs and numbers stay as you left them and only this box updates." : "Your tabs and numbers are yours: Arive only updates this box."}</div>`;
+  box.hidden = false;
+}
+async function setArchived(on) {
+  if (!current) return;
+  const fields = on ? { archived: true, archived_at: new Date().toISOString(), archived_reason: "Archived by staff", shared: false } : { archived: false, archived_at: null, archived_reason: null };
+  const { data, error } = await sb.from("comparisons").update(fields).eq("id", current.id).select().single();
+  if (error) { say("saveStatus", (on ? "Not archived: " : "Not restored: ") + (/archived/.test(error.message) ? "the archive update hasn't been added to the database yet." : error.message), true); return; }
+  if (on) { stopPresenting(); await loadList(); newComparison(); say("saveStatus", "Archived. Find it under Show archived in Saved clients."); return; }
+  current = data; fillClient(data); showArchived = false; await loadList(); say("saveStatus", "Restored to Saved clients. The client link is still off.");
+}
+$("archBtn").addEventListener("click", () => setArchived(true));
+$("restoreBtn").addEventListener("click", () => setArchived(false));
+$("showArch").addEventListener("click", () => { showArchived = !showArchived; drawList(); });
+$("listSort").addEventListener("change", () => { try { localStorage.setItem("tmc_list_sort", $("listSort").value); } catch (e) {} drawList(); });
+try { const v = localStorage.getItem("tmc_list_sort"); if (v) $("listSort").value = v; } catch (e) {}
 async function del() {
   const { error } = await sb.from("comparisons").delete().eq("id", current.id);
   if (error) { say("saveStatus", "Not deleted: " + error.message, true); return; }
