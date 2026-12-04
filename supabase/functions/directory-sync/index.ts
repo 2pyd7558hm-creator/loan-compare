@@ -86,10 +86,13 @@ export function checkDirectory(d: any): string | null {
 
 export async function handle(req: Request, token: string, save: (data: unknown) => Promise<void>) {
   if (req.method !== "POST") return reply(405, { ok: false, error: "POST only" });
+  // Spaces or line breaks pasted around the secret by accident don't count
+  token = token.trim();
   if (!token) return reply(503, { ok: false, error: "receiver not set up (no token secret)" });
   const auth = req.headers.get("authorization") || "";
   const m = auth.match(/^Bearer\s+(.+)$/i);
-  if (!m || !safeEqual(m[1].trim(), token)) return reply(401, { ok: false, error: "unauthorized" });
+  if (!m) return reply(401, { ok: false, error: "unauthorized: no 'Authorization: Bearer <token>' header" });
+  if (!safeEqual(m[1].trim(), token)) return reply(401, { ok: false, error: "unauthorized: token does not match" });
 
   const len = Number(req.headers.get("content-length") || 0);
   if (len > MAX_BYTES) return reply(413, { ok: false, error: "body over 2 MB" });

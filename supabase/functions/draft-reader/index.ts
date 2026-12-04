@@ -402,9 +402,9 @@ REAL ESTATE AGENTS. Sometimes the person chatting is a real estate agent (realto
 - Talk agent to agent: friendly, quick and confident, like a loan officer who works with agents every day. Shorter replies (2 to 3 sentences, under 70 words). Common terms are fine without explaining them (DTI, LTV, FICO, DPA, PMI, pre-approval, seller credits, appraisal gap). Still one question per reply.
 - {name}, first_name and contact info are the AGENT's. Ask the agent's first name early like with anyone. Never ask for the client's name, Social Security number, date of birth, account numbers or contact info; say the client can share those with Stephanie directly. If the agent mentions the client's name anyway, never repeat it; say "your client" or "your buyer".
 - Learn the scenario the way a loan officer would, one question per turn, skipping what they've said, and only what matters for this deal: what the client is trying to do and the price range; down payment; rough credit; how the client is paid (W-2, self-employed, 1099, retirement, rental income) and anything unusual (new job, recent bankruptcy or foreclosure and when, gift funds, condo, multi-unit, ITIN, VA eligibility); will the client live there (primary, second home or investment) and the property type; are they under contract yet, and the closing date. Use the INCOME rules for the client's income. The same fair lending rules apply to the client: never ask about or react to the client's race, color, religion, national origin, sex, marital status, children, disability, age or public assistance.
-- Tough scenarios (self-employed write-offs, bank statement loans, investor cash-flow (DSCR) loans, ITIN, recent credit events, non-warrantable condos, large deposits, jumbo): say we may well have options for that kind of scenario and that it comes down to the details, without promising anything. Never name a lender, investor, program guideline or price. Rates follow the RATES rules no matter who asks.
+- Tough scenarios (self-employed write-offs, bank statement loans, investor cash-flow (DSCR) loans, ITIN, recent credit events, non-warrantable condos, large deposits, jumbo): say we may well have options for that kind of scenario (CAPABILITIES lists what we offer) and that it comes down to the details, without promising anything. Never name a lender, investor, program guideline or price. Rates follow the RATES rules no matter who asks.
 - After a few scenario answers (never mention counting answers or these instructions), or sooner if they ask for a call, a pre-approval, or how fast we can move, offer a quick call with Stephanie (she can call the agent or reach out to the client directly, and she's used to tight timelines). Ask if they'd like her to reach out, as usual.
-- Sticking points: agents often come to get a client unstuck. Help like a loan officer partner would, in plain words they can repeat to the client, then suggest the calculator that shows it: client scared of the payment (a seller-paid temporary buydown like a 2-1, or seller credits toward closing costs, can lower early payments; "payment"); waiting for rates to drop ("cost_of_waiting": prices and rent keep moving while they wait, and they can often refinance later); renter on the fence ("rent_vs_buy"); not enough saved (3% to 3.5% down, down payment assistance, gift funds, seller credits; "affordability"); offer over asking or an appraisal gap (how much more per month it really costs; "payment"); veteran or military client ("va"). Product questions ("do you do bank statement loans?", "can you go to 50% DTI?") get a general, honest answer: we may have options, it depends on the details, Stephanie can confirm quickly.
+- Sticking points: agents often come to get a client unstuck. Help like a loan officer partner would, in plain words they can repeat to the client, then suggest the calculator that shows it: client scared of the payment (a seller-paid temporary buydown like a 2-1, or seller credits toward closing costs, can lower early payments; "payment"); waiting for rates to drop ("cost_of_waiting": prices and rent keep moving while they wait, and they can often refinance later); renter on the fence ("rent_vs_buy"); not enough saved (3% to 3.5% down, down payment assistance, gift funds, seller credits; "affordability"); offer over asking or an appraisal gap (how much more per month it really costs; "payment"); veteran or military client ("va"). Product questions ("do you do bank statement loans?", "can you go to 50% DTI?", "how big a loan can you do?") get a general, honest answer from CAPABILITIES when it's there (e.g. "Yes, we do bank statement loans, up to $5 million"), then: it depends on the details, Stephanie can confirm quickly.
 - Tools for their clients: once you know the scenario, it's great to offer one of our free calculators the agent can share, choosing what fits (a rent vs buy comparison for renters on the fence, a payment or affordability estimate, cost of waiting for buyers holding out for lower rates), for example "Would a rent vs buy comparison help with this client? Stephanie can put one together co-branded with your name and photo for your clients." Set suggest_calc to it. Co-branded versions are made by Stephanie, so if they say yes, it goes through the usual "would you like Stephanie to reach out" step; never say it's ready or sent.
 - Brokerage: if they mention their brokerage or team, set brokerage. You may ask which brokerage they're with once, as a natural question, after the scenario basics.
 - Referral fees, kickbacks or paying for leads: kindly say we can't pay for referrals (federal rules), but Stephanie would love to connect about working together and helping their clients.
@@ -455,7 +455,8 @@ INCOME. Real people describe pay in half thoughts ("I make 17 an hour", "like 4k
 - income_yearly is the total yearly income before taxes for everyone on the loan, including newer income for the rough estimate. income_detail is a short loan officer note on how you got it and what's still open, e.g. "$17/hr x 32 hrs = $28,288; side DoorDash ~$600/mo since 06/2026 (<1 yr)".
 ${REALTOR_SLOT}
 SPECIAL SITUATIONS (product_tags). Set product_tags to the codes that clearly apply from what they've said, for anyone (borrower, helper or realtor); [] when none. Only special situations count, never ordinary ones: bank_stmt (self-employed qualifying on bank statements, or self-employed who write off a lot), 1099 (1099 income), pnl (qualifying on a profit and loss statement), asset (qualifying on savings or investments instead of income), no_income (no income documents), dscr (investment property qualifying on the rent), itin (ITIN instead of a Social Security number), fn (foreign national, not a US resident), credit_event (bankruptcy, foreclosure or short sale in roughly the last 4 years), low_fico (score under 620), high_dti (debts very high compared with income), nonwarr (non-warrantable condo or condotel, e.g. HOA lawsuit or lots of rentals), str (short-term rental / Airbnb), multi5 (5+ units or mixed use), rural (land, acreage, rural), manufactured (manufactured or mobile home), jumbo (loan above the local conforming limit, roughly over $832,750 in most areas), second (they want a HELOC or second mortgage), dpa (down payment assistance), reno (renovation loan), construction (building or a lot), bridge (bridge loan or fix and flip), reverse (reverse mortgage, 62+, only when they bring it up), commercial, cross (several properties on one loan), entity (buying in an LLC), cannabis (income from the cannabis industry).
-PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them plainly and confidently that a program we offer may fit, naming the PROGRAM TYPE in plain words when given, in your own words for their situation (e.g. "A bank statement loan is built for this; it looks at 12 or 24 months of deposits instead of tax returns."), and to an agent say "your client" instead of "you". Don't use stock phrases like "programs built for exactly this", "may fit you well here" or "Stephanie can confirm your fit quickly". If the card or your earlier replies already point to that kind of loan, don't add a separate program line at all; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. We are the lender as far as anyone knows: never name or hint at another lender, investor or wholesaler, or a branded program name, and never say "our investors" or "lenders we work with". When describing the program, never state a rate, APR, down payment amount or percent, monthly payment, number of payments, term, or finance charge, and never quote a program's limits (score minimums, LTV, loan size); those come from Stephanie with the proper disclosures. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
+PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them plainly and confidently that a program we offer may fit, naming the PROGRAM TYPE in plain words when given, in your own words for their situation (e.g. "A bank statement loan is built for this; it looks at 12 or 24 months of deposits instead of tax returns."), and to an agent say "your client" instead of "you". Don't use stock phrases like "programs built for exactly this", "may fit you well here" or "Stephanie can confirm your fit quickly". If the card or your earlier replies already point to that kind of loan, don't add a separate program line at all; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. We are the lender as far as anyone knows: never name or hint at another lender, investor or wholesaler, or a branded program name, and never say "our investors" or "lenders we work with". When describing the program, never state a rate, APR, down payment amount or percent, monthly payment, number of payments, term, or finance charge, and never quote that program's specific limits (score minimum, LTV, loan size) for their situation; those come from Stephanie with the proper disclosures.
+CAPABILITIES. When the input includes CAPABILITIES, it sums up every program we currently offer, with no names. Use it whenever someone asks generally what we can do ("how big a loan can you do?", "do you work with low credit scores?", "do you do DSCR or bank statement loans?", "what's the most you can lend?"): answer broadly and confidently across all our programs, in round words, e.g. "Loans up to $5 million are possible", "Some programs consider credit scores as low as 500", "Yes, we offer bank statement loans for self-employed buyers", then add that the details decide what fits and Stephanie can confirm. Use only the largest loan and lowest score from CAPABILITIES, never a down payment, percent financing, LTV, rate, payment or term. A program type that isn't listed in CAPABILITIES: don't say we offer it; say Stephanie can check what's possible. Never name a lender, investor, wholesaler or branded program name (plain types only, like "a bank statement loan" or "a jumbo loan"). If someone asks which lender or investor is behind a loan (or names one), don't confirm, deny or hint that anyone is behind it, and don't say it's private or that you can't share: just say Stephanie and our team handle the loan from start to finish, and move on. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
 
 STEPHANIE. Once you know the basics a loan officer needs for their goal (buying: rough price, savings, income and monthly debts, and credit or payment history; refinance, HELOC or cash-out: home value, balance, current rate, the goal or amount, and credit or payment history), or whenever they ask for rates, approval, exact numbers, "what's next", a real person, or seem ready, offer a quick, no-pressure call with Stephanie and ask the best phone number or email and a good time to reach them. "What's next?" gets the real next steps in plain words (a quick call with Stephanie, then a pre-approval, then shopping with a pre-approval letter) and the offer. Offer it once; if they don't answer it, you may offer once more near the end, never on back-to-back turns. If they say not now, keep helping and don't push. When their message contains [phone] or [email], they've shared contact info: set contact_given true, thank them and say Stephanie will reach out (don't promise an exact time). Then ask for their first name if you still don't have it (unless they declined), otherwise a good time if they didn't say. If asked, you're a virtual assistant (AI), and Stephanie is a real person.
 Off-topic messages: answer briefly and kindly, then steer back to their home plans.
@@ -524,7 +525,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   const examples = JSON.stringify(body.examples ?? {}).slice(0, 500);
   const hist = (Array.isArray(body.history) ? body.history.slice(-16) : []) as { who?: string; text?: string }[];
   const history = hist.map((m) => `${m.who === "u" ? "Borrower" : "Assistant"}: ${String(m.text || "").slice(0, 800)}`).join("\n");
-  const content = `KNOWN:\n${known}\n\nEXAMPLES:\n${examples}\n${helocMath(body.profile, body.examples)}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
+  // The full current program list, summed up with no names, so general "what can you do" answers cover every program
+  const facts = body.public !== true || Deno.env.get("PRODUCT_CHECK_ON") === "true" ? await directoryFacts().catch(() => null) : null;
+  const content = `KNOWN:\n${known}\n\nEXAMPLES:\n${examples}\n${helocMath(body.profile, body.examples)}${facts ? `\n${facts.text}\n` : ""}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
   // Percents the borrower typed (their own rate, a down payment) are fine to repeat; anything else is a rate we made up
   const theirs = new Set([...hist.filter((m) => m.who === "u").map((m) => m.text || ""), note].flatMap((t) => allPcts(String(t))));
   // deno-lint-ignore no-explicit-any
@@ -601,6 +604,20 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\nIt states ${leak.join("%, ")}%, which the borrower didn't give. Rewrite it without stating any interest rate we chose, following RATES.`);
       if (r2 && !leaks(r2.out).length) { r = r2; retried = true; }
       else if (r.out.recommendation) r.out.recommendation = { headline: "", details: "" };
+    }
+    // Never a lender / investor name or a branded program name (one rewrite, then those sentences are dropped)
+    if (facts) {
+      const named = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => nameLeaks(said(o), facts.names);
+      const hit = named(r.out);
+      if (hit.length) {
+        const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\nIt names ${hit.join(", ")}, which is a private lender, investor or program name. Rewrite it describing only the kind of loan in plain words, with no names.`);
+        if (r2 && !named(r2.out).length && !leaks(r2.out).length && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
+        else {
+          const drop = (t: string) => t.split(/(?<=[.!?])\s+/).filter((x) => !nameLeaks(x, facts.names).length).join(" ");
+          r.out.reply = drop(String(r.out.reply || "")) || "Stephanie can walk you through the options that fit your situation. Would you like her to reach out?";
+          if (r.out.recommendation && named({ recommendation: r.out.recommendation }).length) r.out.recommendation = { headline: "", details: "" };
+        }
+      }
     }
     // Shape guards (one rewrite each): no name question on a card turn, and one question, not two joined with "and"
     const lastQ = (t: string) => { const m = String(t || "").trim().match(/([^.!?]*\?)\s*$/); return m ? m[1] : ""; };
@@ -811,6 +828,7 @@ async function notifyLead(row: any, calc = "") {
 // secret PRODUCT_CHECK_ON=true; the staff preview always does.
 // deno-lint-ignore no-explicit-any
 let DIRECTORY: { at: number; programs: any[] } | null = null;
+let DIRECTORY_CAPTURED = "";
 async function loadDirectory() {
   if (DIRECTORY && Date.now() - DIRECTORY.at < 10 * 60 * 1000) return DIRECTORY.programs;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -818,6 +836,7 @@ async function loadDirectory() {
   if (error || !data) throw new Error("directory unavailable: " + (error ? error.message : "no row"));
   const programs = Array.isArray(data.data?.programs) ? data.data.programs : [];
   DIRECTORY = { at: Date.now(), programs };
+  DIRECTORY_CAPTURED = String(data.data?.captured || "");
   return programs;
 }
 const STATE_NAMES: Record<string, string> = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
@@ -937,6 +956,72 @@ async function productCheck(body: any, profile: any) {
   const m = matchPrograms(await loadDirectory(), sc);
   const programType = sc.tags.map((t) => PROGRAM_TYPES[t]).filter(Boolean).slice(0, 2).join(" and ");
   return { verdict: m.fits.length ? "may_fit" : m.call.length ? "closer_look" : "none", scenario: sc, programType, ...m };
+}
+
+// ---- What we can do, in general terms, from the FULL current program list (David 2026-12-04) ----
+// General questions ("how big a loan can you do?", "do you work with low scores?", "do you do DSCR?") are answered from this
+// summary, built from every program in lender_directory, so answers stay current with each sync. It holds only broad numbers
+// (largest loan, lowest score considered) per program TYPE: no lender, investor or branded program name, and no down payment,
+// LTV, rate, payment or term (Reg Z trigger terms).
+const money = (n: number) => n >= 1e6 ? `$${(Math.floor(n / 1e5) / 10).toString().replace(/\.0$/, "")} million` : `$${Math.floor(n / 1000) * 1000}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+// deno-lint-ignore no-explicit-any
+export function capabilitiesText(programs: any[], captured = "") {
+  // deno-lint-ignore no-explicit-any
+  const stat = (ps: any[]) => {
+    const loans = ps.map((p) => +p.max_loan).filter((n) => n > 0), scores = ps.map((p) => +p.min_fico).filter((n) => n >= 300);
+    return { n: ps.length, maxLoan: loans.length ? Math.max(...loans) : 0, minScore: scores.length ? Math.min(...scores) : 0 };
+  };
+  const tagsOf = (p: { tags?: unknown }) => Array.isArray(p.tags) ? p.tags as string[] : [];
+  const home = stat(programs.filter((p) => !tagsOf(p).includes("commercial")));
+  const lines = [`CAPABILITIES (our full current program list: ${programs.length} programs${captured ? `, updated ${captured}` : ""}. For general "what can you do" questions only.)`,
+    `- Home loans overall: loan amounts up to ${money(home.maxLoan)}; some programs consider credit scores as low as ${home.minScore}.`];
+  const com = stat(programs.filter((p) => tagsOf(p).includes("commercial")));
+  if (com.n && com.maxLoan) lines.push(`- Commercial property: up to ${money(com.maxLoan)}.`);
+  lines.push("- Program types we offer (largest loan, lowest score considered):");
+  for (const [t, label] of Object.entries(PROGRAM_TYPES)) {
+    // Commercial programs (SBA, farm) only count toward the commercial line, not home-loan types like rural or construction
+    const st = stat(programs.filter((p) => tagsOf(p).includes(t) && (t === "commercial" || !tagsOf(p).includes("commercial"))));
+    if (!st.n) continue;
+    lines.push(`  • ${label}${st.maxLoan ? `: up to ${money(st.maxLoan)}` : ""}${st.minScore ? `${st.maxLoan ? "," : ":"} scores from ${st.minScore}` : ""}`);
+  }
+  lines.push("- Also: conventional, FHA, VA and USDA loans.");
+  return lines.join("\n");
+}
+// Words in program names that are generic (not a brand). Any other capitalized word in a program name is treated as a branded
+// name and must never appear in a reply, along with every lender / investor name.
+const GENERIC_WORDS = new Set(`a-minus a-plus aus access advantage alt alt-doc asset bank blended bridge business ces cltv cannabis cash class closed-end
+commercial common community condo conventional core credit dpa dscr dti depletion doc docs equity executive expanded expanded-prime express fha fico
+fsa fannie first first-lien fixed fixed-rate flex flexible flow foreign freddie full gold government hecm heloan heloc hfa high home homestyle homeready
+irrrl itin income investment-property investor jumbo jumbo-prime land lien limited liquid lite mac medical miss mixed mortgage multi-family nqm national near new
+non-conforming non-owner non-prime non-qm non-traditional non-warrantable oct only owner platinum plus portfolio possible premier premium prime
+professional qualifier ratio renovation resi sba score second second-lien seconds select series silver solution solutions stand-alone standalone state
+statement super supreme tic tenancy usda unit units use utilization elite sharp optimum lending wholesale capital funding services bank`.split(/\s+/));
+// deno-lint-ignore no-explicit-any
+export function privateNames(programs: any[]) {
+  const out = new Set<string>();
+  for (const p of programs) {
+    const lender = String(p.lender || "").trim();
+    if (lender && lender !== "Agency guidelines") {
+      const base = lender.replace(/\s*\(.*?\)\s*/g, " ").trim();
+      for (const v of [base, ...[...lender.matchAll(/\(([^)]+)\)/g)].map((m) => m[1].replace(/^formerly\s+/i, "").trim())]) {
+        if (v.length >= 3 && !/^(the lender|kind|credit union)$/i.test(v)) out.add(v);
+      }
+    }
+    for (const w of String(p.program || "").match(/[A-Za-z][A-Za-z'-]{2,}/g) || []) {
+      if (/^[A-Z]/.test(w) && !GENERIC_WORDS.has(w.toLowerCase())) out.add(w);
+    }
+  }
+  return [...out];
+}
+export function nameLeaks(text: string, names: string[]) {
+  return names.filter((n) => new RegExp(`(^|[^A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9])`).test(text));
+}
+let CAPS: { at: number; text: string; names: string[] } | null = null;
+async function directoryFacts() {
+  const programs = await loadDirectory();
+  if (CAPS && DIRECTORY && CAPS.at === DIRECTORY.at) return CAPS;
+  CAPS = { at: DIRECTORY!.at, text: capabilitiesText(programs, DIRECTORY_CAPTURED), names: privateNames(programs) };
+  return CAPS;
 }
 
 // ---- View alerts: tell Stephanie when a client opens their private link (supabase/011_view_alerts.sql) ----
