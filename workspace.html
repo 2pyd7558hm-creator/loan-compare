@@ -680,6 +680,24 @@ body:not(.embed) .intro p { font-size: 16px }
   body.app.staff main { display: block } body.app.staff #ws { display: none }
 }
 @media (prefers-reduced-motion: reduce) { body:not(.embed) #hubSec { transition: none } }
+/* Staff header: our links, who's signed in and Sign out where the phone number sits for clients */
+.staff-meta { display: none }
+body.staff .staff-meta { display: block; text-align: right }
+body.staff #brandMeta { display: none }
+.staff-meta .sm-in { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 18px; font-size: 14px }
+.staff-meta .btn.link { color: #fff !important; margin: 0 !important; font-size: 14.5px; font-weight: 600; padding: 2px 0 }
+.staff-meta .btn.link:hover { color: var(--teal) !important }
+.staff-meta .who { color: var(--on-navy); font-size: 13.5px }
+.staff-meta #signOutBtn { border: 1.5px solid var(--teal) !important; border-radius: 999px; padding: 5px 14px !important; color: var(--tint) !important }
+@media (max-width: 760px) { body.staff .staff-meta { text-align: left } .staff-meta .sm-in { justify-content: flex-start } }
+/* Print or save at the top for clients and website visitors (the bottom button stays too) */
+.top-print { display: none; float: right; align-items: center; gap: 7px; margin: 0 0 8px 12px }
+body.readonly .top-print, body.public .top-print { display: inline-flex }
+body:not(.embed) .intro .top-print { background: transparent; border-color: var(--teal); color: #fff }
+body:not(.embed) .intro .top-print:hover { background: rgba(60,192,193,.18) }
+@media (max-width: 560px) { .top-print { float: none; margin: 0 0 12px } }
+@media print { .top-print { display: none !important } }
+.preset-note #presetUndo { font-weight: 600; padding: 0 0 0 6px }
 </style>
 <meta name="robots" content="noindex">
 </head>
@@ -689,6 +707,7 @@ body:not(.embed) .intro p { font-size: 16px }
 <header class="brandbar">
   <div class="wrap">
     <div class="logo"><img class="logo-c" src="assets/logo/logo-color.png" width="1580" height="280" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"><img class="logo-w" src="assets/logo/logo-white.png" width="1580" height="280" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></div>
+    <div class="staff-meta" id="staffMeta"><div class="sm-in"><a class="btn link" style="text-decoration:none;margin-right:12px" href="ask.html" title="Try the borrower-facing website assistant (staff preview, nothing saved)">Customer chat preview</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="leads.html" title="People who asked Stephanie to reach out from the website chat">Website leads</a> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div></div>
     <div class="meta" id="brandMeta">Call or text Stephanie<br><a href="tel:+13039316776">(303) 931-6776</a></div>
   </div>
   <svg class="range" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V44l40-14 40 14v16M100 60V40l50-18 50 18v20M220 60V48l30-10 60-6 50-20 30 8 40 10 40-4 50 6 60-10 40 6 50-14 30 8 60 4 70-16 40 10 50-6 60 12 70-8 50 6 60-18 30 10 70 2 60 8 70-6 80 10" fill="none" stroke="#3CC0C1" stroke-width="1.5"/></svg>
@@ -730,10 +749,6 @@ body:not(.embed) .intro p { font-size: 16px }
     </div>
     <!-- Staff workspace -->
     <div id="vStaff" hidden>
-      <div class="ws-top" style="margin-bottom:12px">
-        <h2>Clients</h2>
-        <div><a class="btn link" style="text-decoration:none;margin-right:12px" href="ask.html" title="Try the borrower-facing website assistant (staff preview, nothing saved)">Customer chat preview</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="leads.html" title="People who asked Stephanie to reach out from the website chat">Website leads</a> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div>
-      </div>
       <div class="rail-tabs" id="railTabs" role="tablist" aria-label="Workspace">
         <button type="button" role="tab" data-pane="assist" aria-selected="true">Assistant</button>
         <button type="button" role="tab" data-pane="client" aria-selected="false">Client file</button>
@@ -821,6 +836,7 @@ body:not(.embed) .intro p { font-size: 16px }
   </div>
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
+    <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
     <h1>Compare your loan options <em>side by side</em></h1>
     <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
   </div>
@@ -892,7 +908,7 @@ body:not(.embed) .intro p { font-size: 16px }
         </select>
       </label>
     </div>
-    <p class="preset-note" id="presetNote" hidden>Filled in with starting values from option A. Adjust rates and fees to today's pricing.</p>
+    <p class="preset-note" id="presetNote" hidden>Filled in with starting values from option A. Adjust rates and fees to today's pricing. <button class="btn link" id="presetUndo" type="button" hidden>Undo: go back to the options I had</button></p>
     <div class="cards" id="cards"></div>
   </section>
 
@@ -976,10 +992,10 @@ const state = {
   price: 450000, taxes: 3600, insurance: 2480, hoa: 0, appreciation: 3, horizon: 7,
   closing: { template: "", items: [] },
   scenarios: [
-    { name: "30-yr fixed, no points", type: "conv", term: 30, rate: 6.875, points: 0,    fees: 1495, downPct: 10,  mi: 0.45 },
-    { name: "30-yr fixed, buy down",  type: "conv", term: 30, rate: 6.375, points: 1.5,  fees: 1495, downPct: 10,  mi: 0.45 },
-    { name: "15-yr fixed",            type: "conv", term: 15, rate: 6.125, points: 0,    fees: 1495, downPct: 10,  mi: 0.30 },
-    { name: "FHA 30-yr fixed",        type: "fha",  term: 30, rate: 6.25,  points: 0,    fees: 1495, downPct: 3.5, mi: 0.55 },
+    { name: "30-year fixed - no points", type: "conv", term: 30, rate: 6.875, points: 0,    fees: 1495, downPct: 10,  mi: 0.45 },
+    { name: "30-year fixed - buy down",  type: "conv", term: 30, rate: 6.375, points: 1.5,  fees: 1495, downPct: 10,  mi: 0.45 },
+    { name: "15-year fixed",            type: "conv", term: 15, rate: 6.125, points: 0,    fees: 1495, downPct: 10,  mi: 0.30 },
+    { name: "FHA 30-year fixed",        type: "fha",  term: 30, rate: 6.25,  points: 0,    fees: 1495, downPct: 3.5, mi: 0.55 },
   ]
 };
 
@@ -1554,19 +1570,32 @@ function applyPreset(kind) {
   const r = +a.rate || 6.75, fees = a.fees, down = a.downPct;
   const conv = (o) => ({ type: "conv", term: 30, rate: r, points: 0, fees, downPct: down, mi: 0.45, ...o });
   const P = {
-    starter: [conv({ name: "Conventional, 3% down", downPct: 3, mi: 0.45 }), conv({ name: "Conventional, 5% down", downPct: 5, mi: 0.55 }), { name: "FHA, 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }],
-    down: [conv({ name: "5% down", downPct: 5, mi: 0.55 }), conv({ name: "10% down", downPct: 10, mi: 0.45 }), conv({ name: "20% down, no PMI", downPct: 20, rate: +(r - 0.125).toFixed(3) })],
+    starter: [conv({ name: "Conventional - 3% down", downPct: 3, mi: 0.45 }), conv({ name: "Conventional - 5% down", downPct: 5, mi: 0.55 }), { name: "FHA - 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }],
+    down: [conv({ name: "5% down", downPct: 5, mi: 0.55 }), conv({ name: "10% down", downPct: 10, mi: 0.45 }), conv({ name: "20% down - no PMI", downPct: 20, rate: +(r - 0.125).toFixed(3) })],
     points: [conv({ name: "No points" }), conv({ name: "1 point", points: 1, rate: +(r - 0.25).toFixed(3) }), conv({ name: "2 points", points: 2, rate: +(r - 0.5).toFixed(3) })],
-    convfha: [conv({ name: "Conventional, 5% down", downPct: 5, mi: 0.55 }), { name: "FHA, 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }],
+    convfha: [conv({ name: "Conventional - 5% down", downPct: 5, mi: 0.55 }), { name: "FHA - 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }],
     term: [conv({ name: "30-year fixed" }), conv({ name: "15-year fixed", term: 15, rate: +(r - 0.5).toFixed(3), mi: 0.3 })],
-    convfhava: [conv({ name: "Conventional, 5% down", downPct: 5, mi: 0.55 }), { name: "FHA, 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }, { name: "VA, 0% down", type: "va", term: 30, rate: +(r - 0.375).toFixed(3), points: 0, fees, downPct: 0, mi: 0 }],
+    convfhava: [conv({ name: "Conventional - 5% down", downPct: 5, mi: 0.55 }), { name: "FHA - 3.5% down", type: "fha", term: 30, rate: +(r - 0.25).toFixed(3), points: 0, fees, downPct: 3.5, mi: 0.55 }, { name: "VA - 0% down", type: "va", term: 30, rate: +(r - 0.375).toFixed(3), points: 0, fees, downPct: 0, mi: 0 }],
   }[kind];
   if (!P) return;
   state.scenarios = P;
   renderCards(); render();
   $("presetNote").hidden = false;
 }
-$("preset").addEventListener("change", (e) => { applyPreset(e.target.value); e.target.value = ""; });
+// Undo a quick start: puts back the options that were there before (for example what the Assistant filled in)
+var presetUndo = null;
+$("preset").addEventListener("change", (e) => {
+  if (!e.target.value) return;
+  const before = JSON.parse(JSON.stringify(state.scenarios));
+  applyPreset(e.target.value); e.target.value = "";
+  presetUndo = before; $("presetUndo").hidden = false;
+});
+$("presetUndo").addEventListener("click", () => {
+  if (!presetUndo) return;
+  state.scenarios = presetUndo; presetUndo = null;
+  $("presetUndo").hidden = true; $("presetNote").hidden = true;
+  renderCards(); render();
+});
 
 renderCards();
 render();
@@ -1611,6 +1640,7 @@ function setCompare(obj) {
   state.taxPct = obj.taxPct; state.insPct = obj.insPct; // older saves: worked out from the saved amounts
   state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl;
   state.closing = obj.closing ? JSON.parse(JSON.stringify(obj.closing)) : { template: "", items: [] };
+  if (presetUndo) { presetUndo = null; $("presetUndo").hidden = true; $("presetNote").hidden = true; }
   TOP_KEYS.forEach((k) => { $(k).value = state[k]; });
   escrowHints();
   renderCards(); render();
@@ -3286,6 +3316,7 @@ $("copyBtn").addEventListener("click", async () => {
 
 // Print the open calculator (the print window also offers "Save as PDF"). Inside the website's frame this prints just the calculator.
 $("printBtn").addEventListener("click", () => window.print());
+$("topPrint").addEventListener("click", () => window.print());
 // Copy a link to my numbers (public calculators): the numbers ride in the link itself (&n=...). Nothing is stored or sent to us.
 $("linkBtn").addEventListener("click", async () => {
   const link = calcLink(), ok = "Link copied. Paste it into an email or text to yourself, or bookmark it. Your numbers are in the link; we don't keep them.";
