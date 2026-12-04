@@ -18,6 +18,7 @@ Side-by-side mortgage comparisons for That Mortgage Couple, powered by Xpert Hom
 | `supabase/002_fee_templates.sql` | Shared closing-cost (fee) templates, with the starting templates copied from the team's existing ones. |
 | `supabase/005_preapproval.sql` | Tables for the pre-approval letter desk (staff only). Run once in the SQL editor. |
 | `supabase/006_preapproval_surefire.sql` + `supabase/functions/surefire-preapproval` | Surefire's outbound webhook sends pre-approved borrowers to the letter desk. They arrive as "Confirm limits" and can't get a letter until staff confirm. Deploy with `--no-verify-jwt` and set the `SUREFIRE_WEBHOOK_TOKEN` secret. |
+| `view-tracker.js` + `supabase/011_view_alerts.sql` | View alerts: while a client has their private link on screen, the page counts time per section and tab and notes printing, copying and phone taps (draft-reader `view` mode). A database timer calls `view_flush` every 5 minutes, which emails Stephanie one summary per visit after the client leaves (max one per client per hour; staff browsers and Present live don't count). Staff see "Viewed …" in Saved clients and a Client views list in Client file. Secrets: `VIEW_EMAIL_TO` (optional), `VIEW_ALERTS_ON=false` to stop the emails. Add `&notrack=1` to a client link to look without sending an alert. |
 | `supabase/003_hub_tabs.sql` | Client link returns only the tabs marked "Borrower sees this tab". Run once in the SQL editor. |
 
 ## How it works

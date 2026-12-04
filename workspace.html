@@ -1789,6 +1789,7 @@ async function clientView() {
   $("cvDate").textContent = "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   lock(false); show("vClient");
   followPresenter();
+  if (window.tmcViewTrack) tmcViewTrack(clientToken); // view alerts for Stephanie (view-tracker.js)
 }
 
 /* ---- Staff ---- */
@@ -1800,6 +1801,7 @@ async function staffView(session) {
   if (!ok) { lock(true); show("vLogin"); say("loginStatus", "This login isn't set up as staff yet. Ask the account owner to add you.", true); return; }
   $("whoAmI").textContent = session.user.email;
   presenterName = await staffFirstName(session.user);
+  if (window.tmcMarkStaffDevice) tmcMarkStaffDevice(); // this browser's own visits to client links don't send view alerts
   document.body.classList.add("app", "staff"); lock(false); show("vStaff"); $("hubSec").hidden = false;
   await loadList();
   newComparison();
@@ -2940,7 +2942,9 @@ async function loadList() {
   let { data, error } = await sb.from("comparisons").select("id, client_name, client_code, title, shared, updated_at").order("updated_at", { ascending: false }).limit(500);
   if (error && /client_code/.test(error.message || "")) ({ data, error } = await sb.from("comparisons").select("id, client_name, title, shared, updated_at").order("updated_at", { ascending: false }).limit(500));
   if (error) { $("list").innerHTML = `<div class="empty">Couldn't load clients: ${error.message}</div>`; return; }
+  if (window.tmcLoadViews) await tmcLoadViews();
   rows = data; drawList();
+  if (current && window.tmcShowVisits) tmcShowVisits(current);
 }
 function drawList() {
   const q = $("search").value.trim().toLowerCase();
@@ -2952,6 +2956,7 @@ function drawList() {
     const r = items[i];
     b.querySelector(".n").textContent = r.client_name;
     if (r.shared) b.querySelector(".n").insertAdjacentHTML("beforeend", '<span class="chip">Shared</span>');
+    if (window.tmcViewChip) b.querySelector(".n").insertAdjacentHTML("beforeend", tmcViewChip(r.id));
     b.querySelector(".m").textContent = (r.client_code ? r.client_code + " · " : "") + (r.title ? r.title + " · " : "") + new Date(r.updated_at).toLocaleDateString("en-US");
   });
 }
@@ -2962,6 +2967,7 @@ function fillClient(r) {
   $("codeRow").hidden = !(r && r.client_code); $("cCode").textContent = r && r.client_code || "";
   if (r) { $("shareOn").checked = r.shared; $("shareUrl").value = location.origin + location.pathname + "?c=" + r.share_token; $("shareRow").hidden = !r.shared; $("presentRow").hidden = !r.shared; }
   if (!r || !r.shared) stopPresenting();
+  if (window.tmcShowVisits) tmcShowVisits(r);
   say("saveStatus", "");
 }
 /* Title lists the loan types, like "Purchase Options: 7/6 ARM, 30 Yr Fixed, 15 Yr Fixed", until the loan officer types their own */
@@ -3546,6 +3552,7 @@ addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 onScrollLayout();
 </script>
+<script src="view-tracker.js?v=20261204"></script>
 
 </body>
 </html>
