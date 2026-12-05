@@ -265,7 +265,10 @@ $("log").addEventListener("click", (e) => { if (!e.target.closest("#qPill")) ret
 function keepInView() {
   const el = $("log"), us = el.querySelectorAll(".msg.u"), u = us[us.length - 1], s = u && u.nextElementSibling;
   const bottom = el.scrollHeight - el.clientHeight;
-  const top = s ? s.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 10 : bottom;
+  let top = s ? s.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 10 : bottom;
+  // Once the question shows up (after the reading pause), scroll just far enough that the whole question card is in view, even if the start of a long answer moves up
+  const q = el.querySelector(".msg.q.live");
+  if (q && s) top = Math.max(top, q.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + 10 - el.clientHeight);
   el.scrollTop = Math.max(0, Math.min(bottom, top));
   pillCheck();
   // On the website the page itself may need to scroll too: tell the page where the newest reply starts (it can ignore this)
