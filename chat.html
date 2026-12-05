@@ -491,6 +491,19 @@ if (embedded && window.parent !== window) {
   let last = 0;
   const tell = () => { const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: "chat" }, "*"); } };
   new ResizeObserver(tell).observe(document.body); tell();
+  // The page can ask for the height again (for example after it lays itself out or the phone rotates).
+  // Any message from one of our own sites that asks about height or readiness gets the current height sent straight back.
+  const OURS = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev", "https://compare.thatmortgagecouple.com"];
+  const asksHeight = (d) => typeof d === "string" ? /height|resize|ready/i.test(d)
+    : d && typeof d === "object" && Object.keys(d).some((k) => /^tmc/i.test(k) && /height|size|ready|resend|ping/i.test(k + " " + (typeof d[k] === "string" ? d[k] : "")) && k !== "tmcHeight")
+      || (d && typeof d.type === "string" && /height|resize|ready/i.test(d.type));
+  addEventListener("message", (e) => {
+    if (e.source !== window.parent || !(OURS.includes(e.origin) || /\.thatmortgagecouple\.pages\.dev$/.test(e.origin))) return;
+    if (!asksHeight(e.data)) return;
+    last = 0; tell();
+  });
+  // Say hello once loaded, so a page that waits for it knows the chat is ready
+  try { window.parent.postMessage({ tmcEmbedReady: true, tool: "chat" }, "*"); } catch (e) {}
 }
 /* ---- Starting question from the link: chat.html?embed=1&q=Is%20%24400k%20doable ----
    It only fills in the message box; nothing is sent until the visitor presses Send (David, 2026-12-02).
