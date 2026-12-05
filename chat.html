@@ -112,6 +112,14 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
 .msg.done, .rec.done { opacity: 1 }
 .msg.u.done { opacity: .85 }
 .msg.a.q.done { border-width: 1px; border-color: #e3e3e8; box-shadow: none }
+
+/* "Send this to Stephanie" stands apart from the chat bubbles: a full-width teal call-to-action with a phone icon (David 2026-12-05) */
+button.cta { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 12px 16px; text-align: left; border-radius: 14px; border: 2px solid #2e8f90; background: #3cc0c1; color: #1b2a3a; box-shadow: 0 4px 12px -6px rgba(46,143,144,.7); transition: transform .12s, box-shadow .12s }
+button.cta:hover { transform: translateY(-1px); box-shadow: 0 8px 18px -8px rgba(46,143,144,.8) }
+button.cta svg { flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 50%; background: #1b2a3a; color: #3cc0c1 }
+button.cta b { display: block; font-size: 16px; line-height: 1.3 }
+button.cta small { display: block; font-weight: 400; font-size: 13px; line-height: 1.35; margin-top: 2px; color: #1b2a3a }
+.cta-alt { margin-top: 6px } .cta-alt a { color: var(--brand-deep); font-weight: 600 }
 </style>
 </head>
 <body>
@@ -127,11 +135,12 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
     <div id="ts"></div>
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
     <div class="count" id="count"></div>
-    <div class="row"><button type="button" id="leadOpen">Have Stephanie reach out</button><span class="muted">or call or text (303) 931-6776</span></div>
+    <button type="button" id="leadOpen" class="cta"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg><span><b>Send this to Stephanie and have her text or call me</b><small>She's a real person. Your chat comes along, so no repeating yourself.</small></span></button>
+    <div class="row cta-alt"><span class="muted">Rather reach out yourself? Call or text <a href="tel:+13039316776">(303) 931-6776</a></span></div>
   </div>
 
   <form class="panel lead" id="lead" hidden novalidate>
-    <h2>Have Stephanie reach out</h2>
+    <h2>Have Stephanie text or call you</h2>
     <p>Stephanie is one of our licensed loan officers. Leave a phone number or email and she'll get back to you. No pressure. A copy of this chat comes with your request, so you won't have to repeat yourself.</p>
     <div class="fields">
       <label>First name<input type="text" id="lName" autocomplete="given-name" maxlength="60"></label>
@@ -146,7 +155,7 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
 
   <footer class="disclosure">
     <p><strong>About this assistant.</strong> This is a virtual assistant (AI). It gives general information only. It is not a loan offer, a commitment to lend, a rate quote or a Loan Estimate, and it can make mistakes. Rates, programs and approval depend on your full application, credit, property and underwriting, and can change daily. Talk with a licensed loan officer before making decisions.</p>
-    <p><strong>Your privacy.</strong> What you type in the chat is sent to our AI service provider to write each reply. Phone numbers and email addresses typed into the chat are removed before anything is sent. Please don't share Social Security, account or date-of-birth information. We don't keep the chat unless you send the "Have Stephanie reach out" form; then we save your contact details and a copy of this chat so Stephanie knows what you discussed. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+    <p><strong>Your privacy.</strong> What you type in the chat is sent to our AI service provider to write each reply. Phone numbers and email addresses typed into the chat are removed before anything is sent. Please don't share Social Security, account or date-of-birth information. We don't keep the chat unless you send the "Have Stephanie text or call you" form; then we save your contact details and a copy of this chat so Stephanie knows what you discussed. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
     <p class="ehl"><svg viewBox="0 0 64 64" width="30" height="30" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
     <p>That Mortgage Couple, powered by Xpert Home Lending, Inc. · Company NMLS #2179191 · Personal NMLS 565968 &amp; 243972 · 8375 Willow St Suite 300, Lone Tree, CO 80124 · (303) 931-6776 · Equal Housing Lender.</p>
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
