@@ -49,7 +49,12 @@ h1 { font-size: 24px; margin: 0; letter-spacing: -.01em }
 .msg { max-width: 82%; padding: 10px 14px; border-radius: 18px; white-space: pre-wrap }
 .msg.a { background: var(--bubble); justify-self: start; border-bottom-left-radius: 6px }
 .msg.u { background: var(--brand-deep); color: #fff; justify-self: end; border-bottom-right-radius: 6px }
-.msg.t { color: var(--muted); background: none; font-style: italic }
+.msg.t { justify-self: start; display: inline-flex; align-items: center; gap: 10px; background: #1b2a3a; color: #fff; font-weight: 600 }
+.tdots { display: inline-flex; gap: 5px }
+.tdots i { width: 8px; height: 8px; border-radius: 50%; background: #3cc0c1; animation: tdot 1.1s infinite ease-in-out }
+.tdots i:nth-child(2) { animation-delay: .15s } .tdots i:nth-child(3) { animation-delay: .3s }
+@keyframes tdot { 0%, 70%, 100% { transform: translateY(0); opacity: .45 } 35% { transform: translateY(-5px); opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .tdots i { animation: none; opacity: 1 } }
 form { display: flex; gap: 8px; margin-top: 12px }
 textarea { flex: 1; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: none; min-width: 0 }
 button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); padding: 8px 16px; cursor: pointer }
@@ -79,6 +84,14 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--brand-de
 .rec b { display: block; font-size: 17px; line-height: 1.3; margin: 2px 0 6px }
 .rec.done { opacity: .75 }
 #facts .gtk-h { grid-column: 1 / -1; margin-top: 8px; font-weight: 600 } #facts .gtk { grid-column: 1 / -1; text-align: left; margin: 0 } #facts .gtk ul { margin: 4px 0 0; padding-left: 18px } #facts .gtk li { margin: 2px 0 }
+
+/* Conversation colors (David 2026-12-05): visitor's messages soft teal, our replies strong navy, older lines stay readable */
+.msg.u { background: #e6f7f7; color: #1b2a3a; border: 1px solid #a9dede }
+.msg.a { background: #1b2a3a; color: #fff; box-shadow: 0 2px 6px -2px rgba(27,42,58,.35) }
+.msg.a.q { background: #fff; color: #1b2a3a; border: 2px solid #1b2a3a; box-shadow: 0 2px 8px -3px rgba(27,42,58,.3) }
+.msg.done, .rec.done { opacity: 1 }
+.msg.u.done { opacity: .85 }
+.msg.a.q.done { border-width: 1px; border-color: #e3e3e8; box-shadow: none }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -110,8 +123,6 @@ textarea, input, select { border-color: var(--field) !important; border-radius: 
 textarea:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 1px }
 a { color: var(--brand-deep) }
 .pill { background: var(--tint); color: var(--brand-deep) }
-.msg.u { background: var(--teal); color: var(--navy) }
-.msg.a { color: var(--navy) }
 .chips button { border-color: var(--teal); background: var(--tint); color: var(--navy) }
 .chips button:hover { background: var(--teal); color: var(--navy) }
 .chat-head b { font-family: Lora, Georgia, serif; font-weight: 500; font-size: 18px }
@@ -181,6 +192,7 @@ function parts(m) {
 function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
+    if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span>Typing</div>`;
     if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
     const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU;
     return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")

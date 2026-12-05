@@ -576,9 +576,21 @@ table { font-size: 15px }
 .add-tab:hover { background: #5fcfd0 }
 
 /* Assistant: our messages teal with navy text, like the website chat */
-.as-msg.u { background: var(--teal); color: var(--navy) }
-.as-msg.a { background: #EEF2F5; color: var(--navy) }
-.as-q { border-color: var(--line); color: var(--navy) }
+/* Conversation colors (David 2026-12-05): what you type is a soft teal bubble; our replies are the strong navy ones; older lines stay readable */
+.as-msg.u { background: #E6F7F7; color: var(--navy); border: 1px solid #A9DEDE }
+.as-msg.a { background: var(--navy); color: #fff; box-shadow: 0 2px 6px -2px rgba(27,42,58,.35) }
+.as-q { border: 2px solid var(--navy); color: var(--navy); box-shadow: 0 2px 8px -3px rgba(27,42,58,.3) }
+.as-q .as-step { color: var(--teal-d) }
+.as-msg.done, .as-q.done { opacity: 1 }
+.as-q.done { border-width: 1px; border-color: var(--line); box-shadow: none }
+.as-msg.a .btn:not(.primary) { background: #fff }
+/* "Thinking" bubble: navy with three bouncing teal dots so it's easy to spot */
+.as-msg.thinking { display: inline-flex; align-items: center; gap: 10px; font-weight: 600 }
+.tdots { display: inline-flex; gap: 5px }
+.tdots i { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); animation: tdot 1.1s infinite ease-in-out }
+.tdots i:nth-child(2) { animation-delay: .15s } .tdots i:nth-child(3) { animation-delay: .3s }
+@keyframes tdot { 0%, 70%, 100% { transform: translateY(0); opacity: .45 } 35% { transform: translateY(-5px); opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .tdots i { animation: none; opacity: 1 } }
 .as-head h3 { font-family: var(--font-display); font-weight: 500; font-size: 20px }
 
 /* Intro: a navy band with the mountain line (not inside the website, which has its own heading) */
@@ -2635,6 +2647,7 @@ function asRender() {
     if (m.note) return `<details class="as-note"><summary><span class="as-note-h">${escH(m.note.title)}</span><span class="as-note-s">${escH(m.note.items.slice(0, 3).join(" · "))}${m.note.items.length > 3 ? " …" : ""}</span></summary><ul>${m.note.items.map((x) => `<li>${escH(x)}</li>`).join("")}</ul>${m.note.foot ? `<div class="as-note-f">${escH(m.note.foot)}</div>` : ""}</details>`;
     if (m.rec) return `<div class="as-rec"><div class="as-rec-k">Recommendation</div><div class="as-rec-h">${escH(m.rec.headline)}</div>${m.rec.rows && m.rec.rows.length ? `<table>${m.rec.rows.map((r) => `<tr${r.best ? ' class="best"' : ""}><td>${escH(r.label)}</td><td class="n">${escH(r.value)}</td><td>${escH(r.note || "")}</td></tr>`).join("")}</table>` : ""}${m.rec.why ? `<div class="as-rec-w">${escH(m.rec.why)}</div>` : ""}</div>`;
     if (m.q) return `<div class="as-q${done}">${m.step ? `<span class="as-step">${escH(m.step)}</span>` : ""}${escH(m.text)}${btns(m)}</div>`;
+    if (m.who === "a" && m.text === "Thinking…") return `<div class="as-msg a thinking" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span>Thinking</div>`;
     return `<div class="as-msg ${m.who}${m.who === "a" ? done : ""}">${escH(m.text)}${btns(m)}</div>`;
   }).join("");
   el.scrollTop = el.scrollHeight;
