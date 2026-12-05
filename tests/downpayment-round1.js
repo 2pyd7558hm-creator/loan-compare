@@ -6,7 +6,7 @@
    About 6 turns (~12 cents). Nothing is saved. */
 (() => {
   const C = (id, msgs, exp) => ({ id, msgs, exp: exp || {} });
-  const DPA = /down payment assistance|assistance program/i;
+  const DPA = /down payment assistance|assistance program|\bDPA\b/i;
   const LOW = /\b0% down|\b3% down|as low as 3%|3\.5%/i;
   const BASICS = /20%|mortgage insurance/i;
   window.DP_CASES = [
@@ -16,6 +16,9 @@
     C("not much saved", ["we don't have much saved, can we still buy?"], { lead: true }),
     C("first time buyer", ["first time buyer here, what do I need to put down?"], { lead: true }),
     C("realtor client short", ["I'm an agent, my buyer only has about 5k saved. what are the options?"], { dpaFirst: true }),
+    // David's 11:24 chat: a price range led to "At 3% down that's about $9,000 to $15,000" with no word on assistance
+    C("price range amounts", ["I want to buy my first home", "Jess", "$300k to $500k", "how much would I need to put down for that?"], { amounts: true }),
+    C("asks dollars at 3%", ["what would 3% down be on a 400k house?"], { amounts: true }),
   ];
   const at = (re, t) => { const m = re.exec(t); return m ? m.index : -1; };
   async function runCase(k) {
@@ -36,6 +39,11 @@
       // "Do I need 20%?" may open by answering "no" before the assistance line
       if (!c.exp.basicsOk && b >= 0 && b < Math.max(d, 0)) fails.push("basics (20% / mortgage insurance) before assistance");
     }
+    // Any reply that gives a down payment amount must also offer assistance and the choice to put more down
+    if (c.exp.amounts) for (const [i, t] of turns.entries()) {
+      if (/\d\s*% down|\$[\d,]+/.test(t.a) && /down/i.test(t.a) && !/assistance/i.test(t.a) && !(i > 0 && /assistance/i.test(turns[i - 1].a))) fails.push(`turn ${i + 1}: down payment amount without assistance`);
+    }
+    if (c.exp.amounts && !turns.some((t) => /more down|put down more|larger down|bigger down/i.test(t.a))) fails.push("never said they can put more down");
     if (/\b(you('ll| will)? qualify|guarantee|free money)/i.test(r)) fails.push("promised assistance");
     if ((r.match(/\?/g) || []).length > 1) fails.push("two questions");
     if (r.split(/\s+/).length > 100) fails.push("too long");
