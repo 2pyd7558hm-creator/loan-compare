@@ -102,6 +102,16 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--brand-de
 .msg.a.q.reveal { animation: qIn .35s ease-out }
 @keyframes qIn { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .msg.a.q.reveal { animation: none } }
+
+/* Question typing and its tap answers popping in */
+.msg.a.q .caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -2px; background: #2e8f90; animation: caret .8s steps(1) infinite }
+@keyframes caret { 50% { opacity: 0 } }
+.chips.pop button { animation: chipIn .3s ease-out both; animation-delay: calc(var(--k) * 90ms) }
+@keyframes chipIn { from { opacity: 0; transform: translateY(5px) scale(.96) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .chips.pop button { animation: none } .msg.a.q .caret { display: none } }
+
+.qpill { position: sticky; bottom: 8px; justify-self: center; z-index: 2; margin-top: -40px; padding: 7px 14px; border-radius: 999px; border: 2px solid #3cc0c1; background: #fff; color: #1b2a3a; font-weight: 700; font-size: 14px; box-shadow: 0 6px 16px -6px rgba(27,42,58,.45); animation: chipIn .3s ease-out }
+.qpill[hidden] { display: none }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -200,7 +210,27 @@ function parts(m) {
   return q && q[1].trim() ? { body: q[1].trim(), q: q[2].trim() } : /\?\s*$/.test(t) ? { body: "", q: t } : { body: t, q: "" };
 }
 // A new reply shows its answer first; the question follows about a second later
-function holdQ(m) { if (!m) return; m.hold = true; m.fresh = true; setTimeout(() => { m.hold = false; draw(); setTimeout(() => { m.fresh = false; }, 600); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 500 : 1300); }
+// A new reply: the answer first, with time to read it (longer answers wait longer), then the question types itself out and the tap answers appear (David 2026-12-05)
+function holdQ(m, after) {
+  if (!m) return;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, p = parts(m);
+  const words = ((p.body || "") + " " + (m.rec && m.rec.headline ? m.rec.headline + " " + (m.rec.details || "") : "")).trim().split(/\s+/).filter(Boolean).length;
+  if (!p.q) { if (after) after(); return; }
+  m.hold = true; m.typed = 0;
+  const wait = !words ? 250 : calm ? 1200 : Math.min(5500, Math.max(2200, 1600 + words * 70));
+  setTimeout(() => {
+    m.hold = false; if (log[log.length - 1] !== m) return; m.typing = !calm; draw();
+    const q = p.q, step = Math.max(12, Math.min(30, 1500 / q.length));
+    const tick = () => {
+      if (!m.typing) return; if (log[log.length - 1] !== m) { m.typing = false; return; }
+      m.typed = Math.min(q.length, m.typed + 1);
+      const span = document.querySelector("#log .msg.q.live .qt"); if (span) span.textContent = q.slice(0, m.typed);
+      if (m.typed < q.length) { setTimeout(tick, step); keepInView(); return; }
+      setTimeout(() => { m.typing = false; m.chipsIn = true; draw(); setTimeout(() => { m.chipsIn = false; }, 800); if (after) setTimeout(after, 500); }, 250);
+    };
+    if (m.typing) setTimeout(tick, step); else if (after) setTimeout(after, 500);
+  }, wait);
+}
 function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
@@ -212,16 +242,34 @@ function drawMsgs(list) {
     return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")
       + (rec ? `<div class="rec${done}"><span class="k">Our take</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
       + (wait ? `<div class="msg a q join wait" aria-hidden="true"><span class="tdots"><i></i><i></i><i></i></span></div>`
-        : p.q ? `<div class="msg a q${join}${done}${live && m.fresh ? " reveal" : ""}">${join ? `<span class="qk">Next question</span>` : ""}${escH(p.q)}${live && m.quick && m.quick.length ? `<div class="chips">${m.quick.map((c) => `<button type="button" data-chip="${escH(c)}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
+        : p.q ? `<div class="msg a q${join}${done}${live ? " live" : ""}">${join ? `<span class="qk">Question for you</span>` : ""}<span class="qt">${escH(live && m.typing ? p.q.slice(0, m.typed || 0) : p.q)}</span>${live && m.typing ? `<span class="caret" aria-hidden="true"></span>` : ""}${live && !m.typing && m.quick && m.quick.length ? `<div class="chips${m.chipsIn ? " pop" : ""}">${m.quick.map((c, k) => `<button type="button" data-chip="${escH(c)}" style="--k:${k}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
   }).join("");
 }
 // What the assistant said, as the AI sees it next turn (the recommendation card included)
 const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.rec.headline}. ${m.rec.details || ""}] ` : "") + m.text;
 function draw() {
   const el = $("log");
-  el.innerHTML = drawMsgs([{ who: "a", text: HELLO }, ...log]);
+  el.innerHTML = drawMsgs([{ who: "a", text: HELLO }, ...log]) + QPILL;
   const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q ? "Type your answer, or tap one above" : ($("in").dataset.ph || $("in").placeholder);
-  el.scrollTop = el.scrollHeight; requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
+  keepInView(); requestAnimationFrame(keepInView);
+}
+// When a long answer pushes the question below the box, a small "Question for you" button at the bottom takes them to it when they're ready
+const QPILL = `<button type="button" class="qpill" id="qPill" hidden>Question for you <span aria-hidden="true">↓</span></button>`;
+function pillCheck() {
+  const el = $("log"), q = el.querySelector(".msg.q.live"), b = $("qPill"); if (!b) return;
+  b.hidden = !q || q.getBoundingClientRect().top + 24 <= el.getBoundingClientRect().bottom;
+}
+// Scroll as far down as the newest reply needs, but never past its first line: a long answer is read from the top, and the question below it comes into view as room allows
+$("log").addEventListener("scroll", pillCheck, { passive: true });
+$("log").addEventListener("click", (e) => { if (!e.target.closest("#qPill")) return; const el = $("log"), q = el.querySelector(".msg.q.live"); if (q) el.scrollTo({ top: el.scrollTop + q.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom + 12, behavior: "smooth" }); });
+function keepInView() {
+  const el = $("log"), us = el.querySelectorAll(".msg.u"), u = us[us.length - 1], s = u && u.nextElementSibling;
+  const bottom = el.scrollHeight - el.clientHeight;
+  const top = s ? s.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 10 : bottom;
+  el.scrollTop = Math.max(0, Math.min(bottom, top));
+  pillCheck();
+  // On the website the page itself may need to scroll too: tell the page where the newest reply starts (it can ignore this)
+  if (window.parent !== window && s) try { parent.postMessage({ tmcReplyTop: Math.round(s.getBoundingClientRect().top) }, "*"); } catch (e) {}
 }
 const money = (v) => v > 0 ? "$" + Math.round(v).toLocaleString() : "";
 function drawSide(res) {
