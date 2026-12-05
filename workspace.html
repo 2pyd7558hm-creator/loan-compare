@@ -1858,8 +1858,11 @@ function drawIntro() {
   }
   $("calcNote").hidden = c.kind === "compare"; $("calcNote").textContent = m ? m.note : "";
 }
+let lastShownCalc = null;
 function showCalc() {
   const c = activeCalc();
+  // Opening a different calculator tab or client file draws the house again
+  if (c !== lastShownCalc) { if (lastShownCalc && window.replayHouse) window.replayHouse(); lastShownCalc = c; }
   document.body.dataset.kind = c.kind;
   Object.keys(CALCS).forEach((k) => { $(k + "Sec").hidden = c.kind !== k; });
   if (c.kind === "compare") setCompare(c.data);
@@ -3864,6 +3867,16 @@ onScrollLayout();
     if (!el) return;
     intro.appendChild(el);
     intro.classList.add("drawn");
+    // Draw it again from the start (a fresh copy restarts the animation)
+    window.replayHouse = () => { const cur = intro.querySelector(".range-art"); if (cur) cur.replaceWith(cur.cloneNode(true)); };
+    // Signed-in pages show the calculator only after sign-in is checked, so play it when it first comes into view
+    if ("IntersectionObserver" in window) {
+      let seen = false;
+      new IntersectionObserver((ents, obs) => {
+        if (seen || !ents.some((x) => x.isIntersecting)) return;
+        seen = true; obs.disconnect(); if (performance.now() > 1500) window.replayHouse();
+      }).observe(intro);
+    }
   } catch (e) { /* keep the background art */ }
 })();
 </script>
