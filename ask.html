@@ -256,6 +256,8 @@ async function turn(text) {
   profile = { ...p, first_name: name ? "(known)" : "" };
   log.push({ who: "a", text: res.reply, msg: res.message, q: res.question, rec: res.recommendation, quick: res.quick_replies });
   holdQ(log[log.length - 1]); draw(); drawSide(res);
+  // Staff preview shows when the website chat would close after repeated off-topic messages
+  if (res.ended) log.push({ who: "a", text: "(Preview: on the website the chat closes here. Press Start over to keep testing.)" }), draw();
   return res;
 }
 $("f").addEventListener("submit", (e) => { e.preventDefault(); const v = $("in").value.trim(); if (!v || busy) return; $("in").value = ""; turn(v); });
