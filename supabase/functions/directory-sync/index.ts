@@ -70,7 +70,32 @@ export function trimDirectory(d: any, captured: string) {
     if (sents.length) r.notes = sents.join(" ");
     out.push(r);
   }
-  return { captured, programs: out };
+  return { captured, programs: out, staff_details: staffDetails([...newest.values()]) };
+}
+
+// Staff-only extras for the Lender finder (lenders.html) and its AI helper (lender-ask): the guideline fields the chat's
+// trim leaves out, keyed "lender|program" (lower case). Saved in the same private row; the website chat never reads them
+// (they're outside "programs") and they never go to GitHub. Long values are cut so one send stays well under the 2 MB cap.
+const DETAIL_KEYS = ["docs", "credit_seasoning", "min_dscr", "notes", "source_url", "captured"];
+// deno-lint-ignore no-explicit-any
+function cleanDetail(v: any, max: number): any {
+  if (v == null || v === "") return undefined;
+  if (typeof v === "number" || typeof v === "boolean") return v;
+  if (typeof v === "string") return v.trim().slice(0, max) || undefined;
+  if (Array.isArray(v)) { const a = v.map((x) => typeof x === "string" ? x.slice(0, 200) : x).filter((x) => x != null && x !== ""); return a.length ? a.slice(0, 40) : undefined; }
+  try { const t = JSON.stringify(v); return t.length <= max ? v : t.slice(0, max); } catch { return undefined; }
+}
+// deno-lint-ignore no-explicit-any
+export function staffDetails(programs: any[]) {
+  // deno-lint-ignore no-explicit-any
+  const out: Record<string, any> = {};
+  for (const p of programs) {
+    // deno-lint-ignore no-explicit-any
+    const r: any = {};
+    for (const k of DETAIL_KEYS) { const v = cleanDetail(p[k], k === "notes" ? 2000 : 600); if (v !== undefined) r[k] = v; }
+    if (Object.keys(r).length) out[`${String(p.lender).trim().toLowerCase()}|${String(p.program).trim().toLowerCase()}`] = r;
+  }
+  return out;
 }
 
 // Each loan officer's personal state licenses, as [{ name, codes }]. Takes a list of { name, codes | states | licensed_states }
