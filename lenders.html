@@ -116,6 +116,16 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
 .ask-out .err { color: #b3261e }
 .ask-out a.plink { color: var(--navy); text-decoration: underline; text-decoration-color: var(--teal); text-underline-offset: 3px } .ask-out a.plink:hover { color: var(--teal-d) }
 .ask-out a.glink { font-size: 13px; font-weight: 600 }
+.reader-bg { position: fixed; inset: 0; background: rgba(27,42,58,.45); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 3vh 12px }
+.reader { background: #fff; border-radius: 16px; width: min(980px, 100%); max-height: 94vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(27,42,58,.35); overflow: hidden }
+.reader-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px 16px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap }
+.reader-top h2 { font-size: 22px; margin: 0 } .reader-top h2 .lender { display: block; font-family: "Source Sans 3", system-ui, sans-serif; font-size: 15px; font-weight: 700; color: var(--teal-d) }
+.reader-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center } .reader-acts a { font-weight: 600; font-size: 14px }
+.reader-body { overflow: auto; padding: 14px 20px 20px }
+.reader iframe { width: 100%; height: 68vh; border: 1px solid var(--line); border-radius: 10px; background: var(--soft) }
+.reader .sumtxt { white-space: pre-wrap; background: var(--soft); border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-size: 15px }
+.reader .none { color: var(--muted); background: var(--soft); border-radius: 12px; padding: 12px 14px; margin: 10px 0 }
+.prog .gbtn { font-size: 13.5px; padding: 4px 12px; margin-top: 10px }
 .prog.flash { box-shadow: 0 0 0 3px var(--teal); transition: box-shadow .3s }
 .more-d { margin-top: 8px; font-size: 14px } .more-d summary { cursor: pointer; color: var(--brand-deep); font-weight: 600 }
 .more-d dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px } .more-d dt { font-weight: 700; color: var(--teal-d) } .more-d dd { margin: 0; white-space: pre-wrap }
@@ -269,6 +279,7 @@ function card(g, r) {
     ${states ? `<div class="tags">States: ${escH(states)}</div>` : ""}
     ${g.notes && !(DETAILS[keyOf(g)] || {}).notes ? `<div class="notes">${escH(g.notes)}</div>` : ""}
     ${moreDetails(DETAILS[keyOf(g)])}
+    <button type="button" class="gbtn" data-read="${escH(keyOf(g))}">Guidelines</button>
   </div>`;
 }
 function draw() {
@@ -330,8 +341,7 @@ function linkNames(text) {
   const seen = new Set();
   for (const [g, nm] of names) {
     if (seen.has(nm)) continue; seen.add(nm);
-    const d = DETAILS[keyOf(g)] || {}, url = /^https:\/\//.test(String(d.source_url || "")) ? d.source_url : "";
-    const link = `<a href="#" class="plink" data-k="${escH(keyOf(g))}"><b>\u0001</b></a>` + (url ? ` <a class="glink" href="${escH(url)}" target="_blank" rel="noopener noreferrer">(guidelines)</a>` : "");
+    const link = `<a href="#" class="plink" data-k="${escH(keyOf(g))}" title="Open the guidelines"><b>\u0001</b></a>`;
     h = h.replace(new RegExp(`(^|[^\\w\u0001])${reEsc(nm)}(?![\\w])`, "g"), (m, pre) => pre + link.replace("\u0001", nm.replace(/(.)/g, "$1\u0002")));
   }
   // A lender named on its own (no program) links to its first matching card
@@ -352,7 +362,42 @@ function jumpTo(k) {
   el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1800);
   const det = el.querySelector("details.more-d"); if (det) det.open = true;
 }
-$("askOut").addEventListener("click", (e) => { const a = e.target.closest("a.plink"); if (!a) return; e.preventDefault(); jumpTo(a.dataset.k); });
+$("askOut").addEventListener("click", (e) => { const a = e.target.closest("a.plink"); if (!a) return; e.preventDefault(); openReader(a.dataset.k); });
+$("out").addEventListener("click", (e) => { const b = e.target.closest("button[data-read]"); if (b) openReader(b.dataset.read); });
+// ---- Guideline reader: OUR saved copy of the program's guidelines (private Google Drive file from the Investor Directory),
+// shown in a window over the page. Drive only shows it to someone signed in to Google with access to that file.
+function previewUrl(v) {
+  const t = String(v || "").trim(); let m;
+  if ((m = t.match(/^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]{10,})/))) return `https://docs.google.com/${m[1]}/d/${m[2]}/preview`;
+  if ((m = t.match(/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/))) return `https://drive.google.com/file/d/${m[1]}/preview`;
+  if (/^[\w-]{20,}$/.test(t)) return `https://drive.google.com/file/d/${t}/preview`;
+  return "";
+}
+function openReader(k) {
+  const g = ALL.find((x) => keyOf(x) === k); if (!g) return;
+  const d = DETAILS[k] || {}, prev = previewUrl(d.guideline_file), src = /^https:\/\//.test(String(d.source_url || "")) ? d.source_url : "";
+  const facts = [["Min score", g.min_fico], ["Max LTV", g.max_ltv != null ? g.max_ltv + "%" : ""], ["Max CLTV", g.max_cltv != null ? g.max_cltv + "%" : ""],
+    ["Loan amount", g.min_loan != null || g.max_loan != null ? `${g.min_loan != null ? money(g.min_loan) : "?"} to ${g.max_loan != null ? money(g.max_loan) : "?"}` : ""],
+    ["Occupancy", Array.isArray(g.occupancy) ? g.occupancy.join(", ") : g.occupancy]].filter((x) => x[1] !== "" && x[1] != null);
+  const body = (d.guideline_summary ? `<div class="sumtxt"><b>Guideline summary</b>\n${escH(d.guideline_summary)}</div>` : "")
+    + (prev ? `<iframe src="${escH(prev)}" title="Guidelines" allow="autoplay"></iframe>` : "")
+    + (!prev && !d.guideline_summary ? `<div class="none">We don't have our saved copy of this program's guidelines yet. It will show here once the Investor Directory sends it.${src ? " Meanwhile you can open the lender's page above." : ""}</div>` : "")
+    + (facts.length ? `<div class="facts">${facts.map((x) => `<div><span>${x[0]}</span>${escH(x[1])}</div>`).join("")}</div>` : "")
+    + moreDetails(d).replace("<details class=\"more-d\">", "<details class=\"more-d\" open>");
+  const bg = document.createElement("div"); bg.className = "reader-bg"; bg.id = "readerBg";
+  bg.innerHTML = `<div class="reader" role="dialog" aria-modal="true" aria-label="Guidelines">
+    <div class="reader-top"><h2><span class="lender">${escH(g.lender)}</span>${escH(g.program)}</h2>
+      <div class="reader-acts">${prev ? `<a href="${escH(prev.replace(/\/preview$/, "/view"))}" target="_blank" rel="noopener noreferrer">Open in new tab</a>` : ""}${src ? `<a href="${escH(src)}" target="_blank" rel="noopener noreferrer">Lender's page</a>` : ""}
+        <button type="button" data-r="list">Show in list</button><button type="button" class="primary" data-r="close">Close</button></div></div>
+    <div class="reader-body">${body}</div></div>`;
+  closeReader(); document.body.appendChild(bg); document.body.style.overflow = "hidden";
+  bg.addEventListener("click", (e) => { const b = e.target.closest("button[data-r]");
+    if (e.target === bg || (b && b.dataset.r === "close")) closeReader();
+    else if (b && b.dataset.r === "list") { closeReader(); jumpTo(k); } });
+  bg.querySelector('button[data-r="close"]').focus();
+}
+function closeReader() { const x = $("readerBg"); if (x) x.remove(); document.body.style.overflow = ""; }
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReader(); });
 async function askFn(body) {
   const { data } = await sb.auth.getSession();
   const r = await fetch("https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/lender-ask", { method: "POST",

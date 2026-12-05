@@ -76,7 +76,9 @@ export function trimDirectory(d: any, captured: string) {
 // Staff-only extras for the Lender finder (lenders.html) and its AI helper (lender-ask): the guideline fields the chat's
 // trim leaves out, keyed "lender|program" (lower case). Saved in the same private row; the website chat never reads them
 // (they're outside "programs") and they never go to GitHub. Long values are cut so one send stays well under the 2 MB cap.
-const DETAIL_KEYS = ["docs", "credit_seasoning", "min_dscr", "notes", "source_url", "captured"];
+// guideline_file: OUR saved copy of the program's guidelines (a private Google Drive file link or id) for the reader window.
+// guideline_summary: a short plain-text summary of those guidelines (kept under 4,000 characters), used by the reader and the AI box.
+const DETAIL_KEYS = ["docs", "credit_seasoning", "min_dscr", "notes", "source_url", "captured", "guideline_file", "guideline_summary"];
 // deno-lint-ignore no-explicit-any
 function cleanDetail(v: any, max: number): any {
   if (v == null || v === "") return undefined;
@@ -92,7 +94,7 @@ export function staffDetails(programs: any[]) {
   for (const p of programs) {
     // deno-lint-ignore no-explicit-any
     const r: any = {};
-    for (const k of DETAIL_KEYS) { const v = cleanDetail(p[k], k === "notes" ? 2000 : 600); if (v !== undefined) r[k] = v; }
+    for (const k of DETAIL_KEYS) { const v = cleanDetail(p[k], k === "notes" ? 2000 : k === "guideline_summary" ? 4000 : 600); if (v !== undefined) r[k] = v; }
     if (Object.keys(r).length) out[`${String(p.lender).trim().toLowerCase()}|${String(p.program).trim().toLowerCase()}`] = r;
   }
   return out;

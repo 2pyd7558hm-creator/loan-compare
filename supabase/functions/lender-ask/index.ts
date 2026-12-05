@@ -138,6 +138,7 @@ if (import.meta.main) Deno.serve(async (req) => {
         const r: Any = { lender: p.lender, program: p.program, status: p.status, fit: body.fits && Array.isArray(body.fits) ? body.fits.includes(`${String(p.lender).trim().toLowerCase()}|${String(p.program).trim().toLowerCase()}`) : undefined };
         for (const k of ["min_fico", "max_ltv", "max_cltv", "ltv_at_min_fico", "min_loan", "max_loan", "caps", "occ_caps", "tags", "occupancy", "states"]) if (p[k] != null) r[k] = p[k];
         for (const k of ["docs", "credit_seasoning", "min_dscr", "notes"]) if (d[k] != null) r[k] = d[k];
+        if (d.guideline_summary) r.guideline_summary = String(d.guideline_summary).slice(0, 1500);
         if (r.notes == null && p.notes) r.notes = p.notes;
         return r;
       });
