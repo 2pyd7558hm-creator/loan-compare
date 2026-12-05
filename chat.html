@@ -119,7 +119,26 @@ button.cta:hover { transform: translateY(-1px); box-shadow: 0 8px 18px -8px rgba
 button.cta svg { flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 50%; background: #1b2a3a; color: #3cc0c1 }
 button.cta b { display: block; font-size: 16px; line-height: 1.3 }
 button.cta small { display: block; font-weight: 400; font-size: 13px; line-height: 1.35; margin-top: 2px; color: #1b2a3a }
-.cta-alt { margin-top: 6px } .cta-alt a { color: var(--brand-deep); font-weight: 600 }
+.cta-alt { margin-top: 6px } .cta-alt a { color: var(--brand-deep); font-weight: 600; white-space: nowrap }
+
+/* The follow-up question: a white card joined to the answer above by a teal elbow line, labeled "Next question" (David 2026-12-05) */
+.msg.a.q.join { position: relative; margin-left: 22px; border: 2px solid #3cc0c1; box-shadow: 0 3px 10px -5px rgba(46,143,144,.55); overflow: visible }
+.msg.a.q.join::before { content: ""; position: absolute; left: -16px; top: -12px; height: calc(50% + 12px); max-height: 38px; width: 13px; border-left: 2px solid #3cc0c1; border-bottom: 2px solid #3cc0c1; border-bottom-left-radius: 10px }
+.msg.a.q.join .qk { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #2e8f90; margin-bottom: 2px }
+.msg.a.q.join.done { border-width: 1px; border-color: #bfe7e7; box-shadow: none } .msg.a.q.join.done::before { border-color: #bfe7e7 }
+.msg.a.q.wait { padding: 12px 16px; min-height: 0 }
+.msg.a.q.reveal { animation: qIn .35s ease-out }
+@keyframes qIn { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .msg.a.q.reveal { animation: none } }
+
+/* Call / text / email choice on Stephanie's form: tap pills (David 2026-12-05) */
+.pref { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 8px }
+.pref legend { font-size: 13px; font-weight: 600; margin-bottom: 6px; padding: 0 }
+.pref label { cursor: pointer }
+.pref input { position: absolute; opacity: 0; pointer-events: none }
+.pref span { display: inline-block; padding: 7px 14px; border-radius: 999px; border: 1.5px solid #2e8f90; color: #1b2a3a; font-size: 14px; font-weight: 600; background: #fff }
+.pref input:checked + span { background: #1b2a3a; border-color: #1b2a3a; color: #fff }
+.pref input:focus-visible + span { outline: 2px solid #3cc0c1; outline-offset: 2px }
 </style>
 </head>
 <body>
@@ -142,11 +161,17 @@ button.cta small { display: block; font-weight: 400; font-size: 13px; line-heigh
   <form class="panel lead" id="lead" hidden novalidate>
     <h2>Have Stephanie text or call you</h2>
     <p>Stephanie is one of our licensed loan officers. Leave a phone number or email and she'll get back to you. No pressure. A copy of this chat comes with your request, so you won't have to repeat yourself.</p>
+    <fieldset class="pref"><legend>How would you like Stephanie to reach you?</legend>
+      <label><input type="radio" name="lPref" value="Text me"><span>Text me</span></label>
+      <label><input type="radio" name="lPref" value="Call me"><span>Call me</span></label>
+      <label><input type="radio" name="lPref" value="Email me"><span>Email me</span></label>
+      <label><input type="radio" name="lPref" value="Any is fine" checked><span>Any is fine</span></label>
+    </fieldset>
     <div class="fields">
       <label>First name<input type="text" id="lName" autocomplete="given-name" maxlength="60"></label>
       <label>Mobile phone<input type="tel" id="lPhone" autocomplete="tel" maxlength="30" placeholder="(303) 555-0123"></label>
       <label>Email<input type="email" id="lEmail" autocomplete="email" maxlength="120"></label>
-      <label>Best time to reach you (optional)<input type="text" id="lTime" maxlength="120" placeholder="e.g. weekdays after 5"></label>
+      <label>Best time to reach you (optional)<input type="text" id="lTime" maxlength="90" placeholder="e.g. weekdays after 5"></label>
     </div>
     <label class="consent"><input type="checkbox" id="lOk"><span id="lText">By checking this box and clicking "Send", I agree that That Mortgage Couple and Xpert Home Lending, Inc. (NMLS #2179191) may contact me at the phone number and email I entered, including by calls and texts that may use automated technology, about my home loan question and related offers. Consent is not required to get a loan; you can call us instead at (303) 931-6776. Message and data rates may apply. Reply STOP to any text to opt out. I agree to the <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Terms of Use</a>.</span></label>
     <div class="row"><button class="primary" id="lSend" type="submit" disabled>Send</button><button type="button" id="lClose">Not now</button></div>
@@ -197,15 +222,20 @@ function parts(m) {
   const t = show(m.text).trim(), q = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
   return q && q[1].trim() ? { body: q[1].trim(), q: q[2].trim() } : /\?\s*$/.test(t) ? { body: "", q: t } : { body: t, q: "" };
 }
+// A new reply shows its answer first; the question follows about a second later
+function holdQ(m) { if (!m) return; m.hold = true; m.fresh = true; setTimeout(() => { m.hold = false; draw(); setTimeout(() => { m.fresh = false; }, 600); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 500 : 1300); }
 function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
     if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span>Typing</div>`;
     if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
-    const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU;
+    const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU, rec = m.rec && m.rec.headline;
+    // The follow-up question comes a beat after the answer (dots first), joined to it by a teal line so it reads as "and next..."
+    const join = p.body || rec ? " join" : "", wait = live && m.hold && p.q && join;
     return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")
-      + (m.rec && m.rec.headline ? `<div class="rec${done}"><span class="k">Our take</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
-      + (p.q ? `<div class="msg a q${done}">${escH(p.q)}${live && m.quick && m.quick.length ? `<div class="chips">${m.quick.map((c) => `<button type="button" data-chip="${escH(c)}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
+      + (rec ? `<div class="rec${done}"><span class="k">Our take</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
+      + (wait ? `<div class="msg a q join wait" aria-hidden="true"><span class="tdots"><i></i><i></i><i></i></span></div>`
+        : p.q ? `<div class="msg a q${join}${done}${live && m.fresh ? " reveal" : ""}">${join ? `<span class="qk">Next question</span>` : ""}${escH(p.q)}${live && m.quick && m.quick.length ? `<div class="chips">${m.quick.map((c) => `<button type="button" data-chip="${escH(c)}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
   }).join("");
 }
 // What the assistant said, as the AI sees it next turn (the recommendation card included)
@@ -252,9 +282,9 @@ async function turn(text) {
     if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
     profile = { ...p, first_name: name ? "(known)" : "" };
     lastRes = d;
-    log.push({ who: "a", text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies }); draw();
+    log.push({ who: "a", text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies }); holdQ(log[log.length - 1]); draw();
     // The form opens only after the borrower says yes (or shares contact details), a moment after the reply, so it reads as the next step
-    if (d.show_form || ph || em) setTimeout(() => openLead(true), 900);
+    if (d.show_form || ph || em) setTimeout(() => openLead(true), 1700);
     return d;
   }
   // Didn't get an answer: take the message back off the screen only when it should be sent again
@@ -348,13 +378,13 @@ $("lead").addEventListener("submit", async (e) => {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return msg("Please check the email address.", "err");
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) return msg("Please finish the quick \"I'm human\" check above first.", "err");
   $("lSend").disabled = true; msg("Sending…");
-  const r = await call({ mode: "lead", turnstile: verified ? "" : tsToken, first_name: $("lName").value.trim(), phone, email, best_time: $("lTime").value.trim(),
+  const r = await call({ mode: "lead", turnstile: verified ? "" : tsToken, first_name: $("lName").value.trim(), phone, email, best_time: [($("lead").querySelector("[name=lPref]:checked") || {}).value, $("lTime").value.trim()].filter((x) => x && x !== "Any is fine").join(" · "),
     summary: lastRes ? lastRes.summary_for_lo : "", conversation: transcript(), profile: lastRes ? { ...profile, first_name: undefined } : null,
     consent: true, consent_text: $("lText").textContent.replace(/\s+/g, " ").trim(), page_url: embedded ? document.referrer || location.href : location.href });
   if (r.data.ok) {
     verified = true; leadSent = true;
     msg("Thank you! Stephanie will reach out soon.", "ok");
-    ["lName", "lPhone", "lEmail", "lTime", "lOk", "lSend"].forEach((id) => $(id).disabled = true);
+    ["lName", "lPhone", "lEmail", "lTime", "lOk", "lSend"].forEach((id) => $(id).disabled = true); $("lead").querySelectorAll("[name=lPref]").forEach((x) => x.disabled = true);
     return;
   }
   $("lSend").disabled = false;
