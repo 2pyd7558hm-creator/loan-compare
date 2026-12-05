@@ -424,6 +424,12 @@ body.readonly table.fees input, body.readonly table.fees select { pointer-events
 .tabs .tab.hidden-tab { border-style: dashed; color: var(--muted) }
 /* Calculator tabs: a quiet segmented control; the open tab sits on a raised white chip */
 .tabbar { display: flex; align-items: center; gap: 10px; min-width: 0 }
+.who-bar { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; padding: 2px 2px 0 }
+.who-bar .who-k { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #1d8a8b }
+.who-bar b { font-family: Lora, Georgia, serif; font-size: 22px; font-weight: 600; color: #1B2A3A; line-height: 1.2; overflow-wrap: anywhere }
+.who-bar.new b { color: var(--muted); font-size: 18px; font-weight: 500 }
+.who-bar .who-m { font-size: 13px; color: var(--muted) }
+body:not(.staff) .who-bar, body.readonly .who-bar { display: none }
 .seg-tabs { display: flex; gap: 2px; padding: 4px; background: var(--soft); border-radius: 12px; overflow-x: auto; scrollbar-width: none; min-width: 0; scroll-behavior: smooth }
 .seg-tabs::-webkit-scrollbar { display: none }
 .seg-tabs .tab { font: inherit; font-size: 14px; font-weight: 500; border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 9px; cursor: pointer; white-space: nowrap;
@@ -873,6 +879,7 @@ body:not(.embed) #hubSec { isolation: isolate }
   </section>
   <div class="main-col" id="mainCol">
   <section id="hubSec" class="hub" hidden>
+    <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span></div>
     <div class="tabbar">
       <div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div>
       <button class="add-tab staff-only" id="addTabBtn" type="button" aria-expanded="false" aria-controls="bubbles" title="Add a calculator" aria-label="Add a calculator">+</button>
@@ -2662,6 +2669,17 @@ function asRender() {
   inp.placeholder = q ? (q.hint ? `Type your answer here, e.g. ${q.hint}` : "Type your answer here") + (q.buttons && q.buttons.length ? ", or tap a button above" : "") : inp.dataset.ph;
   const who = $("cName").value.trim();
   $("asFor").textContent = current || who ? "Working on " + (who || "this comparison") + " · click + New client to start someone else" : "New client";
+  drawWho();
+}
+// The name bar above the calculator: whose file is open
+function drawWho() {
+  const bar = $("whoBar"); if (!bar) return;
+  const who = $("cName").value.trim();
+  bar.classList.toggle("new", !current && !who);
+  $("whoK").textContent = current ? (current.archived ? "Archived client" : "Client") : "New client";
+  $("whoName").textContent = who || (current ? current.client_name : "Not saved yet");
+  const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : "";
+  $("whoMeta").textContent = meta;
 }
 // A recommendation card: a headline, the numbers side by side and one line on why (its text still goes to the AI as history)
 function asRec(rec) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; asLog.push({ who: "a", text: "Recommendation: " + rec.headline + ". " + (rec.rows || []).map((r) => `${r.label}: ${r.value}${r.note ? " (" + r.note + ")" : ""}`).join("; ") + ". " + (rec.why || ""), rec }); asRender(); }
@@ -3176,7 +3194,7 @@ function fillClient(r) {
   $("cName").value = r ? r.client_name : "";
   $("cTitle").value = r ? r.title || "" : ""; $("cNotes").value = r ? r.notes || "" : "";
   $("delBtn").hidden = !r; $("delConfirm").hidden = true; $("shareBox").hidden = !r;
-  $("archBtn").hidden = !r || !!r.archived; drawArive(r);
+  $("archBtn").hidden = !r || !!r.archived; drawArive(r); drawWho();
   $("codeRow").hidden = !(r && r.client_code); $("cCode").textContent = r && r.client_code || "";
   if (r) { $("shareOn").checked = r.shared; $("shareUrl").value = location.origin + location.pathname + "?c=" + r.share_token; $("shareRow").hidden = !r.shared; $("presentRow").hidden = !r.shared; }
   if (!r || !r.shared) stopPresenting();
