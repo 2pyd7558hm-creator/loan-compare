@@ -13,7 +13,7 @@ Side-by-side mortgage comparisons for That Mortgage Couple, powered by Xpert Hom
 | `leads.html` | Staff only: website leads from the chat form, with the consent wording and time on record. |
 | `supabase/008_lead_conversation.sql` | Adds a copy of the chat to each website lead. |
 | `supabase/007_public_chat.sql` | Tables for the public chat's limits and website leads. Run once in the SQL editor. |
-| `preapproval.html` | Pre-approval letter desk (staff sign-in): approved borrowers with their limits, fills `preapproval-template.pdf` (the Xpert4 letter), blocks letters over the approved price, loan or LTV, logs every letter. Property address stays TBD on purpose. |
+| `preapproval.html` | Pre-approval letter desk (staff sign-in): approved borrowers with their limits, fills `preapproval-template.pdf` (the Xpert4 letter), blocks letters over the approved price, loan or LTV, logs every letter. Property address stays TBD on purpose. The logo in the letter's top left is a copy of `logo-color.png` from the hosted logo pack (updated 2026-12-05); when the logo changes, swap that image in the template. |
 | `supabase/001_schema.sql` | Database tables and row-level security rules (already applied to the Supabase project). |
 | `supabase/002_fee_templates.sql` | Shared closing-cost (fee) templates, with the starting templates copied from the team's existing ones. |
 | `supabase/005_preapproval.sql` | Tables for the pre-approval letter desk (staff only). Run once in the SQL editor. |
