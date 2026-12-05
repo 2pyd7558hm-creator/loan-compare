@@ -257,7 +257,7 @@ function draw() {
 const QPILL = `<button type="button" class="qpill" id="qPill" hidden>Question for you <span aria-hidden="true">↓</span></button>`;
 function pillCheck() {
   const el = $("log"), q = el.querySelector(".msg.q.live"), b = $("qPill"); if (!b) return;
-  b.hidden = !q || q.getBoundingClientRect().top + 24 <= el.getBoundingClientRect().bottom;
+  b.hidden = !q || q.getBoundingClientRect().top < el.getBoundingClientRect().bottom - 6;
 }
 // Scroll as far down as the newest reply needs, but never past its first line: a long answer is read from the top, and the question below it comes into view as room allows
 $("log").addEventListener("scroll", pillCheck, { passive: true });
