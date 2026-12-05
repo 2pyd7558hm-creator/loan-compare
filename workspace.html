@@ -599,6 +599,11 @@ body:not(.embed) .intro p { color: var(--on-navy) }
 body:not(.embed) .intro .sample { color: var(--teal) }
 body:not(.embed) .intro::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; pointer-events: none;
   background: url("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg") left bottom / cover no-repeat }
+/* Once the mountain art is drawn inline (it can then animate), the background copy steps aside */
+body:not(.embed) .intro.drawn::after { display: none }
+.range-art { position: absolute; left: 0; bottom: 0; width: 100%; height: 110px; pointer-events: none; display: block }
+body.embed .range-art { display: none }
+@media print { .range-art { display: none !important } }
 .next-steps { border-top: 4px solid var(--teal) }
 .ns-head h2 { font-size: 24px }
 
@@ -3836,7 +3841,32 @@ addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 onScrollLayout();
 </script>
-<script src="view-tracker.js?v=20261204"></script>
+<script src="view-tracker.js?v=20261204">
+/* ---- Calculator header art: the house draws itself in one line as the page opens ----
+   Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
+   If the file can't load, the plain background art stays. Reduced motion: shown finished, no drawing. */
+(async () => {
+  const intro = document.querySelector(".intro");
+  if (!intro || embedded) return;
+  try {
+    const r = await fetch("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg", { cache: "force-cache" });
+    if (!r.ok) return;
+    let svg = await r.text();
+    if (!/^\s*<svg[\s>]/.test(svg) || /<script|on\w+=/i.test(svg)) return;
+    const style = "<style>.ln{stroke-dasharray:1;stroke-dashoffset:1;animation:d 1.6s ease-out .3s forwards}.l2{animation-duration:.7s;animation-delay:1.7s}.l3,.l4{animation-duration:.6s;animation-delay:1.4s}.pane{opacity:0;animation:f .5s ease-out 1.9s forwards}@keyframes d{to{stroke-dashoffset:0}}@keyframes f{to{opacity:1}}@media (prefers-reduced-motion:reduce){.ln{animation:none;stroke-dashoffset:0}.pane{animation:none;opacity:1}}</style>";
+    let n = 0;
+    svg = svg.replace(/<svg([^>]*)>/, '<svg$1 class="range-art" aria-hidden="true" focusable="false">' + style)
+      .replace(/<path (d="[^"]*" fill="none" stroke=)/g, (m, rest) => `<path class="ln l${++n}" pathLength="1" ${rest}`)
+      .replace(/<rect /g, '<rect class="pane" ');
+    const holder = document.createElement("div");
+    holder.innerHTML = svg;
+    const el = holder.querySelector("svg");
+    if (!el) return;
+    intro.appendChild(el);
+    intro.classList.add("drawn");
+  } catch (e) { /* keep the background art */ }
+})();
+</script>
 
 </body>
 </html>
