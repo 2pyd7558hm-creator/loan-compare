@@ -322,6 +322,7 @@ const LIMIT_MSG = {
   session: "We've covered a lot in this chat! The best next step is a quick talk with Stephanie. Use the form below and she'll reach out, or call or text (303) 931-6776.",
   ip: "I've answered a lot of questions today and need to rest until tomorrow. Stephanie is happy to pick it up: use the form below, or call or text (303) 931-6776.",
   day: "Our assistant is very busy today and is taking a break. Stephanie is happy to help: use the form below, or call or text (303) 931-6776.",
+  offtopic: "I'm only able to help with home loan questions here. If a mortgage question comes up, call or text Stephanie at (303) 931-6776.",
   month: "Our assistant is taking a break for now. Stephanie is happy to help: use the form below, or call or text (303) 931-6776.",
 };
 async function turn(text) {
@@ -343,11 +344,13 @@ async function turn(text) {
     lastRes = d;
     log.push({ who: "a", text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies }); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
     // The form opens only after the borrower says yes (or shares contact details), a moment after the reply, so it reads as the next step
+    if (d.ended) closeChat();
     return d;
   }
   // Didn't get an answer: take the message back off the screen only when it should be sent again
   if (d.error === "human_check") { log.pop(); draw(); $("in").value = text; resetTs(); say("Please finish the quick \"I'm human\" check above, then press Send again."); return null; }
   if (d.error === "too_long") { log.pop(); draw(); $("in").value = text; say(`That message is a bit long for me. Could you keep it under ${MAX_CHARS} characters?`); return null; }
+  if (d.error === "limit" && d.which === "offtopic") { say(LIMIT_MSG.offtopic); closeChat(); return null; }
   if (d.error === "limit") { say(LIMIT_MSG[d.which] || LIMIT_MSG.month); end(); return null; }
   say("Sorry, I can't answer right now. Stephanie is happy to help: use the form below, or call or text (303) 931-6776.");
   if (d.error === "closed") end();
@@ -359,6 +362,8 @@ function nudgeLead() {
   const b = $("leadOpen"); if (!b || leadSent || !$("lead").hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   b.classList.remove("nudge"); void b.offsetWidth; b.classList.add("nudge"); setTimeout(() => b.classList.remove("nudge"), 1400);
 }
+// Closed after repeated off-topic messages: no form, just the phone number
+function closeChat() { ended = true; $("in").disabled = true; $("send").disabled = true; $("in").placeholder = "Chat closed. Call or text (303) 931-6776."; }
 function end() { ended = true; $("in").disabled = true; $("send").disabled = true; $("in").placeholder = "Chat paused. Use the form below or call (303) 931-6776."; openLead(true); }
 
 $("f").addEventListener("submit", (e) => {
