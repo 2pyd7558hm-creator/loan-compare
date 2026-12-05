@@ -506,7 +506,8 @@ if (embedded && window.parent !== window) {
   try { window.parent.postMessage({ tmcEmbedReady: true, tool: "chat" }, "*"); } catch (e) {}
 }
 /* ---- Starting question from the link: chat.html?embed=1&q=Is%20%24400k%20doable ----
-   It only fills in the message box; nothing is sent until the visitor presses Send (David, 2026-12-02).
+   It fills in the message box, then sends it once by itself, as if the visitor had tapped Send, as soon as the
+   "I'm human" check passes (David, 2026-12-05; replaces the 2026-12-02 fill-in-only rule). If the visitor changes the text first, it waits for them.
    Plain text only, control characters taken out, at most 200 characters. Phone numbers, emails and SSNs are removed,
    so a link can never fill in contact details. */
 const STARTER_MAX = 200;
@@ -519,6 +520,14 @@ const STARTER_MAX = 200;
   try { const u = new URL(location.href); u.searchParams.delete("q"); history.replaceState(null, "", u); } catch (e) { /* keep going */ }
   $("in").value = q; counter();
   try { $("in").focus({ preventScroll: true }); $("in").setSelectionRange(q.length, q.length); } catch (e) { /* keep going */ }
+  // Send it once, by itself, when the human check is done (gives up quietly after 2 minutes and leaves it in the box)
+  const started = Date.now();
+  const tryIt = () => {
+    if (log.length || busy || ended || $("in").value.trim() !== q) return;       // already chatting, or they edited it
+    if (TURNSTILE_SITE_KEY && !verified && !tsToken) { if (Date.now() - started < 120000) setTimeout(tryIt, 400); return; }
+    $("f").requestSubmit();
+  };
+  setTimeout(tryIt, 300);
 })();
 phLive.start();
 // For testing: the same chat, driven from the console
