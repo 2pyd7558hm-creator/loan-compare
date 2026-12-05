@@ -114,6 +114,9 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
 .ask-out .set { color: var(--brand-deep); font-weight: 600 }
 .ask-out .ans { background: var(--soft); border-radius: 12px; padding: 12px 14px; margin-top: 8px; white-space: pre-wrap }
 .ask-out .err { color: #b3261e }
+.ask-out a.plink { color: var(--navy); text-decoration: underline; text-decoration-color: var(--teal); text-underline-offset: 3px } .ask-out a.plink:hover { color: var(--teal-d) }
+.ask-out a.glink { font-size: 13px; font-weight: 600 }
+.prog.flash { box-shadow: 0 0 0 3px var(--teal); transition: box-shadow .3s }
 .more-d { margin-top: 8px; font-size: 14px } .more-d summary { cursor: pointer; color: var(--brand-deep); font-weight: 600 }
 .more-d dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px } .more-d dt { font-weight: 700; color: var(--teal-d) } .more-d dd { margin: 0; white-space: pre-wrap }
 </style>
@@ -259,7 +262,7 @@ function card(g, r) {
     ["Loan amount", loanR], ["Occupancy", occ]].filter((x) => x[1] !== "" && x[1] != null);
   const tags = (Array.isArray(g.tags) ? g.tags : []).map((t) => TAG_LABEL[t] || t);
   const states = Array.isArray(g.states) ? g.states.join(", ") : g.states;
-  return `<div class="panel prog ${r.kind === "fit" ? "" : r.kind}">
+  return `<div class="panel prog ${r.kind === "fit" ? "" : r.kind}" data-k="${escH(keyOf(g))}">
     <div class="prog-top"><h3><span class="lender">${escH(g.lender)}</span>${escH(g.program)}</h3><div class="pills">${pills}</div></div>
     ${facts.length ? `<div class="facts">${facts.map((x) => `<div><span>${x[0]}</span>${x[0] === "Max LTV" ? x[1] : escH(x[1])}</div>`).join("")}</div>` : ""}
     ${tags.length ? `<div class="tags">${escH(tags.join(" · "))}</div>` : ""}
@@ -319,6 +322,37 @@ function applyFilters(f) {
   $("chips").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(picked.has(b.dataset.t))));
   shown = 60; draw();
 }
+// Each "Lender: Program" in an answer becomes a bold link that jumps to its card below, plus "guidelines" when we have that link
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function linkNames(text) {
+  let h = escH(text);
+  const names = LAST.map(([g]) => [g, escH(`${g.lender}: ${g.program}`)]).sort((a, b) => b[1].length - a[1].length);
+  const seen = new Set();
+  for (const [g, nm] of names) {
+    if (seen.has(nm)) continue; seen.add(nm);
+    const d = DETAILS[keyOf(g)] || {}, url = /^https:\/\//.test(String(d.source_url || "")) ? d.source_url : "";
+    const link = `<a href="#" class="plink" data-k="${escH(keyOf(g))}"><b>\u0001</b></a>` + (url ? ` <a class="glink" href="${escH(url)}" target="_blank" rel="noopener noreferrer">(guidelines)</a>` : "");
+    h = h.replace(new RegExp(`(^|[^\\w\u0001])${reEsc(nm)}(?![\\w])`, "g"), (m, pre) => pre + link.replace("\u0001", nm.replace(/(.)/g, "$1\u0002")));
+  }
+  // A lender named on its own (no program) links to its first matching card
+  const lenders = [...new Map(LAST.map(([g]) => [String(g.lender), g])).entries()].sort((x, y) => y[0].length - x[0].length);
+  for (const [ln, g] of lenders) {
+    const nm = escH(ln); if (nm.length < 3) continue;
+    h = h.replace(new RegExp(`(^|[^\\w\u0001\u0002])${reEsc(nm)}(?![\\w\u0002])`, "g"), (m, pre) => pre + `<a href="#" class="plink" data-k="${escH(keyOf(g))}"><b>${nm.replace(/(.)/g, "$1\u0002")}</b></a>`);
+  }
+  return h.replace(/\u0002/g, "");
+}
+function jumpTo(k) {
+  let i = LAST.findIndex(([g]) => keyOf(g) === k);
+  if (i < 0) return;
+  if (i >= shown) { shown = i + 20; draw(); }
+  const el = [...document.querySelectorAll(".prog[data-k]")].find((x) => x.dataset.k === k);
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1800);
+  const det = el.querySelector("details.more-d"); if (det) det.open = true;
+}
+$("askOut").addEventListener("click", (e) => { const a = e.target.closest("a.plink"); if (!a) return; e.preventDefault(); jumpTo(a.dataset.k); });
 async function askFn(body) {
   const { data } = await sb.auth.getSession();
   const r = await fetch("https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/lender-ask", { method: "POST",
@@ -339,7 +373,7 @@ async function ask() {
     out.innerHTML = h + `<div class="hint">Checking ${LAST.length} matching programs in our notes...</div>`;
     const keys = LAST.slice(0, 120).map(([g]) => keyOf(g)), fits = LAST.filter((x) => x[1].kind === "fit").map(([g]) => keyOf(g));
     const a = await askFn({ mode: "answer", question: q, current: currentFilters(), keys, fits });
-    out.innerHTML = h + `<div class="ans">${escH(a.answer)}</div>` + (a.matched > a.used ? `<div class="hint">Looked at the ${a.used} most relevant of ${a.matched} matching programs.</div>` : "");
+    out.innerHTML = h + `<div class="ans">${linkNames(a.answer)}</div>` + (a.matched > a.used ? `<div class="hint">Looked at the ${a.used} most relevant of ${a.matched} matching programs.</div>` : "");
   } catch (e) { out.innerHTML = `<div class="err">${escH(e.message)}</div>`; }
   finally { btn.disabled = false; }
 }
