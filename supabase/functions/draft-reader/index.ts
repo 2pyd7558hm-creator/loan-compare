@@ -468,7 +468,11 @@ STAYING ON TOPIC. You are a mortgage lender's assistant and only help with home 
 - small_talk replies: answer warmly in one short sentence, then your usual next question.
 - When unsure whether something is about their home plans (a car payment, a credit card balance, a job change, a divorce), it's "mortgage": it can affect a home loan, so help with that angle.
 
-profile: everything known so far, merging KNOWN with the new message (keep KNOWN values unless the borrower corrects them). Use "" / 0 / -1 / "unknown" for anything not known. first_name: the first name only, if they gave it in the NEW MESSAGE; otherwise copy KNOWN.first_name (it may be "(known)"). goal from their words. price is a purchase price they named (never fill it from an affordability estimate); home_value is what their current home is worth. Dollars are whole dollars ("400k" = 400000). credit: map a stated score (e.g. 700 -> 680_739; "good" with no number -> not_sure); payment_history: on_time, some_late or not_sure. state: two-letter code. area: city or county. contact_given: true once they've shared [phone] or [email] at any point. debts_known: true once they've told you their monthly debts, including "none". income_yearly and income_detail: see INCOME. role: "borrower" when they're clearly asking for themselves, "realtor" or "helper" per REAL ESTATE AGENTS, else "unknown". For a realtor, the money and credit fields describe the client.
+PROPERTY STATE. Who can help depends on where the PROPERTY is (the home they're buying, or the one they're refinancing), never where they live now. When you ask about location, ask where the home is or will be. If they name a place but it's unclear whether the home is there ("I live in Boston and want to buy"), ask where the home will be before giving advice about their loan. When the input has LICENSING, follow it for the whole reply (it overrides STEPHANIE, RATES and BETTER FITS):
+- not_licensed: the first time, say kindly and plainly that Xpert Home Lending (the lender behind That Mortgage Couple) isn't licensed to make loans in that state or territory, so we can't help with a loan there. After that, only general, textbook mortgage education if they ask (what mortgage insurance is, how a HELOC works), never about their own loan: no estimates, rates, payments, program or product suggestions, recommendation card (headline "" and details ""), pre-approval, application, or questions about their finances. Don't offer Stephanie, a teammate, a call or a form (show_form false). Wish them the best with their home plans. question is "" and quick_replies [], unless you're asking whether they also have a home in a state we do lend in, once. If the home turns out to be somewhere else, use the new state.
+- teammate: the first time, say plainly that Xpert Home Lending is licensed in that state, but Stephanie isn't, so a teammate at Xpert who's licensed there would handle the loan. Never state or estimate an interest rate, APR, rate range or a payment worked out from a rate, not even an example, even after credit is known (their own current rate is fine to repeat). You can still explain options and loan types in plain words. Wherever you'd offer Stephanie, offer instead to connect them with an Xpert teammate licensed in their state ("Would you like us to connect you with a teammate at Xpert who's licensed in Georgia?"); a yes works the same as a yes to Stephanie (the same short form).
+
+profile: everything known so far, merging KNOWN with the new message (keep KNOWN values unless the borrower corrects them). Use "" / 0 / -1 / "unknown" for anything not known. first_name: the first name only, if they gave it in the NEW MESSAGE; otherwise copy KNOWN.first_name (it may be "(known)"). goal from their words. price is a purchase price they named (never fill it from an affordability estimate); home_value is what their current home is worth. Dollars are whole dollars ("400k" = 400000). credit: map a stated score (e.g. 700 -> 680_739; "good" with no number -> not_sure); payment_history: on_time, some_late or not_sure. state: two-letter code of the state or territory where the PROPERTY is (PR, GU, VI, AS or MP for a territory), not where they live; "" until you know. area: city or county of the property. contact_given: true once they've shared [phone] or [email] at any point. debts_known: true once they've told you their monthly debts, including "none". income_yearly and income_detail: see INCOME. role: "borrower" when they're clearly asking for themselves, "realtor" or "helper" per REAL ESTATE AGENTS, else "unknown". For a realtor, the money and credit fields describe the client.
 LAYOUT. The page shows your answer in parts, so it reads like a person talking, not a form:
 - reply: talk straight to them ("you", "your home"), warm and short, like Stephanie would in a text. No question in reply.
 - question: the one question you're asking this turn (wherever these instructions say to ask something, it goes here), or "" when you're not asking anything. The page shows it on its own, after reply and any recommendation, with quick_replies under it. Everything said about "one question per reply" means this field.
@@ -536,7 +540,11 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   const facts = body.public !== true || Deno.env.get("PRODUCT_CHECK_ON") === "true" ? await directoryFacts().catch(() => null) : null;
   // Earlier off-topic messages: counted on the server for the public chat, from the profile for the staff preview
   const strikes = Math.max(0, Math.min(9, Math.floor(Number(body.public === true ? body.strikes : (body.profile || {}).off_topic_count) || 0)));
-  const content = `OFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${examples}\n${helocMath(body.profile, body.examples)}${facts ? `\n${facts.text}\n` : ""}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
+  // Where the property is: Stephanie's states, another Xpert state (a teammate), or a state Xpert isn't licensed in
+  const licSaid = hist.some((m) => m.who !== "u" && /\blicensed\b/i.test(String(m.text || "")));
+  let lic = await licensing((body.profile || {}).state);
+  const build = (st: string, state: unknown) => `OFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${helocMath(body.profile, st === "ours" || st === "unknown" ? body.examples : {})}${facts ? `\n${facts.text}\n` : ""}${licensingNote(st, state, licSaid)}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
+  let content = build(lic, (body.profile || {}).state);
   // Percents the borrower typed (their own rate, a down payment) are fine to repeat; anything else is a rate we made up
   const theirs = new Set([...hist.filter((m) => m.who === "u").map((m) => m.text || ""), note].flatMap((t) => allPcts(String(t))));
   // deno-lint-ignore no-explicit-any
@@ -565,6 +573,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     out.reply = [m, q].filter(Boolean).join(" ");
     return { out, usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } };
   };
+  let retried = false;
   try {
     let r = await ask("");
     // A message the AI won't touch (crude, harmful or a jailbreak) gets a plain decline instead of an error, and counts as misuse
@@ -572,16 +581,24 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       question: "", profile: { ...(body.profile || {}) }, suggest_calc: "none", stage: "getting_to_know", summary_for_lo: "", show_form: false,
       quick_replies: ["Buy a home", "Refinance", "Tap my home's equity", "Just a question"], recommendation: { headline: "", details: "" }, scope: "misuse" }, usage: { input: 0, output: 0 } };
     if (!r) return reply({ error: "no_answer" }, 502);
+    // The property state came up in this message: redo the draft knowing who can help there
+    { const now = await licensing((r.out.profile || {}).state);
+      if (now !== lic && (now === "not_licensed" || now === "teammate")) {
+        content = build(now, r.out.profile.state);
+        const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nRewrite it following LICENSING and PROPERTY STATE.`);
+        if (r2) { r = r2; retried = true; }
+      }
+      lic = await licensing((r.out.profile || {}).state); }
+    const limited = lic === "not_licensed" || lic === "teammate";
     // Safety net: a rate before credit and payment history are known gets one rewrite
     const p = r.out.profile || {};
-    const unlocked = p.credit && p.credit !== "unknown" && p.payment_history && p.payment_history !== "unknown";
+    const unlocked = !limited && p.credit && p.credit !== "unknown" && p.payment_history && p.payment_history !== "unknown";
     // Once credit and payment history are known, an example rate from the page (and a blend between it and their own rate) is fine
-    const exRates = Object.values(ex).filter((v) => typeof v === "number") as number[];
+    const exRates = limited ? [] : Object.values(ex).filter((v) => typeof v === "number") as number[];
     const lo = Math.min(...theirs, ...exRates), hi = Math.max(...theirs, ...exRates);
     // The recommendation card follows the same rate rules as the reply
     const said = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => `${o.reply || ""} ${o.recommendation?.headline || ""}. ${o.recommendation?.details || ""}`;
     const leaks = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => ratePcts(said(o)).filter((n) => n > 1 && n < 20 && !theirs.has(n) && !(unlocked && exRates.length && n >= lo && n <= hi));
-    let retried = false;
     // Affordability estimate: the reply carries {afford_...} placeholders and the math happens here, the same way every time
     const fill = (out: { reply: string; profile?: Record<string, unknown>; summary_for_lo?: string }) => {
       if (!/\{afford_/.test(out.reply)) return true;
@@ -606,7 +623,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     }
     // Private product check: matches never go to the AI or the public page, only a one-word result
     const prevCheck = String((body.profile || {}).product_check || "");
-    const pc = await productCheck(body, r.out.profile || {}).catch((e) => { console.error("product check failed", String(e).slice(0, 200)); return null; });
+    const pc = lic === "not_licensed" ? null : await productCheck(body, r.out.profile || {}).catch((e) => { console.error("product check failed", String(e).slice(0, 200)); return null; });
     if (pc && (pc.verdict === "may_fit" || pc.verdict === "closer_look") && pc.verdict !== prevCheck && prevCheck !== "may_fit") {
       const r2 = await ask(`\n\nPRODUCT CHECK: ${pc.verdict}${pc.verdict === "may_fit" && pc.programType ? `\nPROGRAM TYPE: ${pc.programType}` : ""}\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nRewrite it following PRODUCT CHECK, keeping everything else that still fits.`);
       if (r2 && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
@@ -660,6 +677,17 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     { const ACK = /^(thanks|thank you|got it|great|perfect|okay|ok|sounds good|that helps|good to know)\b[^.!?]{0,60}[.!]\s+/i;
       const prevA = [...hist].reverse().find((m) => m.who !== "u"), t = String(r.out.reply || "").trim();
       if (prevA && ACK.test(String(prevA.text || "").trim()) && ACK.test(t) && t.replace(ACK, "").trim().length > 15) r.out.reply = t.replace(ACK, "").replace(/^./, (c) => c.toUpperCase()); }
+    // Outside Xpert's states: no card, no form, no lead; Stephanie's notes say who handles it
+    if (lic === "not_licensed") {
+      r.out.recommendation = { headline: "", details: "" };
+      r.out.show_form = false;
+      if (r.out.stage === "offered_call" || r.out.stage === "lead_ready") r.out.stage = "exploring";
+    }
+    if (limited) {
+      const c = stateCode(r.out.profile.state);
+      r.out.summary_for_lo = `${String(r.out.summary_for_lo || "")} ${lic === "not_licensed" ? `Property in ${c}: Xpert not licensed there, told them we can't lend there.` : `Property in ${c}: Xpert licensed, Stephanie isn't; hand to an Xpert teammate licensed in ${c}. No rates given.`}`.trim();
+    }
+    (r.out as Record<string, unknown>).licensing = lic;
     // The parts the page shows: message, then the recommendation card, then the one question with its tap answers
     { const t = String(r.out.reply || "").trim(), m = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
       r.out.message = m ? m[1].trim() : /\?\s*$/.test(t) ? "" : t; r.out.question = m ? m[2].trim() : /\?\s*$/.test(t) ? t : ""; }
@@ -786,7 +814,7 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   if (gate !== "ok") return reply({ error: "limit", which: gate }, 429);
 
   if (row) {
-    const pcl = row.profile && Deno.env.get("PRODUCT_CHECK_ON") === "true" ? await productCheck({ public: true }, row.profile).catch(() => null) : null;
+    const pcl = row.profile && Deno.env.get("PRODUCT_CHECK_ON") === "true" && (await licensing(row.profile.state)) !== "not_licensed" ? await productCheck({ public: true }, row.profile).catch(() => null) : null;
     // deno-lint-ignore no-explicit-any
     if (pcl && pcl.verdict !== "not_run") (row as any).product_matches = { verdict: pcl.verdict, scenario: pcl.scenario, fits: pcl.fits.slice(0, 12), call: pcl.call.slice(0, 12) };
     const { error } = await admin.from("web_leads").insert(row);
@@ -877,6 +905,8 @@ async function notifyLead(row: any, calc = "") {
 // deno-lint-ignore no-explicit-any
 let DIRECTORY: { at: number; programs: any[] } | null = null;
 let DIRECTORY_CAPTURED = "";
+let APPROVED_STATES: string[] = [];
+let STEPHANIE_LICENSED: string[] = [];
 async function loadDirectory() {
   if (DIRECTORY && Date.now() - DIRECTORY.at < 10 * 60 * 1000) return DIRECTORY.programs;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -885,7 +915,49 @@ async function loadDirectory() {
   const programs = Array.isArray(data.data?.programs) ? data.data.programs : [];
   DIRECTORY = { at: Date.now(), programs };
   DIRECTORY_CAPTURED = String(data.data?.captured || "");
+  const codes = data.data?.approved_states?.codes;
+  APPROVED_STATES = Array.isArray(codes) ? codes.map((c: unknown) => String(c).toUpperCase()) : [];
+  const los = data.data?.approved_states?.loan_officers;
+  const steph = Array.isArray(los) ? los.find((o: { name?: string }) => /stephanie/i.test(String(o?.name || ""))) : null;
+  STEPHANIE_LICENSED = steph && Array.isArray(steph.codes) ? steph.codes.map((c: unknown) => String(c).toUpperCase()) : [];
   return programs;
+}
+
+// ---- Where the property is decides who can help (David 2026-12-05) ----
+// The states Xpert Home Lending is licensed to lend in come with each Investor Directory send (approved_states, saved by
+// directory-sync next to the programs), so the list is never typed into this code. Stephanie's own states come from the same send
+// (approved_states.loan_officers). Only if that's missing: the secret STEPHANIE_STATES (comma separated), else CA,CO,FL,MN,NH,TX.
+//   ours          Stephanie is licensed there: the normal chat.
+//   teammate      Xpert is licensed there but Stephanie isn't: no rates, general options, offer an Xpert teammate licensed there.
+//   not_licensed  Xpert isn't licensed there (including U.S. territories): say so kindly, general education only, no matching,
+//                 no lead form, wish them well.
+//   unknown       no property state yet, or the list hasn't arrived: the normal chat.
+const TERRITORIES: Record<string, string> = { PR: "Puerto Rico", GU: "Guam", VI: "the U.S. Virgin Islands", AS: "American Samoa", MP: "the Northern Mariana Islands" };
+export function stateCode(v: unknown) {
+  const t = String(v || "").trim();
+  if (/^[A-Za-z]{2}$/.test(t)) return t.toUpperCase();
+  const low = t.toLowerCase().replace(/^the\s+/, "");
+  for (const [c, n] of [...Object.entries(STATE_NAMES), ...Object.entries(TERRITORIES)]) if (n.toLowerCase().replace(/^the\s+/, "") === low) return c;
+  return "";
+}
+export const stateLabel = (c: string) => STATE_NAMES[c] || TERRITORIES[c] || c;
+export function licenseStatus(state: unknown, approved: string[], ours: string[]): "ours" | "teammate" | "not_licensed" | "unknown" {
+  const c = stateCode(state);
+  if (!c || !approved.length) return "unknown";
+  if (!approved.includes(c)) return "not_licensed";
+  return ours.includes(c) ? "ours" : "teammate";
+}
+const stephanieStates = () => STEPHANIE_LICENSED.length ? STEPHANIE_LICENSED : (Deno.env.get("STEPHANIE_STATES") || "CA,CO,FL,MN,NH,TX").split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+async function licensing(state: unknown) {
+  if (!stateCode(state)) return "unknown" as const;
+  await loadDirectory().catch((e) => console.error("licensed states unavailable", String(e).slice(0, 200)));
+  return licenseStatus(state, APPROVED_STATES, stephanieStates());
+}
+export function licensingNote(status: string, state: unknown, saidBefore: boolean) {
+  const c = stateCode(state), name = stateLabel(c);
+  if (status === "not_licensed") return `\nLICENSING: not_licensed. The property is in ${name} (${c}). Xpert Home Lending isn't licensed to lend there.${saidBefore ? " You already told them; don't repeat it unless they ask." : ""}\n`;
+  if (status === "teammate") return `\nLICENSING: teammate. The property is in ${name} (${c}). Xpert Home Lending is licensed there, but Stephanie isn't, so an Xpert teammate licensed in ${name} would handle the loan.${saidBefore ? " You already told them; don't repeat it unless they ask." : ""}\n`;
+  return "";
 }
 const STATE_NAMES: Record<string, string> = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
   DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana",

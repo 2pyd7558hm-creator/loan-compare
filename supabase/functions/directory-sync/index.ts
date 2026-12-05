@@ -14,6 +14,11 @@
 // that function with the 'programs_previous' data.
 // Never logs the body or the token.
 //
+// Since 2026-12-05 the send also carries approved_states (the states Xpert Home Lending is licensed to lend in, from David's
+// State Licensing list): { codes: ["AL", ...], states: [...], not_licensed: [...], rule, updated }. It's saved in the same row
+// (data.approved_states: codes, loan_officers, not_licensed, rule, updated) and the chat checks the PROPERTY state against it. A send without it
+// (or with a broken one) keeps the list already saved, so one bad send can't switch the check off.
+//
 // Deploy with Verify JWT OFF (the sender has no Supabase sign-in). Secret: DIRECTORY_SYNC_TOKEN (long random string David makes).
 
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -68,6 +73,38 @@ export function trimDirectory(d: any, captured: string) {
   return { captured, programs: out };
 }
 
+// Each loan officer's personal state licenses, as [{ name, codes }]. Takes a list of { name, codes | states | licensed_states }
+// (codes as "CA" or { code: "CA" }) or a map { "Stephanie": ["CA", ...] }.
+// deno-lint-ignore no-explicit-any
+export function cleanLoanOfficers(lo: any) {
+  // deno-lint-ignore no-explicit-any
+  const codesOf = (v: any): string[] => (Array.isArray(v) ? v : typeof v === "string" ? v.split(/[\s,]+/) : [])
+    // deno-lint-ignore no-explicit-any
+    .map((x: any) => String(x && typeof x === "object" ? x.code ?? "" : x ?? "").trim().toUpperCase()).filter((c: string) => /^[A-Z]{2}$/.test(c));
+  // deno-lint-ignore no-explicit-any
+  const items: any[] = Array.isArray(lo) ? lo : lo && typeof lo === "object" ? Object.entries(lo).map(([name, v]) => ({ name, codes: v })) : [];
+  return items.slice(0, 50).map((o) => ({
+    name: String(o?.name ?? o?.loan_officer ?? "").trim().slice(0, 80),
+    codes: [...new Set(codesOf(o?.codes ?? o?.states ?? o?.licensed_states ?? o?.licenses))].sort(),
+  })).filter((o) => o.name && o.codes.length);
+}
+
+// The licensed-states list, cleaned. null when it's missing or doesn't look right (then the saved list is kept).
+// deno-lint-ignore no-explicit-any
+export function cleanApprovedStates(a: any) {
+  if (!a || typeof a !== "object" || !Array.isArray(a.codes)) return null;
+  const codes = [...new Set(a.codes.map((c: unknown) => String(c || "").trim().toUpperCase()))] as string[];
+  if (!codes.length || codes.length > 60 || codes.some((c) => !/^[A-Z]{2}$/.test(c))) return null;
+  const txt = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+  return {
+    codes: codes.sort(),
+    loan_officers: cleanLoanOfficers(a.loan_officers),
+    not_licensed: Array.isArray(a.not_licensed) ? a.not_licensed.slice(0, 30).map((x: unknown) => txt(x, 60)).filter(Boolean) : [],
+    rule: txt(a.rule, 600),
+    updated: txt(a.updated, 40),
+  };
+}
+
 // deno-lint-ignore no-explicit-any
 export function checkDirectory(d: any): string | null {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "body is not a JSON object";
@@ -84,7 +121,7 @@ export function checkDirectory(d: any): string | null {
   return null;
 }
 
-export async function handle(req: Request, token: string, save: (data: unknown) => Promise<void>) {
+export async function handle(req: Request, token: string, save: (data: unknown) => Promise<void>, savedStates: () => Promise<unknown> = async () => null) {
   if (req.method !== "POST") return reply(405, { ok: false, error: "POST only" });
   // Spaces or line breaks pasted around the secret by accident don't count
   token = token.trim();
@@ -117,15 +154,28 @@ export async function handle(req: Request, token: string, save: (data: unknown) 
 
   const trimmed = trimDirectory(d, captured);
   if (trimmed.programs.length < MIN_PROGRAMS) return reply(422, { ok: false, error: `only ${trimmed.programs.length} usable programs after trimming` });
-  try { await save(trimmed); } catch (_e) { return reply(500, { ok: false, error: "could not save (nothing changed)" }); }
-  console.log(`directory-sync: stored ${trimmed.programs.length} of ${d.programs.length} programs, exported ${captured}`);
-  return reply(200, { ok: true, count: d.programs.length, kept: trimmed.programs.length });
+  // Licensed states: the new list when it's there and looks right, otherwise keep the one already saved
+  const fresh = cleanApprovedStates(d.approved_states);
+  let statesNote: number | string = fresh ? fresh.codes.length : "kept previous";
+  // deno-lint-ignore no-explicit-any
+  const out: any = trimmed;
+  if (fresh) out.approved_states = fresh;
+  else {
+    const prev = cleanApprovedStates(await savedStates().catch(() => null));
+    if (prev) out.approved_states = prev; else statesNote = "none yet";
+  }
+  try { await save(out); } catch (_e) { return reply(500, { ok: false, error: "could not save (nothing changed)" }); }
+  console.log(`directory-sync: stored ${trimmed.programs.length} of ${d.programs.length} programs, exported ${captured}, approved states: ${statesNote}`);
+  return reply(200, { ok: true, count: d.programs.length, kept: trimmed.programs.length, approved_states: statesNote });
 }
 
 if (import.meta.main) {
+  const admin = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   Deno.serve((req) => handle(req, Deno.env.get("DIRECTORY_SYNC_TOKEN") ?? "", async (data) => {
-    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-    const { error } = await admin.rpc("replace_lender_directory", { new_data: data });
+    const { error } = await admin().rpc("replace_lender_directory", { new_data: data });
     if (error) throw new Error("save failed");
+  }, async () => {
+    const { data } = await admin().from("lender_directory").select("data").eq("id", "programs").maybeSingle();
+    return data?.data?.approved_states ?? null;
   }));
 }
