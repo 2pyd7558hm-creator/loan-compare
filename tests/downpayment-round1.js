@@ -6,7 +6,7 @@
    About 6 turns (~12 cents). Nothing is saved. */
 (() => {
   const C = (id, msgs, exp) => ({ id, msgs, exp: exp || {} });
-  const DPA = /down payment assistance|assistance program/i;
+  const DPA = /down payment assistance|assistance program|\bDPA\b/i;
   const LOW = /\b0% down|\b3% down|as low as 3%|3\.5%/i;
   const BASICS = /20%|mortgage insurance/i;
   window.DP_CASES = [
