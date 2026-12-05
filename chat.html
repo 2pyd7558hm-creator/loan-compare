@@ -166,7 +166,7 @@ button.cta { width: auto; max-width: 100%; margin: 12px auto 0; padding: 7px 16p
 button.cta svg { width: 28px; height: 28px; padding: 6px }
 .cta-alt { justify-content: center; margin-top: 4px } .cta-alt .muted { font-size: 12.5px }
 /* The message area grows with the conversation and only scrolls once it reaches most of the phone's screen (size set in the script below) */
-.log { max-height: var(--log-max, 60vh) }
+.log { max-height: var(--log-max, 60vh); min-height: min(var(--log-floor, 0px), var(--log-max, 60vh)) }
 </style>
 </head>
 <body>
@@ -292,24 +292,34 @@ function draw() {
   const el = $("log");
   el.innerHTML = drawMsgs([embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
   const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? "Type your answer, or tap one above" : ($("in").dataset.ph || $("in").placeholder);
-  keepInView(); requestAnimationFrame(keepInView);
+  keepInView(); requestAnimationFrame(() => { sizeLog(); keepInView(); holdFloor(); });
 }
 // When a long answer pushes the question below the box, a small "Question for you" button at the bottom takes them to it when they're ready
 const QPILL = `<button type="button" class="qpill" id="qPill" hidden>Question for you <span aria-hidden="true">↓</span></button>`;
 function pillCheck() {
   const el = $("log"), q = el.querySelector(".msg.q.live"), b = $("qPill"); if (!b) return;
-  b.hidden = !q || q.getBoundingClientRect().top + 24 <= el.getBoundingClientRect().bottom;
+  // Only when the whole question is below the visible area, so the button never sits on top of question text
+  b.hidden = !q || q.getBoundingClientRect().top < el.getBoundingClientRect().bottom - 6;
 }
 // Scroll as far down as the newest reply needs, but never past its first line: a long answer is read from the top, and the question below it comes into view as room allows
 $("log").addEventListener("scroll", pillCheck, { passive: true });
 $("log").addEventListener("click", (e) => { if (!e.target.closest("#qPill")) return; const el = $("log"), q = el.querySelector(".msg.q.live"); if (q) el.scrollTo({ top: el.scrollTop + q.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom + 12, behavior: "smooth" }); });
 // How tall the message area may grow: about 60% of the phone's screen (or 70% of a computer window), never under 340px.
 // Inside the website frame "vh" means the frame's own height, so the device's screen height is used instead.
+// On phones inside the website, the chat card (messages + typing box + Stephanie button) is kept to about 65% of the screen,
+// so it fits in view under the site's header and browser bars instead of running off the bottom as it grows.
+let chrome = 0;
 function sizeLog() {
-  const h = embedded ? Math.min(screen.availHeight || 800, 1100) : innerHeight;
-  document.documentElement.style.setProperty("--log-max", Math.max(340, Math.round(h * (embedded ? (innerWidth < 600 ? 0.6 : 0.55) : 0.7))) + "px");
+  const h = embedded ? Math.min(screen.availHeight || 800, 1100) : innerHeight, el = $("log");
+  if (embedded && $("lead").hidden && el.offsetHeight) chrome = Math.max(0, el.closest(".panel").getBoundingClientRect().height - el.offsetHeight);
+  const phone = embedded && innerWidth < 600;
+  const max = phone && chrome ? Math.round(h * 0.65 - chrome) : Math.round(h * (embedded ? 0.55 : 0.7));
+  document.documentElement.style.setProperty("--log-max", Math.max(phone ? 240 : 340, max) + "px");
 }
-sizeLog(); addEventListener("resize", sizeLog);
+sizeLog(); addEventListener("resize", sizeLog); addEventListener("load", sizeLog);
+// The message area only grows during a chat: while "Typing" replaces a question it keeps its height, so the chat doesn't shrink and jump on the page
+let logFloor = 0;
+function holdFloor() { const el = $("log"); if (!log.length) return; logFloor = Math.max(logFloor, el.offsetHeight); document.documentElement.style.setProperty("--log-floor", logFloor + "px"); }
 function keepInView() {
   const el = $("log"), us = el.querySelectorAll(".msg.u"), u = us[us.length - 1], s = u && u.nextElementSibling;
   const bottom = el.scrollHeight - el.clientHeight;
