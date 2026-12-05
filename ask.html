@@ -92,6 +92,16 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--brand-de
 .msg.done, .rec.done { opacity: 1 }
 .msg.u.done { opacity: .85 }
 .msg.a.q.done { border-width: 1px; border-color: #e3e3e8; box-shadow: none }
+
+/* The follow-up question: a white card joined to the answer above by a teal elbow line, labeled "Next question" (David 2026-12-05) */
+.msg.a.q.join { position: relative; margin-left: 22px; border: 2px solid #3cc0c1; box-shadow: 0 3px 10px -5px rgba(46,143,144,.55); overflow: visible }
+.msg.a.q.join::before { content: ""; position: absolute; left: -16px; top: -12px; height: calc(50% + 12px); max-height: 38px; width: 13px; border-left: 2px solid #3cc0c1; border-bottom: 2px solid #3cc0c1; border-bottom-left-radius: 10px }
+.msg.a.q.join .qk { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #2e8f90; margin-bottom: 2px }
+.msg.a.q.join.done { border-width: 1px; border-color: #bfe7e7; box-shadow: none } .msg.a.q.join.done::before { border-color: #bfe7e7 }
+.msg.a.q.wait { padding: 12px 16px; min-height: 0 }
+.msg.a.q.reveal { animation: qIn .35s ease-out }
+@keyframes qIn { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .msg.a.q.reveal { animation: none } }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -189,15 +199,20 @@ function parts(m) {
   const t = show(m.text).trim(), q = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
   return q && q[1].trim() ? { body: q[1].trim(), q: q[2].trim() } : /\?\s*$/.test(t) ? { body: "", q: t } : { body: t, q: "" };
 }
+// A new reply shows its answer first; the question follows about a second later
+function holdQ(m) { if (!m) return; m.hold = true; m.fresh = true; setTimeout(() => { m.hold = false; draw(); setTimeout(() => { m.fresh = false; }, 600); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 500 : 1300); }
 function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
     if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span>Typing</div>`;
     if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
-    const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU;
+    const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU, rec = m.rec && m.rec.headline;
+    // The follow-up question comes a beat after the answer (dots first), joined to it by a teal line so it reads as "and next..."
+    const join = p.body || rec ? " join" : "", wait = live && m.hold && p.q && join;
     return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")
-      + (m.rec && m.rec.headline ? `<div class="rec${done}"><span class="k">Our take</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
-      + (p.q ? `<div class="msg a q${done}">${escH(p.q)}${live && m.quick && m.quick.length ? `<div class="chips">${m.quick.map((c) => `<button type="button" data-chip="${escH(c)}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
+      + (rec ? `<div class="rec${done}"><span class="k">Our take</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
+      + (wait ? `<div class="msg a q join wait" aria-hidden="true"><span class="tdots"><i></i><i></i><i></i></span></div>`
+        : p.q ? `<div class="msg a q${join}${done}${live && m.fresh ? " reveal" : ""}">${join ? `<span class="qk">Next question</span>` : ""}${escH(p.q)}${live && m.quick && m.quick.length ? `<div class="chips">${m.quick.map((c) => `<button type="button" data-chip="${escH(c)}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
   }).join("");
 }
 // What the assistant said, as the AI sees it next turn (the recommendation card included)
@@ -240,7 +255,7 @@ async function turn(text) {
   if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
   profile = { ...p, first_name: name ? "(known)" : "" };
   log.push({ who: "a", text: res.reply, msg: res.message, q: res.question, rec: res.recommendation, quick: res.quick_replies });
-  draw(); drawSide(res);
+  holdQ(log[log.length - 1]); draw(); drawSide(res);
   return res;
 }
 $("f").addEventListener("submit", (e) => { e.preventDefault(); const v = $("in").value.trim(); if (!v || busy) return; $("in").value = ""; turn(v); });

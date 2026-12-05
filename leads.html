@@ -159,7 +159,7 @@ function draw() {
     return `<div class="panel lead${done ? " done" : ""}">
     <div class="lead-top"><div>
       <h2>${escH(r.first_name || "No name given")}<span class="pill${done ? " done" : ""}">${done ? "Contacted" : "New"}</span><span class="pill src">${src}</span></h2>
-      <div class="meta">${new Date(r.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}${r.best_time ? " · Best time: " + escH(r.best_time) : ""}</div>
+      <div class="meta">${new Date(r.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}${r.best_time ? " · Reach them: " + escH(r.best_time) : ""}</div>
       <div class="contact">${[r.phone ? escH(r.phone) : "", r.email ? escH(r.email) : ""].filter(Boolean).join(" · ")}</div></div>
       <div class="reach">${tel ? `<a class="main" href="tel:${tel}">Call</a><a href="sms:${tel}">Text</a>` : ""}${r.email ? `<a${tel ? "" : ` class="main"`} href="mailto:${escH(r.email)}">Email</a>` : ""}</div>
     </div>
