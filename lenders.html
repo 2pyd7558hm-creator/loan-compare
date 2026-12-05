@@ -105,6 +105,17 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
 .more { text-align: center; margin: 10px 0 }
 .empty { text-align: center; color: var(--muted); padding: 26px 16px }
 .alt { font-size: 13.5px; color: var(--muted); margin-top: 18px }
+.ask { border-left: 5px solid var(--navy) }
+.ask h2 { font-size: 20px; margin: 0 0 4px }
+.ask textarea { width: 100%; font: inherit; font-size: 15.5px; padding: 10px 12px; border: 1.5px solid var(--field); background: #fff; color: var(--fg); resize: vertical; min-height: 64px }
+.ask-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px }
+.ask-row .hint { flex: 1 }
+.ask-out { margin-top: 12px; font-size: 15px }
+.ask-out .set { color: var(--brand-deep); font-weight: 600 }
+.ask-out .ans { background: var(--soft); border-radius: 12px; padding: 12px 14px; margin-top: 8px; white-space: pre-wrap }
+.ask-out .err { color: #b3261e }
+.more-d { margin-top: 8px; font-size: 14px } .more-d summary { cursor: pointer; color: var(--brand-deep); font-weight: 600 }
+.more-d dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px } .more-d dt { font-weight: 700; color: var(--teal-d) } .more-d dd { margin: 0; white-space: pre-wrap }
 </style>
 </head>
 <body>
@@ -117,6 +128,13 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
     <p class="note">Staff only. Search our lender programs by score, LTV, loan amount and the client's situation. Lender names are for our team only: never share them with clients or on the website.</p></div></div>
   <div class="panel" id="needLogin" hidden><p>Please sign in on the <a href="workspace.html">workspace</a> first, then come back to this page.</p></div>
   <div id="app" hidden>
+    <div class="panel ask">
+      <h2>Ask the lender list</h2>
+      <p class="note" style="margin:0 0 8px">Describe the client in plain words, or ask a guideline question the buttons can't cover. It fills in the filters below and answers from our lender notes.</p>
+      <textarea id="askBox" maxlength="1200" placeholder="e.g. Self-employed, 2 years of bank statements, 690 score, buying a $650k primary in Colorado with 10% down. Who allows a bankruptcy discharged 2 years ago?"></textarea>
+      <div class="ask-row"><span class="hint">Staff only. No client names needed. Each question costs a few cents.</span><button type="button" class="primary" id="askBtn">Ask</button></div>
+      <div class="ask-out" id="askOut" aria-live="polite"></div>
+    </div>
     <form class="panel" id="form" autocomplete="off" onsubmit="return false">
       <div class="grid">
         <label class="f">Credit score<input id="fScore" inputmode="numeric" placeholder="e.g. 680"></label>
@@ -171,7 +189,9 @@ function notInStates(states, st) {
   }
   return false;
 }
-let ALL = [], APPROVED = null, picked = new Set(), shown = 60;
+let ALL = [], APPROVED = null, DETAILS = {}, picked = new Set(), shown = 60, LAST = [];
+const keyOf = (g) => `${String(g.lender).trim().toLowerCase()}|${String(g.program).trim().toLowerCase()}`;
+const showVal = (v) => Array.isArray(v) ? v.join(", ") : v && typeof v === "object" ? JSON.stringify(v) : String(v);
 
 function scenario() {
   const value = num($("fValue").value), loan = num($("fLoan").value);
@@ -221,6 +241,13 @@ function check(g, sc) {
   const fit = (g.status === "agency" || g.status === "verified") && !unknown.length;
   return { kind: fit ? "fit" : "call", cap, unknown };
 }
+function moreDetails(d) {
+  if (!d) return "";
+  const rows = [["Documents", d.docs], ["Credit seasoning", d.credit_seasoning], ["Min DSCR", d.min_dscr], ["Notes", d.notes], ["List date", d.captured]].filter((x) => x[1] != null && x[1] !== "");
+  const link = /^https:\/\//.test(String(d.source_url || "")) ? `<dt>Guidelines</dt><dd><a href="${escH(d.source_url)}" target="_blank" rel="noopener noreferrer">Open source</a></dd>` : "";
+  if (!rows.length && !link) return "";
+  return `<details class="more-d"><summary>More details</summary><dl>${rows.map((x) => `<dt>${x[0]}</dt><dd>${escH(showVal(x[1]))}</dd>`).join("")}${link}</dl></details>`;
+}
 function card(g, r) {
   const st = String(g.status || "");
   const pills = [g.top30 ? `<span class="pill top">Top 30</span>` : "", st ? `<span class="pill ${st === "agency" || st === "verified" ? st : "other"}">${escH(st)}</span>` : "",
@@ -237,7 +264,8 @@ function card(g, r) {
     ${facts.length ? `<div class="facts">${facts.map((x) => `<div><span>${x[0]}</span>${x[0] === "Max LTV" ? x[1] : escH(x[1])}</div>`).join("")}</div>` : ""}
     ${tags.length ? `<div class="tags">${escH(tags.join(" · "))}</div>` : ""}
     ${states ? `<div class="tags">States: ${escH(states)}</div>` : ""}
-    ${g.notes ? `<div class="notes">${escH(g.notes)}</div>` : ""}
+    ${g.notes && !(DETAILS[keyOf(g)] || {}).notes ? `<div class="notes">${escH(g.notes)}</div>` : ""}
+    ${moreDetails(DETAILS[keyOf(g)])}
   </div>`;
 }
 function draw() {
@@ -253,6 +281,7 @@ function draw() {
     if (!APPROVED.codes.includes(sc.state)) warn = `Xpert Home Lending isn't licensed to lend in ${STATES[sc.state]}.`;
     else if (steph && !steph.codes.includes(sc.state)) warn = `Stephanie isn't licensed in ${STATES[sc.state]}: an Xpert teammate licensed there would handle this loan.`;
   }
+  LAST = res;
   const fits = res.filter((x) => x[1].kind === "fit").length, calls = res.filter((x) => x[1].kind === "call").length;
   const lenders = new Set(res.map((x) => x[0].lender)).size;
   let h = warn ? `<div class="warn">${escH(warn)}</div>` : "";
@@ -277,6 +306,45 @@ function init() {
   $("clearBtn").addEventListener("click", () => { $("form").reset(); picked.clear(); $("chips").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false")); shown = 60; draw(); });
   $("out").addEventListener("click", (e) => { if (e.target.id === "moreBtn") { shown += 60; draw(); } });
 }
+// ---- AI box: plain words -> filters (and an answer from our notes when the question needs one). Edge function lender-ask, staff only.
+function currentFilters() {
+  return { score: num($("fScore").value) || 0, value: num($("fValue").value) || 0, loan: num($("fLoan").value) || 0, ltv: num($("fLtv").value) || 0,
+    occupancy: $("fOcc").value, state: $("fState").value, tags: [...picked], text: $("fText").value.trim() };
+}
+function applyFilters(f) {
+  const v = (x) => x > 0 ? String(x) : "";
+  $("fScore").value = v(f.score); $("fValue").value = v(f.value); $("fLoan").value = v(f.loan); $("fLtv").value = f.value && f.loan ? "" : v(f.ltv);
+  $("fOcc").value = f.occupancy || ""; $("fState").value = f.state || ""; $("fText").value = f.text || "";
+  picked = new Set(f.tags || []);
+  $("chips").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(picked.has(b.dataset.t))));
+  shown = 60; draw();
+}
+async function askFn(body) {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch("https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/lender-ask", { method: "POST",
+    headers: { "Content-Type": "application/json", apikey: "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT", Authorization: "Bearer " + (data.session?.access_token || "") },
+    body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: "bad_reply" }));
+  if (!r.ok || j.error) throw new Error(j.error === "busy" ? "The AI is busy. Try again in a minute." : j.error === "not_staff" ? "Please sign in again on the workspace." : "Couldn't get an answer (" + (j.error || r.status) + ").");
+  return j;
+}
+async function ask() {
+  const q = $("askBox").value.trim(); if (!q) return $("askBox").focus();
+  const out = $("askOut"), btn = $("askBtn"); btn.disabled = true; out.innerHTML = `<span class="hint">Reading your question...</span>`;
+  try {
+    const p = await askFn({ mode: "parse", question: q, current: currentFilters() });
+    applyFilters(p.filters);
+    let h = p.note ? `<div class="set">${escH(p.note)}</div>` : "";
+    if (!p.needs_answer) { out.innerHTML = h + `<div class="hint">The list below is updated. Ask a follow-up any time.</div>`; return; }
+    out.innerHTML = h + `<div class="hint">Checking ${LAST.length} matching programs in our notes...</div>`;
+    const keys = LAST.slice(0, 120).map(([g]) => keyOf(g)), fits = LAST.filter((x) => x[1].kind === "fit").map(([g]) => keyOf(g));
+    const a = await askFn({ mode: "answer", question: q, current: currentFilters(), keys, fits });
+    out.innerHTML = h + `<div class="ans">${escH(a.answer)}</div>` + (a.matched > a.used ? `<div class="hint">Looked at the ${a.used} most relevant of ${a.matched} matching programs.</div>` : "");
+  } catch (e) { out.innerHTML = `<div class="err">${escH(e.message)}</div>`; }
+  finally { btn.disabled = false; }
+}
+$("askBtn").addEventListener("click", ask);
+$("askBox").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
 (async () => {
   const { data } = await sb.auth.getSession();
   if (!data.session) { $("needLogin").hidden = false; return; }
@@ -288,6 +356,7 @@ function init() {
   if (error || !d) { $("out").innerHTML = `<div class="panel">Couldn't load the lender list${error ? ": " + escH(error.message) : ""}.</div>`; return; }
   ALL = Array.isArray(d.programs) ? d.programs.filter((p) => p && p.status !== "from your list") : [];
   APPROVED = d.approved_states || null;
+  DETAILS = d.details && typeof d.details === "object" ? d.details : {};
   const when = d.updated_at ? new Date(d.updated_at).toLocaleDateString("en-US", { dateStyle: "medium" }) : "";
   $("srcLine").innerHTML = `List updated ${escH(when || d.captured || "")} from the Investor Directory (it refreshes on its own). For full program details, open <a href="https://claude.ai/artifact/8jsz4FEdTuC7sbmcnMNh1V" target="_blank" rel="noopener">David's Lender Program Finder in Claude</a> (opens only for Claude accounts it's shared with).`;
   draw();
