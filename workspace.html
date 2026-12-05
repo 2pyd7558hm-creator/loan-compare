@@ -15,9 +15,8 @@
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
-<link rel="icon" type="image/png" sizes="512x512" href="assets/logo/icon-navy-512.png">
-<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
 <meta name="description" content="Compare mortgage options side by side: monthly payment, cash to close, total cost and break-even. From That Mortgage Couple, powered by Xpert Home Lending, Inc.">
 <title>Loan Comparisons | That Mortgage Couple</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -529,7 +528,6 @@ main section h2, .opts-head h2, .results-head h2, .calc-head h2 { font-size: 24p
 .brandbar .meta { color: var(--on-navy); font-size: 14px }
 .brandbar .meta a { color: #fff; font-size: 17px }
 .brandbar .meta a:hover { color: var(--teal) }
-.brandbar .range { position: absolute; left: 0; bottom: 0; width: 100%; height: 30px; opacity: .45; pointer-events: none }
 @media (max-width: 520px) { .logo img { width: 280px } }
 
 /* Buttons: rounded pills; teal with navy text is the main action */
@@ -594,13 +592,13 @@ table { font-size: 15px }
 .as-head h3 { font-family: var(--font-display); font-weight: 500; font-size: 20px }
 
 /* Intro: a navy band with the mountain line (not inside the website, which has its own heading) */
-body:not(.embed) .intro { background: var(--navy); color: var(--on-navy); border-radius: 20px; padding: 22px 26px 40px; position: relative; overflow: hidden }
+body:not(.embed) .intro { background: var(--navy); color: var(--on-navy); border-radius: 20px; padding: 22px 26px 124px; position: relative; overflow: hidden }
 body:not(.embed) .intro h1 { color: #fff; font-size: clamp(25px, 3.2vw, 36px) }
 body:not(.embed) .intro h1 em { color: var(--teal) }
 body:not(.embed) .intro p { color: var(--on-navy) }
 body:not(.embed) .intro .sample { color: var(--teal) }
-body:not(.embed) .intro::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; opacity: .45; pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40V30l30-10 30 10v10M80 40V26l40-14 40 14v14M180 40v-8l40-8 50-12 30 6 40 8 50-6 40 4 60-12 50 8 40-4 60-14 40 10 60 2 50 8 70-10 40 4 60-14 50 10 60 4 50 6' fill='none' stroke='%233CC0C1' stroke-width='1.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") bottom / 100% 100% no-repeat }
+body:not(.embed) .intro::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; pointer-events: none;
+  background: url("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg") left bottom / cover no-repeat }
 .next-steps { border-top: 4px solid var(--teal) }
 .ns-head h2 { font-size: 24px }
 
@@ -703,7 +701,7 @@ body:not(.embed) .intro p { font-size: 16px }
 
 @media print {
   .brandbar { background: #fff !important; color: #1d1d1f }
-  .brandbar .logo-c { display: block !important } .brandbar .logo-w, .brandbar .range { display: none !important }
+  .brandbar .logo-c { display: block !important } .brandbar .logo-w { display: none !important }
   .brandbar .meta, .brandbar .meta a { color: #1f2937 !important }
   #hubSec, #tabTools, .rail-tabs { display: none !important }
   body:not(.embed) .intro { background: #fff !important; color: #1d1d1f; padding: 0 } body:not(.embed) .intro::after { display: none }
@@ -767,11 +765,10 @@ body:not(.embed) #hubSec { isolation: isolate }
 
 <header class="brandbar">
   <div class="wrap">
-    <div class="logo"><img class="logo-c" src="assets/logo/logo-color.png" width="1580" height="280" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"><img class="logo-w" src="assets/logo/logo-white.png" width="1580" height="280" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></div>
+    <div class="logo"><img class="logo-c" src="https://thatmortgagecouple.pages.dev/assets/logo/logo-color.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"><img class="logo-w" src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></div>
     <div class="staff-meta" id="staffMeta"><div class="sm-in"><a class="btn link" style="text-decoration:none;margin-right:12px" href="ask.html" title="Try the borrower-facing website assistant (staff preview, nothing saved)">Customer chat preview</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="leads.html" title="People who asked Stephanie to reach out from the website chat">Website leads</a> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div></div>
     <div class="meta" id="brandMeta">Call or text Stephanie<br><a href="tel:+13039316776">(303) 931-6776</a></div>
   </div>
-  <svg class="range" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V44l40-14 40 14v16M100 60V40l50-18 50 18v20M220 60V48l30-10 60-6 50-20 30 8 40 10 40-4 50 6 60-10 40 6 50-14 30 8 60 4 70-16 40 10 50-6 60 12 70-8 50 6 60-18 30 10 70 2 60 8 70-6 80 10" fill="none" stroke="#3CC0C1" stroke-width="1.5"/></svg>
 </header>
 
 <div class="wrap">
