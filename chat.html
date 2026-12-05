@@ -329,8 +329,7 @@ function keepInView() {
   if (q && s) top = Math.max(top, q.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + 10 - el.clientHeight);
   el.scrollTop = Math.max(0, Math.min(bottom, top));
   pillCheck();
-  // On the website the page itself may need to scroll too: tell the page where the newest reply starts (it can ignore this)
-  if (window.parent !== window && s) try { parent.postMessage({ tmcReplyTop: Math.round(s.getBoundingClientRect().top) }, "*"); } catch (e) {}
+  // No page-scroll hint to the website any more: the chat card fits the phone screen and scrolls inside, so the page stays still
 }
 function say(text) { log.push({ who: "a", text }); draw(); }
 
