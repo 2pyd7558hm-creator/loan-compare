@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<script>
+/* Frame guard (security check-up, 2026-12-03). GitHub Pages can't send a frame-ancestors header, so the page does it itself:
+   inside a frame it only shows when every site around it is one of ours; framed by any other site it stops loading and stays blank. */
+(function () {
+  if (window.top === window.self) return;
+  var ok = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev", "https://compare.thatmortgagecouple.com"];
+  var a = location.ancestorOrigins, allowed = false, i, r = "";
+  if (a && a.length) { allowed = true; for (i = 0; i < a.length; i++) if (ok.indexOf(a[i]) < 0) allowed = false; }
+  else { try { r = new URL(document.referrer).origin; } catch (e) {} allowed = ok.indexOf(r) >= 0; }
+  if (!allowed) { document.documentElement.style.display = "none"; if (window.stop) window.stop(); throw new Error("framing blocked"); }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<meta name="robots" content="noindex">
+<title>Lender Finder | That Mortgage Couple</title>
+<style>
+/* Staff only: search the private lender program list. The list is loaded after sign-in from Supabase (staff-only); none of it is in this repo. */
+:root {
+  --brand-deep: #1f7f80; --bg: #f5f5f7; --surface: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --line: #e3e3e8; --soft: #f2f2f5; --err: #b3261e; --ok: #1f7a4d;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif; color-scheme: light;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.5 }
+.wrap { max-width: 900px; margin: 0 auto; padding: 20px 16px 40px }
+.top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px }
+h1 { font-size: 24px; margin: 0 }
+a { color: var(--brand-deep) }
+.note { color: var(--muted); font-size: 13px; margin: 4px 0 0 }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px }
+.lead h2 { font-size: 17px; margin: 0 }
+.meta { color: var(--muted); font-size: 13px }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: #e6f4ec; color: var(--ok); margin-left: 6px }
+.pill.done { background: var(--soft); color: var(--muted) }
+.contact { margin: 8px 0; display: flex; gap: 16px; flex-wrap: wrap; font-weight: 500 }
+.sum { margin: 6px 0 10px }
+details { font-size: 13px; color: var(--muted) }
+pre.chat { white-space: pre-wrap; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--soft); border-radius: 10px; padding: 10px 12px; margin: 6px 0 }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px }
+button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); padding: 6px 14px; cursor: pointer }
+button.danger { color: var(--err) }
+.gtk { margin: 8px 0; font-size: 14px } .gtk ul { margin: 4px 0 0; padding-left: 20px } .gtk li { margin: 2px 0 }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* ===== 2026-12 look: same as the new website and the workspace (sand page, navy header, Lora headlines, teal pills) ===== */
+:root, :root[data-theme="light"] {
+  --navy: #1B2A3A; --teal: #3CC0C1; --teal-d: #2E8F90; --sand: #F5F0E8; --tint: #E6F7F7; --on-navy: #C9D3DC; --field: #D8CEBE;
+  --brand-2: #3CC0C1; --brand-deep: #1f7f80; --bg: #F5F0E8; --surface: #fff; --fg: #1B2A3A; --muted: #55606A; --line: #E6DED1; --soft: #F7F2EA; --bubble: #EEF2F5;
+  --font: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color-scheme: light;
+}
+body { font-size: 16px; line-height: 1.55 }
+h1, h2, h3 { font-family: Lora, Georgia, serif; font-weight: 500; letter-spacing: 0 }
+h1 { font-size: clamp(26px, 3.4vw, 34px) } h1 em { color: var(--teal-d) }
+.tmc-head { background: var(--navy); color: #fff; position: relative; overflow: hidden }
+.tmc-head .in { max-width: 1240px; margin: 0 auto; padding: 14px 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; position: relative; z-index: 1 }
+.tmc-head img { width: 290px; max-width: 100%; height: auto; display: block }
+.tmc-head nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px }
+.tmc-head nav a { color: #fff; font-weight: 600; text-decoration: none }
+.tmc-head nav a:hover, .tmc-head nav a[aria-current=page] { color: var(--teal) }
+.wrap { padding-top: 26px }
+.top a { display: none }
+.note { font-size: 14.5px }
+.panel { border-color: var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
+button { border-radius: 999px; border: 1.5px solid var(--field); background: #fff; color: var(--navy) }
+button:hover { border-color: var(--teal-d) }
+button.primary { background: var(--teal); border-color: var(--teal); color: var(--navy) }
+textarea, input, select { border-color: var(--field) !important; border-radius: 12px }
+textarea:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 1px }
+a { color: var(--brand-deep) }
+.pill { background: var(--tint); color: var(--brand-deep) }
+.wrap { max-width: 1100px }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 16px }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--navy) }
+label.f input, label.f select { font: inherit; font-size: 15px; font-weight: 400; padding: 8px 10px; border: 1.5px solid var(--field); background: #fff; color: var(--fg); width: 100% }
+.hint { font-weight: 400; color: var(--muted); font-size: 12.5px }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px }
+.chips button { font-size: 13.5px; font-weight: 600; padding: 5px 12px; border: 1.5px solid var(--field); background: #fff; color: var(--navy) }
+.chips button[aria-pressed=true] { background: var(--navy); border-color: var(--navy); color: #fff }
+.sec-t { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--teal-d); margin: 14px 0 0 }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 14px }
+.bar label { font-size: 14px; display: inline-flex; gap: 6px; align-items: center }
+.sum-line { font-size: 15px; margin: 4px 0 12px; color: var(--muted) } .sum-line b { color: var(--navy) }
+.warn { background: #FFF4E5; border: 1px solid #F3D3A6; color: #6b4300; border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; font-size: 14.5px }
+h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Source Sans 3", system-ui, sans-serif; font-size: 14px; color: var(--muted); font-weight: 400 }
+.prog { padding: 14px 18px; margin-bottom: 10px; border-left: 5px solid var(--teal) }
+.prog.call { border-left-color: #E2B65B }
+.prog.other { border-left-color: var(--line) }
+.prog-top { display: flex; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; align-items: baseline }
+.prog h3 { font-size: 18px; margin: 0 } .prog h3 .lender { font-family: "Source Sans 3", system-ui, sans-serif; font-weight: 700; font-size: 15px; color: var(--teal-d); display: block; letter-spacing: .01em }
+.pills { display: flex; gap: 6px; flex-wrap: wrap }
+.pill { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; background: var(--tint); color: var(--brand-deep); margin: 0 }
+.pill.agency { background: #E8EEF5; color: var(--navy) } .pill.verified { background: #E6F4EC; color: #1f7a4d } .pill.other { background: var(--soft); color: var(--muted) } .pill.top { background: var(--teal); color: var(--navy) } .pill.why { background: #FFF4E5; color: #6b4300 }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px 14px; margin: 10px 0 0 }
+.facts div { font-size: 15px; font-weight: 600; color: var(--navy) }
+.facts span { display: block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--teal-d) }
+.tags { margin-top: 8px; font-size: 13.5px; color: var(--muted) }
+.notes { margin-top: 6px; font-size: 13.5px; color: #6b4300 }
+.more { text-align: center; margin: 10px 0 }
+.empty { text-align: center; color: var(--muted); padding: 26px 16px }
+.alt { font-size: 13.5px; color: var(--muted); margin-top: 18px }
+</style>
+</head>
+<body>
+<header class="tmc-head"><div class="in">
+  <a href="workspace.html" aria-label="Back to the workspace"><img src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a>
+  <nav aria-label="Staff pages"><a href="workspace.html">Workspace</a><a href="lenders.html" aria-current="page">Lender finder</a><a href="ask.html">Customer chat preview</a><a href="leads.html">Website leads</a></nav>
+</div></header>
+<div class="wrap">
+  <div class="top"><div><h1>Lender <em>finder</em></h1>
+    <p class="note">Staff only. Search our lender programs by score, LTV, loan amount and the client's situation. Lender names are for our team only: never share them with clients or on the website.</p></div></div>
+  <div class="panel" id="needLogin" hidden><p>Please sign in on the <a href="workspace.html">workspace</a> first, then come back to this page.</p></div>
+  <div id="app" hidden>
+    <form class="panel" id="form" autocomplete="off" onsubmit="return false">
+      <div class="grid">
+        <label class="f">Credit score<input id="fScore" inputmode="numeric" placeholder="e.g. 680"></label>
+        <label class="f">Home price or value<input id="fValue" inputmode="numeric" placeholder="e.g. 500,000"></label>
+        <label class="f">Loan amount<input id="fLoan" inputmode="numeric" placeholder="e.g. 400,000"><span class="hint" id="ltvOut"></span></label>
+        <label class="f">Or LTV %<input id="fLtv" inputmode="decimal" placeholder="e.g. 80"></label>
+        <label class="f">Occupancy<select id="fOcc"><option value="">Any</option><option value="Primary">Primary home</option><option value="Second">Second home</option><option value="Investment">Investment</option></select></label>
+        <label class="f">Property state<select id="fState"><option value="">Any</option></select></label>
+        <label class="f">Search names<input id="fText" placeholder="lender or program word"></label>
+      </div>
+      <p class="sec-t">Client situation <span class="hint" style="text-transform:none;letter-spacing:0">(pick all that apply: a program must fit every one)</span></p>
+      <div class="chips" id="chips"></div>
+      <div class="bar">
+        <label><input type="checkbox" id="fUnknown" checked> Include "worth a call" programs (some limits not on file)</label>
+        <button type="button" id="clearBtn">Clear</button>
+      </div>
+    </form>
+    <div id="out"></div>
+    <p class="alt" id="srcLine"></p>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+// The program list is NOT in this file (the repo is public). It loads after sign-in through the staff-only function
+// staff_lender_directory (supabase/014_staff_lender_finder.sql). Matching follows the website chat's product check
+// (supabase/functions/draft-reader/index.ts, matchPrograms) so staff and the chat agree on what fits.
+const sb = supabase.createClient("https://qrtyewmkarwtphcoqlko.supabase.co", "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT");
+const $ = (id) => document.getElementById(id);
+const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const num = (v) => { const n = parseFloat(String(v || "").replace(/[$,\s%]/g, "")); return isFinite(n) && n > 0 ? n : null; };
+const money = (v) => v == null ? "" : "$" + Math.round(v).toLocaleString("en-US");
+const TAGS = [["bank_stmt", "Bank statements"], ["1099", "1099 income"], ["pnl", "P&L only"], ["asset", "Asset based"], ["no_income", "No income doc"], ["dscr", "DSCR / rental income"],
+  ["str", "Short-term rental"], ["itin", "ITIN"], ["fn", "Foreign national"], ["credit_event", "Recent BK / foreclosure"], ["low_fico", "Score under 620"], ["high_dti", "High DTI"],
+  ["nonwarr", "Non-warrantable condo"], ["multi5", "5+ units / mixed use"], ["rural", "Rural / acreage"], ["manufactured", "Manufactured home"], ["jumbo", "Jumbo"], ["second", "HELOC / 2nd"],
+  ["dpa", "Down payment help"], ["reno", "Renovation"], ["construction", "Construction / lot"], ["bridge", "Bridge / fix & flip"], ["reverse", "Reverse"], ["commercial", "Commercial"],
+  ["cross", "Blanket loan"], ["entity", "LLC / entity"], ["cannabis", "Cannabis income"], ["agency", "Agency"]];
+const TAG_LABEL = Object.fromEntries(TAGS);
+const STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida",
+  GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts",
+  MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+  NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee",
+  TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming" };
+// Programs named for a niche only show when that niche is picked (same rule as the chat), unless you search for it by name
+const NICHE = [[/cannabis/i, "cannabis"], [/\bITIN\b/i, "itin"], [/foreign national|\bFN\b/i, "fn"], [/DSCR|investor cash ?flow/i, "dscr"], [/reverse|HECM/i, "reverse"],
+  [/construction|\blot\b/i, "construction"], [/bridge|fix.{0,5}flip/i, "bridge"], [/commercial/i, "commercial"], [/condotel/i, "nonwarr"], [/short.?term rental|airbnb/i, "str"],
+  [/manufactured|mobile/i, "manufactured"], [/renovation|rehab/i, "reno"]];
+function notInStates(states, st) {
+  const nm = STATES[st];
+  for (const m of String(states || "").matchAll(/\bnot\s+(?:(?:available|offered|allowed|eligible)\s+)?(?:in\s+)?([^.;]*)/gi)) {
+    const list = m[1].replace(/\b[A-Z][a-z]+(?: [A-Z][a-z]+)*(?: County)? [A-Z]{2}\b/g, "");
+    if (new RegExp(`\\b${st}\\b`).test(list) || new RegExp(`\\b${nm}\\b`, "i").test(list)) return true;
+  }
+  return false;
+}
+let ALL = [], APPROVED = null, picked = new Set(), shown = 60;
+
+function scenario() {
+  const value = num($("fValue").value), loan = num($("fLoan").value);
+  let ltv = num($("fLtv").value);
+  if (ltv == null && value && loan) ltv = Math.round(loan / value * 1000) / 10;
+  $("ltvOut").textContent = value && loan && !num($("fLtv").value) ? `LTV ${ltv}%` : "";
+  const st = $("fState").value;
+  return { score: num($("fScore").value), loan, ltv, occ: $("fOcc").value || null, state: st || null, tags: [...picked], text: $("fText").value.trim().toLowerCase() };
+}
+// Returns null when the program is out, else { kind: "fit" | "call", cap, unknown: [] }
+function check(g, sc) {
+  const tags = Array.isArray(g.tags) ? g.tags : [];
+  const name = String(g.program || "");
+  const searched = sc.text && (`${g.lender} ${name}`).toLowerCase().includes(sc.text);
+  if (sc.text && !searched) return null;
+  // With nothing filled in, every program shows (browse mode). Once details are in, niche programs need their situation picked.
+  const browsing = !sc.text && sc.score == null && sc.loan == null && sc.ltv == null && !sc.occ && !sc.state && !sc.tags.length;
+  if (!searched && !browsing) {
+    if (/doctor|physician|medical pro|\bMD\b|medpro/i.test(name) && !sc.tags.length) return null;
+    if (/disaster|203\(h\)/i.test(name) && !sc.tags.length) return null;
+    const wantsSecond = sc.tags.includes("second");
+    if (tags.includes("second") && !wantsSecond) return null;
+    if (/\bHELOC\b|\bHELOAN\b/i.test(name) && !wantsSecond) return null;
+    if (NICHE.some(([re, t]) => re.test(name) && !sc.tags.includes(t) && !(t === "dscr" && sc.tags.includes("str")))) return null;
+  }
+  if (!sc.tags.every((t) => tags.includes(t) || (t === "agency" && g.status === "agency"))) return null;
+  const unknown = [];
+  if (sc.score != null) { if (g.min_fico == null) unknown.push("min score"); else if (g.min_fico > sc.score) return null; }
+  let cap = g.max_ltv ?? g.max_cltv ?? null;
+  if (cap != null) {
+    for (const t of sc.tags) if (g.caps && g.caps[t] != null) cap = Math.min(cap, g.caps[t]);
+    if (sc.occ && g.occ_caps && g.occ_caps[sc.occ] != null) cap = Math.min(cap, g.occ_caps[sc.occ]);
+  }
+  if (sc.ltv != null) { if (cap == null) unknown.push("max LTV"); else if (sc.ltv > cap) return null; }
+  if (sc.loan != null) {
+    if (g.min_loan != null && sc.loan < g.min_loan) return null;
+    if (g.max_loan != null && sc.loan > g.max_loan) return null;
+    if (g.min_loan == null && g.max_loan == null && g.status !== "agency") unknown.push("loan limits");
+  }
+  if (sc.occ && g.occupancy && !String(g.occupancy).includes(sc.occ)) return null;
+  if (sc.state) {
+    const nm = STATES[sc.state];
+    if (new RegExp(`not (available|offered|allowed|eligible) in [^.;]*\\b(${nm}|${sc.state})\\b`, "i").test(`${g.notes || ""} ${g.states || ""}`)) return null;
+    if (notInStates(g.states, sc.state)) return null;
+  }
+  if (sc.tags.includes("credit_event") && (g.status === "agency" || tags.includes("agency"))) unknown.push("waiting period");
+  const fit = (g.status === "agency" || g.status === "verified") && !unknown.length;
+  return { kind: fit ? "fit" : "call", cap, unknown };
+}
+function card(g, r) {
+  const st = String(g.status || "");
+  const pills = [g.top30 ? `<span class="pill top">Top 30</span>` : "", st ? `<span class="pill ${st === "agency" || st === "verified" ? st : "other"}">${escH(st)}</span>` : "",
+    r.unknown.length ? `<span class="pill why">Not on file: ${escH(r.unknown.join(", "))}</span>` : ""].join("");
+  const occ = Array.isArray(g.occupancy) ? g.occupancy.join(", ") : g.occupancy;
+  const loanR = g.min_loan != null || g.max_loan != null ? `${g.min_loan != null ? money(g.min_loan) : "?"} to ${g.max_loan != null ? money(g.max_loan) : "?"}` : "";
+  const capNote = r.cap != null && g.max_ltv != null && r.cap < g.max_ltv ? `${r.cap}% <i style="font-weight:400;font-style:normal;color:var(--muted);font-size:13px">for this case</i>` : g.max_ltv != null ? g.max_ltv + "%" : "";
+  const facts = [["Min score", g.min_fico], ["Max LTV", capNote], ["Max CLTV", g.max_cltv != null ? g.max_cltv + "%" : ""], ["LTV at min score", g.ltv_at_min_fico != null ? g.ltv_at_min_fico + "%" : ""],
+    ["Loan amount", loanR], ["Occupancy", occ]].filter((x) => x[1] !== "" && x[1] != null);
+  const tags = (Array.isArray(g.tags) ? g.tags : []).map((t) => TAG_LABEL[t] || t);
+  const states = Array.isArray(g.states) ? g.states.join(", ") : g.states;
+  return `<div class="panel prog ${r.kind === "fit" ? "" : r.kind}">
+    <div class="prog-top"><h3><span class="lender">${escH(g.lender)}</span>${escH(g.program)}</h3><div class="pills">${pills}</div></div>
+    ${facts.length ? `<div class="facts">${facts.map((x) => `<div><span>${x[0]}</span>${x[0] === "Max LTV" ? x[1] : escH(x[1])}</div>`).join("")}</div>` : ""}
+    ${tags.length ? `<div class="tags">${escH(tags.join(" · "))}</div>` : ""}
+    ${states ? `<div class="tags">States: ${escH(states)}</div>` : ""}
+    ${g.notes ? `<div class="notes">${escH(g.notes)}</div>` : ""}
+  </div>`;
+}
+function draw() {
+  const sc = scenario();
+  const any = sc.score != null || sc.loan != null || sc.ltv != null || sc.occ || sc.state || sc.tags.length || sc.text;
+  const res = [];
+  for (const g of ALL) { const r = check(g, sc); if (r && (r.kind === "fit" || $("fUnknown").checked)) res.push([g, any ? r : { ...r, kind: r.kind === "fit" ? "fit" : "other", unknown: [] }]); }
+  res.sort((a, b) => (a[1].kind === "fit" ? 0 : 1) - (b[1].kind === "fit" ? 0 : 1) || (b[0].top30 ? 1 : 0) - (a[0].top30 ? 1 : 0)
+    || String(a[0].lender).localeCompare(String(b[0].lender)) || String(a[0].program).localeCompare(String(b[0].program)));
+  let warn = "";
+  if (sc.state && APPROVED && Array.isArray(APPROVED.codes) && APPROVED.codes.length) {
+    const steph = (APPROVED.loan_officers || []).find((o) => /stephanie/i.test(o.name || ""));
+    if (!APPROVED.codes.includes(sc.state)) warn = `Xpert Home Lending isn't licensed to lend in ${STATES[sc.state]}.`;
+    else if (steph && !steph.codes.includes(sc.state)) warn = `Stephanie isn't licensed in ${STATES[sc.state]}: an Xpert teammate licensed there would handle this loan.`;
+  }
+  const fits = res.filter((x) => x[1].kind === "fit").length, calls = res.filter((x) => x[1].kind === "call").length;
+  const lenders = new Set(res.map((x) => x[0].lender)).size;
+  let h = warn ? `<div class="warn">${escH(warn)}</div>` : "";
+  h += any ? `<p class="sum-line"><b>${fits}</b> program${fits === 1 ? "" : "s"} fit${calls ? `, <b>${calls}</b> worth a call` : ""} · ${lenders} lender${lenders === 1 ? "" : "s"}</p>`
+    : `<p class="sum-line">Showing all <b>${res.length}</b> programs from ${lenders} lenders. Fill in the client's details above to narrow it down.</p>`;
+  if (!res.length) h += `<div class="panel empty">Nothing matches all of that. Try loosening one item (often the LTV or the situation).</div>`;
+  let lastKind = null;
+  res.slice(0, shown).forEach(([g, r]) => {
+    if (any && r.kind !== lastKind) { h += `<h2 class="grp">${r.kind === "fit" ? "Fits" : "Worth a call"} <small>${r.kind === "fit" ? "every limit on file checks out" : "nothing rules it out, but some limits aren't on file: check with the lender"}</small></h2>`; lastKind = r.kind; }
+    h += card(g, r);
+  });
+  if (res.length > shown) h += `<div class="more"><button type="button" id="moreBtn">Show more (${res.length - shown} left)</button></div>`;
+  $("out").innerHTML = h;
+}
+function init() {
+  $("chips").innerHTML = TAGS.map(([t, l]) => `<button type="button" data-t="${t}" aria-pressed="false">${escH(l)}</button>`).join("");
+  $("fState").insertAdjacentHTML("beforeend", Object.entries(STATES).map(([c, n]) => `<option value="${c}">${n}</option>`).join(""));
+  $("chips").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (!b) return; const t = b.dataset.t;
+    picked.has(t) ? picked.delete(t) : picked.add(t); b.setAttribute("aria-pressed", String(picked.has(t))); shown = 60; draw(); });
+  $("form").addEventListener("input", () => { shown = 60; draw(); });
+  $("form").addEventListener("change", () => { shown = 60; draw(); });
+  $("clearBtn").addEventListener("click", () => { $("form").reset(); picked.clear(); $("chips").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false")); shown = 60; draw(); });
+  $("out").addEventListener("click", (e) => { if (e.target.id === "moreBtn") { shown += 60; draw(); } });
+}
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { $("needLogin").hidden = false; return; }
+  const { data: ok } = await sb.rpc("is_staff");
+  if (!ok) { $("needLogin").hidden = false; return; }
+  $("app").hidden = false; init();
+  $("out").innerHTML = `<div class="panel empty">Loading the lender list...</div>`;
+  const { data: d, error } = await sb.rpc("staff_lender_directory");
+  if (error || !d) { $("out").innerHTML = `<div class="panel">Couldn't load the lender list${error ? ": " + escH(error.message) : ""}.</div>`; return; }
+  ALL = Array.isArray(d.programs) ? d.programs.filter((p) => p && p.status !== "from your list") : [];
+  APPROVED = d.approved_states || null;
+  const when = d.updated_at ? new Date(d.updated_at).toLocaleDateString("en-US", { dateStyle: "medium" }) : "";
+  $("srcLine").innerHTML = `List updated ${escH(when || d.captured || "")} from the Investor Directory (it refreshes on its own). For full program details, open <a href="https://claude.ai/artifact/8jsz4FEdTuC7sbmcnMNh1V" target="_blank" rel="noopener">David's Lender Program Finder in Claude</a> (opens only for Claude accounts it's shared with).`;
+  draw();
+})();
+</script>
+</body>
+</html>
