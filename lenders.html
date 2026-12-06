@@ -121,6 +121,11 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
 .tdots i:nth-child(2) { animation-delay: .15s } .tdots i:nth-child(3) { animation-delay: .3s }
 @keyframes tdot { 0%, 70%, 100% { transform: translateY(0); opacity: .45 } 35% { transform: translateY(-5px); opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .tdots i { animation: none; opacity: 1 } }
+/* Floating "back up" button: shows once you've scrolled down the list; returns to the Ask box (and its answer) */
+.totop { position: fixed; right: 18px; bottom: 18px; z-index: 40; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; padding: 10px 18px;
+  background: var(--navy); color: #fff; border: 0; border-radius: 999px; box-shadow: 0 6px 20px rgba(27,42,58,.3); opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .2s, transform .2s }
+.totop.show { opacity: 1; transform: none; pointer-events: auto }
+.totop:hover { background: var(--teal-d); color: #fff }
 .ask-out a.plink { color: var(--navy); text-decoration: underline; text-decoration-color: var(--teal); text-underline-offset: 3px } .ask-out a.plink:hover { color: var(--teal-d) }
 .ask-out a.glink { font-size: 13px; font-weight: 600 }
 .reader-bg { position: fixed; inset: 0; background: rgba(27,42,58,.45); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 3vh 12px }
@@ -176,6 +181,7 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
     <p class="alt" id="srcLine"></p>
   </div>
 </div>
+<button type="button" class="totop" id="toTop" aria-label="Back to the top"><span aria-hidden="true">&uarr;</span> <span id="toTopTxt">Back to top</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 // The program list is NOT in this file (the repo is public). It loads after sign-in through the staff-only function
@@ -415,6 +421,20 @@ async function askFn(body) {
   return j;
 }
 const thinking = (t) => `<div class="thinking" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span>${escH(t)}</div>`;
+// Back-up button: appears after scrolling past the filters; goes to the Ask box (so an answer is right there)
+(function () {
+  const btn = $("toTop"), txt = $("toTopTxt");
+  const update = () => {
+    const form = $("form"), past = form && !$("app").hidden && form.getBoundingClientRect().bottom < 0;
+    btn.classList.toggle("show", !!past);
+    txt.textContent = $("askOut").textContent.trim() ? "Back to answer" : "Back to top";
+  };
+  window.addEventListener("scroll", update, { passive: true });
+  btn.addEventListener("click", () => {
+    const ask = document.querySelector(".ask");
+    (ask || document.body).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+})();
 async function ask() {
   const q = $("askBox").value.trim(); if (!q) return $("askBox").focus();
   const out = $("askOut"), btn = $("askBtn"); btn.disabled = true; out.innerHTML = thinking("Reading your question");
