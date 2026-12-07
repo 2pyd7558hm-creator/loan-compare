@@ -320,8 +320,18 @@ $("log").addEventListener("click", (e) => { if (!e.target.closest("#qPill")) ret
 // On phones inside the website, the chat card (messages + typing box + Stephanie button) is kept to about 65% of the screen,
 // so it fits in view under the site's header and browser bars instead of running off the bottom as it grows.
 let chrome = 0;
+// Some website frames keep one fixed height and ignore tmcHeight (the new home page's frame is 540px, 78% of a phone screen).
+// Once the chat sees that, it fits itself inside the frame instead: the message area shrinks to the room left, so the
+// typing box, Send and the Stephanie button always stay in view and only the messages scroll (David 2026-12-07).
+let fixedFrame = false;
 function sizeLog() {
   const h = embedded ? Math.min(screen.availHeight || 800, 1100) : innerHeight, el = $("log");
+  if (fixedFrame) {
+    const panel = el.closest(".panel"), r = panel.getBoundingClientRect();
+    const around = r.height - el.offsetHeight + (r.top + scrollY) + 6;
+    document.documentElement.style.setProperty("--log-max", Math.max(120, Math.floor(innerHeight - around)) + "px");
+    return;
+  }
   if (embedded && $("lead").hidden && el.offsetHeight) chrome = Math.max(0, el.closest(".panel").getBoundingClientRect().height - el.offsetHeight);
   const phone = embedded && innerWidth < 600;
   const max = phone && chrome ? Math.round(h * 0.65 - chrome) : Math.round(h * (embedded ? 0.55 : 0.7));
@@ -511,8 +521,15 @@ if (TURNSTILE_SITE_KEY) {
 
 /* ---- Inside the website: tell the page how tall this is, so the frame fits ---- */
 if (embedded && window.parent !== window) {
-  let last = 0;
-  const tell = () => { const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: "chat" }, "*"); } };
+  let last = 0, follows = false, startH = innerHeight;
+  const check = () => {
+    // The frame followed us at least once (it is a growing frame), so never switch to fitting inside it
+    if (fixedFrame || follows) return;
+    if (last && Math.abs(innerHeight - last) <= 3 && innerHeight !== startH) { follows = true; return; }
+    if (last > innerHeight + 4) { fixedFrame = true; logFloor = 0; document.documentElement.style.setProperty("--log-floor", "0px"); sizeLog(); keepInView(); }
+  };
+  addEventListener("resize", () => { if (!fixedFrame && last && Math.abs(innerHeight - last) <= 3) follows = true; });
+  const tell = () => { if (fixedFrame) return; const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: "chat" }, "*"); setTimeout(check, 900); } };
   new ResizeObserver(tell).observe(document.body); tell();
   // The page can ask for the height again (for example after it lays itself out or the phone rotates).
   // Any message from one of our own sites that asks about height or readiness gets the current height sent straight back.
