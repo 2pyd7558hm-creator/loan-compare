@@ -46,6 +46,7 @@ Deno.test("availability verdicts", () => {
   assertEquals(ny[0].alternatives, ["a cash-out refinance"]);
   const none = stateAvailability(programs, ["dscr"], null);
   assertEquals(none[0].verdict, "no_state");
+  assertEquals(availabilityNote(none, null).includes("don't mention availability yet"), true);
   const note = availabilityNote(co, "CO");
   assertEquals(note.includes("a bridge loan: not_offered for a home in Colorado"), true);
   assertEquals(/Lender/.test(note + availabilityNote(ny, "NY")), false);
