@@ -92,6 +92,8 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
 .disclosure p { margin: 0 }
 .ehl { display: flex; align-items: center; gap: 8px; color: var(--fg) }
 .ehl span { font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 1.2 }
+/* Inside the website (embed=1) the page footer already shows the EHL logo and the company/NMLS line */
+body.embed .disclosure .ehl, body.embed .disclosure .firm { display: none }
 /* A reply in parts: what we say, a recommendation card, then the one question with tap answers under it */
 .msg.q { background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.06); font-weight: 600 }
 .msg.done { opacity: .6 }
@@ -209,7 +211,7 @@ button.cta svg { width: 28px; height: 28px; padding: 6px }
     <p><strong>About this assistant.</strong> This is a virtual assistant (AI). It gives general information only. It is not a loan offer, a commitment to lend, a rate quote or a Loan Estimate, and it can make mistakes. Rates, programs and approval depend on your full application, credit, property and underwriting, and can change daily. Talk with a licensed loan officer before making decisions.</p>
     <p><strong>Your privacy.</strong> What you type in the chat is sent to our AI service provider to write each reply. Phone numbers and email addresses typed into the chat are removed before anything is sent. Please don't share Social Security, account or date-of-birth information. We don't keep the chat unless you send the "Have Stephanie text or call you" form; then we save your contact details and a copy of this chat so Stephanie knows what you discussed. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
     <p class="ehl"><svg viewBox="0 0 64 64" width="30" height="30" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
-    <p>That Mortgage Couple, powered by Xpert Home Lending, Inc. · Company NMLS #2179191 · David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972 · 8375 Willow St Suite 300, Lone Tree, CO 80124 · (303) 931-6776 · Equal Housing Lender.</p>
+    <p class="firm">That Mortgage Couple, powered by Xpert Home Lending, Inc. · Company NMLS #2179191 · David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972 · 8375 Willow St Suite 300, Lone Tree, CO 80124 · (303) 931-6776 · Equal Housing Lender.</p>
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
   </footer>
 </div>
