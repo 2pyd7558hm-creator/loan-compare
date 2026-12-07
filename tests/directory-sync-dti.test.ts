@@ -24,3 +24,22 @@ Deno.test("trim carries DTI into programs and dti_notes into staff_details", () 
   assertEquals(t.staff_details["a|conv"].dti_notes, "Over 45% needs 6 months reserves.");
   assertEquals(t.staff_details["b|dscr"]?.dti_notes, undefined);
 });
+
+Deno.test("public DTI summary: usual limit per loan type, agency primary purchase programs only", async () => {
+  const { publicDti } = await import("../supabase/functions/directory-sync/index.ts");
+  const P = (program: string, o: Record<string, unknown>) => ({ lender: "X", program, status: "verified", tags: ["agency"], ...o });
+  const out = publicDti([
+    P("Conventional (agency guidelines)", { dti_type: "limit", max_dti: 50, dti_std: 45 }),
+    P("Conventional conforming / high balance", { dti_type: "limit", max_dti: 50 }),
+    P("Conventional (agency guidelines)", { dti_type: "limit", max_dti: 50, dti_std: 45 }),
+    P("Conventional, investment, purchase", { dti_type: "limit", max_dti: 36 }),
+    P("FHA standard", { dti_type: "limit", max_dti: 56.9, dti_std: 46.9 }),
+    P("Blended Credit Score (FHA)", { dti_type: "limit", max_dti: 40 }),
+    P("VA purchase", { dti_type: "no set max", dti_std: 41 }),
+    { lender: "Y", program: "Bank statement", status: "verified", tags: ["bank_stmt"], dti_type: "limit", max_dti: 55 },
+  ], "2026-12-07");
+  assertEquals(out.conv, { usual: 45, programs: 3 });
+  assertEquals(out.fha, { usual: 47, programs: 1 });
+  assertEquals(out.va, { usual: 41, programs: 1, no_max: true });
+  assertEquals(JSON.stringify(out).includes("X"), false);
+});
