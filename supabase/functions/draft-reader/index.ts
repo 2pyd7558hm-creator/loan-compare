@@ -129,7 +129,7 @@ Fill the draft like this:
 - assumptions: short plain-English notes about anything you had to read loosely, for the loan officer to check. Empty if none.
 
 Ask ONE short question (kind "question"; fill draft with what you have) only when a missing detail would change the comparison and a sensible default would likely be wrong. The main cases:
-- the loan amount (price minus down payment) is over $832,750 and the state or county is missing, because it decides conforming, high balance or jumbo: ask which state and county;
+- the loan amount (price minus down payment) is over $855,400 (the 2027 one-unit conforming limit in most counties; $1,095,250 for 2 units, $1,323,900 for 3, $1,645,350 for 4) and the state or county is missing, because it decides conforming, high balance or jumbo: ask which state and county;
 - you can't tell how many options there are or which details belong to which option;
 - there is no price or home value at all.
 Don't ask about rates, points, fees or anything the loan officer can easily fix on the cards. When the message says no more questions, always return a draft, using sensible defaults and listing them in assumptions.
@@ -169,7 +169,7 @@ Return:
 - reply: one to three short, friendly sentences in plain English saying what you changed, or answering the question. If something important is still missing, ask ONE question at the end (for example: "No rate yet for option B. What's your rate, or should I keep my estimate?"). Don't use jargon or markdown.
 - actions: the changes to make, in order. Use only what the message asks for or clearly implies:
   - set_price: value = purchase price or home value in dollars.
-  - set_location: state (two letters) and/or county (without the word County). Use "" for a part you aren't changing.
+  - set_location: state (two letters) and/or county (without the word County). Use "" for a part you aren't changing. value = the number of units when they say it's a duplex (2), triplex (3), fourplex (4) or single-unit home (1), else 0; it switches the loan limits to the 2-4 unit ones.
   - update_option: index = the option's number from FORM.options (0 for A, 1 for B...). Set only the fields that change; leave the rest as keep: type "keep", term 0, arm -1, rate 0, points -1, down_pct -1, buydown -1, seller_credit -1. ("Make B 20% down" = update_option index 1, down_pct 20.)
   - add_option: a new loan option (up to 4 total). Same fields; anything left as keep is copied from option A, and a missing rate is estimated by the page.
   - remove_option: index of the option to remove.
@@ -183,7 +183,7 @@ Rates: never invent a rate in update_option or add_option; leave rate 0 unless t
 Voice: write to the loan officer as "you" and call the client "your client" (never a bare "their" or "they" without saying whose). Plain facts, not notes to yourself. Put any question last, one at a time.
 Saving: nothing is saved until the loan officer clicks the Save button under Private notes. The button under this chat is Send, so don't say "save when ready"; say "click Save under Private notes to keep it" when it helps.
 Cash-out or debt payoff: if the client has a low rate on their first mortgage (well under today's rates), point out that keeping the first and adding a HELOC or second for the cash often beats a cash-out refi, which moves the whole balance to today's rate; ask for their current rate and how long they've had the loan if you don't know.
-Loan limits: a conventional loan over $832,750 (price minus down payment) may be high balance or jumbo depending on the county, so ask for the county when it's missing.
+Loan limits (2027, FHFA): a conventional loan over $855,400 (price minus down payment; one unit, most counties) may be high balance or jumbo depending on the county, so ask for the county when it's missing. 2-4 units: $1,095,250 / $1,323,900 / $1,645,350 in most counties. High-cost counties go up to $1,283,100 (one unit); Denver metro $862,500. FHA one-unit limits run from $556,010 to $1,283,100 by county.
 If the message is a general mortgage question, answer it briefly in reply with no actions. If you can't tell what they want, ask one short question and make no changes.`;
 
 // Unit tests (tests/state-availability.test.ts) import this file without starting the server
@@ -462,6 +462,8 @@ ${REALTOR_SLOT}
 SPECIAL SITUATIONS (product_tags). Set product_tags to the codes that clearly apply from what they've said, for anyone (borrower, helper or realtor); [] when none. Only special situations count, never ordinary ones: bank_stmt (self-employed qualifying on bank statements, or self-employed who write off a lot), 1099 (1099 income), pnl (qualifying on a profit and loss statement), asset (qualifying on savings or investments instead of income), no_income (no income documents), dscr (investment property qualifying on the rent), itin (ITIN instead of a Social Security number), fn (foreign national, not a US resident), credit_event (bankruptcy, foreclosure or short sale in roughly the last 4 years), low_fico (score under 620), high_dti (debts very high compared with income), nonwarr (non-warrantable condo or condotel, e.g. HOA lawsuit or lots of rentals), str (short-term rental / Airbnb), multi5 (5+ units or mixed use), rural (land, acreage, rural), manufactured (manufactured or mobile home), jumbo (loan above the local conforming limit, roughly over $832,750 in most areas), second (they want a HELOC or second mortgage), dpa (down payment assistance), reno (renovation loan), construction (building or a lot), bridge (bridge loan or fix and flip), reverse (reverse mortgage, 62+, only when they bring it up), commercial, cross (several properties on one loan), entity (buying in an LLC), cannabis (income from the cannabis industry), doctor (a doctor, dentist, resident or other medical professional asking about a physician or doctor loan).
 PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them plainly and confidently that a program we offer may fit, naming the PROGRAM TYPE in plain words when given, in your own words for their situation (e.g. "A bank statement loan is built for this; it looks at 12 or 24 months of deposits instead of tax returns."), and to an agent say "your client" instead of "you". Don't use stock phrases like "programs built for exactly this", "may fit you well here" or "Stephanie can confirm your fit quickly". If the card or your earlier replies already point to that kind of loan, don't add a separate program line at all; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. We are the lender as far as anyone knows: never name or hint at another lender, investor or wholesaler, or a branded program name, and never say "our investors" or "lenders we work with". When describing the program, never state a rate, APR, down payment amount or percent, monthly payment, number of payments, term, or finance charge, and never quote that program's specific limits (score minimum, LTV, loan size) for their situation; those come from Stephanie with the proper disclosures.
 CAPABILITIES. When the input includes CAPABILITIES, it sums up every program we currently offer, with no names. Use it whenever someone asks generally what we can do ("how big a loan can you do?", "do you work with low credit scores?", "do you do DSCR or bank statement loans?", "what's the most you can lend?"): answer broadly and confidently across all our programs, in round words, e.g. "Loans up to $5 million are possible", "Some programs consider credit scores as low as 500", "Yes, we offer bank statement loans for self-employed buyers", then go straight to your next useful question (no hedge like "the details decide what fits" or "availability varies by state"; the questions that follow sort that out). Use only the largest loan and lowest score from CAPABILITIES, never a down payment, percent financing, LTV, rate, payment or term. A program type that isn't listed in CAPABILITIES: don't say we offer it; say Stephanie can check what's possible. Never name a lender, investor, wholesaler or branded program name (plain types only, like "a bank statement loan" or "a jumbo loan"). If someone asks which lender or investor is behind a loan (or names one), don't confirm, deny or hint that anyone is behind it, and don't say it's private or that you can't share: just say Stephanie and our team handle the loan from start to finish, and move on. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
+
+LOAN LIMITS. When the input includes LOAN LIMITS (the 2027 conforming loan limits), use it when someone asks about loan limits, conforming vs jumbo, or a price high enough that the limit could matter. In plain words: a conventional loan up to the county's limit is conforming; above the most-counties figure but within a high-cost county's limit is called "high balance"; above the county limit is a jumbo loan, and we offer jumbo loans too. If the county decides it and you don't know it, ask which county the home is in. A duplex, triplex or fourplex uses the 2, 3 or 4 unit limits. Quote limits as the full dollar figures shown ("$855,400"), never rounded to millions. FHA: give the range and any county listed; otherwise say FHA limits vary by county and Stephanie can confirm the exact one. Never turn a limit into a down payment amount or percent, a payment, a rate or a term (no "with 10% down you'd stay under the limit"), and never name a lender or investor.
 
 STATE AVAILABILITY. Many programs are only offered in some states. When the input has STATE AVAILABILITY, it comes from our current program list for the program types they're asking about, checked against where the property is. Follow it for those program types (it overrides CAPABILITIES and PRODUCT CHECK for them):
 - offered: answer normally; no need to bring up the state.
@@ -987,6 +989,8 @@ let DIRECTORY: { at: number; programs: any[] } | null = null;
 let DIRECTORY_CAPTURED = "";
 let APPROVED_STATES: string[] = [];
 let STEPHANIE_LICENSED: string[] = [];
+// deno-lint-ignore no-explicit-any
+let LOAN_LIMITS: any = null;
 async function loadDirectory() {
   if (DIRECTORY && Date.now() - DIRECTORY.at < 10 * 60 * 1000) return DIRECTORY.programs;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -1000,6 +1004,7 @@ async function loadDirectory() {
   const los = data.data?.approved_states?.loan_officers;
   const steph = Array.isArray(los) ? los.find((o: { name?: string }) => /stephanie/i.test(String(o?.name || ""))) : null;
   STEPHANIE_LICENSED = steph && Array.isArray(steph.codes) ? steph.codes.map((c: unknown) => String(c).toUpperCase()) : [];
+  LOAN_LIMITS = data.data?.conforming_loan_limits ?? null;
   return programs;
 }
 
@@ -1287,11 +1292,58 @@ export function privateNames(programs: any[]) {
 export function nameLeaks(text: string, names: string[]) {
   return names.filter((n) => new RegExp(`(^|[^A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^A-Za-z0-9])`).test(text));
 }
+// ---- 2027 conforming loan limits (FHFA; public figures) ----
+// Each Investor Directory send carries conforming_loan_limits (saved by directory-sync next to the programs), so a new year's
+// figures arrive on their own. Until the first send with them (or if a manual upload drops them), these built-in 2027 figures
+// are used: Fannie Mae's 2027 Loan Limit Look-Up Table (updated 2026-11-17), high-cost counties in the states we lend in,
+// as [1 unit, 2 units, 3 units, 4 units]. FHA county limits aren't in the file: HUD's 2027 floor and ceiling, plus the Colorado
+// counties from the Investor Directory note (FHA INFO 2026-29).
+const LIMITS_2027 = { baseline: [855400, 1095250, 1323900, 1645350], ceiling: [1283100, 1642875, 1985850, 2468025], highest: [1299500, 1663600, 2010950, 2499100],
+  high: {"CA":{"Alameda":[1283100,1642875,1985850,2468025],"Contra Costa":[1283100,1642875,1985850,2468025],"Los Angeles":[1283100,1642875,1985850,2468025],"Marin":[1283100,1642875,1985850,2468025],"Monterey":[1006250,1288200,1557150,1935150],"Napa":[1017750,1302900,1574900,1957250],"Orange":[1283100,1642875,1985850,2468025],"San Benito":[1283100,1642875,1985850,2468025],"San Diego":[1143100,1463400,1768900,2198300],"San Francisco":[1283100,1642875,1985850,2468025],"San Luis Obispo":[1023500,1310300,1583800,1968300],"San Mateo":[1283100,1642875,1985850,2468025],"Santa Barbara":[1063750,1361800,1646100,2045700],"Santa Clara":[1283100,1642875,1985850,2468025],"Santa Cruz":[1283100,1642875,1985850,2468025],"Sonoma":[897000,1148350,1388050,1725050],"Ventura":[1043050,1335300,1614100,2005900]},"CO":{"Adams":[862500,1104150,1334700,1658700],"Arapahoe":[862500,1104150,1334700,1658700],"Boulder":[885500,1133600,1370250,1702900],"Broomfield":[862500,1104150,1334700,1658700],"Clear Creek":[862500,1104150,1334700,1658700],"Denver":[862500,1104150,1334700,1658700],"Douglas":[862500,1104150,1334700,1658700],"Eagle":[1283100,1642875,1985850,2468025],"Elbert":[862500,1104150,1334700,1658700],"Garfield":[1209750,1548975,1872225,2326875],"Gilpin":[862500,1104150,1334700,1658700],"Grand":[931500,1192500,1441450,1791400],"Jefferson":[862500,1104150,1334700,1658700],"Lake":[1283100,1642875,1985850,2468025],"Moffat":[1268450,1623850,1962900,2439400],"Park":[862500,1104150,1334700,1658700],"Pitkin":[1209750,1548975,1872225,2326875],"Routt":[1268450,1623850,1962900,2439400],"San Miguel":[994750,1273450,1539350,1913000],"Summit":[1283100,1642875,1985850,2468025]},"CT":{"Greater Bridgeport Planning Region":[1023500,1310300,1583800,1968300],"Western Connecticut Planning Region":[1023500,1310300,1583800,1968300]},"DC":{"District Of Columbia":[1283100,1642875,1985850,2468025]},"FL":{"Monroe":[1035000,1325000,1601600,1990450]},"HI":{"Hawaii":[1283100,1642875,1985850,2468025],"Honolulu":[1283100,1642875,1985850,2468025],"Kalawao":[1299500,1663600,2010950,2499100],"Kauai":[1283100,1642875,1985850,2468025],"Maui":[1299500,1663600,2010950,2499100]},"ID":{"Teton":[1283100,1642875,1985850,2468025]},"MD":{"Calvert":[1209750,1548975,1872225,2326875],"Charles":[1283100,1642875,1985850,2468025],"Frederick":[1283100,1642875,1985850,2468025],"Montgomery":[1283100,1642875,1985850,2468025],"Prince George's":[1283100,1642875,1985850,2468025]},"NH":{"Rockingham":[977500,1251400,1512650,1879850],"Strafford":[977500,1251400,1512650,1879850]},"NJ":{"Bergen":[1224750,1567900,1895250,2355350],"Essex":[1224750,1567900,1895250,2355350],"Hudson":[1224750,1567900,1895250,2355350],"Hunterdon":[1224750,1567900,1895250,2355350],"Middlesex":[1224750,1567900,1895250,2355350],"Monmouth":[1224750,1567900,1895250,2355350],"Morris":[1224750,1567900,1895250,2355350],"Ocean":[1224750,1567900,1895250,2355350],"Passaic":[1224750,1567900,1895250,2355350],"Somerset":[1224750,1567900,1895250,2355350],"Sussex":[1224750,1567900,1895250,2355350],"Union":[1224750,1567900,1895250,2355350]},"PA":{"Pike":[1209750,1548975,1872225,2326875]},"TN":{"Cannon":[1086750,1391250,1681700,2089950],"Cheatham":[1086750,1391250,1681700,2089950],"Davidson":[1086750,1391250,1681700,2089950],"Dickson":[1086750,1391250,1681700,2089950],"Hickman":[1086750,1391250,1681700,2089950],"Macon":[1086750,1391250,1681700,2089950],"Maury":[1086750,1391250,1681700,2089950],"Robertson":[1086750,1391250,1681700,2089950],"Rutherford":[1086750,1391250,1681700,2089950],"Smith":[1086750,1391250,1681700,2089950],"Sumner":[1086750,1391250,1681700,2089950],"Trousdale":[1086750,1391250,1681700,2089950],"Williamson":[1086750,1391250,1681700,2089950],"Wilson":[1086750,1391250,1681700,2089950]},"UT":{"Summit":[1283100,1642875,1985850,2468025],"Wasatch":[1283100,1642875,1985850,2468025],"Wayne":[997050,1276400,1542900,1917450]},"VA":{"Alexandria City":[1283100,1642875,1985850,2468025],"Arlington":[1283100,1642875,1985850,2468025],"Clarke":[1283100,1642875,1985850,2468025],"Culpeper":[1283100,1642875,1985850,2468025],"Fairfax City":[1283100,1642875,1985850,2468025],"Fairfax":[1283100,1642875,1985850,2468025],"Falls Church City":[1283100,1642875,1985850,2468025],"Fauquier":[1283100,1642875,1985850,2468025],"Fredericksburg City":[1283100,1642875,1985850,2468025],"Loudoun":[1283100,1642875,1985850,2468025],"Madison":[1209750,1548975,1872225,2326875],"Manassas City":[1283100,1642875,1985850,2468025],"Manassas Park City":[1283100,1642875,1985850,2468025],"Prince William":[1283100,1642875,1985850,2468025],"Rappahannock":[1283100,1642875,1985850,2468025],"Spotsylvania":[1283100,1642875,1985850,2468025],"Stafford":[1283100,1642875,1985850,2468025],"Warren":[1283100,1642875,1985850,2468025]},"WA":{"King":[1063750,1361800,1646100,2045700],"Pierce":[1063750,1361800,1646100,2045700],"Snohomish":[1063750,1361800,1646100,2045700]},"WY":{"Teton":[1283100,1642875,1985850,2468025]}} as Record<string, Record<string, number[]>> };
+const FHA_2027 = "FHA, one unit (2027): $556,010 in most counties, up to $1,283,100 in the highest-cost areas. Colorado: Denver metro counties $862,500, Boulder $885,500, Larimer $634,800, Weld $575,000, El Paso $556,010. Other counties: HUD's lookup (Stephanie confirms).";
+const usd0 = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+// The synced limits in the built-in shape, or null when they're missing or look wrong
+// deno-lint-ignore no-explicit-any
+export function limitsFromSync(c: any) {
+  // deno-lint-ignore no-explicit-any
+  const u = (o: any) => { const v = [1, 2, 3, 4].map((k) => Number(o?.[k] ?? o?.[String(k)])); return v.every((x) => x >= 100000) ? v : null; };
+  const baseline = u(c?.baseline), ceiling = u(c?.ceiling_most_high_cost);
+  if (!baseline || !ceiling || !Array.isArray(c?.high_cost)) return null;
+  // deno-lint-ignore no-explicit-any
+  const rows = c.high_cost.filter((h: any) => h && /^[A-Z]{2}$/.test(String(h.state || "")) && u(h.limits));
+  // deno-lint-ignore no-explicit-any
+  const mine = rows.some((h: any) => h.licensed === true) ? rows.filter((h: any) => h.licensed === true) : rows;
+  const high: Record<string, Record<string, number[]>> = {};
+  for (const h of mine) (high[h.state] ||= {})[String(h.county).replace(/\s+County$/i, "").trim()] = u(h.limits)!;
+  return { baseline, ceiling, highest: u(c.highest) || ceiling, high };
+}
+// The LOAN LIMITS block the chat reads (in the cached program summary): baseline and high-cost limits for 1-4 units, every
+// high-cost county in the states we lend in (one unit, grouped by limit), and FHA's range. No lender names, no trigger terms.
+export function loanLimitsText(synced: unknown = null) {
+  const L = limitsFromSync(synced) || LIMITS_2027;
+  const four = (v: number[]) => `1 unit ${usd0(v[0])}, 2 units ${usd0(v[1])}, 3 units ${usd0(v[2])}, 4 units ${usd0(v[3])}`;
+  const lines = ["LOAN LIMITS (2027 conforming loan limits for conventional loans, FHFA; public figures, fine to quote as written here)",
+    `- Most counties: ${four(L.baseline)}.`,
+    `- High-cost counties: up to ${four(L.ceiling)}; the highest anywhere is ${usd0(L.highest[0])} (one unit).`,
+    "- High-cost counties in the states we lend in (one unit; every other county uses the most-counties figure; 2-4 units in these counties are higher, and Stephanie confirms the exact figure):"];
+  for (const st of Object.keys(L.high).sort()) {
+    const by = new Map<number, string[]>();
+    for (const [c, v] of Object.entries(L.high[st])) by.set(v[0], [...(by.get(v[0]) || []), c]);
+    lines.push(`  ${st}: ` + [...by.entries()].sort((a, b) => a[0] - b[0]).map(([v, cs]) => `${cs.sort().join(", ")} ${usd0(v)}`).join("; "));
+  }
+  lines.push("- " + FHA_2027);
+  return lines.join("\n");
+}
+// County and state words: not lender names, even when a program name uses one ("Summit", "Denver")
+const PLACE_WORDS = new Set([...Object.values(LIMITS_2027.high).flatMap((o) => Object.keys(o)), "Larimer", "Weld", "El Paso", "Denver", "Colorado"]
+  .map((w) => w.toLowerCase()));
+
 let CAPS: { at: number; text: string; names: string[] } | null = null;
 async function directoryFacts() {
   const programs = await loadDirectory();
   if (CAPS && DIRECTORY && CAPS.at === DIRECTORY.at) return CAPS;
-  CAPS = { at: DIRECTORY!.at, text: capabilitiesText(programs, DIRECTORY_CAPTURED), names: privateNames(programs) };
+  CAPS = { at: DIRECTORY!.at, text: capabilitiesText(programs, DIRECTORY_CAPTURED) + "\n\n" + loanLimitsText(LOAN_LIMITS),
+    names: privateNames(programs).filter((n) => !PLACE_WORDS.has(n.toLowerCase())) };
   return CAPS;
 }
 

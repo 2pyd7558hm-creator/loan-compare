@@ -361,6 +361,15 @@ function affSolveAt(d, rateOverride, miPct, upfront) {
   const pi = loan * f, tx = price * tax / 12, mi = hasMi ? Math.max(0, price - down) * miRate / 12 : 0, total = pi + tx + ins + mi + hoa;
   return { price, loan, pi, tx, ins, mi, hoa, total, down, miRate: miPct, upfront, dtiOut: d.income > 0 ? (total + debts) / (d.income / 12) : 0, cc: price * d.cc / 100, pp: price * d.pp / 100 };
 }
+// 2027 loan limits (one unit; figures live in workspace.html): over the conforming baseline a conventional loan is high balance
+// or jumbo depending on the county; over the FHA floor, FHA depends on the county's limit
+function affLimitNote(d, s) {
+  if (typeof CLL_BASE === "undefined") return "";
+  const base = Math.max(0, s.price - s.down);
+  if (d.program === "conv" && base > CLL_BASE) return `<br>Over the ${usd.format(CLL_BASE)} conforming limit in most counties: high balance or jumbo, depending on the county`;
+  if (d.program === "fha" && base > FHA_FLOOR) return `<br>Over ${usd.format(FHA_FLOOR)}, FHA depends on the county's limit (up to ${usd.format(FHA_CEIL)})`;
+  return "";
+}
 const AFF = {
   label: "Affordability", tag: "Affordability",
   title: () => "How much home you can afford",
@@ -400,7 +409,7 @@ const AFF = {
         hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income`, "good") +
         hlBox("Total monthly payment", usd.format(s.total), `at ${pct(+d.rate)}`) +
         hlBox("Estimated cash to close", usd.format(s.down + s.cc + s.pp), "down payment, closing costs, prepaids") +
-        hlBox("Loan amount", usd.format(s.loan), (s.price ? pct(s.down / s.price * 100, 1) + " down" : "") + (s.upfront ? `, includes ${usd.format(s.loan - Math.max(0, s.price - s.down))} ${d.program === "va" ? "VA funding fee" : "FHA upfront MIP"}` : ""));
+        hlBox("Loan amount", usd.format(s.loan), (s.price ? pct(s.down / s.price * 100, 1) + " down" : "") + (s.upfront ? `, includes ${usd.format(s.loan - Math.max(0, s.price - s.down))} ${d.program === "va" ? "VA funding fee" : "FHA upfront MIP"}` : "") + affLimitNote(d, s));
       const rows = (list) => `<div class="rows">${list.map(([k, v, cls]) => `<div class="row ${cls || ""}"><span>${k}</span><span>${v}</span></div>`).join("")}</div>`;
       sec.querySelector("#affPay").innerHTML = rows([["Principal &amp; interest", usd.format(s.pi)], ["Property taxes", usd.format(s.tx)], ["Home insurance", usd.format(s.ins)], [d.program === "fha" ? `FHA MIP (${pct(s.miRate, 2)} / yr)` : "Mortgage insurance", d.program === "va" ? "None (VA)" : usd.format(s.mi)], ["HOA dues", usd.format(s.hoa)], ["Total", usd.format(s.total), "total"], ["Debt-to-income with this home", pct(s.dtiOut * 100, 1)]]);
       sec.querySelector("#affCash").innerHTML = rows([["Down payment", usd.format(s.down)], ["Closing costs", usd.format(s.cc)], ["Prepaids &amp; escrows", usd.format(s.pp)], ["Estimated cash to close", usd.format(s.down + s.cc + s.pp), "total"]]);
