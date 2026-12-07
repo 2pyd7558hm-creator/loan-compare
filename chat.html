@@ -510,13 +510,19 @@ function openLead(scroll) {
   if (scroll && was && !embedded) $("lead").scrollIntoView({ behavior: "smooth", block: "nearest" });
   // In a website frame of fixed height (the new home page) the form opens below the chat, out of sight, so move the
   // frame's own view down to it. Only this frame scrolls, never the website page (David 2026-12-07)
-  if (was && embedded && fixedFrame) setTimeout(() => document.scrollingElement.scrollTo({ top: $("lead").offsetTop - 8, behavior: "smooth" }), 30);
+  // The frame's height check can still be settling (a short chat fits at first), so look again a moment later: whenever the
+  // form's top is out of sight inside the frame, scroll to it. In a frame that grows to fit, there's nothing to scroll and this does nothing.
+  if (was && embedded) { showLead(); setTimeout(showLead, 1100); }
+}
+function showLead() {
+  const f = $("lead"); if (f.hidden) return;
+  if (f.getBoundingClientRect().top > innerHeight * 0.5) document.scrollingElement.scrollTo({ top: f.offsetTop - 8, behavior: "smooth" });
 }
 function leadReady() { $("lSend").disabled = !($("lOk").checked && ($("lPhone").value.trim() || $("lEmail").value.trim())); }
 ["lOk", "lPhone", "lEmail"].forEach((id) => $(id).addEventListener("input", leadReady));
 $("lOk").addEventListener("change", leadReady);
 $("leadOpen").addEventListener("click", () => openLead(true));
-$("lClose").addEventListener("click", () => { $("lead").hidden = true; if (embedded && fixedFrame) document.scrollingElement.scrollTo({ top: 0, behavior: "smooth" }); });
+$("lClose").addEventListener("click", () => { $("lead").hidden = true; if (embedded) document.scrollingElement.scrollTo({ top: 0, behavior: "smooth" }); });
 $("lead").addEventListener("submit", async (e) => {
   e.preventDefault();
   const st = $("lStatus"), msg = (t, cls) => { st.textContent = t; st.className = "status " + (cls || ""); };
