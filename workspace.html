@@ -773,6 +773,30 @@ body:not(.embed) #hubSec { isolation: isolate }
 #optionsSec .opts-head .preset + #otManage { margin-left: -2px }
 #otBox { margin-bottom: 12px }
 .ot-table { min-width: 860px } .ot-table select { min-width: 128px } .ot-table td input[type=text] { width: 100%; min-width: 170px } .ot-table input.pct { width: 84px }
+/* ===== New website calculators (calcs-site.js): Example only box, rate prompt, preview strip, website palette ===== */
+.newsite-only { display: none !important }
+body.newsite .newsite-only { display: inline-flex !important }
+body.newsite { --line: #DCE3EA; --field: #C9D3DC; --soft: #F2F5F8; --muted: #4E5C69 }
+body.newsite:not(.embed) { --bg: #F5F7F9 }
+body.newsite .hint { font-size: 14px } body.newsite .help { font-size: 15px }
+body.newsite label.f { font-size: 15px }
+body.newsite input, body.newsite select { font-size: 16px }
+.preview-strip { display: none; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff; border: 1px dashed var(--navy); color: var(--navy); font-size: 15px }
+body.preview .preview-strip { display: block }
+.example-box { margin: 18px 0 8px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--navy); border-radius: var(--radius); font-size: 15px; line-height: 1.5; color: var(--fg) }
+.example-box .ex-h { font-weight: 600; margin-bottom: 6px }
+.example-box .ex-tag { display: inline-block; background: var(--navy); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border-radius: 6px; padding: 2px 8px; margin-right: 6px }
+.example-box ul { margin: 0; padding-left: 20px } .example-box li { margin: 3px 0 }
+.example-box .ex-foot { margin: 8px 0 0; color: var(--muted); font-size: 14px }
+.rate-ask { margin: 14px 0; padding: 14px 16px; border-radius: var(--radius); background: var(--tint, #E6F7F7); border: 1px solid var(--brand-2); font-size: 16px; line-height: 1.5 }
+.rate-ask b { display: block; margin-bottom: 4px }
+.need-rate .results-head:not(.rate-free), .need-rate .highlights:not(.rate-free), .need-rate .table-wrap, .need-rate .charts, .need-rate .cobrand-row { display: none !important }
+details.good-know { margin: 14px 0; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 15px }
+details.good-know summary { cursor: pointer; font-weight: 600; color: var(--navy) }
+details.good-know ul { margin: 8px 0 0; padding-left: 20px } details.good-know li { margin: 4px 0 }
+@media print { .rate-ask, .preview-strip { display: none !important } }
+body.newsite #askBtn { text-decoration: none }
+body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); border: 2px solid var(--brand-deep) }
 </style>
 <meta name="robots" content="noindex">
 </head>
@@ -923,6 +947,7 @@ body:not(.embed) #hubSec { isolation: isolate }
       <label class="switch"><input type="checkbox" id="tabShared"><span class="sw" aria-hidden="true"></span>Borrower sees this tab</label>
       <input type="text" id="tabTitle" class="quiet-input" aria-label="Tab name" placeholder="Tab name" title="Rename this tab">
   </div>
+  <p class="preview-strip"><b>Preview for review.</b> This calculator is waiting on compliance review and isn't on the website yet.</p>
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
     <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
@@ -1034,10 +1059,15 @@ body:not(.embed) #hubSec { isolation: isolate }
   <section id="equitySec" class="calc-pane" hidden></section>
   <section id="investSec" class="calc-pane" hidden></section>
   <section id="cashSec" class="calc-pane" hidden></section>
+  <section id="keepSec" class="calc-pane" hidden></section>
+  <section id="dscrSec" class="calc-pane" hidden></section>
+  <section id="helocSec" class="calc-pane" hidden></section>
+  <section id="buydownSec" class="calc-pane" hidden></section>
 
   <section class="next-steps" id="nextSteps">
     <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p></div>
     <div class="ns-btns">
+      <a class="btn primary big newsite-only" id="askBtn" href="#" target="_top"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Talk this through with us</a>
       <button class="btn primary big public-btn" id="talkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Talk this over with Stephanie</button>
       <button class="btn outline big public-btn" id="linkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Copy a link to my numbers</button>
       <button class="btn outline big" id="printBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
@@ -1802,6 +1832,7 @@ render();
 </script>
 
 <script src="calcs.js?v=20261203b"></script>
+<script src="calcs-site.js?v=20261207"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -1817,10 +1848,12 @@ const tabParam = new URLSearchParams(location.search).get("t"); // a link straig
 // Add &embed=1 inside thatmortgagecouple.com (no logo bar; the page reports its height so the frame fits).
 const publicTool = new URLSearchParams(location.search).get("tool");
 const embedded = new URLSearchParams(location.search).get("embed") === "1";
+// New website calculators (calcs-site.js): keep, dscr, heloc, buydown, or any calculator with &site=new. Previews until compliance signs off.
+const newSite = !!publicTool && (SITE_PREVIEW.includes(publicTool) || new URLSearchParams(location.search).get("site") === "new");
 
 /* ---- Borrower file: several calculators ("tabs"), each with its own inputs. Older saves held one loan comparison. ---- */
 const BLANK_COMPARE = JSON.parse(JSON.stringify({ ...state }));
-const KIND_LABEL = Object.fromEntries(BUBBLES);
+const KIND_LABEL = Object.assign(Object.fromEntries(BUBBLES), SITE_LABEL);
 const uid = () => Math.random().toString(36).slice(2, 8);
 const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let file = null;
@@ -3616,6 +3649,23 @@ $("linkBtn").addEventListener("click", async () => {
   let copied = false; try { copied = document.execCommand("copy"); } catch (e) {}
   say("linkStatus", copied ? ok : "Copy this link (press and hold, or Ctrl+C / ⌘C) and paste it into an email or text to yourself.");
 });
+/* ---- Talk this through with us (new website): opens the website's Ask page with a short question about these numbers.
+   Inside the website it opens <site>/ask/?q=...&send=1 in the same tab (the Ask page passes q and send on to chat.html).
+   Anywhere else it opens our own chat in a new tab. The question is at most 200 characters, the chat's starter limit. */
+const SITE_ORIGINS = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev"];
+function siteOrigin() {
+  if (window.parent === window) return "";
+  let o = "";
+  try { const a = location.ancestorOrigins; o = a && a.length ? a[a.length - 1] : document.referrer ? new URL(document.referrer).origin : ""; } catch (e) {}
+  return SITE_ORIGINS.includes(o) ? o : "";
+}
+$("askBtn").addEventListener("click", () => {
+  const c = activeCalc(), m = CALCS[c.kind], o = siteOrigin(), b = $("askBtn");
+  const q = m && m.ask ? m.ask(c.data) : `I used your ${KIND_LABEL[c.kind] || "mortgage"} calculator and have a question about my numbers.`;
+  const qs = "?q=" + encodeURIComponent(q.slice(0, 200)) + "&send=1";
+  b.href = o ? o + "/ask/" + qs : "chat.html" + qs;
+  b.target = o ? "_top" : "_blank"; if (!o) b.rel = "noopener";
+});
 /* ---- Talk this over with Stephanie (public calculators) ----
    Same consent wording, "I'm human" check, limits, web_leads table and lead email as the website chat (draft-reader, mode "lead").
    Contact details go only from this form, only after the box is ticked and Send is pressed. */
@@ -3627,6 +3677,7 @@ function calcLink() {
   u.search = ""; u.hash = "";
   u.searchParams.set("tool", publicTool === "all" ? "all" : c.kind);
   if (publicTool === "all") u.searchParams.set("t", c.kind);
+  if (newSite && !SITE_PREVIEW.includes(c.kind)) u.searchParams.set("site", "new");
   if (c.kind !== "compare") u.searchParams.set("n", btoa(unescape(encodeURIComponent(JSON.stringify(c.data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
   return u.toString();
 }
@@ -3715,6 +3766,7 @@ function numbersFromLink(kind, base) {
 function publicView() {
   document.body.classList.add("public");
   if (embedded) document.body.classList.add("embed");
+  if (newSite) document.body.classList.add("newsite", "preview");
   const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k === "compare" || CALCS[k]) : [publicTool];
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
   const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));

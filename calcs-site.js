@@ -1,0 +1,393 @@
+/* Calculators for the new website (thatmortgagecouple.com on Cloudflare Pages), PREVIEW until Xpert compliance signs off.
+   Open one with workspace.html?tool=keep|dscr|heloc|buydown (add &embed=1 inside the website). Affordability's
+   new-site version is workspace.html?tool=aff&site=new.
+   They are NOT in BUBBLES, so they don't show in tool=all (the calculator page on the current website) or in the staff workspace yet.
+   Advertising rules (Regulation Z) built in: results say "Example only", list the assumptions, show an APR wherever a rate for a
+   new loan appears, and the person types their own rate (we never suggest one). Never name lenders or investors here. */
+
+const SITE_PREVIEW = ["keep", "dscr", "heloc", "buydown"];
+const SITE_LABEL = { keep: "Keep and rent, or sell?", dscr: "Will the rent cover the payment?", heloc: "HELOC or cash-out refinance?", buydown: "Temporary buydown" };
+const isNewSite = () => document.body.classList.contains("newsite");
+
+/* ---- APR ---- */
+// Estimated APR: the yearly rate at which the monthly payments are worth the amount financed today (same idea as the Loan Estimate)
+function aprSolve(amtFin, pays) {
+  if (!(amtFin > 0) || !pays.length) return null;
+  let lo = 0, hi = 0.1;
+  for (let k = 0; k < 80; k++) {
+    const mid = (lo + hi) / 2; let pv = 0, f = 1;
+    for (let t = 0; t < pays.length; t++) { f /= 1 + mid; pv += pays[t] * f; }
+    if (pv > amtFin) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2 * 1200;
+}
+// Fixed-rate loan: finance charges paid up front (lender fees, points, financed premiums), plus monthly mortgage insurance for miMonths
+function aprFixed(loan, ratePct, years, financeCharges, miMonthly = 0, miMonths = 0) {
+  const p = pmtC(loan, ratePct, years), n = years * 12, pays = new Array(n);
+  for (let t = 0; t < n; t++) pays[t] = p + (t < miMonths ? miMonthly : 0);
+  return aprSolve(loan - (+financeCharges || 0), pays);
+}
+const aprTxt = (v) => v === null || !isFinite(v) ? "–" : pct(v, 3);
+const rateIs = (v) => +v > 0;
+
+/* ---- "Example only" box with the assumptions behind the numbers ---- */
+const EX_BOX = `<div class="example-box" data-ex><div class="ex-h"><span class="ex-tag">Example only</span> Not a loan offer or a rate quote</div><ul class="ex-list"></ul>
+  <p class="ex-foot">Subject to credit approval. Your actual rate, APR, payment and costs depend on your credit, the property, the loan amount and the market, and can change daily. Nothing here is a commitment to lend.</p></div>`;
+function setExample(sec, items) {
+  const ul = sec.querySelector("[data-ex] .ex-list"); if (!ul) return;
+  ul.innerHTML = items.filter(Boolean).map((t) => `<li>${t}</li>`).join("");
+}
+// Until the person types a rate, the rate-based results stay hidden and this box asks for one
+const RATE_ASK = (what) => `<div class="rate-ask" data-rateask hidden><b>Type your interest rate above to see ${what}.</b> Use a rate you've been quoted, or one you'd like to test. We don't fill one in, because your rate depends on your credit, down payment and loan type. Want today's rate for your situation? Use the "Talk this through with us" button below.</div>`;
+function rateGate(sec, ok) {
+  sec.classList.toggle("need-rate", !ok);
+  const a = sec.querySelector("[data-rateask]"); if (a) a.hidden = ok;
+}
+const RATE_HELP = "Type the rate you've been quoted, or a rate you'd like to test. We don't suggest one: your rate depends on your credit, down payment, loan type and the market on the day you lock.";
+const FEES_HELP = "Lender fees and any points you pay to get the loan (underwriting, processing and similar). They don't change the payment, but they're part of the APR. Title, appraisal and escrow costs aren't. Change it to match your quote.";
+const sgn = (v) => (v < 0 ? "−" : "") + usd.format(Math.abs(v));
+
+// One short question for the website assistant (the chat's starter question allows 200 characters)
+const askCut = (t) => t.length <= 200 ? t : t.slice(0, 197).replace(/\s+\S*$/, "") + "…";
+
+/* ---------- Keep the current home as a rental, or sell it? ---------- */
+const KEEP = {
+  label: "Keep and rent, or sell?", tag: "Keep and rent, or sell?", rateKeys: [],
+  title: () => "Keep your home and rent it out, or sell?",
+  intro: () => "Moving up? Compare selling your current home now with keeping it as a rental: the cash you'd have today, the monthly cash flow as a landlord, and where each path could leave you after a few years.",
+  note: "Keep vs sell: rent, vacancy, management and repairs are a percent of rent; taxes, insurance and HOA grow with the home's value; rent grows at the rate shown. The sell-now path assumes the net sale proceeds earn the yearly return shown. The keep path counts every year's cash flow plus the equity you'd have after selling later at the same selling cost. Income taxes, depreciation and capital gains are not included.",
+  blank: () => ({ st: DEFAULT_STATE, apprSrc: DEFAULT_SRC, appr: 3, value: 500000, owed: 300000, curRate: 3.5, yrsLeft: 25, rent: 2800, vacancy: 5, mgmt: 8, repairs: 8,
+    taxes: 3000, insurance: 1800, hoa: 0, rentGrowth: 3, sellPct: 7, ret: 5, years: 10 }),
+  ask: (d) => askCut(`I used your keep-or-sell calculator. My home is worth about ${usd.format(d.value)}, I owe ${usd.format(d.owed)}, and it could rent for ${usd.format(d.rent)}/mo. Should I keep it as a rental or sell before I buy?`),
+  mount(sec, d, changed) {
+    sec.innerHTML = `
+      <div class="calc-head"><h2>Your current home</h2></div>
+      ${FILL_NOTE}<div class="panel fields calc-in">
+        ${numIn("What it's worth today", "value", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now. A recent comparable sale nearby, or an agent's opinion, is a good starting point." })}
+        ${numIn("Mortgage balance", "owed", d, { pre: "$", step: 1000, help: "What you still owe. Your latest mortgage statement shows it." })}
+        ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "The rate on the loan you have now (it's on your statement). This is your existing loan, not a rate we're offering." })}
+        ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1 })}
+        ${numIn("Cost to sell", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title, transfer taxes and other selling costs. 6% to 8% of the price is common, but commissions are negotiable." })}
+      </div>
+      <div class="calc-head"><h2>If you rent it out</h2></div>
+      <div class="panel fields calc-in">
+        ${numIn("Rent / mo", "rent", d, { pre: "$", step: 50, help: "What similar homes nearby rent for. Rental listings for your neighborhood, or a property manager, can tell you." })}
+        ${numIn("Vacancy", "vacancy", d, { suf: "% of rent", step: 1, help: "Time between tenants with no rent coming in. 5% is about 2½ weeks a year." })}
+        ${numIn("Property management", "mgmt", d, { suf: "% of rent", step: 1, help: "A manager usually charges 8% to 10% of rent. Use 0 if you'll manage it yourself." })}
+        ${numIn("Repairs and reserves", "repairs", d, { suf: "% of rent", step: 1, help: "Money for repairs between tenants and big items like a roof or furnace. 5% to 10% of rent is a common set-aside." })}
+        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100 })}
+        ${numIn("Landlord insurance / yr", "insurance", d, { pre: "$", step: 100, help: "A rental needs a landlord (dwelling) policy, which usually costs a bit more than a homeowner's policy." })}
+        ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
+        ${numIn("Rent increase / yr", "rentGrowth", d, { suf: "%", step: 0.5, help: HELP.rentGrowth })}
+        ${stateSel(d)}${apprIn(d)}
+        ${numIn("Yearly return on sale cash", "ret", d, { suf: "%", step: 0.5, help: "If you sell, what the cash could earn instead, for example in savings or investments. It's only for comparing the two paths; returns aren't guaranteed." })}
+      </div>
+      <div class="results-head"><h2>Today</h2></div>
+      <div class="highlights" id="kpNow"></div>
+      <div class="results-head"><h2 id="kpH"></h2><div><span class="seg-label">Looking ahead</span>${segIn("years", d, [3, 5, 10, 15], "yrs")}</div></div>
+      <div class="highlights" id="kpHl"></div>
+      <div class="table-wrap"><table id="kpTable"></table></div>
+      <details class="good-know"><summary>Good to know before you decide</summary><ul>
+        <li>When you buy your next home, lenders can usually count part of the rent from a signed lease (often 75%) toward qualifying, which offsets the rental's payment.</li>
+        <li>Selling within about 3 years of moving out may keep the home-sale tax exclusion ($250,000 of gain, $500,000 for married couples). Renting longer than that can lose it. A tax professional can tell you how it applies to you.</li>
+        <li>Keeping the home means keeping its equity tied up, so you may need other savings for the next down payment and the rental's reserves.</li>
+      </ul></details>
+      ${EX_BOX}`;
+    const compute = () => {
+      const g = apprOf(d) / 100, rg = d.rentGrowth / 100, sell = d.sellPct / 100, n = Math.max(1, +d.yrsLeft || 1);
+      const pi = pmtC(d.owed, +d.curRate || 0, n), netNow = d.value * (1 - sell) - d.owed;
+      const yr = (y) => {
+        const rent = d.rent * 12 * Math.pow(1 + rg, y - 1), grow = Math.pow(1 + g, y - 1);
+        const ops = rent * (d.vacancy + d.mgmt + d.repairs) / 100, fixed = (d.taxes + d.insurance) * grow + d.hoa * 12, debt = y <= n ? pi * 12 : 0;
+        return { rent, ops, fixed, debt, cf: rent - ops - fixed - debt };
+      };
+      const y1 = yr(1);
+      sec.querySelector("#kpNow").innerHTML =
+        hlBox("Cash if you sell now", sgn(netNow), `${usd.format(d.value)} − ${pct(+d.sellPct, 1)} selling costs − ${usd.format(d.owed)} loan`) +
+        hlBox("Cash flow if you rent it", sgn(y1.cf / 12) + "/mo", "first year, after the mortgage and every expense", y1.cf >= 0 ? "good" : "") +
+        hlBox("Your mortgage payment", usd.format(pi) + "/mo", `principal and interest at your ${pct(+d.curRate || 0)}`);
+      let cfSum = 0; const rows = [];
+      for (let y = 1; y <= d.years; y++) {
+        cfSum += yr(y).cf;
+        const v = d.value * Math.pow(1 + g, y), b = balAfter(d.owed, +d.curRate || 0, n, Math.min(y, n) * 12);
+        const keep = cfSum + v * (1 - sell) - b, sold = netNow * Math.pow(1 + d.ret / 100, y);
+        rows.push({ y, cf: yr(y).cf, v, b, keep, sold });
+      }
+      const last = rows[rows.length - 1], diff = last.keep - last.sold, keepWins = diff >= 0;
+      sec.querySelector("#kpH").textContent = `After ${d.years} years`;
+      sec.querySelector("#kpHl").innerHTML =
+        hlBox(keepWins ? "Keeping comes out ahead by" : "Selling comes out ahead by", usd.format(Math.abs(diff)), "in total money you'd have, before income taxes", "good") +
+        hlBox("Keep and rent", sgn(last.keep), `${sgn(cfSum)} total cash flow + ${usd.format(last.v * (1 - sell) - last.b)} equity after selling then`) +
+        hlBox("Sell now", sgn(last.sold), `${sgn(netNow)} growing ${pct(+d.ret, 1)} a year`);
+      sec.querySelector("#kpTable").innerHTML = `<thead><tr><th>Year</th><th>Rental cash flow</th><th>Home value</th><th>Loan balance</th><th>Keep: total</th><th>Sell: total</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${r.y}</td><td>${sgn(r.cf)}</td><td>${usd.format(r.v)}</td><td>${usd.format(r.b)}</td><td${r.keep >= r.sold ? ' class="best"' : ""}>${sgn(r.keep)}</td><td${r.sold > r.keep ? ' class="best"' : ""}>${sgn(r.sold)}</td></tr>`).join("")}</tbody>`;
+      setExample(sec, [
+        `Your current loan: ${usd.format(d.owed)} at ${pct(+d.curRate || 0)} with ${n} years left (principal and interest ${usd2(pi)}/mo). This calculator doesn't offer or price a new loan.`,
+        `Home value grows ${pct(apprOf(d), 2)} a year (${apprLabel(d)}); rent grows ${pct(+d.rentGrowth, 1)} a year; selling costs ${pct(+d.sellPct, 1)} now or later.`,
+        `Rental expenses: vacancy ${pct(+d.vacancy, 1)}, management ${pct(+d.mgmt, 1)}, repairs and reserves ${pct(+d.repairs, 1)} of rent, plus taxes, insurance and HOA as entered.`,
+        `Sale cash is assumed to earn ${pct(+d.ret, 1)} a year. Returns aren't guaranteed. Income taxes, depreciation and capital gains are not included.`
+      ]);
+    };
+    wireCalc(sec, d, compute, changed);
+  }
+};
+
+/* ---------- DSCR: will the rent cover the payment? ---------- */
+const DSCR = {
+  label: "Will the rent cover the payment?", tag: "DSCR rent check", rateKeys: ["rate"],
+  title: () => "Will the rent cover the payment?",
+  intro: () => "Investor loans called DSCR loans qualify the property on its rent instead of your income. Lenders divide the rent by the full monthly payment (principal, interest, taxes, insurance and HOA). This shows that ratio and the rent you'd need.",
+  note: "DSCR = monthly rent ÷ monthly principal, interest, taxes, insurance and HOA. Lenders usually use the lower of the lease and the appraiser's market rent. Minimum ratios, down payments and pricing vary by program.",
+  blank: () => ({ price: 400000, downPct: 25, rate: "", term: 30, points: 0, fees: 1495, rent: 2900, taxes: 3200, insurance: 1600, hoa: 0 }),
+  ask: (d) => askCut(`I ran your DSCR rent check: ${usd.format(d.price)} rental, ${pct(+d.downPct, 1)} down, rent ${usd.format(d.rent)}/mo${rateIs(d.rate) ? `, at a ${pct(+d.rate)} test rate` : ""}. Would this qualify for a DSCR loan?`),
+  mount(sec, d, changed) {
+    sec.innerHTML = `
+      <div class="calc-head"><h2>The property and the loan</h2></div>
+      ${FILL_NOTE}<div class="panel fields calc-in">
+        ${numIn("Price or value", "price", d, { pre: "$", step: 5000 })}
+        ${numIn("Down payment", "downPct", d, { suf: "%", step: 1, help: "Investor loans usually need 20% to 25% down. Some allow 15%." })}
+        ${numIn("Your interest rate", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP })}
+        ${selIn("Term", "term", d, [[30, "30 years"], [15, "15 years"]])}
+        ${numIn("Points", "points", d, { suf: "% of loan", step: 0.125, help: "Points are an upfront fee to lower the rate. Investor loans often have some. They count in the APR." })}
+        ${numIn("Lender fees", "fees", d, { pre: "$", step: 100, help: FEES_HELP })}
+      </div>
+      <div class="calc-head"><h2>Rent and costs</h2></div>
+      <div class="panel fields calc-in">
+        ${numIn("Monthly rent", "rent", d, { pre: "$", step: 50, help: "The lease rent, or what similar homes nearby rent for. The appraiser also estimates market rent, and lenders usually use the lower of the two." })}
+        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100 })}
+        ${numIn("Insurance / yr", "insurance", d, { pre: "$", step: 100, help: "A landlord (dwelling) policy. An insurance agent can quote the real cost." })}
+        ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
+      </div>
+      <div class="results-head rate-free"><h2>What this rent supports</h2></div>
+      <div class="highlights rate-free" id="dsFree"></div>
+      ${RATE_ASK("the payment, the ratio and the APR")}
+      <div class="results-head"><h2>The ratio lenders look at</h2></div>
+      <div class="highlights" id="dsHl"></div>
+      <div class="table-wrap"><table id="dsTable"></table></div>
+      ${EX_BOX}`;
+    const compute = () => {
+      const has = rateIs(d.rate), loan = d.price * (1 - d.downPct / 100), tia = (d.taxes + d.insurance) / 12 + (+d.hoa || 0);
+      const maxAt = (x) => d.rent / x;
+      sec.querySelector("#dsFree").innerHTML =
+        hlBox("Taxes, insurance and HOA", usd.format(tia) + "/mo", "these come out before principal and interest") +
+        hlBox("Most total payment at 1.00", usd.format(maxAt(1)) + "/mo", `rent covers the payment exactly, leaving ${usd.format(Math.max(0, maxAt(1) - tia))} for principal and interest`) +
+        hlBox("Most total payment at 1.25", usd.format(maxAt(1.25)) + "/mo", "a stronger ratio, which often gets better pricing");
+      rateGate(sec, has);
+      const rate = +d.rate || 0, pi = pmtC(loan, rate, d.term), total = pi + tia, ratio = total > 0 ? d.rent / total : 0;
+      const fc = loan * (+d.points || 0) / 100 + (+d.fees || 0), apr = has ? aprFixed(loan, rate, d.term, fc) : null;
+      const pill = ratio >= 1.25 ? '<span class="pill">Strong</span>' : ratio >= 1 ? '<span class="pill">Rent covers it</span>' : '<span class="pill warn">Below 1.00</span>';
+      sec.querySelector("#dsHl").innerHTML =
+        hlBox("Debt service coverage", ratio ? ratio.toFixed(2) : "–", `${pill} ${usd.format(d.rent)} rent ÷ ${usd.format(total)} payment`, ratio >= 1 ? "good" : "") +
+        hlBox("Total monthly payment", usd.format(total), `${usd.format(pi)} principal and interest + ${usd.format(tia)} taxes, insurance, HOA`) +
+        hlBox("Rent needed", `${usd.format(total)} / ${usd.format(total * 1.25)}`, "for a 1.00 / 1.25 ratio") +
+        hlBox("Rate and APR", has ? `${pct(rate)} · APR ${aprTxt(apr)}` : "–", `${d.term}-year fixed, ${usd.format(loan)} loan, ${pct(+d.downPct, 1)} down`);
+      const row = (l, v, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${v}</td></tr>`;
+      sec.querySelector("#dsTable").innerHTML = `<thead><tr><th></th><th>Per month</th></tr></thead><tbody>
+        ${row(`Principal and interest (${usd.format(loan)} at ${pct(rate)}, ${d.term} years)`, usd.format(pi))}
+        ${row("Property taxes", usd.format(d.taxes / 12))}${row("Insurance", usd.format(d.insurance / 12))}${row("HOA", usd.format(+d.hoa || 0))}
+        ${row("Total payment", usd.format(total), "strong")}${row("Rent", usd.format(d.rent))}
+        ${row("Rent left after the payment", sgn(d.rent - total), "strong")}</tbody>`;
+      setExample(sec, [
+        has ? `Loan: ${usd.format(loan)} (${pct(+d.downPct, 1)} down on ${usd.format(d.price)}), ${d.term}-year fixed at the ${pct(rate)} rate you entered. Principal and interest ${usd2(pi)}/mo for ${d.term * 12} months.` : "Type a rate to see the payment and APR.",
+        has ? `Estimated APR ${aprTxt(apr)}, counting ${pct(+d.points || 0)} in points and ${usd.format(+d.fees || 0)} in lender fees as finance charges.` : "",
+        `Taxes ${usd.format(d.taxes)}/yr, insurance ${usd.format(d.insurance)}/yr and HOA ${usd.format(+d.hoa || 0)}/mo as entered. The payment with them is higher than principal and interest alone.`,
+        "Investment property loans are for business purposes. Minimum ratio, credit, reserves and down payment depend on the program."
+      ]);
+    };
+    wireCalc(sec, d, compute, changed);
+  }
+};
+
+/* ---------- HELOC or cash-out refinance? ---------- */
+const HELOC = {
+  label: "HELOC or cash-out refinance?", tag: "HELOC vs cash-out", rateKeys: ["helocRate", "coRate"],
+  title: () => "HELOC or cash-out refinance?",
+  intro: () => "Two ways to turn equity into cash: keep your current mortgage and add a home equity line (HELOC), or replace it with one bigger new loan. Which costs less depends mostly on your current rate.",
+  note: "HELOC vs cash-out: the HELOC path keeps your current loan as it is. HELOC rates are variable and shown here at today's rate for the whole period. The cash-out path rolls its closing costs into the new loan. Cost over the period = every payment made + what's still owed at the end − what you owe today and the cash you take.",
+  blank: () => ({ value: 600000, owed: 300000, curRate: 3.5, yrsLeft: 25, cash: 75000, helocRate: "", helocFees: 500, helocPay: "io", coRate: "", coTerm: 30, coFees: 1495, coOther: 3500, years: 10 }),
+  ask: (d) => askCut(`I compared a HELOC with a cash-out refi: home ${usd.format(d.value)}, owe ${usd.format(d.owed)} at ${pct(+d.curRate || 0)}, need ${usd.format(d.cash)}. Which makes more sense for me?`),
+  mount(sec, d, changed) {
+    sec.innerHTML = `
+      <div class="calc-head"><h2>Your home and the cash you need</h2></div>
+      ${FILL_NOTE}<div class="panel fields calc-in">
+        ${numIn("What it's worth today", "value", d, { pre: "$", step: 5000 })}
+        ${numIn("Mortgage balance", "owed", d, { pre: "$", step: 1000 })}
+        ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "The rate on the loan you have now (it's on your statement). This is your existing loan, not a rate we're offering." })}
+        ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1 })}
+        ${numIn("Cash you need", "cash", d, { pre: "$", step: 5000 })}
+      </div>
+      <div class="calc-head"><h2>Home equity line (HELOC)</h2></div>
+      <div class="panel fields calc-in">
+        ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " HELOC rates are variable, so they can go up or down." })}
+        ${selIn("How you'd pay it", "helocPay", d, [["io", "Interest only (draw period)"], ["10", "Pay off in 10 years"], ["20", "Pay off in 20 years"]], "During the draw period (often 10 years) many HELOCs only require interest. Paying principal too costs more each month but clears the debt.")}
+        ${numIn("HELOC costs", "helocFees", d, { pre: "$", step: 100, help: "Appraisal, title or setup fees to open the line, if any. Many lines cost little to open." })}
+      </div>
+      <div class="calc-head"><h2>Cash-out refinance</h2></div>
+      <div class="panel fields calc-in">
+        ${numIn("Cash-out rate", "coRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " Cash-out rates are usually a bit higher than a regular refinance." })}
+        ${selIn("Term", "coTerm", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
+        ${numIn("Lender fees and points", "coFees", d, { pre: "$", step: 100, help: FEES_HELP })}
+        ${numIn("Other closing costs", "coOther", d, { pre: "$", step: 100, help: "Appraisal, title, recording and escrow set-up. They're added to the new loan here." })}
+      </div>
+      <div class="results-head rate-free"><h2>Your equity</h2></div>
+      <div class="highlights rate-free" id="hcFree"></div>
+      ${RATE_ASK("which option costs less (type both rates)")}
+      <div class="results-head"><h2 id="hcH"></h2><div><span class="seg-label">Over</span>${segIn("years", d, [3, 5, 10, 15], "yrs")}</div></div>
+      <div class="highlights" id="hcHl"></div>
+      <div class="table-wrap"><table id="hcTable"></table></div>
+      ${EX_BOX}`;
+    const compute = () => {
+      const n0 = Math.max(1, +d.yrsLeft || 1), cur = +d.curRate || 0, need = d.owed + d.cash, cltv = d.value > 0 ? need / d.value * 100 : 0;
+      const coLoan = need + (+d.coFees || 0) + (+d.coOther || 0), ltvCo = d.value > 0 ? coLoan / d.value * 100 : 0;
+      sec.querySelector("#hcFree").innerHTML =
+        hlBox("Equity today", usd.format(Math.max(0, d.value - d.owed)), `${pct(d.value > 0 ? (d.value - d.owed) / d.value * 100 : 0, 1)} of the home's value`) +
+        hlBox("After taking the cash", pct(cltv, 1) + " borrowed", "of the home's value, both loans together", cltv <= 80 ? "good" : "") +
+        hlBox("Good to know", cltv > 90 ? '<span class="pill warn">High</span>' : cltv > 80 ? '<span class="pill warn">Over 80%</span>' : '<span class="pill">Within 80%</span>',
+          cltv > 80 ? "Most cash-out refinances top out at 80% of the value. Some home equity lines go higher." : "Both options are often possible at this level.");
+      const has = rateIs(d.helocRate) && rateIs(d.coRate); rateGate(sec, has);
+      const hr = +d.helocRate || 0, cr = +d.coRate || 0, m = d.years * 12;
+      const curPay = pmtC(d.owed, cur, n0), coPay = pmtC(coLoan, cr, d.coTerm);
+      const hPay = d.helocPay === "io" ? Math.round(d.cash * hr / 12) / 100 : pmtC(d.cash, hr, +d.helocPay);
+      const hBalEnd = d.helocPay === "io" ? d.cash : balAfter(d.cash, hr, +d.helocPay, Math.min(m, +d.helocPay * 12));
+      const curPaid = curPay * Math.min(m, n0 * 12), curEnd = balAfter(d.owed, cur, n0, Math.min(m, n0 * 12));
+      const hPaid = hPay * (d.helocPay === "io" ? m : Math.min(m, +d.helocPay * 12));
+      const helocCost = curPaid + curEnd + hPaid + hBalEnd + (+d.helocFees || 0) - need;
+      const coPaid = coPay * Math.min(m, d.coTerm * 12), coEnd = balAfter(coLoan, cr, d.coTerm, Math.min(m, d.coTerm * 12));
+      const coCost = coPaid + coEnd - need;
+      const blended = need > 0 ? (d.owed * cur + d.cash * hr) / need : 0;
+      const coApr = has ? aprFixed(coLoan, cr, d.coTerm, +d.coFees || 0) : null;
+      const helocWins = helocCost <= coCost;
+      sec.querySelector("#hcH").textContent = `Over ${d.years} years`;
+      sec.querySelector("#hcHl").innerHTML =
+        hlBox(helocWins ? "HELOC costs less by" : "Cash-out costs less by", usd.format(Math.abs(coCost - helocCost)), `over ${d.years} years, counting interest and costs`, "good") +
+        hlBox("Keep your loan + HELOC", usd.format(curPay + hPay) + "/mo", `${usd.format(curPay)} current loan + ${usd.format(hPay)} HELOC${d.helocPay === "io" ? " (interest only)" : ""} · blended rate ${pct(blended, 2)}`) +
+        hlBox("Cash-out refinance", usd.format(coPay) + "/mo", `${usd.format(coLoan)} new loan at ${pct(cr)} · APR ${aprTxt(coApr)}`) +
+        hlBox("HELOC rate and APR", `${pct(hr)} · APR ${pct(hr)}`, "variable: the rate and payment can change");
+      const row = (l, a, b, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
+      sec.querySelector("#hcTable").innerHTML = `<thead><tr><th></th><th>Keep loan + HELOC</th><th>Cash-out refinance</th></tr></thead><tbody>
+        ${row("Rate", `${pct(cur)} on ${usd.format(d.owed)} + ${pct(hr)} on ${usd.format(d.cash)} (APR ${pct(hr)}, variable)`, `${pct(cr)} on ${usd.format(coLoan)} (APR ${aprTxt(coApr)})`)}
+        ${row("Monthly payment", usd.format(curPay + hPay), usd.format(coPay), "strong")}
+        ${row("Costs to get the cash", usd.format(+d.helocFees || 0) + " paid at opening", usd.format((+d.coFees || 0) + (+d.coOther || 0)) + " added to the loan")}
+        ${row(`Paid over ${d.years} years`, usd.format(curPaid + hPaid), usd.format(coPaid))}
+        ${row(`Still owed after ${d.years} years`, usd.format(curEnd + hBalEnd), usd.format(coEnd))}
+        ${row(`Cost over ${d.years} years`, usd.format(helocCost), usd.format(coCost), "strong")}</tbody>`;
+      setExample(sec, [
+        `Your current loan: ${usd.format(d.owed)} at ${pct(cur)} with ${n0} years left (principal and interest ${usd2(curPay)}/mo).`,
+        has ? `HELOC: ${usd.format(d.cash)} drawn at the ${pct(hr)} variable rate you entered, ${d.helocPay === "io" ? "interest-only payments" : `paid off over ${d.helocPay} years`}, ${usd.format(+d.helocFees || 0)} to open. For a home equity line the APR is the interest rate and doesn't include fees. The rate can change, and the payment can rise when the draw period ends.` : "",
+        has ? `Cash-out refinance: ${usd.format(coLoan)} loan (your balance + cash + ${usd.format((+d.coFees || 0) + (+d.coOther || 0))} closing costs), ${d.coTerm}-year fixed at the ${pct(cr)} rate you entered, ${usd2(coPay)}/mo principal and interest for ${d.coTerm * 12} months. Estimated APR ${aprTxt(coApr)}, counting ${usd.format(+d.coFees || 0)} lender fees and points.` : "Type both rates to compare the two options.",
+        "Payments shown are principal and interest only. Taxes and insurance are extra and the same for both options."
+      ]);
+    };
+    wireCalc(sec, d, compute, changed);
+  }
+};
+
+/* ---------- Temporary buydown: early-year savings and break-even ---------- */
+const BUYDOWN = {
+  label: "Temporary buydown", tag: "Temporary buydown", rateKeys: ["rate"],
+  title: () => "Is a temporary buydown worth it?",
+  intro: () => "A temporary buydown lowers your rate for the first one to three years, paid for up front, often by the seller or builder. See what it saves each year, what it costs, and how it compares with paying the same money for a permanently lower rate.",
+  note: "Temporary buydown: the payment is lowered by 1 to 3 points of rate in the first years and then returns to the full note rate. Its cost equals the total of those payment reductions and is paid at closing into an account that covers the difference. You qualify at the full note rate.",
+  blank: () => ({ loan: 400000, rate: "", term: 30, kind: "21", fees: 1495, payer: "seller", permRate: "", years: 7 }),
+  ask: (d) => askCut(`I looked at a ${d.kind === "321" ? "3-2-1" : d.kind === "21" ? "2-1" : "1-0"} temporary buydown on a ${usd.format(d.loan)} loan${d.payer === "seller" ? " paid by the seller" : ""}. Is it worth it compared with a permanent buydown?`),
+  mount(sec, d, changed) {
+    sec.innerHTML = `
+      <div class="calc-head"><h2>The loan</h2></div>
+      ${FILL_NOTE}<div class="panel fields calc-in">
+        ${numIn("Loan amount", "loan", d, { pre: "$", step: 5000 })}
+        ${numIn("Your interest rate (note rate)", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP + " This is the full rate you'd pay after the buydown ends." })}
+        ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
+        ${selIn("Buydown", "kind", d, [["10", "1-0 (1% lower in year 1)"], ["21", "2-1 (2% lower year 1, 1% year 2)"], ["321", "3-2-1 (3%, 2%, 1% lower)"]])}
+        ${selIn("Who pays for it", "payer", d, [["seller", "Seller or builder"], ["you", "You"]])}
+        ${numIn("Lender fees", "fees", d, { pre: "$", step: 100, help: FEES_HELP })}
+        ${numIn("Compare: permanent rate for the same money (optional)", "permRate", d, { suf: "%", step: 0.125, wide: true, help: "If your loan officer quotes a permanently lower rate for paying the same amount as points, type it here to see which saves more and when the permanent rate pulls ahead." })}
+      </div>
+      ${RATE_ASK("the savings and the APR")}
+      <div class="results-head"><h2>Your payments year by year</h2></div>
+      <div class="highlights" id="bdHl"></div>
+      <div class="table-wrap"><table id="bdTable"></table></div>
+      <div class="results-head" id="bdPermH"><h2>Temporary vs permanent buydown</h2><div><span class="seg-label">If you keep the loan</span>${segIn("years", d, [3, 5, 7, 10], "yrs")}</div></div>
+      <div class="highlights" id="bdPerm"></div>
+      ${EX_BOX}`;
+    const compute = () => {
+      const has = rateIs(d.rate); rateGate(sec, has);
+      const r = +d.rate || 0, steps = d.kind === "321" ? [3, 2, 1] : d.kind === "21" ? [2, 1] : [1];
+      const full = pmtC(d.loan, r, d.term);
+      // The buydown lowers the payment; the balance still follows the full note rate's schedule
+      const yrs = steps.map((s, i) => { const rr = Math.max(0, r - s), p = pmtC(d.loan, rr, d.term); return { y: i + 1, rr, p, save: full - p }; });
+      const cost = yrs.reduce((a, x) => a + x.save * 12, 0);
+      const apr = has ? aprFixed(d.loan, r, d.term, +d.fees || 0) : null;
+      sec.querySelector("#bdHl").innerHTML =
+        hlBox("Year 1 savings", usd.format(yrs[0].save) + "/mo", `${usd.format(yrs[0].p)} instead of ${usd.format(full)} at ${pct(yrs[0].rr)}`, "good") +
+        hlBox("Total saved", usd.format(cost), `over ${steps.length} year${steps.length > 1 ? "s" : ""}: this is also what the buydown costs`) +
+        hlBox("Who pays the cost", d.payer === "seller" ? "Seller or builder" : "You, at closing", d.payer === "seller" ? "you keep the savings without paying for them" : "you get the money back as lower payments") +
+        hlBox("Full payment from year " + (steps.length + 1), usd.format(full) + "/mo", `${pct(r)} note rate · APR ${aprTxt(apr)}`);
+      sec.querySelector("#bdTable").innerHTML = `<thead><tr><th>Year</th><th>Rate you pay</th><th>Principal &amp; interest</th><th>Savings / mo</th><th>Savings / yr</th></tr></thead><tbody>
+        ${yrs.map((x) => `<tr><td>${x.y}</td><td>${pct(x.rr)}</td><td>${usd.format(x.p)}</td><td>${usd.format(x.save)}</td><td>${usd.format(x.save * 12)}</td></tr>`).join("")}
+        <tr class="strong"><td>${steps.length + 1}+</td><td>${pct(r)}</td><td>${usd.format(full)}</td><td>–</td><td>–</td></tr></tbody>`;
+      // Permanent buydown for the same money: savings every month for as long as you keep the loan
+      const pr = +d.permRate || 0, hasPerm = has && pr > 0 && pr < r;
+      sec.querySelector("#bdPermH").hidden = !hasPerm; sec.querySelector("#bdPerm").hidden = !hasPerm;
+      if (hasPerm) {
+        const pPay = pmtC(d.loan, pr, d.term), pSave = full - pPay, m = d.years * 12;
+        let tCum = 0, pCum = 0, cross = null;
+        for (let t = 1; t <= d.term * 12; t++) { const yi = Math.ceil(t / 12) - 1; tCum += yrs[yi] ? yrs[yi].save : 0; pCum += pSave; if (cross === null && pCum >= tCum && t > 1) cross = t; if (t === m) var at = { tCum, pCum }; }
+        const pApr = aprFixed(d.loan, pr, d.term, (+d.fees || 0) + cost);
+        sec.querySelector("#bdPerm").innerHTML =
+          hlBox("Permanent payment", usd.format(pPay) + "/mo", `${pct(pr)} for the life of the loan · APR ${aprTxt(pApr)} (with ${usd.format(cost)} in points)`) +
+          hlBox("Permanent pulls ahead", cross ? `Month ${cross}` : "Not within the term", cross ? `about ${(cross / 12).toFixed(1)} years in` : "", "good") +
+          hlBox(`Savings after ${d.years} years`, `${usd.format(at.pCum)} vs ${usd.format(at.tCum)}`, `permanent vs temporary · ${at.pCum >= at.tCum ? "permanent" : "temporary"} saves more`);
+      }
+      setExample(sec, [
+        has ? `Loan: ${usd.format(d.loan)}, ${d.term}-year fixed at the ${pct(r)} note rate you entered. Full principal and interest ${usd2(full)}/mo; ${steps.map((s, i) => `year ${i + 1}: ${pct(Math.max(0, r - s))}, ${usd2(yrs[i].p)}/mo`).join("; ")}; then ${usd2(full)}/mo for the remaining ${d.term * 12 - steps.length * 12} months.` : "Type your note rate to see the payments.",
+        has ? `Estimated APR ${aprTxt(apr)}, figured at the note rate with ${usd.format(+d.fees || 0)} in lender fees as finance charges. The buydown's ${usd.format(cost)} cost is ${d.payer === "seller" ? "paid by the seller or builder" : "paid by you at closing"}.` : "",
+        hasPerm ? `Permanent buydown: the ${pct(pr)} rate you entered, bought with points equal to the temporary buydown's cost.` : "",
+        "You qualify at the full note rate. Seller and builder contributions are subject to program limits. Payments shown are principal and interest only; taxes and insurance are extra."
+      ]);
+    };
+    wireCalc(sec, d, compute, changed);
+  }
+};
+
+Object.assign(CALCS, { keep: KEEP, dscr: DSCR, heloc: HELOC, buydown: BUYDOWN });
+
+/* ---- Affordability on the new website: no suggested rate, an APR beside every rate, and the Example only box ---- */
+AFF.rateKeys = ["rate"];
+AFF.ask = (d) => askCut(`I used your affordability calculator: ${usd.format(d.income)} a year income, ${usd.format(d.debts)}/mo in debts, ${usd.format(d.down)} saved. What price range fits me?`);
+(function affNewSite() {
+  const mount0 = AFF.mount;
+  AFF.mount = function (sec, d, changed) {
+    if (!isNewSite()) return mount0.call(this, sec, d, changed);
+    if (d.fees === undefined) d.fees = 1495;
+    // Draw the usual calculator, then add the lender fees box, the rate prompt and the Example only box, and an APR line under each result
+    mount0.call(this, sec, d, () => { after(); changed(); });
+    const ins = sec.querySelector("#affIn");
+    ins.insertAdjacentHTML("beforeend", numIn("Lender fees", "fees", d, { pre: "$", step: 100, help: FEES_HELP }));
+    const rateBox = ins.querySelector('input[data-k="rate"]'); if (rateBox) { rateBox.closest("label").querySelector(".help").textContent = RATE_HELP; }
+    sec.querySelector(".results-head").insertAdjacentHTML("beforebegin", RATE_ASK("your price range"));
+    sec.insertAdjacentHTML("beforeend", EX_BOX);
+    const after = () => {
+      const has = rateIs(d.rate); rateGate(sec, has); if (!has) { setExample(sec, ["Type a rate to see your price range."]); return; }
+      const s = affSolve(d), base = Math.max(0, s.price - s.down), up = s.loan - base, dp = s.price > 0 ? s.down / s.price : 0;
+      const miMonths = d.program === "conv" ? (() => { let t = 0; while (t < d.term * 12 && balAfter(s.loan, +d.rate, d.term, t) > s.price * 0.78) t++; return s.mi ? t : 0; })() : d.program === "fha" ? (dp >= 0.1 ? 132 : d.term * 12) : 0;
+      const aprAt = (r, x) => aprFixed(x.loan, r, d.term, (+d.fees || 0) + (x.loan - Math.max(0, x.price - x.down)), x.mi, miMonths);
+      const apr = aprAt(+d.rate, s);
+      const pay = sec.querySelectorAll("#affHl .hl")[1]; if (pay) pay.querySelector(".s").textContent = `at ${pct(+d.rate)} · APR ${aprTxt(apr)}`;
+      const lad = sec.querySelector("#affLadder tbody");
+      if (lad) {
+        const rates = [...sec.querySelectorAll("#affLadder thead th")].slice(1).map((th) => parseFloat(th.textContent));
+        lad.insertAdjacentHTML("beforeend", `<tr><td>APR (estimated)</td>${rates.map((r) => `<td>${aprTxt(aprAt(r, affSolve(d, r)))}</td>`).join("")}</tr>`);
+      }
+      const prog = d.program === "fha" ? "FHA" : d.program === "va" ? "VA" : "Conventional";
+      setExample(sec, [
+        `${prog} ${d.term}-year fixed at the ${pct(+d.rate)} rate you entered: ${usd.format(s.loan)} loan on a ${usd.format(s.price)} home with ${usd.format(s.down)} down (${pct(dp * 100, 1)}). Principal and interest ${usd2(s.pi)}/mo for ${d.term * 12} months.`,
+        `Estimated APR ${aprTxt(apr)}, counting ${usd.format(+d.fees || 0)} in lender fees${up > 0 ? `, the ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront premium"}` : ""}${s.mi ? " and mortgage insurance" : ""} as finance charges.`,
+        `Total payment includes property taxes at ${pct(+d.taxRate, 2)} of the price a year, ${usd.format(+d.ins || 0)}/mo insurance${s.mi ? ", mortgage insurance" : ""}${d.hoa ? " and HOA" : ""}. Price range keeps all monthly debts at ${pct(+d.dti, 1)} of income.`,
+        "Rates in the table are your rate plus or minus up to 1%, to show the effect of a rate change. They are not offers."
+      ]);
+    };
+    after();
+  };
+  const blank0 = AFF.blank;
+  AFF.blank = (b) => { const x = blank0(b); if (isNewSite()) { x.rate = ""; x.fees = 1495; } return x; };
+})();
