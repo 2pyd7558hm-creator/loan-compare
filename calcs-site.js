@@ -56,14 +56,14 @@ const KEEP = {
   title: () => "Keep your home and rent it out, or sell?",
   intro: () => "Moving up? Compare selling your current home now with keeping it as a rental: the cash you'd have today, the monthly cash flow as a landlord, and where each path could leave you after a few years.",
   note: "Keep vs sell: rent, vacancy, management and repairs are a percent of rent; taxes, insurance and HOA grow with the home's value; rent grows at the rate shown. The sell-now path assumes the net sale proceeds earn the yearly return shown. The keep path counts every year's cash flow plus the equity you'd have after selling later at the same selling cost. Income taxes, depreciation and capital gains are not included.",
-  blank: () => ({ st: DEFAULT_STATE, apprSrc: DEFAULT_SRC, appr: 3, value: 500000, owed: 300000, curRate: 3.5, yrsLeft: 25, rent: 2800, vacancy: 5, mgmt: 8, repairs: 8,
-    taxes: 3000, insurance: 1800, hoa: 0, rentGrowth: 3, sellPct: 7, ret: 5, years: 10 }),
-  ask: (d) => askCut(`I used your keep-or-sell calculator. My home is worth about ${usd.format(d.value)}, I owe ${usd.format(d.owed)}, and it could rent for ${usd.format(d.rent)}/mo. Should I keep it as a rental or sell before I buy?`),
+  blank: () => ({ st: DEFAULT_STATE, apprSrc: DEFAULT_SRC, appr: 3, price: 500000, owed: 300000, curRate: 3.5, yrsLeft: 25, rent: 2800, vacancy: 5, mgmt: 8, repairs: 8,
+    taxes: 4000, insurance: 2750, taxPct: 0.008, insPct: 0.0055, hoa: 0, rentGrowth: 3, sellPct: 7, ret: 5, years: 10 }),
+  ask: (d) => askCut(`I used your keep-or-sell calculator. My home is worth about ${usd.format(d.price)}, I owe ${usd.format(d.owed)}, and it could rent for ${usd.format(d.rent)}/mo. Should I keep it as a rental or sell before I buy?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Your current home</h2></div>
       ${FILL_NOTE}<div class="panel fields calc-in">
-        ${numIn("What it's worth today", "value", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now. A recent comparable sale nearby, or an agent's opinion, is a good starting point." })}
+        ${numIn("What it's worth today", "price", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now. A recent comparable sale nearby, or an agent's opinion, is a good starting point." })}
         ${numIn("Mortgage balance", "owed", d, { pre: "$", step: 1000, help: "What you still owe. Your latest mortgage statement shows it." })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "The rate on the loan you have now (it's on your statement). This is your existing loan, not a rate we're offering." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1 })}
@@ -75,8 +75,8 @@ const KEEP = {
         ${numIn("Vacancy", "vacancy", d, { suf: "% of rent", step: 1, help: "Time between tenants with no rent coming in. 5% is about 2½ weeks a year." })}
         ${numIn("Property management", "mgmt", d, { suf: "% of rent", step: 1, help: "A manager usually charges 8% to 10% of rent. Use 0 if you'll manage it yourself." })}
         ${numIn("Repairs and reserves", "repairs", d, { suf: "% of rent", step: 1, help: "Money for repairs between tenants and big items like a roof or furnace. 5% to 10% of rent is a common set-aside." })}
-        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100 })}
-        ${numIn("Landlord insurance / yr", "insurance", d, { pre: "$", step: 100, help: "A rental needs a landlord (dwelling) policy, which usually costs a bit more than a homeowner's policy." })}
+        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, help: HELP.taxes })}
+        ${numIn("Landlord insurance / yr", "insurance", d, { pre: "$", step: 100, help: "A rental needs a landlord (dwelling) policy, which usually costs a bit more than a homeowner's policy. We start at 0.55% of the value a year. An insurance agent can quote the real cost." })}
         ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
         ${numIn("Rent increase / yr", "rentGrowth", d, { suf: "%", step: 0.5, help: HELP.rentGrowth })}
         ${stateSel(d)}${apprIn(d)}
@@ -95,7 +95,7 @@ const KEEP = {
       ${EX_BOX}`;
     const compute = () => {
       const g = apprOf(d) / 100, rg = d.rentGrowth / 100, sell = d.sellPct / 100, n = Math.max(1, +d.yrsLeft || 1);
-      const pi = pmtC(d.owed, +d.curRate || 0, n), netNow = d.value * (1 - sell) - d.owed;
+      const pi = pmtC(d.owed, +d.curRate || 0, n), netNow = d.price * (1 - sell) - d.owed;
       const yr = (y) => {
         const rent = d.rent * 12 * Math.pow(1 + rg, y - 1), grow = Math.pow(1 + g, y - 1);
         const ops = rent * (d.vacancy + d.mgmt + d.repairs) / 100, fixed = (d.taxes + d.insurance) * grow + d.hoa * 12, debt = y <= n ? pi * 12 : 0;
@@ -103,13 +103,13 @@ const KEEP = {
       };
       const y1 = yr(1);
       sec.querySelector("#kpNow").innerHTML =
-        hlBox("Cash if you sell now", sgn(netNow), `${usd.format(d.value)} − ${pct(+d.sellPct, 1)} selling costs − ${usd.format(d.owed)} loan`) +
+        hlBox("Cash if you sell now", sgn(netNow), `${usd.format(d.price)} − ${pct(+d.sellPct, 1)} selling costs − ${usd.format(d.owed)} loan`) +
         hlBox("Cash flow if you rent it", sgn(y1.cf / 12) + "/mo", y1.cf >= 0 ? "first year, after the mortgage and every expense" : '<span class="pill warn">costs you money each month</span> first year, after the mortgage and every expense') +
         hlBox("Your mortgage payment", usd.format(pi) + "/mo", `principal and interest at your ${pct(+d.curRate || 0)}`);
       let cfSum = 0; const rows = [];
       for (let y = 1; y <= d.years; y++) {
         cfSum += yr(y).cf;
-        const v = d.value * Math.pow(1 + g, y), b = balAfter(d.owed, +d.curRate || 0, n, Math.min(y, n) * 12);
+        const v = d.price * Math.pow(1 + g, y), b = balAfter(d.owed, +d.curRate || 0, n, Math.min(y, n) * 12);
         const keep = cfSum + v * (1 - sell) - b, sold = netNow * Math.pow(1 + d.ret / 100, y);
         rows.push({ y, cf: yr(y).cf, v, b, keep, sold });
       }
@@ -138,7 +138,7 @@ const DSCR = {
   title: () => "Will the rent cover the payment?",
   intro: () => "Investor loans called DSCR loans qualify the property on its rent instead of your income. Lenders divide the rent by the full monthly payment (principal, interest, taxes, insurance and HOA). This shows that ratio and the rent you'd need.",
   note: "DSCR = monthly rent ÷ monthly principal, interest, taxes, insurance and HOA. Lenders usually use the lower of the lease and the appraiser's market rent. Minimum ratios, down payments and pricing vary by program.",
-  blank: () => ({ price: 400000, downPct: 25, rate: "", term: 30, points: 0, fees: 1495, rent: 2900, taxes: 3200, insurance: 1600, hoa: 0 }),
+  blank: () => ({ price: 400000, downPct: 25, rate: "", term: 30, points: 0, fees: 1495, rent: 2900, taxes: 3200, insurance: 2200, taxPct: 0.008, insPct: 0.0055, hoa: 0 }),
   ask: (d) => askCut(`I ran your DSCR rent check: ${usd.format(d.price)} rental, ${pct(+d.downPct, 1)} down, rent ${usd.format(d.rent)}/mo${rateIs(d.rate) ? `, at a ${pct(+d.rate)} test rate` : ""}. Would this qualify for a DSCR loan?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -154,8 +154,8 @@ const DSCR = {
       <div class="calc-head"><h2>Rent and costs</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Monthly rent", "rent", d, { pre: "$", step: 50, help: "The lease rent, or what similar homes nearby rent for. The appraiser also estimates market rent, and lenders usually use the lower of the two." })}
-        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100 })}
-        ${numIn("Insurance / yr", "insurance", d, { pre: "$", step: 100, help: "A landlord (dwelling) policy. An insurance agent can quote the real cost." })}
+        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, help: HELP.taxes })}
+        ${numIn("Insurance / yr", "insurance", d, { pre: "$", step: 100, help: "A landlord (dwelling) policy. We start at 0.55% of the price a year. An insurance agent can quote the real cost." })}
         ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
       </div>
       <div class="results-head rate-free"><h2>What this rent supports</h2></div>
