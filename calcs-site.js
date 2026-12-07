@@ -219,7 +219,7 @@ const HELOC = {
       <div class="calc-head"><h2>Home equity line (HELOC)</h2></div>
       <div class="panel fields calc-in">
         ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " HELOC rates are variable, so they can go up or down." })}
-        ${selIn("How you'd pay it", "helocPay", d, [["io", "Interest only (draw period)"], ["10", "Pay off in 10 years"], ["20", "Pay off in 20 years"]], "During the draw period (often 10 years) many HELOCs only require interest. Paying principal too costs more each month but clears the debt.")}
+        ${selIn("How you'd pay it", "helocPay", d, [["io", "Interest only"], ["10", "Pay off in 10 years"], ["20", "Pay off in 20 years"]], "During the draw period (often 10 years) many HELOCs only require interest. Paying principal too costs more each month but clears the debt.")}
         ${numIn("HELOC costs", "helocFees", d, { pre: "$", step: 100, help: "Appraisal, title or setup fees to open the line, if any. Many lines cost little to open." })}
       </div>
       <div class="calc-head"><h2>Cash-out refinance</h2></div>
