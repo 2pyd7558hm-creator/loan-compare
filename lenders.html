@@ -150,7 +150,7 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
 </div></header>
 <div class="wrap">
   <div class="top"><div><h1>Lender <em>finder</em></h1>
-    <p class="note">Staff only. Search our lender programs by score, LTV, loan amount and the client's situation. Lender names are for our team only: never share them with clients or on the website.</p></div></div>
+    <p class="note">Staff only. Search our lender programs by score, LTV, loan amount, DTI and the client's situation. Lender names are for our team only: never share them with clients or on the website.</p></div></div>
   <div class="panel" id="needLogin" hidden><p>Please sign in on the <a href="workspace.html">workspace</a> first, then come back to this page.</p></div>
   <div id="app" hidden>
     <div class="panel ask">
@@ -166,6 +166,7 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
         <label class="f">Home price or value<input id="fValue" inputmode="numeric" placeholder="e.g. 500,000"></label>
         <label class="f">Loan amount<input id="fLoan" inputmode="numeric" placeholder="e.g. 400,000"><span class="hint" id="ltvOut"></span></label>
         <label class="f">Or LTV %<input id="fLtv" inputmode="decimal" placeholder="e.g. 80"></label>
+        <label class="f">Client DTI %<input id="fDti" inputmode="decimal" placeholder="e.g. 47"></label>
         <label class="f">Occupancy<select id="fOcc"><option value="">Any</option><option value="Primary">Primary home</option><option value="Second">Second home</option><option value="Investment">Investment</option></select></label>
         <label class="f">Property state<select id="fState"><option value="">Any</option></select></label>
         <label class="f">Search names<input id="fText" placeholder="lender or program word"></label>
@@ -225,7 +226,7 @@ function scenario() {
   if (ltv == null && value && loan) ltv = Math.round(loan / value * 1000) / 10;
   $("ltvOut").textContent = value && loan && !num($("fLtv").value) ? `LTV ${ltv}%` : "";
   const st = $("fState").value;
-  return { score: num($("fScore").value), loan, ltv, occ: $("fOcc").value || null, state: st || null, tags: [...picked], text: $("fText").value.trim().toLowerCase() };
+  return { score: num($("fScore").value), loan, ltv, dti: num($("fDti").value), occ: $("fOcc").value || null, state: st || null, tags: [...picked], text: $("fText").value.trim().toLowerCase() };
 }
 // Returns null when the program is out, else { kind: "fit" | "call", cap, unknown: [] }
 function check(g, sc) {
@@ -234,7 +235,7 @@ function check(g, sc) {
   const searched = sc.text && (`${g.lender} ${name}`).toLowerCase().includes(sc.text);
   if (sc.text && !searched) return null;
   // With nothing filled in, every program shows (browse mode). Once details are in, niche programs need their situation picked.
-  const browsing = !sc.text && sc.score == null && sc.loan == null && sc.ltv == null && !sc.occ && !sc.state && !sc.tags.length;
+  const browsing = !sc.text && sc.score == null && sc.loan == null && sc.ltv == null && sc.dti == null && !sc.occ && !sc.state && !sc.tags.length;
   if (!searched && !browsing) {
     if (/doctor|physician|medical pro|\bMD\b|medpro/i.test(name) && !sc.tags.length) return null;
     if (/disaster|203\(h\)/i.test(name) && !sc.tags.length) return null;
@@ -264,30 +265,53 @@ function check(g, sc) {
     if (notInStates(g.states, sc.state)) return null;
   }
   if (sc.tags.includes("credit_event") && (g.status === "agency" || tags.includes("agency"))) unknown.push("waiting period");
+  // Client DTI (Investor Directory rules, 2026-12-07): only a "limit" program with a max on file is ruled out above it; above the
+  // standard limit is a warning (higher tier has conditions); "not used" (DSCR, asset-only...) and "no set max" (VA-style) are never
+  // ruled out on DTI; nothing on file = check with the lender.
+  let dtiWarn = "";
+  if (sc.dti != null) {
+    const t = g.dti_type;
+    if (t === "limit") {
+      if (g.max_dti == null) unknown.push("max DTI");
+      else if (sc.dti > g.max_dti) return null;
+      else if (g.dti_std != null && sc.dti > g.dti_std) dtiWarn = `DTI over the standard ${g.dti_std}%: the higher tier (up to ${g.max_dti}%) has conditions`;
+    } else if (t === "no set max") {
+      if (g.dti_std != null && sc.dti > g.dti_std) dtiWarn = `DTI over the usual ${g.dti_std}% benchmark: AUS and residual income decide`;
+    } else if (t !== "not used") unknown.push("max DTI");
+  }
   const fit = (g.status === "agency" || g.status === "verified") && !unknown.length;
-  return { kind: fit ? "fit" : "call", cap, unknown };
+  return { kind: fit ? "fit" : "call", cap, unknown, dtiWarn };
 }
 function moreDetails(d) {
   if (!d) return "";
-  const rows = [["Documents", d.docs], ["Credit seasoning", d.credit_seasoning], ["Min DSCR", d.min_dscr], ["Notes", d.notes], ["List date", d.captured]].filter((x) => x[1] != null && x[1] !== "");
+  const rows = [["Documents", d.docs], ["Credit seasoning", d.credit_seasoning], ["Min DSCR", d.min_dscr], ["DTI notes", d.dti_notes], ["Notes", d.notes], ["List date", d.captured]].filter((x) => x[1] != null && x[1] !== "");
   const link = /^https:\/\//.test(String(d.source_url || "")) ? `<dt>Guidelines</dt><dd><a href="${escH(d.source_url)}" target="_blank" rel="noopener noreferrer">Open source</a></dd>` : "";
   if (!rows.length && !link) return "";
   return `<details class="more-d"><summary>More details</summary><dl>${rows.map((x) => `<dt>${x[0]}</dt><dd>${escH(showVal(x[1]))}</dd>`).join("")}${link}</dl></details>`;
 }
+// "50% (45% standard)", "Not used", "No set max (41% usual)", or "" when nothing is on file
+function dtiText(g) {
+  if (g.dti_type === "not used") return "Not used";
+  if (g.dti_type === "no set max") return g.dti_std != null ? `No set max (${g.dti_std}% usual)` : "No set max";
+  if (g.max_dti == null) return "";
+  return g.dti_std != null && g.dti_std < g.max_dti ? `${g.max_dti}% (${g.dti_std}% standard)` : `${g.max_dti}%`;
+}
 function card(g, r) {
   const st = String(g.status || "");
   const pills = [g.top30 ? `<span class="pill top">Top 30</span>` : "", st ? `<span class="pill ${st === "agency" || st === "verified" ? st : "other"}">${escH(st)}</span>` : "",
-    r.unknown.length ? `<span class="pill why">Not on file: ${escH(r.unknown.join(", "))}</span>` : ""].join("");
+    r.unknown.length ? `<span class="pill why">Not on file: ${escH(r.unknown.join(", "))}</span>` : "",
+    r.dtiWarn ? `<span class="pill why" title="${escH(r.dtiWarn)}">Above standard DTI</span>` : ""].join("");
   const occ = Array.isArray(g.occupancy) ? g.occupancy.join(", ") : g.occupancy;
   const loanR = g.min_loan != null || g.max_loan != null ? `${g.min_loan != null ? money(g.min_loan) : "?"} to ${g.max_loan != null ? money(g.max_loan) : "?"}` : "";
   const capNote = r.cap != null && g.max_ltv != null && r.cap < g.max_ltv ? `${r.cap}% <i style="font-weight:400;font-style:normal;color:var(--muted);font-size:13px">for this case</i>` : g.max_ltv != null ? g.max_ltv + "%" : "";
   const facts = [["Min score", g.min_fico], ["Max LTV", capNote], ["Max CLTV", g.max_cltv != null ? g.max_cltv + "%" : ""], ["LTV at min score", g.ltv_at_min_fico != null ? g.ltv_at_min_fico + "%" : ""],
-    ["Loan amount", loanR], ["Occupancy", occ]].filter((x) => x[1] !== "" && x[1] != null);
+    ["Loan amount", loanR], ["Max DTI", dtiText(g)], ["Occupancy", occ]].filter((x) => x[1] !== "" && x[1] != null);
   const tags = (Array.isArray(g.tags) ? g.tags : []).map((t) => TAG_LABEL[t] || t);
   const states = Array.isArray(g.states) ? g.states.join(", ") : g.states;
   return `<div class="panel prog ${r.kind === "fit" ? "" : r.kind}" data-k="${escH(keyOf(g))}">
     <div class="prog-top"><h3><span class="lender">${escH(g.lender)}</span>${escH(g.program)}</h3><div class="pills">${pills}</div></div>
     ${facts.length ? `<div class="facts">${facts.map((x) => `<div><span>${x[0]}</span>${x[0] === "Max LTV" ? x[1] : escH(x[1])}</div>`).join("")}</div>` : ""}
+    ${r.dtiWarn ? `<div class="notes">${escH(r.dtiWarn)}${(DETAILS[keyOf(g)] || {}).dti_notes ? ". " + escH(DETAILS[keyOf(g)].dti_notes) : "."}</div>` : ""}
     ${tags.length ? `<div class="tags">${escH(tags.join(" · "))}</div>` : ""}
     ${states ? `<div class="tags">States: ${escH(states)}</div>` : ""}
     ${g.notes && !(DETAILS[keyOf(g)] || {}).notes ? `<div class="notes">${escH(g.notes)}</div>` : ""}
@@ -297,7 +321,7 @@ function card(g, r) {
 }
 function draw() {
   const sc = scenario();
-  const any = sc.score != null || sc.loan != null || sc.ltv != null || sc.occ || sc.state || sc.tags.length || sc.text;
+  const any = sc.score != null || sc.loan != null || sc.ltv != null || sc.dti != null || sc.occ || sc.state || sc.tags.length || sc.text;
   const res = [];
   for (const g of ALL) { const r = check(g, sc); if (r && (r.kind === "fit" || $("fUnknown").checked)) res.push([g, any ? r : { ...r, kind: r.kind === "fit" ? "fit" : "other", unknown: [] }]); }
   res.sort((a, b) => (a[1].kind === "fit" ? 0 : 1) - (b[1].kind === "fit" ? 0 : 1) || (b[0].top30 ? 1 : 0) - (a[0].top30 ? 1 : 0)
@@ -335,12 +359,12 @@ function init() {
 }
 // ---- AI box: plain words -> filters (and an answer from our notes when the question needs one). Edge function lender-ask, staff only.
 function currentFilters() {
-  return { score: num($("fScore").value) || 0, value: num($("fValue").value) || 0, loan: num($("fLoan").value) || 0, ltv: num($("fLtv").value) || 0,
+  return { score: num($("fScore").value) || 0, value: num($("fValue").value) || 0, loan: num($("fLoan").value) || 0, ltv: num($("fLtv").value) || 0, dti: num($("fDti").value) || 0,
     occupancy: $("fOcc").value, state: $("fState").value, tags: [...picked], text: $("fText").value.trim() };
 }
 function applyFilters(f) {
   const v = (x) => x > 0 ? String(x) : "";
-  $("fScore").value = v(f.score); $("fValue").value = v(f.value); $("fLoan").value = v(f.loan); $("fLtv").value = f.value && f.loan ? "" : v(f.ltv);
+  $("fScore").value = v(f.score); $("fValue").value = v(f.value); $("fLoan").value = v(f.loan); $("fLtv").value = f.value && f.loan ? "" : v(f.ltv); $("fDti").value = v(f.dti);
   $("fOcc").value = f.occupancy || ""; $("fState").value = f.state || ""; $("fText").value = f.text || "";
   picked = new Set(f.tags || []);
   $("chips").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(picked.has(b.dataset.t))));
@@ -391,7 +415,7 @@ function openReader(k) {
   const d = DETAILS[k] || {}, prev = previewUrl(d.guideline_file), src = /^https:\/\//.test(String(d.source_url || "")) ? d.source_url : "";
   const facts = [["Min score", g.min_fico], ["Max LTV", g.max_ltv != null ? g.max_ltv + "%" : ""], ["Max CLTV", g.max_cltv != null ? g.max_cltv + "%" : ""],
     ["Loan amount", g.min_loan != null || g.max_loan != null ? `${g.min_loan != null ? money(g.min_loan) : "?"} to ${g.max_loan != null ? money(g.max_loan) : "?"}` : ""],
-    ["Occupancy", Array.isArray(g.occupancy) ? g.occupancy.join(", ") : g.occupancy]].filter((x) => x[1] !== "" && x[1] != null);
+    ["Max DTI", dtiText(g)], ["Occupancy", Array.isArray(g.occupancy) ? g.occupancy.join(", ") : g.occupancy]].filter((x) => x[1] !== "" && x[1] != null);
   const body = (d.guideline_summary ? `<div class="sumtxt"><b>Guideline summary</b>\n${escH(d.guideline_summary)}</div>` : "")
     + (prev ? `<iframe src="${escH(prev)}" title="Guidelines" allow="autoplay"></iframe>` : "")
     + (!prev && !d.guideline_summary ? `<div class="none">We don't have our saved copy of this program's guidelines yet. It will show here once the Investor Directory sends it.${src ? " Meanwhile you can open the lender's page above." : ""}</div>` : "")

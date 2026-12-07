@@ -34,6 +34,21 @@ const REQUIRED = ["lender", "program", "tags", "min_fico", "max_ltv", "max_cltv"
   "docs", "credit_seasoning", "min_dscr", "states", "notes", "source_url", "captured", "status", "top30"];
 const KEEP = ["lender", "program", "status", "top30", "min_fico", "max_ltv", "max_cltv", "ltv_at_min_fico", "min_loan", "max_loan", "caps", "occ_caps"];
 const NOT_IN = /not (available|offered|allowed|eligible) in/i;
+// Max DTI (Investor Directory note, 2026-12-07; field names are theirs, don't rename): max_dti and dti_std are percents (empty = not
+// found yet, never zero), dti_type is "limit" | "not used" | "no set max" | empty. dti_notes (conditions) goes to staff_details.
+const DTI_TYPES = ["limit", "not used", "no set max"];
+// deno-lint-ignore no-explicit-any
+export function dtiFields(p: any) {
+  // deno-lint-ignore no-explicit-any
+  const r: any = {};
+  for (const k of ["max_dti", "dti_std"]) {
+    const v = p[k] === "" || p[k] == null ? NaN : Number(String(p[k]).replace(/%/g, "").trim());
+    if (isFinite(v) && v > 0 && v <= 100) r[k] = v;
+  }
+  const t = String(p.dti_type ?? "").trim().toLowerCase();
+  if (DTI_TYPES.includes(t)) r.dti_type = t;
+  return r;
+}
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -67,6 +82,7 @@ export function trimDirectory(d: any, captured: string) {
     // deno-lint-ignore no-explicit-any
     const r: any = {};
     for (const k of KEEP) if (p[k] !== undefined && p[k] !== null) r[k] = p[k];
+    Object.assign(r, dtiFields(p));
     for (const k of ["tags", "occupancy", "states"]) {
       const v = p[k];
       if (v && (!Array.isArray(v) || v.length)) r[k] = v;
@@ -83,7 +99,7 @@ export function trimDirectory(d: any, captured: string) {
 // (they're outside "programs") and they never go to GitHub. Long values are cut so one send stays well under the 2 MB cap.
 // guideline_file: OUR saved copy of the program's guidelines (a private Google Drive file link or id) for the reader window.
 // guideline_summary: a short plain-text summary of those guidelines (kept under 4,000 characters), used by the reader and the AI box.
-const DETAIL_KEYS = ["docs", "credit_seasoning", "min_dscr", "notes", "source_url", "captured", "guideline_file", "guideline_summary"];
+const DETAIL_KEYS = ["docs", "credit_seasoning", "min_dscr", "notes", "source_url", "captured", "guideline_file", "guideline_summary", "dti_notes"];
 // deno-lint-ignore no-explicit-any
 function cleanDetail(v: any, max: number): any {
   if (v == null || v === "") return undefined;
@@ -239,9 +255,13 @@ export async function handle(req: Request, token: string, save: (data: unknown) 
     if (prev) out.conforming_loan_limits = prev; else limitsNote = d.conforming_loan_limits ? "rejected, none saved" : "none yet";
   }
   try { await save(out); } catch (_e) { return reply(500, { ok: false, error: "could not save (nothing changed)" }); }
-  console.log(`directory-sync: stored ${trimmed.programs.length} of ${d.programs.length} programs, exported ${captured}, approved states: ${statesNote}, loan limits: ${limitsNote}`);
+  // How many kept programs carry DTI info (so a send can be checked: "limit 255, not used 75, no set max 33")
+  // deno-lint-ignore no-explicit-any
+  const dtiCount = (t: string) => trimmed.programs.filter((p: any) => p.dti_type === t).length;
+  const dtiNote = `limit ${dtiCount("limit")}, not used ${dtiCount("not used")}, no set max ${dtiCount("no set max")}`;
+  console.log(`directory-sync: stored ${trimmed.programs.length} of ${d.programs.length} programs, exported ${captured}, approved states: ${statesNote}, loan limits: ${limitsNote}, dti: ${dtiNote}`);
   // conforming_loan_limits: the number of high-cost counties saved from this send, or what happened instead
-  return reply(200, { ok: true, count: d.programs.length, kept: trimmed.programs.length, approved_states: statesNote, conforming_loan_limits: limitsNote });
+  return reply(200, { ok: true, count: d.programs.length, kept: trimmed.programs.length, approved_states: statesNote, conforming_loan_limits: limitsNote, dti: dtiNote });
 }
 
 if (import.meta.main) {
