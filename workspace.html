@@ -781,6 +781,11 @@ body.newsite:not(.embed) { --bg: #F5F7F9 }
 body.newsite .hint { font-size: 14px } body.newsite .help { font-size: 15px }
 body.newsite label.f { font-size: 15px }
 body.newsite input, body.newsite select { font-size: 16px }
+/* Labels that wrap to two lines no longer push their box down: every label gets two lines of room, so the boxes in a row line up */
+body.newsite .calc-in.fields { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-items: start }
+body.newsite .calc-in label.f { grid-template-rows: minmax(3.1em, auto); line-height: 1.5 }
+body.newsite .calc-in label.f > .lab { align-self: start }
+@media (max-width: 520px) { body.newsite .calc-in label.f { grid-template-rows: auto } }
 .preview-strip { display: none; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff; border: 1px dashed var(--navy); color: var(--navy); font-size: 15px }
 body.preview .preview-strip { display: block }
 .example-box { margin: 18px 0 8px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--navy); border-radius: var(--radius); font-size: 15px; line-height: 1.5; color: var(--fg) }
@@ -1832,7 +1837,7 @@ render();
 </script>
 
 <script src="calcs.js?v=20261203b"></script>
-<script src="calcs-site.js?v=20261207"></script>
+<script src="calcs-site.js?v=20261207b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
