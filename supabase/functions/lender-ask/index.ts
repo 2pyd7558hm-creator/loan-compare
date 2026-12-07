@@ -27,7 +27,7 @@ const N = { type: "number" }, S = { type: "string" };
 const PARSE_SCHEMA = {
   type: "object", additionalProperties: false,
   properties: {
-    score: N, value: N, loan: N, ltv: N,
+    score: N, value: N, loan: N, ltv: N, dti: N,
     occupancy: { type: "string", enum: ["", "Primary", "Second", "Investment"] },
     state: { type: "string", enum: ["", ...STATES] },
     tags: { type: "array", items: { type: "string", enum: TAGS } },
@@ -35,13 +35,14 @@ const PARSE_SCHEMA = {
     needs_answer: { type: "boolean" },
     note: S,
   },
-  required: ["score", "value", "loan", "ltv", "occupancy", "state", "tags", "text", "needs_answer", "note"],
+  required: ["score", "value", "loan", "ltv", "dti", "occupancy", "state", "tags", "text", "needs_answer", "note"],
 };
 
 const PARSE_SYSTEM = `You turn a loan officer's plain-words description of a client (or a follow-up) into filters for an internal lender program finder.
 Return every field. Use 0 or "" for anything not stated or implied. CURRENT holds the filters already set: keep them unless the new message changes or clears them ("start over" or a different client clears everything).
 - score: middle credit score (a range like "around 700" -> 700; "mid 600s" -> 650).
 - value: purchase price or home value in dollars. loan: loan amount. If they give a down payment percent or amount, set value and loan accordingly. ltv: only when they state an LTV/CLTV percent and no dollar amounts.
+- dti: the client's back-end debt-to-income ratio as a percent when they state one ("DTI 48", "47% back end"); 0 if not stated. Don't work it out from income and debts.
 - occupancy: Primary (owner occupied, primary residence), Second (second/vacation home), Investment (rental, investor, non-owner occupied).
 - state: two-letter code of the PROPERTY's state.
 - tags (situation; pick only what's clearly true): bank_stmt (bank statement income), 1099, pnl (P&L only), asset (asset depletion/asset utilization), no_income (no income docs, investor), dscr (qualifying on rent/DSCR), str (short-term rental/Airbnb), itin, fn (foreign national), credit_event (recent bankruptcy, foreclosure, short sale, deed in lieu), low_fico (score under 620), high_dti (DTI over 50%), nonwarr (non-warrantable condo or condotel), multi5 (5+ units or mixed use), rural (rural/acreage), manufactured, jumbo (over the conforming limit), second (HELOC, home equity loan or 2nd lien), dpa (down payment assistance), reno (renovation/rehab loan), construction (construction or lot), bridge (bridge or fix-and-flip), reverse (reverse/HECM), commercial, cross (blanket/cross-collateral), entity (LLC/corporate vesting), cannabis (cannabis-industry income), agency (Fannie/Freddie/FHA/VA/USDA only).
@@ -54,6 +55,7 @@ Rules:
 - Use only what the records say. When a record doesn't cover the question, say "not in our notes" for it; never fill in a guideline from memory, and never guess rates or pricing.
 - Lead with the direct answer in one or two sentences, then up to 6 short bullets, best options first ("- Lender: Program: why"). Plain text only: no tables, no headings, no bold.
 - Programs marked fit=false are "worth a call": some limits aren't on file.
+- DTI: max_dti is the highest DTI under any tier and dti_std the standard limit (above it needs the conditions in dti_notes). dti_type "not used" means the program doesn't use DTI (DSCR, asset-only, no-ratio); "no set max" means AUS and residual income decide (dti_std is the usual benchmark). No dti_type means DTI isn't in our notes for that program.
 - End with one short line reminding them to confirm on the lender's current guidelines before quoting a client.`;
 
 // deno-lint-ignore no-explicit-any
@@ -63,7 +65,7 @@ const reply = (headers: Record<string, string>) => (body: unknown, status = 200)
 export function cleanFilters(f: Any) {
   const n = (v: unknown, lo: number, hi: number) => { const x = Number(v); return isFinite(x) && x >= lo && x <= hi ? x : 0; };
   return {
-    score: n(f?.score, 300, 850), value: n(f?.value, 1000, 1e9), loan: n(f?.loan, 1000, 1e9), ltv: n(f?.ltv, 1, 150),
+    score: n(f?.score, 300, 850), value: n(f?.value, 1000, 1e9), loan: n(f?.loan, 1000, 1e9), ltv: n(f?.ltv, 1, 150), dti: n(f?.dti, 1, 100),
     occupancy: ["Primary", "Second", "Investment"].includes(f?.occupancy) ? f.occupancy : "",
     state: STATES.includes(String(f?.state || "").toUpperCase()) ? String(f.state).toUpperCase() : "",
     tags: Array.isArray(f?.tags) ? [...new Set(f.tags.filter((t: string) => TAGS.includes(t)))] : [],
@@ -136,8 +138,8 @@ if (import.meta.main) Deno.serve(async (req) => {
       if (!picked.length) return send({ answer: "No programs match these filters, so there's nothing in our notes to answer from. Try loosening a filter and ask again.", used: 0 });
       const recs = picked.map(({ p, d }) => {
         const r: Any = { lender: p.lender, program: p.program, status: p.status, fit: body.fits && Array.isArray(body.fits) ? body.fits.includes(`${String(p.lender).trim().toLowerCase()}|${String(p.program).trim().toLowerCase()}`) : undefined };
-        for (const k of ["min_fico", "max_ltv", "max_cltv", "ltv_at_min_fico", "min_loan", "max_loan", "caps", "occ_caps", "tags", "occupancy", "states"]) if (p[k] != null) r[k] = p[k];
-        for (const k of ["docs", "credit_seasoning", "min_dscr", "notes"]) if (d[k] != null) r[k] = d[k];
+        for (const k of ["min_fico", "max_ltv", "max_cltv", "ltv_at_min_fico", "min_loan", "max_loan", "caps", "occ_caps", "tags", "occupancy", "states", "max_dti", "dti_std", "dti_type"]) if (p[k] != null) r[k] = p[k];
+        for (const k of ["docs", "credit_seasoning", "min_dscr", "dti_notes", "notes"]) if (d[k] != null) r[k] = d[k];
         if (d.guideline_summary) r.guideline_summary = String(d.guideline_summary).slice(0, 1500);
         if (r.notes == null && p.notes) r.notes = p.notes;
         return r;
