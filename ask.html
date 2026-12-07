@@ -50,6 +50,8 @@ h1 { font-size: 24px; margin: 0; letter-spacing: -.01em }
 .msg.u { background: var(--brand-deep); color: #fff; justify-self: end; border-bottom-right-radius: 6px }
 .msg.t { justify-self: start; display: inline-flex; align-items: center; gap: 10px; background: #1b2a3a; color: #fff; font-weight: 600 }
 .tdots { display: inline-flex; gap: 5px }
+.msg.t .tlab { font-weight: 500; font-size: .92em; opacity: .9 }
+.msg.t .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 .tdots i { width: 8px; height: 8px; border-radius: 50%; background: #3cc0c1; animation: tdot 1.1s infinite ease-in-out }
 .tdots i:nth-child(2) { animation-delay: .15s } .tdots i:nth-child(3) { animation-delay: .3s }
 @keyframes tdot { 0%, 70%, 100% { transform: translateY(0); opacity: .45 } 35% { transform: translateY(-5px); opacity: 1 } }
@@ -229,10 +231,18 @@ function holdQ(m, after) {
     if (m.typing) setTimeout(tick, step); else if (after) setTimeout(after, 500);
   }, wait);
 }
+// While the reply is on its way, a short honest status beside the dots, changing about every 2 seconds (David 2026-12-07)
+const T_STEPS = ["Reading your question…", "Checking our programs…", "Writing a reply…"];
+function tLabel(m) { return T_STEPS[Math.min(T_STEPS.length - 1, Math.floor((Date.now() - (m.at || Date.now())) / 2000))]; }
+function tTick() {
+  const m = log[log.length - 1]; if (!m || m.who !== "t") return;
+  const el = document.querySelector("#log .msg.t .tlab"); if (el) { const t = tLabel(m); if (el.textContent !== t) el.textContent = t; }
+  setTimeout(tTick, 250);
+}
 function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
-    if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span>Typing</div>`;
+    if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tlab" aria-hidden="true">${tLabel(m)}</span><span class="sr">Writing a reply</span></div>`;
     if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
     const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU, rec = m.rec && m.rec.headline;
     // The follow-up question comes a beat after the answer (dots first), joined to it by a teal line so it reads as "and next..."
@@ -289,7 +299,7 @@ async function turn(text) {
   const note = scrub(text);
   for (const m of String(text).replace(SSN, "").match(new RegExp(EMAIL.source + "|" + PHONE.source, "g")) || []) if (!contact.includes(m)) contact.push(m);
   const history = log.map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : histText(m) }));
-  log.push({ who: "u", text, raw: text }, { who: "t", text: "Typing…" }); draw();
+  log.push({ who: "u", text, raw: text }, { who: "t", text: "Typing…", at: Date.now() }); draw(); tTick();
   busy = true; $("send").disabled = true;
   let res = null;
   try {
