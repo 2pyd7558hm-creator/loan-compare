@@ -104,7 +104,7 @@ const KEEP = {
       const y1 = yr(1);
       sec.querySelector("#kpNow").innerHTML =
         hlBox("Cash if you sell now", sgn(netNow), `${usd.format(d.value)} − ${pct(+d.sellPct, 1)} selling costs − ${usd.format(d.owed)} loan`) +
-        hlBox("Cash flow if you rent it", sgn(y1.cf / 12) + "/mo", "first year, after the mortgage and every expense", y1.cf >= 0 ? "good" : "") +
+        hlBox("Cash flow if you rent it", sgn(y1.cf / 12) + "/mo", y1.cf >= 0 ? "first year, after the mortgage and every expense" : '<span class="pill warn">costs you money each month</span> first year, after the mortgage and every expense') +
         hlBox("Your mortgage payment", usd.format(pi) + "/mo", `principal and interest at your ${pct(+d.curRate || 0)}`);
       let cfSum = 0; const rows = [];
       for (let y = 1; y <= d.years; y++) {
@@ -117,8 +117,8 @@ const KEEP = {
       sec.querySelector("#kpH").textContent = `After ${d.years} years`;
       sec.querySelector("#kpHl").innerHTML =
         hlBox(keepWins ? "Keeping comes out ahead by" : "Selling comes out ahead by", usd.format(Math.abs(diff)), "in total money you'd have, before income taxes", "good") +
-        hlBox("Keep and rent", sgn(last.keep), `${sgn(cfSum)} total cash flow + ${usd.format(last.v * (1 - sell) - last.b)} equity after selling then`) +
-        hlBox("Sell now", sgn(last.sold), `${sgn(netNow)} growing ${pct(+d.ret, 1)} a year`);
+        hlBox("Keep and rent", sgn(last.keep), `${sgn(cfSum)} total cash flow + ${usd.format(last.v * (1 - sell) - last.b)} equity after selling then`, keepWins ? "good" : "") +
+        hlBox("Sell now", sgn(last.sold), `${sgn(netNow)} growing ${pct(+d.ret, 1)} a year`, keepWins ? "" : "good");
       sec.querySelector("#kpTable").innerHTML = `<thead><tr><th>Year</th><th>Rental cash flow</th><th>Home value</th><th>Loan balance</th><th>Keep: total</th><th>Sell: total</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td>${r.y}</td><td>${sgn(r.cf)}</td><td>${usd.format(r.v)}</td><td>${usd.format(r.b)}</td><td${r.keep >= r.sold ? ' class="best"' : ""}>${sgn(r.keep)}</td><td${r.sold > r.keep ? ' class="best"' : ""}>${sgn(r.sold)}</td></tr>`).join("")}</tbody>`;
       setExample(sec, [
@@ -260,8 +260,8 @@ const HELOC = {
       sec.querySelector("#hcH").textContent = `Over ${d.years} years`;
       sec.querySelector("#hcHl").innerHTML =
         hlBox(helocWins ? "HELOC costs less by" : "Cash-out costs less by", usd.format(Math.abs(coCost - helocCost)), `over ${d.years} years, counting interest and costs`, "good") +
-        hlBox("Keep your loan + HELOC", usd.format(curPay + hPay) + "/mo", `${usd.format(curPay)} current loan + ${usd.format(hPay)} HELOC${d.helocPay === "io" ? " (interest only)" : ""} · blended rate ${pct(blended, 2)}`) +
-        hlBox("Cash-out refinance", usd.format(coPay) + "/mo", `${usd.format(coLoan)} new loan at ${pct(cr)} · APR ${aprTxt(coApr)}`) +
+        hlBox("Keep your loan + HELOC", usd.format(curPay + hPay) + "/mo", `${usd.format(curPay)} current loan + ${usd.format(hPay)} HELOC${d.helocPay === "io" ? " (interest only)" : ""} · blended rate ${pct(blended, 2)}`, helocWins ? "good" : "") +
+        hlBox("Cash-out refinance", usd.format(coPay) + "/mo", `${usd.format(coLoan)} new loan at ${pct(cr)} · APR ${aprTxt(coApr)}`, helocWins ? "" : "good") +
         hlBox("HELOC rate and APR", `${pct(hr)} · APR ${pct(hr)}`, "variable: the rate and payment can change");
       const row = (l, a, b, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
       sec.querySelector("#hcTable").innerHTML = `<thead><tr><th></th><th>Keep loan + HELOC</th><th>Cash-out refinance</th></tr></thead><tbody>
