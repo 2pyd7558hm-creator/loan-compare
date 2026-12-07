@@ -603,7 +603,8 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
         { type: "text" as const, text: content, cache_control: CACHE },
         ...(extra.trim() ? [{ type: "text" as const, text: extra.trim() }] : []),
       ] }],
-    });
+    // Fast output that's busy falls back to normal speed right away instead of waiting to retry
+    }, speedy ? { maxRetries: 0 } : undefined);
     let msg;
     try { msg = await req(fast); } catch (e) {
       // Fast output busy or not available: answer at normal speed instead
