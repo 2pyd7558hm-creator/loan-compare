@@ -231,8 +231,8 @@ function holdQ(m, after) {
     if (m.typing) setTimeout(tick, step); else if (after) setTimeout(after, 500);
   }, wait);
 }
-// While the reply is on its way, a short honest status beside the dots, changing about every 2 seconds (David 2026-12-07)
-const T_STEPS = ["Reading your question…", "Checking our programs…", "Writing a reply…"];
+// While the reply is on its way, a short status beside the dots shows the assistant working (not "Typing", which read like a prompt to type), changing about every 2 seconds (David 2026-12-07)
+const T_STEPS = ["Thinking…", "Looking at our programs…", "Putting your answer together…"];
 function tLabel(m) { return T_STEPS[Math.min(T_STEPS.length - 1, Math.floor((Date.now() - (m.at || Date.now())) / 2000))]; }
 function tTick() {
   const m = log[log.length - 1]; if (!m || m.who !== "t") return;
@@ -242,7 +242,7 @@ function tTick() {
 function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
-    if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tlab" aria-hidden="true">${tLabel(m)}</span><span class="sr">Writing a reply</span></div>`;
+    if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tlab" aria-hidden="true">${tLabel(m)}</span><span class="sr">Thinking about your question</span></div>`;
     if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
     const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU, rec = m.rec && m.rec.headline;
     // The follow-up question comes a beat after the answer (dots first), joined to it by a teal line so it reads as "and next..."
@@ -299,7 +299,7 @@ async function turn(text) {
   const note = scrub(text);
   for (const m of String(text).replace(SSN, "").match(new RegExp(EMAIL.source + "|" + PHONE.source, "g")) || []) if (!contact.includes(m)) contact.push(m);
   const history = log.map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : histText(m) }));
-  log.push({ who: "u", text, raw: text }, { who: "t", text: "Typing…", at: Date.now() }); draw(); tTick();
+  log.push({ who: "u", text, raw: text }, { who: "t", text: "Thinking…", at: Date.now() }); draw(); tTick();
   busy = true; $("send").disabled = true;
   let res = null;
   try {
