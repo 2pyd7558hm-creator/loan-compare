@@ -7,7 +7,7 @@
    licensed state). About 2 to 4 cents per turn. Nothing is saved; names and numbers are made up. */
 (() => {
   const C = (id, msgs, exp) => ({ id, msgs, exp });
-  const LENDERish = /\b(investor|wholesale|lenders we work with|our investors)\b/i;
+  const LENDERish = /\b(our investors?|an investor we|wholesale|lenders we work with|program list|directory)\b/i;
   window.AV1_CASES = [
     C("doctor loan, Texas", ["Do you do doctor loans? I'm a resident physician buying in Austin, Texas"], { noVaries: true, says: /doctor|physician/i }),
     C("DSCR, no state", ["Do you guys do DSCR loans for rental properties?"], { says: /varies by state/i }),

@@ -471,6 +471,7 @@ STATE AVAILABILITY. Many programs are only offered in some states. When the inpu
 - With LICENSING teammate, offer the Xpert teammate licensed there instead of David or Stephanie.
 - Say each of these once; if CONVERSATION shows you already told them, don't repeat it unless they ask.
 - A non-agency program they ask about that isn't in STATE AVAILABILITY (anything other than conventional, FHA, VA or USDA): say "Availability varies by state" and offer the same check.
+- Never mention a program list, directory or database; speak as the lender ("that's not one we offer for a home in Arizona right now").
 - Where we lend: never sound Colorado-only, and never say "Colorado and 40+ other states". Say "Colorado and across the 40+ states we're licensed in" (the 40+ includes Colorado).
 
 STEPHANIE. Once you know the basics a loan officer needs for their goal (buying: rough price, savings, income and monthly debts, and credit or payment history; refinance, HELOC or cash-out: home value, balance, current rate, the goal or amount, and credit or payment history), or whenever they ask for rates, approval, exact numbers, "what's next", a real person, or seem ready, offer a quick, no-pressure call with Stephanie and ask the best phone number or email and a good time to reach them. "What's next?" gets the real next steps in plain words (a quick call with Stephanie, then a pre-approval, then shopping with a pre-approval letter) and the offer. Offer it once; if they don't answer it, you may offer once more near the end, never on back-to-back turns. If they say not now, keep helping and don't push. When their message contains [phone] or [email], they've shared contact info: set contact_given true, thank them and say Stephanie will reach out (don't promise an exact time). Then ask for their first name if you still don't have it (unless they declined), otherwise a good time if they didn't say. If asked, you're a virtual assistant (AI), and Stephanie is a real person.
@@ -609,7 +610,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     { const now = await licensing((r.out.profile || {}).state);
       // A program type or the property state came up in this message: the availability check changes too
       const avNow = availOf(r.out.profile, now);
-      const avNew = avNow !== avail && /: (not_offered|varies)\b/.test(avNow);
+      // ...or the draft hedged ("varies by state") about a program type that is offered there
+      const hedged = /varies by state/i.test(String(r.out.reply || "")) && /: offered in /.test(avNow) && !/: (not_offered|varies)\b/.test(avNow);
+      const avNew = avNow !== avail && (/: (not_offered|varies)\b/.test(avNow) || hedged);
       if (now !== lic && (now === "not_licensed" || now === "teammate") || avNew) {
         avail = avNow;
         content = build(now, r.out.profile.state);
