@@ -1166,25 +1166,48 @@ function convPmi(downPct, termYrs, fthb) {
 }
 const miOf = (s) => convPmi(s.downPct, s.term, s.fthb);
 
-// Conforming loan limits for 2026, one-unit homes (FHFA, fullcountyloanlimitlist2026). Every county uses the $832,750 baseline
-// except the high-cost counties below; Alaska, Hawaii, Guam and the U.S. Virgin Islands start at $1,249,125.
-const CLL_YEAR = 2026, CLL_BASE = 832750, CLL_STATEWIDE = { AK: 1249125, HI: 1249125, GU: 1249125, VI: 1249125 };
-const CLL_HIGH = {"CA":{"Alameda":1249125,"Contra Costa":1249125,"Los Angeles":1249125,"Marin":1249125,"Monterey":994750,"Napa":1017750,"Orange":1249125,"San Benito":1249125,"San Diego":1104000,"San Francisco":1249125,"San Luis Obispo":1000500,"San Mateo":1249125,"Santa Barbara":941850,"Santa Clara":1249125,"Santa Cruz":1249125,"Sonoma":897000,"Ventura":1035000},"CO":{"Adams":862500,"Arapahoe":862500,"Boulder":879750,"Broomfield":862500,"Clear Creek":862500,"Denver":862500,"Douglas":862500,"Eagle":1249125,"Elbert":862500,"Garfield":1209750,"Gilpin":862500,"Grand":883200,"Jefferson":862500,"Lake":1092500,"Moffat":1089050,"Park":862500,"Pitkin":1209750,"Routt":1089050,"San Miguel":994750,"Summit":1092500},"CT":{"Greater Bridgeport Planning Region":977500,"Naugatuck Valley Planning Region":851000,"Western Connecticut Planning Region":977500},"DC":{"District Of Columbia":1249125},"FL":{"Monroe":990150},"HI":{"Kalawao":1299500,"Maui":1299500},"ID":{"Teton":1249125},"MD":{"Calvert":1209750,"Charles":1249125,"Frederick":1249125,"Montgomery":1249125,"Prince George's":1249125},"MA":{"Dukes":1249125,"Essex":962550,"Middlesex":962550,"Nantucket":1249125,"Norfolk":962550,"Plymouth":962550,"Suffolk":962550},"NH":{"Rockingham":962550,"Strafford":962550},"NJ":{"Bergen":1209750,"Essex":1209750,"Hudson":1209750,"Hunterdon":1209750,"Middlesex":1209750,"Monmouth":1209750,"Morris":1209750,"Ocean":1209750,"Passaic":1209750,"Somerset":1209750,"Sussex":1209750,"Union":1209750},"NY":{"Bronx":1209750,"Kings":1209750,"Nassau":1209750,"New York":1209750,"Putnam":1209750,"Queens":1209750,"Richmond":1209750,"Rockland":1209750,"Suffolk":1209750,"Westchester":1209750},"PA":{"Pike":1209750},"TN":{"Cannon":1029250,"Cheatham":1029250,"Davidson":1029250,"Dickson":1029250,"Hickman":1029250,"Macon":1029250,"Maury":1029250,"Robertson":1029250,"Rutherford":1029250,"Smith":1029250,"Sumner":1029250,"Trousdale":1029250,"Williamson":1029250,"Wilson":1029250},"UT":{"Grand":839500,"Summit":1150000,"Wasatch":1150000,"Wayne":997050},"VA":{"Arlington":1249125,"Clarke":1249125,"Culpeper":1249125,"Fairfax":1249125,"Fauquier":1249125,"Loudoun":1249125,"Madison":1209750,"Prince William":1249125,"Rappahannock":1249125,"Spotsylvania":1249125,"Stafford":1249125,"Warren":1249125,"Alexandria City":1249125,"Fairfax City":1249125,"Falls Church City":1249125,"Fredericksburg City":1249125,"Manassas City":1249125,"Manassas Park City":1249125},"WA":{"King":1063750,"Pierce":1063750,"Snohomish":1063750},"WV":{"Jefferson":1249125},"WY":{"Teton":1249125}};
-const cllFloor = (st) => CLL_STATEWIDE[st] || CLL_BASE;
-// The county limit, or null when the state has high-cost counties and no county is known
-function countyLimit(st, county) {
-  if (!st) return null;
-  const list = CLL_HIGH[st];
-  if (county) { const k = Object.keys(list || {}).find((c) => c.toLowerCase() === county.toLowerCase().replace(/\s+county$/, "")); return k ? list[k] : cllFloor(st); }
-  return list ? null : cllFloor(st);
+// Conforming loan limits for 2027 (FHFA via Fannie Mae's 2027 Loan Limit Look-Up Table, updated 2026-11-17; the Investor
+// Directory's "Conforming loan limits by county" doc). Each limit is [1 unit, 2 units, 3 units, 4 units]. Every county uses the
+// baseline except the high-cost counties below (the states we lend in). Alaska, Hawaii, Guam and the U.S. Virgin Islands start
+// at 150% of the baseline. States with high-cost counties we don't list (we aren't licensed there) can't be told apart: "not sure".
+const CLL_YEAR = 2027, CLL_BASE_U = [855400, 1095250, 1323900, 1645350], CLL_CEIL_U = [1283100, 1642875, 1985850, 2468025];
+const CLL_BASE = CLL_BASE_U[0], CLL_STATEWIDE = { AK: CLL_CEIL_U, HI: CLL_CEIL_U, GU: CLL_CEIL_U, VI: CLL_CEIL_U }, CLL_UNLISTED = ["MA", "NY", "WV"];
+// FHA (HUD, case numbers from 2027-01-01): 1-unit floor and ceiling; county limits are on HUD's lookup
+const FHA_FLOOR = 556010, FHA_CEIL = 1283100;
+const FHA_CO = { Adams: 862500, Arapahoe: 862500, Broomfield: 862500, "Clear Creek": 862500, Denver: 862500, Douglas: 862500, Elbert: 862500, Gilpin: 862500, Jefferson: 862500, Park: 862500, Boulder: 885500, Larimer: 634800, Weld: 575000, "El Paso": 556010 };
+// FHA one-unit limit for the county when we know it (the floor applies in every county not in a higher-cost area), else null
+function fhaLimit(st, county) {
+  if (st !== "CO" || !county) return null;
+  const k = Object.keys(FHA_CO).find((c) => c.toLowerCase() === county.toLowerCase().replace(/\s+county$/, ""));
+  return k ? FHA_CO[k] : null;
 }
-// Conforming (at or under the baseline), high balance (over the baseline, within the county limit) or jumbo (over the county limit)
-function loanClass(base, st, county) {
-  const lim = countyLimit(st, county);
-  if (base <= (st ? cllFloor(st) : CLL_BASE)) return { kind: "conforming", limit: lim };
+const CLL_HIGH = {"CA":{"Alameda":[1283100,1642875,1985850,2468025],"Contra Costa":[1283100,1642875,1985850,2468025],"Los Angeles":[1283100,1642875,1985850,2468025],"Marin":[1283100,1642875,1985850,2468025],"Monterey":[1006250,1288200,1557150,1935150],"Napa":[1017750,1302900,1574900,1957250],"Orange":[1283100,1642875,1985850,2468025],"San Benito":[1283100,1642875,1985850,2468025],"San Diego":[1143100,1463400,1768900,2198300],"San Francisco":[1283100,1642875,1985850,2468025],"San Luis Obispo":[1023500,1310300,1583800,1968300],"San Mateo":[1283100,1642875,1985850,2468025],"Santa Barbara":[1063750,1361800,1646100,2045700],"Santa Clara":[1283100,1642875,1985850,2468025],"Santa Cruz":[1283100,1642875,1985850,2468025],"Sonoma":[897000,1148350,1388050,1725050],"Ventura":[1043050,1335300,1614100,2005900]},"CO":{"Adams":[862500,1104150,1334700,1658700],"Arapahoe":[862500,1104150,1334700,1658700],"Boulder":[885500,1133600,1370250,1702900],"Broomfield":[862500,1104150,1334700,1658700],"Clear Creek":[862500,1104150,1334700,1658700],"Denver":[862500,1104150,1334700,1658700],"Douglas":[862500,1104150,1334700,1658700],"Eagle":[1283100,1642875,1985850,2468025],"Elbert":[862500,1104150,1334700,1658700],"Garfield":[1209750,1548975,1872225,2326875],"Gilpin":[862500,1104150,1334700,1658700],"Grand":[931500,1192500,1441450,1791400],"Jefferson":[862500,1104150,1334700,1658700],"Lake":[1283100,1642875,1985850,2468025],"Moffat":[1268450,1623850,1962900,2439400],"Park":[862500,1104150,1334700,1658700],"Pitkin":[1209750,1548975,1872225,2326875],"Routt":[1268450,1623850,1962900,2439400],"San Miguel":[994750,1273450,1539350,1913000],"Summit":[1283100,1642875,1985850,2468025]},"CT":{"Greater Bridgeport Planning Region":[1023500,1310300,1583800,1968300],"Western Connecticut Planning Region":[1023500,1310300,1583800,1968300]},"DC":{"District Of Columbia":[1283100,1642875,1985850,2468025]},"FL":{"Monroe":[1035000,1325000,1601600,1990450]},"HI":{"Hawaii":[1283100,1642875,1985850,2468025],"Honolulu":[1283100,1642875,1985850,2468025],"Kalawao":[1299500,1663600,2010950,2499100],"Kauai":[1283100,1642875,1985850,2468025],"Maui":[1299500,1663600,2010950,2499100]},"ID":{"Teton":[1283100,1642875,1985850,2468025]},"MD":{"Calvert":[1209750,1548975,1872225,2326875],"Charles":[1283100,1642875,1985850,2468025],"Frederick":[1283100,1642875,1985850,2468025],"Montgomery":[1283100,1642875,1985850,2468025],"Prince George's":[1283100,1642875,1985850,2468025]},"NH":{"Rockingham":[977500,1251400,1512650,1879850],"Strafford":[977500,1251400,1512650,1879850]},"NJ":{"Bergen":[1224750,1567900,1895250,2355350],"Essex":[1224750,1567900,1895250,2355350],"Hudson":[1224750,1567900,1895250,2355350],"Hunterdon":[1224750,1567900,1895250,2355350],"Middlesex":[1224750,1567900,1895250,2355350],"Monmouth":[1224750,1567900,1895250,2355350],"Morris":[1224750,1567900,1895250,2355350],"Ocean":[1224750,1567900,1895250,2355350],"Passaic":[1224750,1567900,1895250,2355350],"Somerset":[1224750,1567900,1895250,2355350],"Sussex":[1224750,1567900,1895250,2355350],"Union":[1224750,1567900,1895250,2355350]},"PA":{"Pike":[1209750,1548975,1872225,2326875]},"TN":{"Cannon":[1086750,1391250,1681700,2089950],"Cheatham":[1086750,1391250,1681700,2089950],"Davidson":[1086750,1391250,1681700,2089950],"Dickson":[1086750,1391250,1681700,2089950],"Hickman":[1086750,1391250,1681700,2089950],"Macon":[1086750,1391250,1681700,2089950],"Maury":[1086750,1391250,1681700,2089950],"Robertson":[1086750,1391250,1681700,2089950],"Rutherford":[1086750,1391250,1681700,2089950],"Smith":[1086750,1391250,1681700,2089950],"Sumner":[1086750,1391250,1681700,2089950],"Trousdale":[1086750,1391250,1681700,2089950],"Williamson":[1086750,1391250,1681700,2089950],"Wilson":[1086750,1391250,1681700,2089950]},"UT":{"Summit":[1283100,1642875,1985850,2468025],"Wasatch":[1283100,1642875,1985850,2468025],"Wayne":[997050,1276400,1542900,1917450]},"VA":{"Alexandria City":[1283100,1642875,1985850,2468025],"Arlington":[1283100,1642875,1985850,2468025],"Clarke":[1283100,1642875,1985850,2468025],"Culpeper":[1283100,1642875,1985850,2468025],"Fairfax City":[1283100,1642875,1985850,2468025],"Fairfax":[1283100,1642875,1985850,2468025],"Falls Church City":[1283100,1642875,1985850,2468025],"Fauquier":[1283100,1642875,1985850,2468025],"Fredericksburg City":[1283100,1642875,1985850,2468025],"Loudoun":[1283100,1642875,1985850,2468025],"Madison":[1209750,1548975,1872225,2326875],"Manassas City":[1283100,1642875,1985850,2468025],"Manassas Park City":[1283100,1642875,1985850,2468025],"Prince William":[1283100,1642875,1985850,2468025],"Rappahannock":[1283100,1642875,1985850,2468025],"Spotsylvania":[1283100,1642875,1985850,2468025],"Stafford":[1283100,1642875,1985850,2468025],"Warren":[1283100,1642875,1985850,2468025]},"WA":{"King":[1063750,1361800,1646100,2045700],"Pierce":[1063750,1361800,1646100,2045700],"Snohomish":[1063750,1361800,1646100,2045700]},"WY":{"Teton":[1283100,1642875,1985850,2468025]}};
+const cllUnits = (u) => Math.min(4, Math.max(1, Math.round(+u || 1)));
+const cllFloor = (st, units) => (CLL_STATEWIDE[st] || CLL_BASE_U)[cllUnits(units) - 1];
+// The county limit, or null when the state has high-cost counties and no county is known (or we don't have that state's list)
+function countyLimit(st, county, units = where().units) {
+  if (!st) return null;
+  const list = CLL_HIGH[st], u = cllUnits(units) - 1;
+  if (CLL_UNLISTED.includes(st)) return null;
+  if (county) { const k = Object.keys(list || {}).find((c) => c.toLowerCase() === county.toLowerCase().replace(/\s+county$/, "")); return k ? list[k][u] : cllFloor(st, units); }
+  return list ? null : cllFloor(st, units);
+}
+// Conforming (at or under the baseline), high balance (over the baseline, within the county limit) or jumbo (over the county limit).
+// Units (1-4) come from the file (a duplex, triplex or fourplex note) unless given.
+function loanClass(base, st, county, units = where().units) {
+  const lim = countyLimit(st, county, units);
+  if (base <= (st ? cllFloor(st, units) : cllFloor("", units))) return { kind: "conforming", limit: lim };
   if (lim !== null) return { kind: base <= lim ? "high" : "jumbo", limit: lim };
-  const top = Math.max(...Object.values(CLL_HIGH[st] || {}), cllFloor(st || "")), unknown = !st;
+  const u = cllUnits(units) - 1, top = CLL_UNLISTED.includes(st) ? CLL_CEIL_U[u] : Math.max(...Object.values(CLL_HIGH[st] || {}).map((l) => l[u]), cllFloor(st || "", units)), unknown = !st;
   return { kind: !unknown && base > top ? "jumbo" : "unknown", limit: null };
+}
+// "duplex", "triplex", "fourplex", "3 unit", "4-plex": the number of units (2-4), or null
+function unitsOf(text) {
+  const t = String(text || "").toLowerCase();
+  if (/\bduplex\b|\b2[- ]?unit\b|\btwo[- ]unit\b|\b2[- ]?plex\b/.test(t)) return 2;
+  if (/\btriplex\b|\b3[- ]?unit\b|\bthree[- ]unit\b|\b3[- ]?plex\b/.test(t)) return 3;
+  if (/\b(four|quad)plex\b|\b4[- ]?unit\b|\bfour[- ]unit\b|\b4[- ]?plex\b/.test(t)) return 4;
+  return null;
 }
 // Where the home is (saved with the comparison); safe to call before the workspace has loaded
 const where = () => { try { return file || {}; } catch (e) { return {}; } };
@@ -1420,7 +1443,10 @@ function syncMI(i) {
   const tEl = document.getElementById(`s${i}-type`), tl = tEl && tEl.closest("label");
   if (tl && tl.firstChild && tl.firstChild.nodeType === 3) {
     const lc = s.type === "conv" ? loanClass(base, where().st, where().county) : null;
-    tl.firstChild.textContent = !lc ? "Loan type" : lc.kind === "jumbo" ? "Loan type (over the limit: jumbo?)" : lc.kind === "high" ? "Loan type (high balance)" : lc.kind === "unknown" ? "Loan type (high balance or jumbo?)" : "Loan type";
+    // FHA, one unit: over the national floor it depends on the county (HUD's lookup); over the ceiling it can't be FHA
+    const fl = s.type === "fha" && cllUnits(where().units) === 1 ? fhaLimit(where().st, where().county) : null;
+    const fhaTxt = s.type !== "fha" || cllUnits(where().units) > 1 || base <= FHA_FLOOR ? "" : base > (fl || FHA_CEIL) ? `Loan type (over the ${usd.format(fl || FHA_CEIL)} FHA limit)` : fl ? "" : `Loan type (over ${usd.format(FHA_FLOOR)}: check the county's FHA limit)`;
+    tl.firstChild.textContent = fhaTxt ? fhaTxt : !lc ? "Loan type" : lc.kind === "jumbo" ? `Loan type (over the ${lc.limit ? usd.format(lc.limit) + " " : ""}limit: jumbo?)` : lc.kind === "high" ? `Loan type (high balance, limit ${usd.format(lc.limit)})` : lc.kind === "unknown" ? "Loan type (high balance or jumbo?)" : "Loan type";
   }
   const lbl = el.closest("label"); if (lbl && lbl.firstChild && lbl.firstChild.nodeType === 3) lbl.firstChild.textContent = label;
   const fb = document.getElementById(`s${i}-fthbBox`); if (fb) { fb.hidden = !(s.type === "conv" && s.downPct < 10); fb.querySelector("input").checked = s.fthb ?? s.downPct < 5; }
@@ -1836,7 +1862,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261203b"></script>
+<script src="calcs.js?v=20261207L"></script>
 <script src="calcs-site.js?v=20261207c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
@@ -2359,6 +2385,8 @@ function quickDraft(text, ai) {
   if (st) county = Object.keys(CLL_HIGH[st] || {}).find((c) => new RegExp("\\b" + c.replace(/[.'\\]/g, ".") + "\\s+county\\b", "i").test(text)) || null;
   if (!county) { const cm = text.match(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+County\b/); if (cm) county = cm[1]; }
   file.county = county || undefined; file.st = st || undefined;
+  // A duplex, triplex or fourplex uses the 2-4 unit loan limits
+  file.units = unitsOf(raw) || undefined;
   // Use the options exactly as typed when there are at least two; otherwise fall back to a common comparison
   let specs = ai && ai.opts ? null : optionSpecs((refi ? stripCurrentRate(text) : text).replace(CASH_RE, " "));
   if (ai && ai.opts && !ai.opts.length) { const sp = optionSpecs((refi ? stripCurrentRate(raw) : raw).replace(CASH_RE, " ")); if (sp.length) specs = sp; }
@@ -2441,8 +2469,8 @@ function quickDraft(text, ai) {
   const added = calcsFromNote(text, { refi, rent, income, extraYearN, extraMonth, specs, facts: F, raw });
   if (added.length) drawTabs();
   draftInfo.overLimit = overLimit.length;
-  const bits = [name && "client " + name, price && "price " + usd.format(price), st && "state " + st, "options: " + optText, added.length && "also added " + added.join(", "), state.creditReports > 1 && `credit report for ${state.creditReports} (the buyers aren't a couple, so each gets a report)`];
-  const limNote = overLimit.length ? ` ${overLimit.length === 1 ? "One loan is" : "Some loans are"} over the ${usd.format(CLL_BASE)} conforming limit: add the ${st ? "county" : "state and county"} (e.g. "Eagle County, CO") to tell high balance from jumbo.` : "";
+  const bits = [name && "client " + name, price && "price " + usd.format(price), st && "state " + st, file.units && `${file.units} units (${file.units}-unit loan limits)`, "options: " + optText, added.length && "also added " + added.join(", "), state.creditReports > 1 && `credit report for ${state.creditReports} (the buyers aren't a couple, so each gets a report)`];
+  const limNote = overLimit.length ? ` ${overLimit.length === 1 ? "One loan is" : "Some loans are"} over the ${usd.format(cllFloor("", file.units))} conforming limit: add the ${st ? "county" : "state and county"} (e.g. "Eagle County, CO") to tell high balance from jumbo.` : "";
   autoTitle();
   draftNotes = [name && "Client: " + name, price && (refi ? "Home value: " : "Price: ") + usd.format(price), st && "State: " + st, "Loan options: " + optText,
     guessed && "Rates you didn't type are estimates, not today's pricing", added.length && "Calculators added: " + added.join(", "), state.creditReports > 1 && `Credit reports: ${state.creditReports} (the buyers aren't a couple, so each gets one)`].filter(Boolean);
@@ -2658,6 +2686,7 @@ function followUp(text) {
   if (comp && file.active !== comp.id) { syncActive(); file.active = comp.id; showCalc(); }
   if (b.price && comp) { setPrice(b.price); render(); did.push("price " + usd.format(b.price)); }
   if (b.st) file.st = b.st;
+  { const u = unitsOf(text); if (u) { file.units = u; did.push(`${u} units (${u}-unit loan limits)`); } }
   // Loan options typed in the follow-up are added after the ones already there (up to 4)
   const specs = optionSpecs(text.replace(CASH_RE, " ").replace(/\bcost of paying cash\b/ig, " "));
   if (comp && specs.length) {
@@ -2792,7 +2821,7 @@ function asAskPrice() {
   } });
 }
 function asAskCounty() {
-  asSay(`At least one loan is over the ${usd.format(CLL_BASE)} conforming limit. Which county and state is the home in? That decides high balance or jumbo.`, [{ label: "Skip", fn: asNext }], { kind: "county", answer: (t) => {
+  asSay(`At least one loan is over the ${usd.format(cllFloor("", file.units))} conforming limit. Which county and state is the home in? That decides high balance or jumbo.`, [{ label: "Skip", fn: asNext }], { kind: "county", answer: (t) => {
     const b = noteBasics(t), st = b.st || file.st || null;
     const raw = t.replace(/,?\s*\b[A-Z]{2}\b\.?\s*$/, "").replace(/\s+county\b.*$/i, "").replace(/,.*$/, "").replace(/^\s*(?:it'?s|it is|they'?re|that'?s|the county is|county is|in|located in|the home is in)\s+(?:in\s+)?/i, "").replace(/^(?:in)\s+/i, "").trim();
     const known = st && Object.keys(CLL_HIGH[st] || {}).find((c) => c.toLowerCase() === raw.toLowerCase());
@@ -2959,7 +2988,7 @@ function applyChat(res) {
   const sc = state.scenarios;
   for (const a of acts) {
     if (a.op === "set_price" && a.value >= 10000) setPrice(Math.round(a.value));
-    else if (a.op === "set_location") { if (a.state && US_STATES.includes(a.state.toUpperCase())) { const ns = a.state.toUpperCase(); if (ns !== file.st) { file.st = ns; stateEscrow(ns); } } if (a.county) file.county = a.county.replace(/\s+county$/i, "").trim(); }
+    else if (a.op === "set_location") { if (a.state && US_STATES.includes(a.state.toUpperCase())) { const ns = a.state.toUpperCase(); if (ns !== file.st) { file.st = ns; stateEscrow(ns); } } if (a.county) file.county = a.county.replace(/\s+county$/i, "").trim(); if (a.value >= 1 && a.value <= 4) file.units = Math.round(a.value) > 1 ? Math.round(a.value) : undefined; }
     else if (a.op === "set_refi") $("cTitle").value = $("cTitle").value.replace(/^(Refinance|Purchase) options/i, a.flag ? "Refinance Options" : "Purchase Options");
   }
   const edit = (x, a) => {

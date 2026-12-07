@@ -19,6 +19,11 @@
 // (data.approved_states: codes, loan_officers, not_licensed, rule, updated) and the chat checks the PROPERTY state against it. A send without it
 // (or with a broken one) keeps the list already saved, so one bad send can't switch the check off.
 //
+// Since 2026-12-07 the send also carries conforming_loan_limits (FHFA conforming loan limits, from the Investor Directory's copy of
+// Fannie Mae's Loan Limit Look-Up Table): { baseline, ceiling_most_high_cost, highest } (each keyed "1".."4" units) and high_cost:
+// [{ state, county, fips, area, licensed, limits: { "1".."4" } }] (every county not listed uses the baseline). It's saved the same
+// way as approved_states (data.conforming_loan_limits); a send without it (or with a broken one) keeps the saved one. Public figures.
+//
 // Deploy with Verify JWT OFF (the sender has no Supabase sign-in). Secret: DIRECTORY_SYNC_TOKEN (long random string David makes).
 
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -132,6 +137,39 @@ export function cleanApprovedStates(a: any) {
   };
 }
 
+// The conforming loan limits, cleaned. null when they're missing or don't look right (then the saved ones are kept).
+// deno-lint-ignore no-explicit-any
+export function cleanLoanLimits(c: any) {
+  if (!c || typeof c !== "object" || Array.isArray(c)) return null;
+  const amt = (v: unknown) => { const n = Math.round(Number(String(v ?? "").replace(/[$,\s]/g, ""))); return n >= 100000 && n <= 10000000 ? n : null; };
+  // deno-lint-ignore no-explicit-any
+  const units = (o: any) => {
+    if (!o || typeof o !== "object") return null;
+    const arr = Array.isArray(o) ? o : [o["1"] ?? o[1], o["2"] ?? o[2], o["3"] ?? o[3], o["4"] ?? o[4]];
+    const v = arr.slice(0, 4).map(amt);
+    // Each extra unit allows a larger loan
+    if (v.length !== 4 || v.some((x) => x === null) || !(v[0]! < v[1]! && v[1]! < v[2]! && v[2]! < v[3]!)) return null;
+    return { "1": v[0]!, "2": v[1]!, "3": v[2]!, "4": v[3]! };
+  };
+  const baseline = units(c.baseline), ceiling = units(c.ceiling_most_high_cost), highest = units(c.highest) ?? ceiling;
+  if (!baseline || !ceiling || baseline["1"] >= ceiling["1"]) return null;
+  if (!Array.isArray(c.high_cost) || c.high_cost.length > 500) return null;
+  const txt = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+  const high_cost = [];
+  for (const h of c.high_cost) {
+    const st = txt(h?.state, 2).toUpperCase(), limits = units(h?.limits);
+    if (!/^[A-Z]{2}$/.test(st) || !txt(h?.county, 80) || !limits) return null;
+    // A county's limit sits between the baseline and the highest limit
+    if (limits["1"] < baseline["1"] || limits["1"] > highest!["1"]) return null;
+    high_cost.push({ state: st, county: txt(h.county, 80), fips: txt(h.fips, 10), area: txt(h.area, 120), licensed: h.licensed === true, limits });
+  }
+  if (!high_cost.length) return null;
+  return {
+    baseline, ceiling_most_high_cost: ceiling, highest, high_cost,
+    year: txt(c.year, 10), source: txt(c.source, 300), updated: txt(c.updated, 40),
+  };
+}
+
 // deno-lint-ignore no-explicit-any
 export function checkDirectory(d: any): string | null {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "body is not a JSON object";
@@ -148,7 +186,8 @@ export function checkDirectory(d: any): string | null {
   return null;
 }
 
-export async function handle(req: Request, token: string, save: (data: unknown) => Promise<void>, savedStates: () => Promise<unknown> = async () => null) {
+export async function handle(req: Request, token: string, save: (data: unknown) => Promise<void>, savedStates: () => Promise<unknown> = async () => null,
+  savedLimits: () => Promise<unknown> = async () => null) {
   if (req.method !== "POST") return reply(405, { ok: false, error: "POST only" });
   // Spaces or line breaks pasted around the secret by accident don't count
   token = token.trim();
@@ -191,9 +230,18 @@ export async function handle(req: Request, token: string, save: (data: unknown) 
     const prev = cleanApprovedStates(await savedStates().catch(() => null));
     if (prev) out.approved_states = prev; else statesNote = "none yet";
   }
+  // Conforming loan limits: the same rule (new when it's there and looks right, otherwise keep the saved ones)
+  const freshLim = cleanLoanLimits(d.conforming_loan_limits);
+  let limitsNote: number | string = freshLim ? freshLim.high_cost.length : d.conforming_loan_limits ? "rejected, kept previous" : "kept previous";
+  if (freshLim) out.conforming_loan_limits = freshLim;
+  else {
+    const prev = cleanLoanLimits(await savedLimits().catch(() => null));
+    if (prev) out.conforming_loan_limits = prev; else limitsNote = d.conforming_loan_limits ? "rejected, none saved" : "none yet";
+  }
   try { await save(out); } catch (_e) { return reply(500, { ok: false, error: "could not save (nothing changed)" }); }
-  console.log(`directory-sync: stored ${trimmed.programs.length} of ${d.programs.length} programs, exported ${captured}, approved states: ${statesNote}`);
-  return reply(200, { ok: true, count: d.programs.length, kept: trimmed.programs.length, approved_states: statesNote });
+  console.log(`directory-sync: stored ${trimmed.programs.length} of ${d.programs.length} programs, exported ${captured}, approved states: ${statesNote}, loan limits: ${limitsNote}`);
+  // conforming_loan_limits: the number of high-cost counties saved from this send, or what happened instead
+  return reply(200, { ok: true, count: d.programs.length, kept: trimmed.programs.length, approved_states: statesNote, conforming_loan_limits: limitsNote });
 }
 
 if (import.meta.main) {
@@ -204,5 +252,8 @@ if (import.meta.main) {
   }, async () => {
     const { data } = await admin().from("lender_directory").select("data").eq("id", "programs").maybeSingle();
     return data?.data?.approved_states ?? null;
+  }, async () => {
+    const { data } = await admin().from("lender_directory").select("data").eq("id", "programs").maybeSingle();
+    return data?.data?.conforming_loan_limits ?? null;
   }));
 }

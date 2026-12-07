@@ -67,7 +67,8 @@
   const VA_FEE = (dp) => dp >= 10 ? 1.25 : dp >= 5 ? 1.5 : 2.15;               // va.gov, purchase, first use
   const PMI = (dp, term, fthb) => dp >= 20 ? 0 : (fthb && dp < 10 && term > 15) ? (dp < 5 ? 0.45 : 0.47) : term <= 15 ? 0.3 : dp < 5 ? 0.62 : dp < 10 ? 0.55 : dp < 15 ? 0.45 : 0.3;
   const FHA_ANNUAL = (base, value, term) => { const ltv = base / value, big = base > 726200; return term > 15 ? (big ? (ltv > 0.95 ? 0.75 : 0.7) : (ltv > 0.95 ? 0.55 : 0.5)) : (big ? (ltv > 0.9 ? 0.65 : ltv > 0.78 ? 0.4 : 0.15) : (ltv > 0.9 ? 0.4 : 0.15)); };
-  const CO_LIMIT = { adams: 862500, arapahoe: 862500, boulder: 879750, broomfield: 862500, denver: 862500, douglas: 862500, eagle: 1249125, jefferson: 862500, pitkin: 1209750, summit: 1092500, elbert: 862500 };
+  const CO_LIMIT = { // 2027 one-unit limits
+    adams: 862500, arapahoe: 862500, boulder: 885500, broomfield: 862500, denver: 862500, douglas: 862500, eagle: 1283100, jefferson: 862500, pitkin: 1209750, summit: 1283100, elbert: 862500 };
   // Borrower's share of each fee in the template, figured from the template's own rules
   function feesFor(items, price, loan, taxes, ins, refi, reports, rate) {
     let apr = 0, other = 0, prepaid = 0, ppi = 0;
@@ -137,7 +138,7 @@
       const pi = pmtX(loan, s.rate, s.term);
       if (!near(a.pi, pi, 0.5)) f.push(`${L} P&I ${a.pi.toFixed(2)} vs ${pi.toFixed(2)}`);
       // mortgage insurance
-      const co = (file.county || "").toLowerCase().replace(/\s+county$/, ""), lim = file.st === "CO" ? (CO_LIMIT[co] || (co ? 832750 : null)) : (file.st ? 832750 : null);
+      const co = (file.county || "").toLowerCase().replace(/\s+county$/, ""), lim = file.st === "CO" ? (CO_LIMIT[co] || (co ? 855400 : null)) : (file.st ? 855400 : null);
       if ((s.type === "conv" || s.type === "jumbo") && lim && base > lim && s.type !== "jumbo") f.push(`${L} conventional ${Math.round(base)} is over the ${lim} county limit (should be jumbo)`);
       if (s.type === "jumbo" && a.mi) f.push(`${L} jumbo shows MI ${a.mi.toFixed(2)}`);
       if (s.type === "va" && a.mi) f.push(`${L} VA shows MI`);
