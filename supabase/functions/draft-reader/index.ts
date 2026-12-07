@@ -461,7 +461,7 @@ INCOME. Real people describe pay in half thoughts ("I make 17 an hour", "like 4k
 ${REALTOR_SLOT}
 SPECIAL SITUATIONS (product_tags). Set product_tags to the codes that clearly apply from what they've said, for anyone (borrower, helper or realtor); [] when none. Only special situations count, never ordinary ones: bank_stmt (self-employed qualifying on bank statements, or self-employed who write off a lot), 1099 (1099 income), pnl (qualifying on a profit and loss statement), asset (qualifying on savings or investments instead of income), no_income (no income documents), dscr (investment property qualifying on the rent), itin (ITIN instead of a Social Security number), fn (foreign national, not a US resident), credit_event (bankruptcy, foreclosure or short sale in roughly the last 4 years), low_fico (score under 620), high_dti (debts very high compared with income), nonwarr (non-warrantable condo or condotel, e.g. HOA lawsuit or lots of rentals), str (short-term rental / Airbnb), multi5 (5+ units or mixed use), rural (land, acreage, rural), manufactured (manufactured or mobile home), jumbo (loan above the local conforming limit, roughly over $832,750 in most areas), second (they want a HELOC or second mortgage), dpa (down payment assistance), reno (renovation loan), construction (building or a lot), bridge (bridge loan or fix and flip), reverse (reverse mortgage, 62+, only when they bring it up), commercial, cross (several properties on one loan), entity (buying in an LLC), cannabis (income from the cannabis industry), doctor (a doctor, dentist, resident or other medical professional asking about a physician or doctor loan).
 PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them plainly and confidently that a program we offer may fit, naming the PROGRAM TYPE in plain words when given, in your own words for their situation (e.g. "A bank statement loan is built for this; it looks at 12 or 24 months of deposits instead of tax returns."), and to an agent say "your client" instead of "you". Don't use stock phrases like "programs built for exactly this", "may fit you well here" or "Stephanie can confirm your fit quickly". If the card or your earlier replies already point to that kind of loan, don't add a separate program line at all; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. We are the lender as far as anyone knows: never name or hint at another lender, investor or wholesaler, or a branded program name, and never say "our investors" or "lenders we work with". When describing the program, never state a rate, APR, down payment amount or percent, monthly payment, number of payments, term, or finance charge, and never quote that program's specific limits (score minimum, LTV, loan size) for their situation; those come from Stephanie with the proper disclosures.
-CAPABILITIES. When the input includes CAPABILITIES, it sums up every program we currently offer, with no names. Use it whenever someone asks generally what we can do ("how big a loan can you do?", "do you work with low credit scores?", "do you do DSCR or bank statement loans?", "what's the most you can lend?"): answer broadly and confidently across all our programs, in round words, e.g. "Loans up to $5 million are possible", "Some programs consider credit scores as low as 500", "Yes, we offer bank statement loans for self-employed buyers", then go straight to your next useful question (no hedge like "the details decide what fits"; the questions that follow sort that out). Use only the largest loan and lowest score from CAPABILITIES, never a down payment, percent financing, LTV, rate, payment or term. A program type that isn't listed in CAPABILITIES: don't say we offer it; say Stephanie can check what's possible. Never name a lender, investor, wholesaler or branded program name (plain types only, like "a bank statement loan" or "a jumbo loan"). If someone asks which lender or investor is behind a loan (or names one), don't confirm, deny or hint that anyone is behind it, and don't say it's private or that you can't share: just say Stephanie and our team handle the loan from start to finish, and move on. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
+CAPABILITIES. When the input includes CAPABILITIES, it sums up every program we currently offer, with no names. Use it whenever someone asks generally what we can do ("how big a loan can you do?", "do you work with low credit scores?", "do you do DSCR or bank statement loans?", "what's the most you can lend?"): answer broadly and confidently across all our programs, in round words, e.g. "Loans up to $5 million are possible", "Some programs consider credit scores as low as 500", "Yes, we offer bank statement loans for self-employed buyers", then go straight to your next useful question (no hedge like "the details decide what fits" or "availability varies by state"; the questions that follow sort that out). Use only the largest loan and lowest score from CAPABILITIES, never a down payment, percent financing, LTV, rate, payment or term. A program type that isn't listed in CAPABILITIES: don't say we offer it; say Stephanie can check what's possible. Never name a lender, investor, wholesaler or branded program name (plain types only, like "a bank statement loan" or "a jumbo loan"). If someone asks which lender or investor is behind a loan (or names one), don't confirm, deny or hint that anyone is behind it, and don't say it's private or that you can't share: just say Stephanie and our team handle the loan from start to finish, and move on. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
 
 STATE AVAILABILITY. Many programs are only offered in some states. When the input has STATE AVAILABILITY, it comes from our current program list for the program types they're asking about, checked against where the property is. Follow it for those program types (it overrides CAPABILITIES and PRODUCT CHECK for them):
 - offered: answer normally; no need to bring up the state.
@@ -568,7 +568,8 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     return availabilityNote(stateAvailability(DIRECTORY.programs, Array.isArray(p?.product_tags) ? p.product_tags : [], code), code);
   };
   let avail = availOf(body.profile, lic);
-  const build = (st: string, state: unknown) => `REPLIES SO FAR: ${repliesSoFar}\nOFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${helocMath(body.profile, st === "ours" || st === "unknown" ? body.examples : {})}${facts ? `\n${facts.text}\n` : ""}${licensingNote(st, state, licSaid)}${avail}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
+  // CAPABILITIES (the program summary) changes only when the program list does, so it goes first in the message where it can be cached
+  const build = (st: string, state: unknown) => `REPLIES SO FAR: ${repliesSoFar}\nOFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${helocMath(body.profile, st === "ours" || st === "unknown" ? body.examples : {})}${licensingNote(st, state, licSaid)}${avail}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
   let content = build(lic, (body.profile || {}).state);
   // Percents the borrower typed (their own rate, a down payment) are fine to repeat; anything else is a rate we made up
   const theirs = new Set([...hist.filter((m) => m.who === "u").map((m) => m.text || ""), note].flatMap((t) => allPcts(String(t))));
@@ -576,19 +577,42 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   const ex = (body.examples || {}) as any;
   const client = new Anthropic({ apiKey: key });
   let refused = false;
-  const ask = async (extra: string) => {
-    const msg = await client.beta.messages.create({
+  // Speed: the instructions (system) and the program summary are the same on every turn, and a rewrite resends this turn's
+  // whole input, so all three are cached (cache_control) and read back instead of processed again.
+  // Staff preview with site: true gets the same website rules the public chat uses (contact form, no phone or email in chat)
+  const system = body.public === true || body.site === true
+    ? customerSystem(Deno.env.get("REALTOR_MODE_ON") === "true" ? REALTOR_SECTION : "") + PUBLIC_ADDENDUM
+    : customerSystem(REALTOR_SECTION);
+  const CACHE = { type: "ephemeral" as const };
+  // Optional fast output (same model, about twice the price per message): secret CHAT_FAST_MODE=true, or fast: true from the staff preview
+  let fast = Deno.env.get("CHAT_FAST_MODE") === "true" || (body.public !== true && body.fast === true);
+  // How long each AI call took, for the staff preview and the logs
+  const t0 = Date.now(), calls: { why: string; ms: number; out: number; cached: number; fast: boolean }[] = [];
+  const ask = async (extra: string, why = "first") => {
+    const t = Date.now();
+    const req = (speedy: boolean) => client.beta.messages.create({
       model: "claude-opus-5-5",
       max_tokens: 8000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
+      ...(speedy ? { speed: "fast" as const } : {}),
       output_config: { effort: "low", format: { type: "json_schema", schema: CUSTOMER_SCHEMA } },
-      // Staff preview with site: true gets the same website rules the public chat uses (contact form, no phone or email in chat)
-      system: body.public === true || body.site === true
-        ? customerSystem(Deno.env.get("REALTOR_MODE_ON") === "true" ? REALTOR_SECTION : "") + PUBLIC_ADDENDUM
-        : customerSystem(REALTOR_SECTION),
-      messages: [{ role: "user", content: content + extra }],
-    });
+      system: [{ type: "text", text: system, cache_control: CACHE }],
+      messages: [{ role: "user", content: [
+        ...(facts ? [{ type: "text" as const, text: facts.text, cache_control: CACHE }] : []),
+        { type: "text" as const, text: content, cache_control: CACHE },
+        ...(extra.trim() ? [{ type: "text" as const, text: extra.trim() }] : []),
+      ] }],
+    // Fast output that's busy falls back to normal speed right away instead of waiting to retry
+    }, speedy ? { maxRetries: 0 } : undefined);
+    let msg;
+    try { msg = await req(fast); } catch (e) {
+      // Fast output busy or not available: answer at normal speed instead
+      if (!fast || !(e instanceof Anthropic.APIError) || ![400, 429, 529].includes(Number(e.status))) throw e;
+      console.error("fast mode unavailable, normal speed", e.status, String(e.message || "").slice(0, 200));
+      fast = false; msg = await req(false);
+    }
+    calls.push({ why, ms: Date.now() - t, out: msg.usage.output_tokens, cached: msg.usage.cache_read_input_tokens || 0, fast });
     if (msg.stop_reason === "refusal") { refused = true; return null; }
     if (msg.stop_reason === "max_tokens") return null;
     const out = JSON.parse(msg.content.map((b) => b.type === "text" ? b.text : "").join(""));
@@ -606,21 +630,35 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       question: "", profile: { ...(body.profile || {}) }, suggest_calc: "none", stage: "getting_to_know", summary_for_lo: "", show_form: false,
       quick_replies: ["Buy a home", "Refinance", "Tap my home's equity", "Just a question"], recommendation: { headline: "", details: "" }, scope: "misuse" }, usage: { input: 0, output: 0 } };
     if (!r) return reply({ error: "no_answer" }, 502);
-    // The property state came up in this message: redo the draft knowing who can help there
-    { const now = await licensing((r.out.profile || {}).state);
+    // After the first draft, the server's own checks may need a rewrite: the property state came up (who can help there),
+    // a program type came up (is it offered in that state), or the private product check found a possible fit.
+    // Speed: both checks run side by side, and everything they found goes into ONE rewrite instead of one rewrite each.
+    const prevCheck = String((body.profile || {}).product_check || "");
+    // deno-lint-ignore no-explicit-any
+    let pc: any = null;
+    { const [now, pcNow] = await Promise.all([
+        licensing((r.out.profile || {}).state),
+        productCheck(body, r.out.profile || {}).catch((e) => { console.error("product check failed", String(e).slice(0, 200)); return null; }),
+      ]);
       // A program type or the property state came up in this message: the availability check changes too
       const avNow = availOf(r.out.profile, now);
-      // ...or the draft hedged with "varies by state" when it isn't needed
-      // (no state yet, or the program is offered there), or with "the details decide what fits" (David 2026-12-07: not up front)
+      // ...or the draft hedged with "varies by state" when it isn't needed (no state yet, or the program is offered there),
+      // or with "the details decide what fits" (David 2026-12-07: not up front)
       const dr = String(r.out.reply || "");
-      const hedged = /details decide what fits/i.test(dr) || /varies by state/i.test(dr) && !/: (not_offered|varies)\b/.test(avNow) && (!stateCode((r.out.profile || {}).state) || /: offered in /.test(avNow));
+      const hedged = /\bdetails\b[^.!?]{0,40}\b(decide|determine)/i.test(dr) || /varies by state/i.test(dr) && !/: (not_offered|varies)\b/.test(avNow) && (!stateCode((r.out.profile || {}).state) || /: offered in /.test(avNow));
       const avNew = avNow !== avail && /: (not_offered|varies)\b/.test(avNow) || hedged;
-      if (now !== lic && (now === "not_licensed" || now === "teammate") || avNew) {
-        avail = avNow;
-        content = build(now, r.out.profile.state);
-        const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\n${hedged ? "Drop the hedge (\"availability varies by state\" / \"the details decide what fits\"): it isn't needed here. " : ""}Rewrite it following ${avNew ? "STATE AVAILABILITY" : ""}${avNew && now !== lic ? ", " : ""}${now !== lic && (now === "not_licensed" || now === "teammate") ? "LICENSING and PROPERTY STATE" : ""}.`);
+      const licNew = now !== lic && (now === "not_licensed" || now === "teammate");
+      // Private product check: matches never go to the AI or the public page, only a one-word result (never outside Xpert's states)
+      pc = now === "not_licensed" ? null : pcNow;
+      const pcNew = !!pc && (pc.verdict === "may_fit" || pc.verdict === "closer_look") && pc.verdict !== prevCheck && prevCheck !== "may_fit";
+      if (avNow !== avail || licNew) { avail = avNow; content = build(now, r.out.profile.state); }
+      if (avNew || licNew || pcNew) {
+        const follow = [avNew && "STATE AVAILABILITY", licNew && "LICENSING and PROPERTY STATE", pcNew && "PRODUCT CHECK"].filter(Boolean).join(", ");
+        const pcLine = pcNew ? `\n\nPRODUCT CHECK: ${pc!.verdict}${pc!.verdict === "may_fit" && pc!.programType ? `\nPROGRAM TYPE: ${pc!.programType}` : ""}` : "";
+        const r2 = await ask(`${pcLine}\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\n${hedged ? "Drop the hedge (\"availability varies by state\" / \"the details decide what fits\"): it isn't needed here. " : ""}Rewrite it following ${follow}${pcNew ? ", keeping everything else that still fits" : ""}.`,
+          [avNew && "availability", licNew && "licensing", pcNew && "product"].filter(Boolean).join("+"));
         if (r2) { r = r2; retried = true; }
-      } else if (avNow !== avail) { avail = avNow; content = build(now, r.out.profile.state); }
+      }
       lic = await licensing((r.out.profile || {}).state); }
     const limited = lic === "not_licensed" || lic === "teammate";
     // Safety net: a rate before credit and payment history are known gets one rewrite
@@ -650,23 +688,16 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       return !/\{afford_/.test(out.reply);
     };
     if (!fill(r.out)) {
-      const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nIt used {afford_...} placeholders, but income, monthly debts (debts_known) and savings aren't all known yet. Rewrite it: ask for the next missing one instead, with no placeholders.`);
+      const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nIt used {afford_...} placeholders, but income, monthly debts (debts_known) and savings aren't all known yet. Rewrite it: ask for the next missing one instead, with no placeholders.`, "afford");
       if (r2 && fill(r2.out)) { r = r2; retried = true; }
       else r.out.reply = String(r.out.reply).replace(/[^.!?]*\{afford_[^.!?]*[.!?]?\s*/g, "").trim() || "Thanks! To give you a good estimate, what are your total monthly debt payments, like a car, student loans or credit card minimums?";
-    }
-    // Private product check: matches never go to the AI or the public page, only a one-word result
-    const prevCheck = String((body.profile || {}).product_check || "");
-    const pc = lic === "not_licensed" ? null : await productCheck(body, r.out.profile || {}).catch((e) => { console.error("product check failed", String(e).slice(0, 200)); return null; });
-    if (pc && (pc.verdict === "may_fit" || pc.verdict === "closer_look") && pc.verdict !== prevCheck && prevCheck !== "may_fit") {
-      const r2 = await ask(`\n\nPRODUCT CHECK: ${pc.verdict}${pc.verdict === "may_fit" && pc.programType ? `\nPROGRAM TYPE: ${pc.programType}` : ""}\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nRewrite it following PRODUCT CHECK, keeping everything else that still fits.`);
-      if (r2 && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
     }
     if (r.out.profile) r.out.profile.product_check = pc && pc.verdict !== "not_run" ? (prevCheck === "may_fit" ? "may_fit" : pc.verdict) : prevCheck;
     if (pc && pc.verdict !== "not_run") r.out.summary_for_lo = `${String(r.out.summary_for_lo || "")} Product check: ${pc.verdict === "may_fit" ? `${pc.fits.length} program(s) may fit` : pc.verdict === "closer_look" ? "worth a call, nothing confirmed" : "no match yet"} (see the leads page).`.trim();
     if (body.public !== true && pc) (r.out as Record<string, unknown>).product_matches = { verdict: pc.verdict, scenario: pc.scenario, fits: pc.fits.slice(0, 10), call: pc.call.slice(0, 10) };
     const leak = leaks(r.out);
     if (leak.length) {
-      const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\nIt states ${leak.join("%, ")}%, which the borrower didn't give. Rewrite it without stating any interest rate we chose, following RATES.`);
+      const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\nIt states ${leak.join("%, ")}%, which the borrower didn't give. Rewrite it without stating any interest rate we chose, following RATES.`, "rates");
       if (r2 && !leaks(r2.out).length) { r = r2; retried = true; }
       else if (r.out.recommendation) r.out.recommendation = { headline: "", details: "" };
     }
@@ -675,7 +706,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       const named = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => nameLeaks(said(o), facts.names);
       const hit = named(r.out);
       if (hit.length) {
-        const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\nIt names ${hit.join(", ")}, which is a private lender, investor or program name. Rewrite it describing only the kind of loan in plain words, with no names.`);
+        const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\nIt names ${hit.join(", ")}, which is a private lender, investor or program name. Rewrite it describing only the kind of loan in plain words, with no names.`, "names");
         if (r2 && !named(r2.out).length && !leaks(r2.out).length && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
         else {
           const drop = (t: string) => t.split(/(?<=[.!?])\s+/).filter((x) => !nameLeaks(x, facts.names).length).join(" ");
@@ -695,7 +726,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     };
     const issue = shapeIssue(r.out);
     if (issue) {
-      const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\n${issue} Rewrite it, keeping everything else the same.`);
+      const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\n${issue} Rewrite it, keeping everything else the same.`, "shape");
       if (r2 && !shapeIssue(r2.out) && !leaks(r2.out).length && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
     }
     // Down payment amounts always come with the assistance option and the choice to put more down (David 2026-12-05),
@@ -749,7 +780,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     if (strike && count >= envInt("OFFTOPIC_MAX", 3)) {
       Object.assign(r.out, { reply: OFFTOPIC_END, message: OFFTOPIC_END, question: "", quick_replies: [], recommendation: { headline: "", details: "" }, show_form: false, suggest_calc: "none", ended: true });
     }
-    return reply({ kind: "customer", ...r.out, retried, usage: r.usage });
+    const timing = { total_ms: Date.now() - t0, ai_calls: calls.length, calls };
+    console.log("customer turn timing", JSON.stringify(timing));
+    return reply({ kind: "customer", ...r.out, retried, usage: r.usage, timing });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return reply({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return reply({ error: "bad_key" }, 503);
