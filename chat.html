@@ -276,8 +276,39 @@ function holdQ(m, after) {
   }, wait);
 }
 // While the reply is on its way, a short status beside the dots shows the assistant working (not "Typing", which read like a prompt to type), changing about every 2 seconds (David 2026-12-07)
+// The middle steps follow what they asked about (matched on the page, no extra AI call; David 2026-12-07). No lender names, no rates.
 const T_STEPS = ["Thinking…", "Looking at our programs…", "Putting your answer together…"];
-function tLabel(m) { return T_STEPS[Math.min(T_STEPS.length - 1, Math.floor((Date.now() - (m.at || Date.now())) / 2000))]; }
+const T_STATES = "Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming";
+const T_TOPICS = [
+  [/\bdscr\b|rental|investment propert|investor|airbnb|vrbo|short[- ]term/i, "Checking investor loan programs…"],
+  [/\bheloc\b|equity|cash[- ]?out|second mortgage/i, "Comparing home equity options…"],
+  [/\bva\b|veteran|military|served|active duty/i, "Checking VA loan guidelines…"],
+  [/\bfha\b/i, "Checking FHA guidelines…"],
+  [/\busda\b|rural/i, "Checking rural (USDA) loan guidelines…"],
+  [/self[- ]?employ|1099|bank statement|business owner|my (own )?business|write[- ]?offs?/i, "Looking at self-employed income options…"],
+  [/\bitin\b|no social|without a social/i, "Checking ITIN loan options…"],
+  [/doctor|physician|medical resident|residency|dentist/i, "Checking doctor loan programs…"],
+  [/jumbo|million|\b[1-9](\.\d)?\s?m\b/i, "Checking larger loan options…"],
+  [/debt[- ]to[- ]income|\bdti\b|debts?\b|car (loan|payment)|student loans?|credit cards?/i, "Checking debt-to-income guidelines…"],
+  [/credit|fico|score|bankrupt|foreclos|collections?|late payments?/i, "Looking at credit score guidelines…"],
+  [/down ?payment|\bdown\b|put down|\bdpa\b|assistance|20 ?%/i, "Looking at down payment options…"],
+  [/afford|how much (house|home|can)|price range|qualify|pre-?approv/i, "Working through what you might afford…"],
+  [/first[- ]time|first home/i, "Looking at first-time buyer programs…"],
+  [/refi|refinanc/i, "Looking at refinance options…"],
+  [/condo|townhome|duplex|multi[- ]?family|manufactured|mobile home/i, "Checking guidelines for that type of home…"],
+  [/closing costs?|fees/i, "Looking at closing costs…"],
+  [/\brates?\b|interest/i, "Looking at what affects your rate…"],
+  [/reverse mortgage/i, "Checking reverse mortgage options…"],
+  [/construction|renovat|fixer|remodel/i, "Checking renovation and construction loans…"],
+];
+function tSteps(text) {
+  const t = String(text || ""), mid = [];
+  for (const [re, phrase] of T_TOPICS) if (mid.length < 2 && re.test(t) && !mid.includes(phrase)) mid.push(phrase);
+  const st = t.match(new RegExp("\\b(" + T_STATES + ")\\b", "i"));
+  if (st && mid.length < 2) mid.push("Checking what's offered in " + st[1].replace(/\b\w/g, (c) => c.toUpperCase()) + "…");
+  return mid.length ? ["Thinking…", ...mid, "Putting your answer together…"] : T_STEPS;
+}
+function tLabel(m) { const s = m.steps || T_STEPS; return s[Math.min(s.length - 1, Math.floor((Date.now() - (m.at || Date.now())) / 2000))]; }
 function tTick() {
   const m = log[log.length - 1]; if (!m || m.who !== "t") return;
   const el = document.querySelector("#log .msg.t .tlab"); if (el) { const t = tLabel(m); if (el.textContent !== t) el.textContent = t; }
@@ -378,7 +409,7 @@ async function turn(text) {
   const ph = String(text).replace(SSN, "").match(PHONE), em = String(text).match(EMAIL);
   if (ph) contact.phone = ph[0]; if (em) contact.email = em[0];
   const history = log.filter((m) => m.who !== "t").map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : histText(m) }));
-  log.push({ who: "u", text, raw: text }, { who: "t", text: "Thinking…", at: Date.now() }); draw(); tTick();
+  log.push({ who: "u", text, raw: text }, { who: "t", text: "Thinking…", at: Date.now(), steps: tSteps(text) }); draw(); tTick();
   busy = true; $("send").disabled = true;
   const r = await call({ mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, turnstile: verified ? "" : tsToken });
   log.pop(); busy = false; $("send").disabled = false;
