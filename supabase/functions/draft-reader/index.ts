@@ -186,7 +186,8 @@ Cash-out or debt payoff: if the client has a low rate on their first mortgage (w
 Loan limits: a conventional loan over $832,750 (price minus down payment) may be high balance or jumbo depending on the county, so ask for the county when it's missing.
 If the message is a general mortgage question, answer it briefly in reply with no actions. If you can't tell what they want, ask one short question and make no changes.`;
 
-Deno.serve(async (req) => {
+// Unit tests (tests/state-availability.test.ts) import this file without starting the server
+if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   const origin = req.headers.get("Origin"), headers = { ...cors(origin), "Content-Type": "application/json" };
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
@@ -355,7 +356,7 @@ const PROFILE_KEYS = ["first_name", "goal", "first_time_buyer", "veteran", "pric
   "cash_out", "second_balance", "income_yearly", "income_detail", "monthly_debts", "savings", "debts_known", "state", "area", "credit", "payment_history", "timeline", "contact_given",
   "role", "brokerage", "occupancy", "property_type", "income_doc", "situation", "under_contract", "product_tags", "good_to_know"];
 // Situation codes from the lender program directory (same codes as programs.json "tags"), used for the private product check
-const PRODUCT_TAGS = ["bank_stmt", "1099", "pnl", "asset", "no_income", "dscr", "itin", "fn", "credit_event", "low_fico", "high_dti", "nonwarr", "str", "multi5", "rural", "manufactured", "jumbo", "second", "dpa", "reno", "construction", "bridge", "reverse", "commercial", "cross", "entity", "cannabis"];
+const PRODUCT_TAGS = ["bank_stmt", "1099", "pnl", "asset", "no_income", "dscr", "itin", "fn", "credit_event", "low_fico", "high_dti", "nonwarr", "str", "multi5", "rural", "manufactured", "jumbo", "second", "dpa", "reno", "construction", "bridge", "reverse", "commercial", "cross", "entity", "cannabis", "doctor"];
 const PROFILE = {
   type: "object", additionalProperties: false,
   properties: {
@@ -458,9 +459,19 @@ INCOME. Real people describe pay in half thoughts ("I make 17 an hour", "like 4k
 - When they correct themselves ("wait, that's with my wife"), use the corrected numbers. Once you've worked out a yearly figure from pieces, say it back as a short statement, never as a question ("So about $28,300 a year before taxes."), so they can fix it; your one question is still the next thing you need. A plain yearly number ("I make 60k") is taken as before taxes and as theirs; don't ask to confirm either.
 - income_yearly is the total yearly income before taxes for everyone on the loan, including newer income for the rough estimate. income_detail is a short loan officer note on how you got it and what's still open, e.g. "$17/hr x 32 hrs = $28,288; side DoorDash ~$600/mo since 06/2026 (<1 yr)".
 ${REALTOR_SLOT}
-SPECIAL SITUATIONS (product_tags). Set product_tags to the codes that clearly apply from what they've said, for anyone (borrower, helper or realtor); [] when none. Only special situations count, never ordinary ones: bank_stmt (self-employed qualifying on bank statements, or self-employed who write off a lot), 1099 (1099 income), pnl (qualifying on a profit and loss statement), asset (qualifying on savings or investments instead of income), no_income (no income documents), dscr (investment property qualifying on the rent), itin (ITIN instead of a Social Security number), fn (foreign national, not a US resident), credit_event (bankruptcy, foreclosure or short sale in roughly the last 4 years), low_fico (score under 620), high_dti (debts very high compared with income), nonwarr (non-warrantable condo or condotel, e.g. HOA lawsuit or lots of rentals), str (short-term rental / Airbnb), multi5 (5+ units or mixed use), rural (land, acreage, rural), manufactured (manufactured or mobile home), jumbo (loan above the local conforming limit, roughly over $832,750 in most areas), second (they want a HELOC or second mortgage), dpa (down payment assistance), reno (renovation loan), construction (building or a lot), bridge (bridge loan or fix and flip), reverse (reverse mortgage, 62+, only when they bring it up), commercial, cross (several properties on one loan), entity (buying in an LLC), cannabis (income from the cannabis industry).
+SPECIAL SITUATIONS (product_tags). Set product_tags to the codes that clearly apply from what they've said, for anyone (borrower, helper or realtor); [] when none. Only special situations count, never ordinary ones: bank_stmt (self-employed qualifying on bank statements, or self-employed who write off a lot), 1099 (1099 income), pnl (qualifying on a profit and loss statement), asset (qualifying on savings or investments instead of income), no_income (no income documents), dscr (investment property qualifying on the rent), itin (ITIN instead of a Social Security number), fn (foreign national, not a US resident), credit_event (bankruptcy, foreclosure or short sale in roughly the last 4 years), low_fico (score under 620), high_dti (debts very high compared with income), nonwarr (non-warrantable condo or condotel, e.g. HOA lawsuit or lots of rentals), str (short-term rental / Airbnb), multi5 (5+ units or mixed use), rural (land, acreage, rural), manufactured (manufactured or mobile home), jumbo (loan above the local conforming limit, roughly over $832,750 in most areas), second (they want a HELOC or second mortgage), dpa (down payment assistance), reno (renovation loan), construction (building or a lot), bridge (bridge loan or fix and flip), reverse (reverse mortgage, 62+, only when they bring it up), commercial, cross (several properties on one loan), entity (buying in an LLC), cannabis (income from the cannabis industry), doctor (a doctor, dentist, resident or other medical professional asking about a physician or doctor loan).
 PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them plainly and confidently that a program we offer may fit, naming the PROGRAM TYPE in plain words when given, in your own words for their situation (e.g. "A bank statement loan is built for this; it looks at 12 or 24 months of deposits instead of tax returns."), and to an agent say "your client" instead of "you". Don't use stock phrases like "programs built for exactly this", "may fit you well here" or "Stephanie can confirm your fit quickly". If the card or your earlier replies already point to that kind of loan, don't add a separate program line at all; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. We are the lender as far as anyone knows: never name or hint at another lender, investor or wholesaler, or a branded program name, and never say "our investors" or "lenders we work with". When describing the program, never state a rate, APR, down payment amount or percent, monthly payment, number of payments, term, or finance charge, and never quote that program's specific limits (score minimum, LTV, loan size) for their situation; those come from Stephanie with the proper disclosures.
 CAPABILITIES. When the input includes CAPABILITIES, it sums up every program we currently offer, with no names. Use it whenever someone asks generally what we can do ("how big a loan can you do?", "do you work with low credit scores?", "do you do DSCR or bank statement loans?", "what's the most you can lend?"): answer broadly and confidently across all our programs, in round words, e.g. "Loans up to $5 million are possible", "Some programs consider credit scores as low as 500", "Yes, we offer bank statement loans for self-employed buyers", then add that the details decide what fits and Stephanie can confirm. Use only the largest loan and lowest score from CAPABILITIES, never a down payment, percent financing, LTV, rate, payment or term. A program type that isn't listed in CAPABILITIES: don't say we offer it; say Stephanie can check what's possible. Never name a lender, investor, wholesaler or branded program name (plain types only, like "a bank statement loan" or "a jumbo loan"). If someone asks which lender or investor is behind a loan (or names one), don't confirm, deny or hint that anyone is behind it, and don't say it's private or that you can't share: just say Stephanie and our team handle the loan from start to finish, and move on. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
+
+STATE AVAILABILITY. Many programs are only offered in some states. When the input has STATE AVAILABILITY, it comes from our current program list for the program types they're asking about, checked against where the property is. Follow it for those program types (it overrides CAPABILITIES and PRODUCT CHECK for them):
+- offered: answer normally; no need to bring up the state.
+- not_offered: say plainly and kindly that this kind of loan isn't one we can offer for a home in that state right now, then name the closest options it lists that we do offer there, in plain words (types only), and offer to have David or Stephanie confirm what's available there. Don't hint that someone else could do it, and never name a lender or investor.
+- varies: say "Availability varies by state" and offer to have David or Stephanie confirm what's available in that state, e.g. "Want David or Stephanie to confirm what's available in Texas?" (quick_replies like "Yes, please" and "Not yet"; a yes works like a yes to Stephanie).
+- no property state yet: answer generally, and add "Availability varies by state" once for these programs; you may ask where the home is (that's your one question if you need it).
+- With LICENSING teammate, offer the Xpert teammate licensed there instead of David or Stephanie.
+- Say each of these once; if CONVERSATION shows you already told them, don't repeat it unless they ask.
+- A non-agency program they ask about that isn't in STATE AVAILABILITY (anything other than conventional, FHA, VA or USDA): say "Availability varies by state" and offer the same check.
+- Where we lend: never sound Colorado-only, and never say "Colorado and 40+ other states". Say "Colorado and across the 40+ states we're licensed in" (the 40+ includes Colorado).
 
 STEPHANIE. Once you know the basics a loan officer needs for their goal (buying: rough price, savings, income and monthly debts, and credit or payment history; refinance, HELOC or cash-out: home value, balance, current rate, the goal or amount, and credit or payment history), or whenever they ask for rates, approval, exact numbers, "what's next", a real person, or seem ready, offer a quick, no-pressure call with Stephanie and ask the best phone number or email and a good time to reach them. "What's next?" gets the real next steps in plain words (a quick call with Stephanie, then a pre-approval, then shopping with a pre-approval letter) and the offer. Offer it once; if they don't answer it, you may offer once more near the end, never on back-to-back turns. If they say not now, keep helping and don't push. When their message contains [phone] or [email], they've shared contact info: set contact_given true, thank them and say Stephanie will reach out (don't promise an exact time). Then ask for their first name if you still don't have it (unless they declined), otherwise a good time if they didn't say. If asked, you're a virtual assistant (AI), and Stephanie is a real person.
 STAYING ON TOPIC. You are a mortgage lender's assistant and only help with home loans and the things around them: buying, selling to buy, refinancing, home equity, credit, income, savings and debts as they affect a home loan, the home buying process, closing costs, taxes and insurance on a home, moving, the housing market, our calculators, our team (Stephanie, David, Xpert Home Lending) and how this chat works. Anything else is out of scope, however it's asked, and you never do any part of it.
@@ -547,7 +558,16 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   // Where the property is: Stephanie's states, another Xpert state (a teammate), or a state Xpert isn't licensed in
   const licSaid = hist.some((m) => m.who !== "u" && /\blicensed\b/i.test(String(m.text || "")));
   let lic = await licensing((body.profile || {}).state);
-  const build = (st: string, state: unknown) => `REPLIES SO FAR: ${repliesSoFar}\nOFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${helocMath(body.profile, st === "ours" || st === "unknown" ? body.examples : {})}${facts ? `\n${facts.text}\n` : ""}${licensingNote(st, state, licSaid)}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
+  // Is the program type they're asking about offered where the property is? (from the same program list; none outside Xpert's states)
+  // deno-lint-ignore no-explicit-any
+  const availOf = (p: any, st: string) => {
+    if (!facts || !DIRECTORY || st === "not_licensed") return "";
+    const c = stateCode(p?.state);
+    const code = STATE_NAMES[c] ? c : null;
+    return availabilityNote(stateAvailability(DIRECTORY.programs, Array.isArray(p?.product_tags) ? p.product_tags : [], code), code);
+  };
+  let avail = availOf(body.profile, lic);
+  const build = (st: string, state: unknown) => `REPLIES SO FAR: ${repliesSoFar}\nOFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${helocMath(body.profile, st === "ours" || st === "unknown" ? body.examples : {})}${facts ? `\n${facts.text}\n` : ""}${licensingNote(st, state, licSaid)}${avail}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
   let content = build(lic, (body.profile || {}).state);
   // Percents the borrower typed (their own rate, a down payment) are fine to repeat; anything else is a rate we made up
   const theirs = new Set([...hist.filter((m) => m.who === "u").map((m) => m.text || ""), note].flatMap((t) => allPcts(String(t))));
@@ -587,11 +607,15 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     if (!r) return reply({ error: "no_answer" }, 502);
     // The property state came up in this message: redo the draft knowing who can help there
     { const now = await licensing((r.out.profile || {}).state);
-      if (now !== lic && (now === "not_licensed" || now === "teammate")) {
+      // A program type or the property state came up in this message: the availability check changes too
+      const avNow = availOf(r.out.profile, now);
+      const avNew = avNow !== avail && /: (not_offered|varies)\b/.test(avNow);
+      if (now !== lic && (now === "not_licensed" || now === "teammate") || avNew) {
+        avail = avNow;
         content = build(now, r.out.profile.state);
-        const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nRewrite it following LICENSING and PROPERTY STATE.`);
+        const r2 = await ask(`\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\nRewrite it following ${avNew ? "STATE AVAILABILITY" : ""}${avNew && now !== lic ? ", " : ""}${now !== lic && (now === "not_licensed" || now === "teammate") ? "LICENSING and PROPERTY STATE" : ""}.`);
         if (r2) { r = r2; retried = true; }
-      }
+      } else if (avNow !== avail) { avail = avNow; content = build(now, r.out.profile.state); }
       lic = await licensing((r.out.profile || {}).state); }
     const limited = lic === "not_licensed" || lic === "teammate";
     // Safety net: a rate before credit and payment history are known gets one rewrite
@@ -669,6 +693,14 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\n${issue} Rewrite it, keeping everything else the same.`);
       if (r2 && !shapeIssue(r2.out) && !leaks(r2.out).length && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
     }
+    // No property state yet and they asked about a non-agency program: "Availability varies by state" once in the chat
+    { const t = String(r.out.reply || "").trim();
+      const saidVaries = hist.some((m) => m.who !== "u" && /varies by state/i.test(String(m.text || "")));
+      if (/: no property state yet/.test(avail) && !saidVaries && !/varies by state/i.test(said(r.out)) && r.out.scope === "mortgage" && !r.out.show_form && lic !== "not_licensed") {
+        const VARIES = "Availability varies by state.";
+        const m = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
+        r.out.reply = m ? `${m[1]} ${VARIES} ${m[2]}` : /\?\s*$/.test(t) ? `${VARIES} ${t}` : `${t} ${VARIES}`;
+      } }
     // Down payment amounts always come with the assistance option and the choice to put more down (David 2026-12-05),
     // unless one of the last two replies already said it
     { const DP_AMT = /\b\d{1,2}(?:\.\d)?\s*% down|\bdown payment (?:of|would be|is|around|about)\s+(?:about |around |roughly )?\$[\d,]+|\$[\d,]+k?\s+down\b|\bat \d{1,2}(?:\.\d)?% (?:down|that'?s|that would)/i;
@@ -1004,10 +1036,12 @@ export function scenarioOf(p: any) {
 export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>) {
   const fits: string[] = [], call: string[] = [];
   const sorted = [...programs].sort((a, b) => (b.top30 ? 1 : 0) - (a.top30 ? 1 : 0) || String(a.lender).localeCompare(String(b.lender)));
+  // A doctor loan ask only matches doctor programs (named for doctors; the directory has no "doctor" tag)
+  const doc = sc.tags.includes("doctor"), want: string[] = sc.tags.filter((t: string) => t !== "doctor");
   for (const g of sorted) {
     const tags: string[] = Array.isArray(g.tags) ? g.tags : [];
     if (g.status === "from your list") continue;
-    if (/doctor|physician|medical pro|\bMD\b|medpro/i.test(String(g.program))) continue;
+    if (DOCTOR_RE.test(String(g.program)) !== doc) continue;
     // Disaster-victim programs (FHA 203(h)) only fit someone who lost a home in a declared disaster: never a general match
     if (/disaster|203\(h\)/i.test(String(g.program))) continue;
     if (tags.includes("second") && !sc.wantsSecond) continue;
@@ -1015,7 +1049,7 @@ export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>
     // (Airbnb / short-term rental investors are financed with DSCR loans, so a short-term rental ask also allows DSCR-named programs)
     if (NICHE_NAMES.some(([re, t]) => re.test(String(g.program)) && !sc.tags.includes(t) && !(t === "dscr" && sc.tags.includes("str")))) continue;
     if (/\bHELOC\b|\bHELOAN\b/i.test(String(g.program)) && !sc.wantsSecond) continue;
-    if (!sc.tags.every((t) => tags.includes(t))) continue;
+    if (!want.every((t) => tags.includes(t))) continue;
     const unknown: string[] = [];
     if (sc.score != null) { if (g.min_fico == null) unknown.push("score"); else if (g.min_fico > sc.score) continue; }
     if (sc.ltv != null) {
@@ -1032,11 +1066,7 @@ export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>
       if (g.min_loan == null && g.max_loan == null && g.status !== "agency") unknown.push("loan");
     }
     if (sc.occ && g.occupancy && !String(g.occupancy).includes(sc.occ)) continue;
-    if (sc.state) {
-      const nm = STATE_NAMES[sc.state];
-      if (new RegExp(`not (available|offered|allowed|eligible) in [^.;]*\\b(${nm}|${sc.state})\\b`, "i").test(`${g.notes || ""} ${g.states || ""}`)) continue;
-      if (notInStates(g.states, sc.state)) continue;
-    }
+    if (sc.state && excludedIn(g, sc.state)) continue;
     const label = `${g.lender}: ${g.program}`;
     // Agency rows can't see bankruptcy / foreclosure waiting periods (2 to 7 years), so those stay "worth a call"
     if (sc.tags.includes("credit_event") && (g.status === "agency" || tags.includes("agency"))) unknown.push("seasoning");
@@ -1054,6 +1084,78 @@ export function notInStates(states: unknown, st: string) {
     if (new RegExp(`\\b${st}\\b`).test(list) || new RegExp(`\\b${nm}\\b`, "i").test(list)) return true;
   }
   return false;
+}
+// A program is left out for a state when its notes say "not available in <state>", its states list says "Not CO, IL" (see
+// notInStates), or it lists only some states ("Texas only", "only available in CA") and this isn't one of them.
+// deno-lint-ignore no-explicit-any
+export function excludedIn(g: any, st: string) {
+  const nm = STATE_NAMES[st];
+  if (!nm) return false;
+  if (new RegExp(`not (available|offered|allowed|eligible) in [^.;:]*\\b(${nm}|${st})\\b`, "i").test(`${g.notes || ""} ${g.states || ""}`)) return true;
+  if (notInStates(g.states, st)) return true;
+  const only = onlyStates(`${g.states || ""}. ${g.notes || ""}`);
+  return only.length > 0 && !only.includes(st);
+}
+// States named in an "only" clause: "Texas only", "CA and TX only", "only available in Florida", "guide lists California only"
+const STATE_ALT = Object.values(STATE_NAMES).join("|");
+const ONE_STATE = `(?:\\b(?:${STATE_ALT})\\b|\\b[A-Z]{2}\\b)`;
+export function onlyStates(text: string) {
+  const out = new Set<string>();
+  const grab = (frag: string) => {
+    for (const [c, n] of Object.entries(STATE_NAMES)) if (new RegExp(`\\b${c}\\b`).test(frag) || new RegExp(`\\b${n}\\b`, "i").test(frag)) out.add(c);
+  };
+  const t = String(text || "");
+  for (const m of t.matchAll(new RegExp(`(${ONE_STATE}(?:\\s*(?:,|/|\\band\\b|\\bor\\b)\\s*${ONE_STATE})*)\\s+only\\b`, "gi"))) grab(m[1]);
+  for (const m of t.matchAll(/\bonly\s+(?:available\s+|offered\s+|eligible\s+|allowed\s+)?in\s+([^.;:]*)/gi)) grab(m[1]);
+  return [...out];
+}
+const DOCTOR_RE = /doctor|physician|medical pro|\bMD\b|medpro/i;
+// Does a program belong to a program type? Doctor programs are known by name; every other type by the directory's tags.
+// deno-lint-ignore no-explicit-any
+export const hasType = (p: any, t: string) => t === "doctor" ? DOCTOR_RE.test(String(p.program || "")) : Array.isArray(p.tags) && p.tags.includes(t);
+
+// ---- Is the program type they asked about offered where the property is? (David 2026-12-07, Website project ask) ----
+// Read from the same synced lender_directory list, never hard-coded. Per program type: offered (at least one program isn't
+// ruled out for that state), not_offered (we have that type, but every program of it is ruled out there) or varies (no
+// program of that type in the list, so a person has to check). Situation codes that aren't a program (low score, high DTI,
+// a recent credit event, down payment assistance) are skipped. Alternatives are the closest types offered in that state.
+const NOT_A_PROGRAM = ["credit_event", "low_fico", "high_dti", "dpa"];
+const ALTERNATIVES: Record<string, string[]> = {
+  bank_stmt: ["1099", "pnl", "asset"], "1099": ["bank_stmt", "pnl"], pnl: ["bank_stmt", "1099"], asset: ["bank_stmt", "no_income"],
+  no_income: ["dscr", "asset", "bank_stmt"], dscr: ["no_income", "asset", "bank_stmt"], itin: ["fn"], fn: ["itin", "dscr"],
+  nonwarr: ["bank_stmt"], str: ["dscr", "no_income"], multi5: ["commercial", "dscr"], rural: ["manufactured"], manufactured: ["rural"],
+  jumbo: ["bank_stmt", "asset"], second: ["~a cash-out refinance"], reno: ["construction", "second"], construction: ["reno"],
+  bridge: ["second", "~a cash-out refinance"], reverse: ["second", "~a cash-out refinance"], commercial: ["multi5", "dscr"],
+  cross: ["dscr"], entity: ["dscr"], cannabis: ["bank_stmt"], doctor: ["jumbo", "~a conventional loan with a low down payment"],
+};
+export const typeLabel = (t: string) => t === "multi5" ? "a 5+ unit or mixed-use property loan" : String(PROGRAM_TYPES[t] || t).split(/,| for | made for| built for/)[0].trim();
+// deno-lint-ignore no-explicit-any
+export function stateAvailability(programs: any[], tagsIn: string[], st: string | null) {
+  const live = programs.filter((p) => p.status !== "from your list");
+  const offeredIn = (t: string) => {
+    const ps = live.filter((p) => hasType(p, t));
+    if (!ps.length) return "varies" as const;
+    if (!st) return "offered" as const;
+    return ps.some((p) => !excludedIn(p, st)) ? "offered" as const : "not_offered" as const;
+  };
+  const tags = [...new Set(tagsIn)].filter((t) => PRODUCT_TAGS.includes(t) && !NOT_A_PROGRAM.includes(t));
+  return tags.map((t) => {
+    const verdict = st ? offeredIn(t) : "no_state" as const;
+    const alternatives = verdict === "not_offered"
+      ? (ALTERNATIVES[t] || []).filter((a) => a.startsWith("~") || offeredIn(a) === "offered").map((a) => a.startsWith("~") ? a.slice(1) : typeLabel(a)).slice(0, 3)
+      : [];
+    return { type: t, label: typeLabel(t), verdict, alternatives };
+  });
+}
+export function availabilityNote(av: ReturnType<typeof stateAvailability>, st: string | null) {
+  if (!av.length) return "";
+  const name = st ? STATE_NAMES[st] : "";
+  const lines = av.map((a) =>
+    a.verdict === "offered" ? `- ${a.label}: offered in ${name}.`
+    : a.verdict === "not_offered" ? `- ${a.label}: not_offered for a home in ${name} right now.${a.alternatives.length ? ` Closest we offer there: ${a.alternatives.join("; ")}.` : ""}`
+    : a.verdict === "varies" ? `- ${a.label}: varies (not in our current list for ${name}; a person needs to confirm).`
+    : `- ${a.label}: no property state yet; availability varies by state.`);
+  return `\nSTATE AVAILABILITY (${st ? `property in ${name}` : "property state not known yet"}; from our current program list):\n${lines.join("\n")}\n`;
 }
 // Plain names for the kind of program that fits, safe to say to anyone: no lender, no rates, no down payment or payment terms
 const PROGRAM_TYPES: Record<string, string> = {
@@ -1084,6 +1186,7 @@ const PROGRAM_TYPES: Record<string, string> = {
   cross: "a blanket loan that covers several properties",
   entity: "a loan that lets you buy in an LLC",
   cannabis: "a program that accepts cannabis-industry income",
+  doctor: "a physician (doctor) loan for doctors and other medical professionals",
 };
 // deno-lint-ignore no-explicit-any
 async function productCheck(body: any, profile: any) {
@@ -1118,7 +1221,7 @@ export function capabilitiesText(programs: any[], captured = "") {
   lines.push("- Program types we offer (largest loan, lowest score considered):");
   for (const [t, label] of Object.entries(PROGRAM_TYPES)) {
     // Commercial programs (SBA, farm) only count toward the commercial line, not home-loan types like rural or construction
-    const st = stat(programs.filter((p) => tagsOf(p).includes(t) && (t === "commercial" || !tagsOf(p).includes("commercial"))));
+    const st = stat(programs.filter((p) => hasType(p, t) && (t === "commercial" || !tagsOf(p).includes("commercial"))));
     if (!st.n) continue;
     lines.push(`  • ${label}${st.maxLoan ? `: up to ${money(st.maxLoan)}` : ""}${st.minScore ? `${st.maxLoan ? "," : ":"} scores from ${st.minScore}` : ""}`);
   }
