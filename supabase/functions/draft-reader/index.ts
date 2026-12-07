@@ -1331,6 +1331,11 @@ export function loanLimitsText(synced: unknown = null) {
     for (const [c, v] of Object.entries(L.high[st])) by.set(v[0], [...(by.get(v[0]) || []), c]);
     lines.push(`  ${st}: ` + [...by.entries()].sort((a, b) => a[0] - b[0]).map(([v, cs]) => `${cs.sort().join(", ")} ${usd0(v)}`).join("; "));
   }
+  // Colorado (our home market): the 2-4 unit figures too
+  const co = new Map<string, string[]>();
+  for (const [c, v] of Object.entries(L.high.CO || {})) co.set(v.join("|"), [...(co.get(v.join("|")) || []), c]);
+  if (co.size) lines.push("- Colorado high-cost counties, 2-4 units: " + [...co.entries()].map(([k, cs]) => { const v = k.split("|").map(Number);
+    return `${cs.sort().join(", ")}: 2 units ${usd0(v[1])}, 3 units ${usd0(v[2])}, 4 units ${usd0(v[3])}`; }).join("; ") + ".");
   lines.push("- " + FHA_2027);
   return lines.join("\n");
 }

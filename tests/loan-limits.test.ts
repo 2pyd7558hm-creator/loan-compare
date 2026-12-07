@@ -24,3 +24,6 @@ Deno.test("broken sync falls back", () => {
   assertEquals(limitsFromSync({ baseline: { "1": 5 } }), null);
   assert(loanLimitsText({ baseline: { "1": 5 } }).includes("$855,400"));
 });
+Deno.test("Colorado 2-4 unit figures", () => {
+  assert(loanLimitsText(null).includes("Park: 2 units $1,104,150, 3 units $1,334,700, 4 units $1,658,700"));
+});
