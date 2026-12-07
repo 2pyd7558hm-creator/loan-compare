@@ -412,6 +412,9 @@ body.public .print-row, body.readonly .print-row { display: flex }
   .panel, .hl, .chart, .table-wrap { box-shadow: none !important }
   /* Printouts always carry the logo, even from a calculator embedded in the website */
   body.embed .brandbar { display: block !important; background: #fff }
+  /* ...and the full disclosures, because a printed page leaves the website footer behind */
+  body.embed .disclosure .ehl { display: flex !important }
+  body.embed .disclosure #brandFoot { display: block !important }
 }
 body.public .public-only { display: block }
 body.readonly table.fees input, body.readonly table.fees select { pointer-events: none; background: var(--soft); border-color: transparent }
@@ -505,6 +508,8 @@ body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
 .ehl { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--fg) }
 .ehl svg { flex: none }
 .ehl span { font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 1.2 }
+/* Inside the website (embed=1) the page footer already shows the EHL logo and the company/NMLS line (printouts still carry them) */
+body.embed .disclosure .ehl, body.embed .disclosure #brandFoot { display: none }
 @media (prefers-reduced-motion: reduce) { .lo-pointer { transition: none } .live-pill::before { animation: none } }
 </style>
 <style>
