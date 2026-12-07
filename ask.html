@@ -215,10 +215,10 @@ function holdQ(m, after) {
   const words = ((p.body || "") + " " + (m.rec && m.rec.headline ? m.rec.headline + " " + (m.rec.details || "") : "")).trim().split(/\s+/).filter(Boolean).length;
   if (!p.q) { if (after) after(); return; }
   m.hold = true; m.typed = 0;
-  const wait = !words ? 250 : calm ? 1200 : Math.min(5500, Math.max(2200, 1600 + words * 70));
+  const wait = !words ? 250 : calm ? 600 : Math.min(2000, Math.max(900, 600 + words * 20)); // shorter reading pause (David 2026-12-07)
   setTimeout(() => {
     m.hold = false; if (log[log.length - 1] !== m) return; m.typing = !calm; draw();
-    const q = p.q, step = Math.max(12, Math.min(30, 1500 / q.length));
+    const q = p.q, step = Math.max(8, Math.min(16, 700 / q.length));
     const tick = () => {
       if (!m.typing) return; if (log[log.length - 1] !== m) { m.typing = false; return; }
       m.typed = Math.min(q.length, m.typed + 1);
