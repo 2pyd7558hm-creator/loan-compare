@@ -516,26 +516,34 @@ if (embedded && window.parent !== window) {
   // Say hello once loaded, so a page that waits for it knows the chat is ready
   try { window.parent.postMessage({ tmcEmbedReady: true, tool: "chat" }, "*"); } catch (e) {}
 }
-/* ---- Starting question from the link: chat.html?embed=1&q=Is%20%24400k%20doable ----
-   It fills in the message box, then sends it once by itself, as if the visitor had tapped Send, as soon as the
-   "I'm human" check passes (David, 2026-12-05; replaces the 2026-12-02 fill-in-only rule). If the visitor changes the text first, it waits for them.
+/* ---- Starting question from the link: chat.html?embed=1&q=Is%20%24400k%20doable  (add &send=1 to send it) ----
+   Without send=1 it only fills in the message box and waits for the visitor to tap Send.
+   With send=1 it also sends it once by itself, as if the visitor had tapped Send, as soon as the "I'm human" check
+   passes (Website project ask, 2026-12-06; the 2026-12-05 version sent every q). If the visitor changes the text first, it waits for them.
+   Sends only once: q and send are taken out of the address, and the tab remembers the question it sent,
+   so a reload or going back fills it in again but doesn't resend it.
    Plain text only, control characters taken out, at most 200 characters. Phone numbers, emails and SSNs are removed,
    so a link can never fill in contact details. */
 const STARTER_MAX = 200;
 (() => {
-  let q = ""; try { q = new URLSearchParams(location.search).get("q") || ""; } catch (e) { return; }
+  let q = "", autoSend = false;
+  try { const p = new URLSearchParams(location.search); q = p.get("q") || ""; autoSend = p.get("send") === "1"; } catch (e) { return; }
   q = q.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
     .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim();
   if (q.length > STARTER_MAX) q = q.slice(0, STARTER_MAX).replace(/\s+\S*$/, "");
   if (!/[a-z0-9]/i.test(q)) return;
-  try { const u = new URL(location.href); u.searchParams.delete("q"); history.replaceState(null, "", u); } catch (e) { /* keep going */ }
+  try { const u = new URL(location.href); u.searchParams.delete("q"); u.searchParams.delete("send"); history.replaceState(null, "", u); } catch (e) { /* keep going */ }
   $("in").value = q; counter();
   try { $("in").focus({ preventScroll: true }); $("in").setSelectionRange(q.length, q.length); } catch (e) { /* keep going */ }
+  if (!autoSend) return;                                                         // fill in only
   // Send it once, by itself, when the human check is done (gives up quietly after 2 minutes and leaves it in the box)
+  const key = "tmcStarterSent:" + q;
+  try { if (sessionStorage.getItem(key)) return; } catch (e) { /* storage blocked: the address change still stops reload resends */ }
   const started = Date.now();
   const tryIt = () => {
     if (log.length || busy || ended || $("in").value.trim() !== q) return;       // already chatting, or they edited it
     if (TURNSTILE_SITE_KEY && !verified && !tsToken) { if (Date.now() - started < 120000) setTimeout(tryIt, 400); return; }
+    try { sessionStorage.setItem(key, "1"); } catch (e) { /* keep going */ }
     $("f").requestSubmit();
   };
   setTimeout(tryIt, 300);
