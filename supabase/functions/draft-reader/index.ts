@@ -551,6 +551,8 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   if (!note || note.length > 2000) return reply({ error: "bad_note" }, 400);
   const known = JSON.stringify(body.profile ?? {}).slice(0, 3000);
   const examples = JSON.stringify(body.examples ?? {}).slice(0, 500);
+  // The affordability estimate's upper DTI comes from the program list (cached 10 minutes)
+  await loadDirectory().catch(() => {});
   const hist = (Array.isArray(body.history) ? body.history.slice(-16) : []) as { who?: string; text?: string }[];
   const history = hist.map((m) => `${m.who === "u" ? "Borrower" : "Assistant"}: ${String(m.text || "").slice(0, 800)}`).join("\n");
   // The full current program list, summed up with no names, so general "what can you do" answers cover every program
@@ -915,12 +917,19 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
 }
 
 // ---- Affordability estimate for the customer chat (same idea as the affordability calculator) ----
-// Payment budget: 36% (comfortable) to 45% (most lenders' upper limit) of gross monthly income, minus monthly debts,
+// Payment budget: 36% (comfortable) to the usual DTI limit from our program list (David 2026-12-07: per loan type, from our list;
+// VA's when they're a veteran, otherwise conventional's; 45% until the list has DTI numbers) of gross monthly income, minus monthly debts,
 // covering principal and interest, mortgage insurance, property taxes (0.80% of price a year) and home insurance (0.55%).
 // Uses a conservative 30-year rate (ESTIMATE_RATE secret, default 7%) that is never shown to the borrower.
 // The price range comes from income (down payment = savings beyond ~3% closing costs, at least 3%). When savings wouldn't
 // cover 3% down plus closing costs at that price, a cash note says so and mentions the usual ways to bridge the gap.
-function affordEstimate(p: Record<string, unknown>) {
+export function usualDti(p: Record<string, unknown>, pd: any = PUBLIC_DTI) {
+  // VA's number is used only when it's a real limit; a "no set max" benchmark (often 41%) would shrink a veteran's estimate
+  const t = p.veteran === true && pd?.va && !pd.va.no_max ? "va" : "conv";
+  const v = Number(pd?.[t]?.usual);
+  return isFinite(v) && v >= 36 && v <= 57 ? v : 45;
+}
+export function affordEstimate(p: Record<string, unknown>) {
   const income = +(p.income_yearly as number) || 0, debts = Math.max(0, +(p.monthly_debts as number) || 0);
   const cash = Math.max(+(p.savings as number) || 0, +(p.down_payment as number) || 0);
   if (income <= 0 || p.debts_known !== true || cash <= 0) return null;
@@ -934,7 +943,7 @@ function affordEstimate(p: Record<string, unknown>) {
     for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (monthly(m) <= budget) lo = m; else hi = m; }
     return lo;
   };
-  const bLow = income / 12 * 0.36 - debts, bHigh = income / 12 * 0.45 - debts;
+  const bLow = income / 12 * 0.36 - debts, bHigh = income / 12 * usualDti(p) / 100 - debts;
   if (bHigh <= 0) return null;
   const pLow = priceFor(bLow), pHigh = priceFor(bHigh);
   const rd = (v: number, step: number) => "$" + (Math.round(Math.max(0, v) / step) * step).toLocaleString("en-US");
@@ -992,6 +1001,9 @@ let APPROVED_STATES: string[] = [];
 let STEPHANIE_LICENSED: string[] = [];
 // deno-lint-ignore no-explicit-any
 let LOAN_LIMITS: any = null;
+// Usual DTI limit per loan type from our program list (directory-sync's public_dti, no names), e.g. { conv: { usual: 45 } }
+// deno-lint-ignore no-explicit-any
+let PUBLIC_DTI: any = null;
 async function loadDirectory() {
   if (DIRECTORY && Date.now() - DIRECTORY.at < 10 * 60 * 1000) return DIRECTORY.programs;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -1006,6 +1018,7 @@ async function loadDirectory() {
   const steph = Array.isArray(los) ? los.find((o: { name?: string }) => /stephanie/i.test(String(o?.name || ""))) : null;
   STEPHANIE_LICENSED = steph && Array.isArray(steph.codes) ? steph.codes.map((c: unknown) => String(c).toUpperCase()) : [];
   LOAN_LIMITS = data.data?.conforming_loan_limits ?? null;
+  PUBLIC_DTI = data.data?.public_dti ?? null;
   return programs;
 }
 

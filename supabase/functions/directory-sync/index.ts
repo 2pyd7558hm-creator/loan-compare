@@ -94,6 +94,43 @@ export function trimDirectory(d: any, captured: string) {
   return { captured, programs: out, staff_details: staffDetails([...newest.values()]) };
 }
 
+// Public DTI summary (David 2026-12-07: "per loan type, from our list"). For the public affordability calculator and the website
+// chat: the USUAL (standard) DTI limit for conventional, FHA and VA, the median across our agency programs of that type, using
+// dti_std (the limit before extra conditions) or max_dti when there's only one limit; "no set max" programs count their dti_std
+// benchmark. Primary-home purchase programs only (investment, second home, cash-out, renovation, manufactured, DPA and low-score
+// programs are left out). Numbers only: no lender or program names, so it is safe for the public function public_dti_limits().
+const DTI_TYPE_RE: Record<string, RegExp> = {
+  va: /\bVA\b/,
+  fha: /\bFHA\b/,
+  conv: /conventional|fannie|freddie|homeready|home possible|conforming|agency high balance/i,
+};
+const DTI_SKIP = /invest|second home|cash.?out|renovation|homestyle|rehab|manufactured|\bMH\b|\bDPA\b|assistance|score|blended|\b5\d\d\b|ITIN|jumbo|non.?QM|DSCR|HELOC|reverse|HECM|203\(h\)|disaster|doctor|physician/i;
+// deno-lint-ignore no-explicit-any
+export function publicDti(programs: any[], captured = "") {
+  const vals: Record<string, number[]> = { conv: [], fha: [], va: [] }, noMax: Record<string, number> = { conv: 0, fha: 0, va: 0 };
+  for (const p of programs) {
+    const tags = Array.isArray(p.tags) ? p.tags : [];
+    if (!(p.status === "agency" || tags.includes("agency"))) continue;
+    const name = String(p.program || "");
+    if (DTI_SKIP.test(name)) continue;
+    const type = DTI_TYPE_RE.va.test(name) ? "va" : DTI_TYPE_RE.fha.test(name) ? "fha" : DTI_TYPE_RE.conv.test(name) ? "conv" : "";
+    if (!type) continue;
+    const v = p.dti_type === "limit" ? (p.dti_std ?? p.max_dti) : p.dti_type === "no set max" ? p.dti_std : null;
+    if (typeof v === "number" && v >= 30 && v <= 65) { vals[type].push(v); if (p.dti_type === "no set max") noMax[type]++; }
+  }
+  // deno-lint-ignore no-explicit-any
+  const out: any = { captured };
+  for (const [t, a] of Object.entries(vals)) {
+    if (!a.length) continue;
+    const s = [...a].sort((x, y) => x - y), mid = s.length >> 1;
+    const med = s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    out[t] = { usual: Math.round(Math.min(57, Math.max(36, med))), programs: a.length };
+    // Mostly "no set max" (VA-style): the number is a benchmark, not a limit
+    if (noMax[t] * 2 > a.length) out[t].no_max = true;
+  }
+  return out;
+}
+
 // Staff-only extras for the Lender finder (lenders.html) and its AI helper (lender-ask): the guideline fields the chat's
 // trim leaves out, keyed "lender|program" (lower case). Saved in the same private row; the website chat never reads them
 // (they're outside "programs") and they never go to GitHub. Long values are cut so one send stays well under the 2 MB cap.
@@ -254,11 +291,13 @@ export async function handle(req: Request, token: string, save: (data: unknown) 
     const prev = cleanLoanLimits(await savedLimits().catch(() => null));
     if (prev) out.conforming_loan_limits = prev; else limitsNote = d.conforming_loan_limits ? "rejected, none saved" : "none yet";
   }
+  out.public_dti = publicDti(trimmed.programs, captured);
   try { await save(out); } catch (_e) { return reply(500, { ok: false, error: "could not save (nothing changed)" }); }
   // How many kept programs carry DTI info (so a send can be checked: "limit 255, not used 75, no set max 33")
   // deno-lint-ignore no-explicit-any
   const dtiCount = (t: string) => trimmed.programs.filter((p: any) => p.dti_type === t).length;
-  const dtiNote = `limit ${dtiCount("limit")}, not used ${dtiCount("not used")}, no set max ${dtiCount("no set max")}`;
+  const pd = out.public_dti, usual = (t: string) => pd[t] ? `${pd[t].usual}% (${pd[t].programs})` : "none";
+  const dtiNote = `limit ${dtiCount("limit")}, not used ${dtiCount("not used")}, no set max ${dtiCount("no set max")}; usual for public: conventional ${usual("conv")}, FHA ${usual("fha")}, VA ${usual("va")}`;
   console.log(`directory-sync: stored ${trimmed.programs.length} of ${d.programs.length} programs, exported ${captured}, approved states: ${statesNote}, loan limits: ${limitsNote}, dti: ${dtiNote}`);
   // conforming_loan_limits: the number of high-cost counties saved from this send, or what happened instead
   return reply(200, { ok: true, count: d.programs.length, kept: trimmed.programs.length, approved_states: statesNote, conforming_loan_limits: limitsNote, dti: dtiNote });

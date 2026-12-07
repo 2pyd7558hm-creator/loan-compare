@@ -370,6 +370,20 @@ function affLimitNote(d, s) {
   if (d.program === "fha" && base > FHA_FLOOR) return `<br>Over ${usd.format(FHA_FLOOR)}, FHA depends on the county's limit (up to ${usd.format(FHA_CEIL)})`;
   return "";
 }
+// Public view (David 2026-12-07): the usual DTI limit per loan type comes from our program list (no names), through the public
+// database function public_dti_limits(). Until it answers, or if a loan type has no number yet, 45% is used. Staff labels unchanged.
+let DTI_USUAL = null, dtiUsualP = null;
+function loadDtiUsual() {
+  if (!dtiUsualP) dtiUsualP = fetch("https://qrtyewmkarwtphcoqlko.supabase.co/rest/v1/rpc/public_dti_limits", { method: "POST",
+    headers: { apikey: "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT", "Content-Type": "application/json" }, body: "{}" })
+    .then((r) => r.ok ? r.json() : null).then((j) => { DTI_USUAL = j && typeof j === "object" ? j : {}; }).catch(() => { DTI_USUAL = {}; });
+  return dtiUsualP;
+}
+const dtiNoMax = (program) => !!(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[program].no_max);
+function usualDti(program) {
+  const v = Number(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[program].usual);
+  return isFinite(v) && v >= 36 && v <= 57 ? v : 45;
+}
 const AFF = {
   label: "Affordability", tag: "Affordability",
   title: () => "How much home you can afford",
@@ -404,9 +418,10 @@ const AFF = {
       <div class="table-wrap"><table id="affLadder"></table></div>
       <div class="cobrand-row" id="affCo"></div>`;
     const compute = () => {
-      const s = affSolve(d), dtiTxt = d.dti <= 36 ? "Comfortable" : d.dti <= 43 ? "Stretch" : "Aggressive";
+      const pub = document.body.classList.contains("public"), lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA" }[d.program] || "conventional";
+      const s = affSolve(d), dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual benchmark" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
       sec.querySelector("#affHl").innerHTML =
-        hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income`, "good") +
+        hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income${pub && d.dti > 36 ? (dtiNoMax(d.program) ? `<br>${progName} has no set maximum; about ${lim}% is the usual benchmark` : `<br>Most ${progName} loans allow up to about ${lim}%`) : ""}`, "good") +
         hlBox("Total monthly payment", usd.format(s.total), `at ${pct(+d.rate)}`) +
         hlBox("Estimated cash to close", usd.format(s.down + s.cc + s.pp), "down payment, closing costs, prepaids") +
         hlBox("Loan amount", usd.format(s.loan), (s.price ? pct(s.down / s.price * 100, 1) + " down" : "") + (s.upfront ? `, includes ${usd.format(s.loan - Math.max(0, s.price - s.down))} ${d.program === "va" ? "VA funding fee" : "FHA upfront MIP"}` : "") + affLimitNote(d, s));
@@ -422,6 +437,7 @@ const AFF = {
       sec.querySelector("#affCo").innerHTML = d.realtor ? `<span class="sample">Prepared with</span> <b>${esc(d.realtor)}</b>` : "";
     };
     wireCalc(sec, d, compute, changed);
+    if (document.body.classList.contains("public") && !DTI_USUAL) loadDtiUsual().then(() => { if (sec.isConnected) compute(); });
   }
 };
 
