@@ -295,12 +295,12 @@ const BUYDOWN = {
       <div class="calc-head"><h2>The loan</h2></div>
       ${FILL_NOTE}<div class="panel fields calc-in">
         ${numIn("Loan amount", "loan", d, { pre: "$", step: 5000 })}
-        ${numIn("Your interest rate (note rate)", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP + " This is the full rate you'd pay after the buydown ends." })}
+        ${numIn("Your interest rate", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP + " This is the full rate you'd pay after the buydown ends." })}
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
         ${selIn("Buydown", "kind", d, [["10", "1-0 (1% lower in year 1)"], ["21", "2-1 (2% lower year 1, 1% year 2)"], ["321", "3-2-1 (3%, 2%, 1% lower)"]])}
         ${selIn("Who pays for it", "payer", d, [["seller", "Seller or builder"], ["you", "You"]])}
         ${numIn("Lender fees", "fees", d, { pre: "$", step: 100, help: FEES_HELP })}
-        ${numIn("Compare: permanent rate for the same money (optional)", "permRate", d, { suf: "%", step: 0.125, wide: true, help: "If your loan officer quotes a permanently lower rate for paying the same amount as points, type it here to see which saves more and when the permanent rate pulls ahead." })}
+        ${numIn("Optional: permanent rate", "permRate", d, { suf: "%", step: 0.125, wide: true, help: "If your loan officer quotes a permanently lower rate for paying the same amount as points, type it here to see which saves more and when the permanent rate pulls ahead." })}
       </div>
       ${RATE_ASK("the savings and the APR")}
       <div class="results-head"><h2>Your payments year by year</h2></div>
