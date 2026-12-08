@@ -95,7 +95,7 @@ export function trimDirectory(d: any, captured: string) {
 }
 
 // Public DTI summary (David 2026-12-07: "per loan type, from our list"). For the public affordability calculator and the website
-// chat: the USUAL (standard) DTI limit for conventional, FHA and VA, the median across our agency programs of that type, using
+// chat: the USUAL (standard) DTI limit for conventional and VA and the top limit for FHA, the median across our agency programs of that type, using
 // dti_std (the limit before extra conditions) or max_dti when there's only one limit; "no set max" programs count their dti_std
 // benchmark. Primary-home purchase programs only (investment, second home, cash-out, renovation, manufactured, DPA and low-score
 // programs are left out). Numbers only: no lender or program names, so it is safe for the public function public_dti_limits().
@@ -115,7 +115,8 @@ export function publicDti(programs: any[], captured = "") {
     if (DTI_SKIP.test(name)) continue;
     const type = DTI_TYPE_RE.va.test(name) ? "va" : DTI_TYPE_RE.fha.test(name) ? "fha" : DTI_TYPE_RE.conv.test(name) ? "conv" : "";
     if (!type) continue;
-    const v = p.dti_type === "limit" ? (p.dti_std ?? p.max_dti) : p.dti_type === "no set max" ? p.dti_std : null;
+    // FHA uses its TOP limit (David 2026-12-08: its 43% standard is the manual-underwrite figure; most FHA approvals go higher)
+    const v = p.dti_type === "limit" ? (type === "fha" ? (p.max_dti ?? p.dti_std) : (p.dti_std ?? p.max_dti)) : p.dti_type === "no set max" ? p.dti_std : null;
     if (typeof v === "number" && v >= 30 && v <= 65) { vals[type].push(v); if (p.dti_type === "no set max") noMax[type]++; }
   }
   // deno-lint-ignore no-explicit-any
