@@ -308,7 +308,7 @@ const RVB = {
       const rentTxt = `${usd.format(+d.rent)} a month${+d.rentGrowth ? `, going up ${pct(+d.rentGrowth, 2)} a year` : ""}`;
       setHints(sec, { rentGrowth: `Next year: ${usd.format(d.rent * (1 + d.rentGrowth / 100))}/mo`, downPct: usd.format(d.price * dp) + " on this price",
         taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`, insurance: perMo(d.insurance), mi: miHint(loan, dp, d),
-        closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` });
+        closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` }); miLoan.set(d, loan);
       sec.querySelector("#rvbH").textContent = `After ${Y}`;
       sec.querySelector("#rvbHl").innerHTML =
         hlBox(diff >= 0 ? "Buying comes out ahead" : "Renting comes out ahead", usd.format(Math.abs(diff)), `renting costs ${usd.format(rentCum[h])}, owning ${usd.format(ownNet[h])} after equity`, diff >= 0 ? "good" : "",
@@ -440,7 +440,7 @@ const AFF = {
       <div class="cobrand-row" id="affCo"></div>`;
     const compute = () => {
       const pub = document.body.classList.contains("public"), lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA" }[d.program] || "conventional";
-      const s = affSolve(d), dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual range" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
+      const s = affSolve(d); miLoan.set(d, Math.max(0, s.price - s.down)); const dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual range" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
       sec.querySelector("#affHl").innerHTML =
         hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income${pub && d.dti > 36 ? (dtiNoMax(d.program) ? `<br>${progName} has no set maximum: approval depends on the whole application, and up to about ${lim}% is common` : `<br>Most ${progName} loans allow up to about ${lim}%`) : ""}`, "good") +
         hlBox("Total monthly payment", usd.format(s.total), `at ${pct(+d.rate)}`) +
