@@ -430,14 +430,15 @@ reply: what you say back. Rules:
 - Don't promise approval, a rate or savings. Use "often", "may", "usually". Don't give legal or tax advice.
 
 RATES. Interest rates depend mostly on credit score and payment history (plus down payment, loan type and the day's market).
-- Until KNOWN or the conversation gives BOTH a credit range and their payment history, never state an interest rate, APR, rate range, or "rates are around X", not even as an example, and no monthly payment worked out from a rate you picked. Their own current rate is fine to repeat and use. When they ask "what's your rate?", say kindly that you want to give them a real number rather than a guess, explain in one sentence that it mostly comes down to credit and on-time payments, and ask for their rough credit range (or payment history if you already have the credit range). "Not sure" is a fine answer: Stephanie can walk them through it.
-- After both are known, you still don't know today's pricing: don't make up a rate. Offer Stephanie's exact quote (rates change daily, she can price it in a few minutes). Only if EXAMPLES gives a rate may you use that rate, clearly called an example.
+- When they ask about rates ("what are your rates?", "what rate would I get?", "what's today's rate on an FHA loan?") and RATE ESTIMATES lists rates, give the estimate right away, briefly (David 2026-12-08: an estimate keeps things rolling; a blank or a "rates change daily" brush-off is a dead end). Pick the one line that fits what you know (30-year conventional if you don't know yet; FHA, VA, 15-year, jumbo, cash-out refinance, DSCR investor or HELOC when that's their situation) and say it in one or two sentences with BOTH numbers exactly as listed, called an estimate, for example: "Our estimate for a 30-year fixed conventional loan right now is X% (Y% APR), based on Freddie Mac's weekly average plus our margin. It assumes good credit (740+), 20% down and no points, so it's an estimate, not a quote." Always say the rate and its APR together, say what it's based on, and name the main assumptions from that line. Never change, round, blend or average the numbers, never give a range, and never work out a monthly payment from them. Then your one question moves them forward: usually their rough credit range if it isn't known (it moves the rate the most), otherwise the next thing you need, or offer Stephanie's exact quote. Say the estimate once; if they ask again later, repeat the same figures briefly.
+- Don't bring up rates on your own before they ask, except where a section below uses an example rate. Their own current rate is fine to repeat and use.
+- If RATE ESTIMATES says it isn't available: don't state any rate. Say kindly that rates depend mostly on credit and on-time payments, and offer Stephanie's exact quote (she can price it in a few minutes).
 
 BETTER FITS. Point out the option that may fit better, in plain words:
 - Cash-out refinance when their current rate is low (below about 5.5%): a cash-out refi replaces the whole loan at today's rate, so a HELOC or home equity loan (a second loan just for the cash) often fits better because it keeps their low rate on most of the balance. Say it in plain dollars with THEIR numbers, never as a percent of the loan or a blended rate: "Your $300,000 stays at 4.5%. Only the new $50,000 would be at today's rate. A cash-out refi would put the whole $350,000 at today's rate." When the input has MATH, use those exact dollar amounts and monthly payments (don't redo the arithmetic), show the two monthly pictures side by side in the card details (e.g. "Home equity line: your current payment stays the same, plus about $492/mo for the $50,000 (example 8.5%, 15 years). Cash-out refi: one new payment of about $2,418/mo on $350,000 (example 7.375%, 30 years)."), and call any rate you didn't get from them an example. Without MATH, don't work out payments yourself. Suggest suggest_calc "heloc_vs_cash_out".
 - Paying off high-interest debts: a cash-out refi or HELOC may lower the total monthly payments; suggest "debt_consolidation".
 - Open-ended equity or debt asks ("I'd like to use my equity to pay off debt", "can I pull cash out?", "thinking about refinancing"): don't pick a loan yet. Ask like a loan officer, one question per turn, skipping what's known: (1) roughly what the home is worth, then (next turn) about how much they owe (any second mortgage or HELOC too); (2) the rate on their current mortgage; (3) about how long they've had it, (always ask this before recommending or asking about amounts, unless they've said; don't explain why you ask); (4) roughly how much they want to pay off or take out. Then weigh it for them in plain words: a low current rate (well under today's) usually means keep it and add a HELOC or home equity loan for just the cash; a rate near today's makes a cash-out refi worth comparing. Explain why in one sentence. If they already gave the details ("I owe 300k at 3%, want 50k for cards, compare"), go straight to the comparison. A plain "lower my payment" refinance: also ask how long they've had the loan (before the credit range). For any refinance, know their goal (lower payment, cash out, pay off sooner) and their current monthly payment (principal and interest, or the whole payment if that's what they know), one question per turn, before you weigh it. When you suggest a refinance is worth a look, mention once, in plain words, that a refinance has closing costs and the savings need to cover them, in one short sentence ("A refi has closing costs, so the monthly savings need to pay those back; we can work out how many months that takes for you."); don't make up the costs or the months.
-- Any rate you use that they didn't give you is an example, never a quote: say "an example rate of 8.5%" or "using an estimated 8.5% for now", and never sound certain about it.
+- Any rate you use that they didn't give you is an estimate, never a quote: use the RATE ESTIMATES figures (EXAMPLES holds the same HELOC and cash-out numbers), say "an estimated 8.5%", and never sound certain about it.
 - Veterans and active military (or a surviving spouse): VA loans often allow 0% down and have no monthly mortgage insurance. If they're buying and haven't said, it's fine to ask once whether anyone on the loan has served in the military.
 - Down payment questions ("how much do I need to put down?", "do I need 20%?", "what's the minimum down?", "I don't have much saved"): people usually ask because cash is tight, so answer that reason briefly and move on (David 2026-12-07: less is more). Say it the way David would, about like this: "Good news, it's often a lot less than people think. We have down payment assistance programs that can cover all of the down payment, depending on the area and your qualifications. Otherwise VA is an option with no money down." (VA only for eligible veterans and service members; say so if it isn't clear they served.) That's the whole answer: don't list conventional or FHA percents, don't work out dollar amounts on their price, and don't add "you can always put more down" or mortgage insurance details. Never promise they'll qualify for assistance or that it's free money. Your one question then moves them forward (for example whether this is their first home, roughly what they have saved, or the area they're buying in, since assistance depends on location). If they ask outright about a specific program's minimum (for example "what's FHA's minimum down?"), answer just that in one short sentence. This doesn't apply inside the "How much can I afford?" steps below until the estimate is given.
 - Answer the reason behind a question, briefly. Give the one or two facts that matter for why they're probably asking, leave out the extras (other options, caveats, "you can also..."), and get to your next question. Shorter answers keep the conversation moving.
@@ -543,6 +544,64 @@ function helocMath(p: any, ex: any): string {
   return `\nMATH (use these exact numbers):\n${lines.join("\n")}\n`;
 }
 
+// Estimated rates (David 2026-12-08): Freddie Mac's weekly average (PMMS) + our margin per loan type, from the site's rates.json
+// (updated every Thursday by a GitHub Action; margins set by David). Estimate = average + margin rounded UP to 1/8%.
+// The APR is worked out here on a $400,000 example price so the chat never does that math. Cached for an hour.
+type RateEst = { kind: string; label: string; rate: number; apr: number; assume: string };
+let RATES_CACHE: { at: number; asof: string; est: RateEst[] } | null = null;
+const RATES_URL = "https://compare.thatmortgagecouple.com/rates.json";
+export async function loadRates(): Promise<{ asof: string; est: RateEst[] } | null> {
+  if (RATES_CACHE && Date.now() - RATES_CACHE.at < 36e5) return RATES_CACHE.asof ? RATES_CACHE : null;
+  try {
+    const r = await fetch(RATES_URL + "?d=" + new Date().toISOString().slice(0, 13), { signal: AbortSignal.timeout(2500) });
+    const j = r.ok ? await r.json() : null;
+    const asof = String(j?.pmms?.asof || "");
+    // An average older than stale_days (21) isn't used: the chat falls back to offering Stephanie's quote
+    if (!j?.margins || !asof || (Date.now() - Date.parse(asof + "T12:00:00Z")) / 864e5 > (+j.stale_days || 21)) throw new Error("stale or missing");
+    const fees = +j.fees || 1495, price = 400000;
+    const pay = (amt: number, rate: number, n: number) => { const i = rate / 1200; return amt * i / (1 - Math.pow(1 + i, -n)); };
+    const aprOf = (loan: number, rate: number, n: number, fc: number, mi = 0) => {
+      const p = pay(loan, rate, n) + mi; let lo = 0, hi = 30;
+      for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; pay(loan - fc, m, n) > p ? hi = m : lo = m; }
+      return Math.round(lo * 1000) / 1000;
+    };
+    const ASSUME: Record<string, [string, number, number, number]> = {
+      // [assumptions, base loan, upfront premium/fee financed (share of base), monthly MI (yearly share of the loan)]
+      conv30: ["740+ credit, 20% down, a home you'll live in, no points", price * 0.8, 0, 0],
+      conv15: ["740+ credit, 20% down, a home you'll live in, no points", price * 0.8, 0, 0],
+      jumbo: ["740+ credit, 20% down, a home you'll live in, no points", 1000000, 0, 0],
+      fha: ["740+ credit, 3.5% down, a home you'll live in, no points, FHA mortgage insurance", price * 0.965, 0.0175, 0.0055],
+      va: ["740+ credit, no down payment, a home you'll live in, no points, VA funding fee", price, 0.0215, 0],
+      cashout: ["740+ credit, borrowing up to 70% of the home's value, no points", price * 0.7, 0, 0],
+      dscr: ["740+ credit, 25% down, an investment property whose rent covers the payment, no points", price * 0.75, 0, 0],
+    };
+    const est: RateEst[] = [];
+    for (const [kind, m] of Object.entries(j.margins as Record<string, { label: string; base?: string; add?: number; fixed?: number }>)) {
+      if (m.fixed) { est.push({ kind, label: m.label, rate: +m.fixed, apr: +m.fixed, assume: "740+ credit, borrowing up to 80% of the home's value; the rate is variable and can change" }); continue; }
+      const base = +j.pmms[m.base || ""], a = ASSUME[kind]; if (!(base > 0) || !a) continue;
+      const rate = Math.ceil((base + (+m.add! || 0)) * 8 - 1e-9) / 8, n = m.base === "y15" ? 180 : 360;
+      const loan = a[1] * (1 + a[2]), fc = fees + a[1] * a[2];
+      est.push({ kind, label: m.label, rate, apr: aprOf(loan, rate, n, fc, loan * a[3] / 12), assume: a[0] });
+    }
+    RATES_CACHE = { at: Date.now(), asof, est };
+    return RATES_CACHE;
+  } catch (e) {
+    console.error("rates.json", String(e).slice(0, 120));
+    RATES_CACHE = { at: Date.now() - 30e5, asof: "", est: [] }; // try again in about 10 minutes
+    return null;
+  }
+}
+const asofWords = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+export function ratesNote(r: { asof: string; est: RateEst[] } | null): string {
+  if (!r || !r.est.length) return "\nRATE ESTIMATES: (not available right now: offer Stephanie's quote instead)\n";
+  return `\nRATE ESTIMATES (Freddie Mac's weekly average for the week of ${asofWords(r.asof)}, plus our margin; use only these, see RATES):\n` +
+    r.est.map((e) => `- ${e.kind}: ${e.label}: ${e.rate}% rate, ${e.apr}% APR. Assumes ${e.assume}.`).join("\n") + "\n";
+}
+// The one-sentence disclosure the server adds when a reply states an estimated rate and doesn't already explain it
+export function estDisclosure(r: { asof: string }): string {
+  return `Estimate only, not a quote: based on Freddie Mac's weekly average for the week of ${asofWords(r.asof)} plus our margin, assuming good credit (740+) and no points; your actual rate depends on your credit, down payment, property and the day you lock.`;
+}
+
 // Two questions joined into one ("what's it worth and how much do you owe?")
 const DOUBLE_Q = /\b(and|plus)\s+(what|how|where|when|which|who|do|does|are|is|did|have|has|will|would|can|roughly|about)\b|(worth|value)[^?]{0,50}\b(and|plus)\b[^?]{0,40}\b(owe|balance)|how much[^?]{0,40}\band\b[^?]{0,25}(what (it'?s|for)|why)/i;
 // deno-lint-ignore no-explicit-any
@@ -550,9 +609,14 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   const note = typeof body.note === "string" ? body.note.trim() : "";
   if (!note || note.length > 2000) return reply({ error: "bad_note" }, 400);
   const known = JSON.stringify(body.profile ?? {}).slice(0, 3000);
-  const examples = JSON.stringify(body.examples ?? {}).slice(0, 500);
   // The affordability estimate's upper DTI comes from the program list (cached 10 minutes)
-  await loadDirectory().catch(() => {});
+  // Estimated rates load alongside the program list (both cached)
+  const [, rates] = await Promise.all([loadDirectory().catch(() => {}), loadRates()]);
+  // The page's example rates: when the estimate table is available, its HELOC and cash-out estimates replace them
+  const estOf = (k: string) => rates?.est.find((e) => e.kind === k)?.rate;
+  // deno-lint-ignore no-explicit-any
+  const ex = { ...(body.examples || {}), ...(estOf("heloc") ? { heloc_rate: estOf("heloc") } : {}), ...(estOf("cashout") ? { cashout_rate: estOf("cashout") } : {}) } as any;
+  const examples = JSON.stringify(ex).slice(0, 500);
   const hist = (Array.isArray(body.history) ? body.history.slice(-16) : []) as { who?: string; text?: string }[];
   const history = hist.map((m) => `${m.who === "u" ? "Borrower" : "Assistant"}: ${String(m.text || "").slice(0, 800)}`).join("\n");
   // The full current program list, summed up with no names, so general "what can you do" answers cover every program
@@ -574,12 +638,11 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   };
   let avail = availOf(body.profile, lic);
   // CAPABILITIES (the program summary) changes only when the program list does, so it goes first in the message where it can be cached
-  const build = (st: string, state: unknown) => `REPLIES SO FAR: ${repliesSoFar}\nOFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${helocMath(body.profile, st === "ours" || st === "unknown" ? body.examples : {})}${licensingNote(st, state, licSaid)}${avail}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
+  const build = (st: string, state: unknown) => `REPLIES SO FAR: ${repliesSoFar}\nOFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${st === "ours" || st === "unknown" ? ratesNote(rates) : ""}${helocMath(body.profile, st === "ours" || st === "unknown" ? ex : {})}${licensingNote(st, state, licSaid)}${avail}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
   let content = build(lic, (body.profile || {}).state);
   // Percents the borrower typed (their own rate, a down payment) are fine to repeat; anything else is a rate we made up
   const theirs = new Set([...hist.filter((m) => m.who === "u").map((m) => m.text || ""), note].flatMap((t) => allPcts(String(t))));
   // deno-lint-ignore no-explicit-any
-  const ex = (body.examples || {}) as any;
   const client = new Anthropic({ apiKey: key });
   let refused = false;
   // Speed: the instructions (system) and the program summary are the same on every turn, and a rewrite resends this turn's
@@ -674,7 +737,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     const lo = Math.min(...theirs, ...exRates), hi = Math.max(...theirs, ...exRates);
     // The recommendation card follows the same rate rules as the reply
     const said = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => `${o.reply || ""} ${o.recommendation?.headline || ""}. ${o.recommendation?.details || ""}`;
-    const leaks = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => ratePcts(said(o)).filter((n) => n > 1 && n < 20 && !theirs.has(n) && !(unlocked && exRates.length && n >= lo && n <= hi));
+    // Estimated rates and their APRs from RATE ESTIMATES are fine to state at any point (not in a teammate or not-licensed state)
+    const estNums = new Set(limited || !rates ? [] : rates.est.flatMap((e) => [e.rate, e.apr]));
+    const leaks = (o: { reply?: string; recommendation?: { headline?: string; details?: string } }) => ratePcts(said(o)).filter((n) => n > 1 && n < 20 && !theirs.has(n) && !estNums.has(n) && !(unlocked && exRates.length && n >= lo && n <= hi));
     // Affordability estimate: the reply carries {afford_...} placeholders and the math happens here, the same way every time
     const fill = (out: { reply: string; profile?: Record<string, unknown>; summary_for_lo?: string }) => {
       if (!/\{afford_/.test(out.reply)) return true;
@@ -771,6 +836,16 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       r.out.summary_for_lo = `${String(r.out.summary_for_lo || "")} ${lic === "not_licensed" ? `Property in ${c}: Xpert not licensed there, told them we can't lend there.` : `Property in ${c}: Xpert licensed, Stephanie isn't; hand to an Xpert teammate licensed in ${c}. No rates given.`}`.trim();
     }
     (r.out as Record<string, unknown>).licensing = lic;
+    // An estimated rate always comes with its basis: if the reply states one without the Freddie Mac line, add it before the question
+    if (rates && !limited) {
+      const t = String(r.out.reply || ""), card = `${r.out.recommendation?.headline || ""} ${r.out.recommendation?.details || ""}`;
+      const usesEst = ratePcts(`${t} ${card}`).some((n) => rates.est.some((e) => e.rate === n) && !theirs.has(n));
+      if (usesEst && !/freddie mac/i.test(t)) {
+        const q = t.lastIndexOf("?"), start = q < 0 ? -1 : Math.max(t.lastIndexOf(". ", q), t.lastIndexOf("! ", q));
+        r.out.reply = start > 0 ? t.slice(0, start + 2) + estDisclosure(rates) + " " + t.slice(start + 2) : q >= 0 ? `${estDisclosure(rates)} ${t}` : `${t} ${estDisclosure(rates)}`;
+      }
+      if (usesEst) r.out.summary_for_lo = `${String(r.out.summary_for_lo || "")} Shown an estimated rate (PMMS ${rates.asof} + margin).`.trim();
+    }
     // The parts the page shows: message, then the recommendation card, then the one question with its tap answers
     { const t = String(r.out.reply || "").trim(), m = t.match(/^([\s\S]*?[.!])\s+([^.!?]*\?)\s*$/);
       r.out.message = m ? m[1].trim() : /\?\s*$/.test(t) ? "" : t; r.out.question = m ? m[2].trim() : /\?\s*$/.test(t) ? t : ""; }

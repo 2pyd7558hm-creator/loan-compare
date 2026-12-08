@@ -3,7 +3,8 @@
    new-site version is workspace.html?tool=aff&site=new.
    They are NOT in BUBBLES, so they don't show in tool=all (the calculator page on the current website) or in the staff workspace yet.
    Advertising rules (Regulation Z) built in: results say "Example only", list the assumptions, show an APR wherever a rate for a
-   new loan appears, and the person types their own rate (we never suggest one). Never name lenders or investors here. */
+   new loan appears. The person types their own rate, or taps "Estimate my rate" (Freddie Mac's weekly average + our margin from
+   rates.json, labeled "Estimate only, not a quote" with its date and assumptions). Never name lenders or investors here. */
 
 const SITE_PREVIEW = ["keep", "dscr", "heloc", "buydown"];
 const SITE_LABEL = { keep: "Keep and rent, or sell?", dscr: "Will the rent cover the payment?", heloc: "HELOC or cash-out refinance?", buydown: "Temporary buydown" };
@@ -37,13 +38,91 @@ function setExample(sec, items) {
   const ul = sec.querySelector("[data-ex] .ex-list"); if (!ul) return;
   ul.innerHTML = items.filter(Boolean).map((t) => `<li>${t}</li>`).join("");
 }
-// Until the person types a rate, the rate-based results stay hidden and this box asks for one
-const RATE_ASK = (what) => `<div class="rate-ask" data-rateask hidden><b>Type your interest rate above to see ${what}.</b> Use a rate you've been quoted, or one you'd like to test. We don't fill one in, because your rate depends on your credit, down payment and loan type. Want today's rate for your situation? Use the "Talk this through with us" button below.</div>`;
+// Until the person has a rate, the rate-based results stay hidden and this box asks for one (or offers an estimate)
+const RATE_ASK = (what) => `<div class="rate-ask" data-rateask hidden><b>Type your interest rate above, or let us estimate one, to see ${what}.</b>
+  <button type="button" class="btn primary est-all" data-est-all hidden>Estimate my rate</button>
+  <span class="est-why" data-est-why hidden>The estimate uses Freddie Mac's weekly average rate plus a margin, for a borrower with good credit. It's not a quote. For your actual rate, use the "Talk this through with us" button below.</span>
+  <span data-est-off>Use a rate you've been quoted, or one you'd like to test. Want today's rate for your situation? Use the "Talk this through with us" button below.</span></div>`;
 function rateGate(sec, ok) {
   sec.classList.toggle("need-rate", !ok);
   const a = sec.querySelector("[data-rateask]"); if (a) a.hidden = ok;
 }
-const RATE_HELP = "Type the rate you've been quoted, or a rate you'd like to test. We don't suggest one: your rate depends on your credit, down payment, loan type and the market on the day you lock.";
+const RATE_HELP = "Type the rate you've been quoted, or tap Estimate for an estimate from Freddie Mac's weekly average plus a margin. Your actual rate depends on your credit, down payment, loan type and the market on the day you lock.";
+
+/* ---- Estimated rates: Freddie Mac's weekly average (PMMS) + our margin per loan type, from rates.json ----
+   rates.json is updated every Thursday by a GitHub Action; margins are David's. Estimate = average + margin, rounded UP to 1/8%.
+   If the file can't load or the average is older than stale_days, the Estimate buttons stay hidden and the boxes work as before. */
+let RATES = null;
+const ratesReady = fetch("rates.json?d=" + new Date().toISOString().slice(0, 10)).then((r) => r.ok ? r.json() : null).then((j) => {
+  if (!j || !j.pmms || !j.margins) return null;
+  const age = (Date.now() - Date.parse(j.pmms.asof + "T12:00:00Z")) / 864e5;
+  return (RATES = age <= (+j.stale_days || 21) ? j : null);
+}).catch(() => null);
+const ceil8 = (v) => Math.ceil(v * 8 - 1e-9) / 8;
+const asofTxt = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+function rateEst(kind) {
+  const m = RATES && RATES.margins[kind]; if (!m) return null;
+  if (m.fixed) return { kind, label: m.label, rate: +m.fixed, fixed: true };
+  const base = +RATES.pmms[m.base]; if (!(base > 0)) return null;
+  return { kind, label: m.label, rate: ceil8(base + m.add), base, add: m.add, yrs: m.base === "y15" ? 15 : 30, asof: RATES.pmms.asof };
+}
+// Which estimate fits each calculator's rate box
+const EST_KIND = {
+  aff: (d) => d.program === "fha" ? "fha" : d.program === "va" ? "va" : +d.term === 15 ? "conv15" : "conv30",
+  dscr: () => "dscr",
+  buydown: (d) => +d.term === 15 ? "conv15" : "conv30",
+  heloc: (d, k) => k === "helocRate" ? "heloc" : "cashout",
+};
+const ASSUME = { conv30: "740+ credit, 20% down", conv15: "740+ credit, 20% down", jumbo: "740+ credit, 20% down", fha: "740+ credit, 3.5% down", va: "740+ credit, no down payment", cashout: "740+ credit, borrowing up to 70% of the home's value", dscr: "740+ credit, 25% down, rent covers the payment", heloc: "740+ credit, borrowing up to 80% of the home's value" };
+function estNote(e) {
+  if (e.fixed) return `Estimated HELOC rate ${pct(e.rate)}: our conservative example rate for a home equity line. HELOC rates are variable and can change. Assumes ${ASSUME[e.kind]}. Estimate only, not a quote.`;
+  return `Estimated rate ${pct(e.rate)}: Freddie Mac's ${e.yrs}-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, plus our ${pct(e.add)} margin, rounded up to the next 1/8%. Assumes ${ASSUME[e.kind] || "740+ credit"}, a single-family home you live in${e.kind === "dscr" ? " (here, a rental)" : ""} and no points. Estimate only, not a quote.`.replace(" a single-family home you live in (here, a rental)", " a single-family rental");
+}
+// Adds the Estimate buttons to a calculator's rate boxes. Filling a box sends a regular input event, so the calculator recomputes as if typed.
+function wireEstimates(sec, d, kindOf) {
+  const keys = [...sec.querySelectorAll(".calc-in input[data-k]")].map((i) => i.dataset.k).filter((k) => /^(rate|helocRate|coRate)$/.test(k));
+  if (sec._est) sec._est.forEach(([t, f, c]) => sec.removeEventListener(t, f, c));
+  sec._est = null;
+  if (!keys.length) return;
+  d.est = d.est || {};
+  let filling = false;
+  keys.forEach((k) => {
+    const box = sec.querySelector(`input[data-k="${k}"]`), lab = box.closest("label").querySelector(".lab") || box.closest("label");
+    if (!lab.querySelector(".est-btn")) lab.insertAdjacentHTML("beforeend", `<button type="button" class="est-btn" data-est="${k}" hidden>Estimate</button>`);
+  });
+  const fill = (k) => {
+    const e = rateEst(kindOf(d, k)), box = sec.querySelector(`input[data-k="${k}"]`); if (!e || !box) return;
+    d.est[k] = e; box.value = e.rate;
+    filling = true; box.dispatchEvent(new Event("input", { bubbles: true })); filling = false;
+  };
+  const show = () => {
+    sec.querySelectorAll("[data-est], [data-est-all], [data-est-why]").forEach((b) => { b.hidden = !RATES; });
+    const off = sec.querySelector("[data-est-off]"); if (off) off.hidden = !!RATES;
+  };
+  const onClick = (ev) => {
+    const one = ev.target.closest("[data-est]"), all = ev.target.closest("[data-est-all]");
+    if (!one && !all) return;
+    ev.preventDefault(); ev.stopPropagation();
+    (one ? [one.dataset.est] : keys.filter((k) => !(+d[k] > 0) || d.est[k])).forEach(fill);
+  };
+  // Typing a rate yourself replaces the estimate (before the calculator recomputes)...
+  const onType = (ev) => { const k = ev.target.dataset && ev.target.dataset.k; if (!filling && keys.includes(k)) delete d.est[k]; };
+  // ...and changing the loan program or term updates it (after the calculator has the new choice)
+  const onChoice = (ev) => {
+    const k = ev.target.dataset && ev.target.dataset.k; if (filling || !k || keys.includes(k)) return;
+    keys.filter((x) => d.est[x] && kindOf(d, x) !== d.est[x].kind).forEach(fill);
+  };
+  sec._est = [["click", onClick, true], ["input", onType, true], ["input", onChoice, false]];
+  sec._est.forEach(([t, f, c]) => sec.addEventListener(t, f, c));
+  show(); ratesReady.then(show);
+}
+// Lines for the Example only box when a rate came from an estimate: "the X% rate you entered" reads "the estimated X% rate"
+function estLines(d, items) {
+  const est = Object.values(d.est || {});
+  if (!est.length) return items;
+  const fix = (t) => est.reduce((s, e) => s.replace(new RegExp(`the ${pct(e.rate).replace(/[.%]/g, "\\$&")} (variable |note )?rate you entered`, "g"), `the estimated ${pct(e.rate)} $1rate`), t);
+  return [...est.map(estNote), ...items.map((t) => t ? fix(t) : t)];
+}
 const FEES_HELP = "Lender fees and any points you pay to get the loan (underwriting, processing and similar). They don't change the payment, but they're part of the APR. Title, appraisal and escrow costs aren't. Change it to match your quote.";
 const sgn = (v) => (v < 0 ? "−" : "") + usd.format(Math.abs(v));
 
@@ -121,12 +200,12 @@ const KEEP = {
         hlBox("Sell now", sgn(last.sold), `${sgn(netNow)} growing ${pct(+d.ret, 1)} a year`, keepWins ? "" : "good");
       sec.querySelector("#kpTable").innerHTML = `<thead><tr><th>Year</th><th>Rental cash flow</th><th>Home value</th><th>Loan balance</th><th>Keep: total</th><th>Sell: total</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td>${r.y}</td><td>${sgn(r.cf)}</td><td>${usd.format(r.v)}</td><td>${usd.format(r.b)}</td><td${r.keep >= r.sold ? ' class="best"' : ""}>${sgn(r.keep)}</td><td${r.sold > r.keep ? ' class="best"' : ""}>${sgn(r.sold)}</td></tr>`).join("")}</tbody>`;
-      setExample(sec, [
+      setExample(sec, estLines(d, [
         `Your current loan: ${usd.format(d.owed)} at ${pct(+d.curRate || 0)} with ${n} years left (principal and interest ${usd2(pi)}/mo). This calculator doesn't offer or price a new loan.`,
         `Home value grows ${pct(apprOf(d), 2)} a year (${apprLabel(d)}); rent grows ${pct(+d.rentGrowth, 1)} a year; selling costs ${pct(+d.sellPct, 1)} now or later.`,
         `Rental expenses: vacancy ${pct(+d.vacancy, 1)}, management ${pct(+d.mgmt, 1)}, repairs and reserves ${pct(+d.repairs, 1)} of rent, plus taxes, insurance and HOA as entered.`,
         `Sale cash is assumed to earn ${pct(+d.ret, 1)} a year. Returns aren't guaranteed. Income taxes, depreciation and capital gains are not included.`
-      ]);
+      ]));
     };
     wireCalc(sec, d, compute, changed);
   }
@@ -180,21 +259,22 @@ const DSCR = {
         hlBox("Debt service coverage", ratio ? ratio.toFixed(2) : "–", `${pill} ${usd.format(d.rent)} rent ÷ ${usd.format(total)} payment`, ratio >= 1 ? "good" : "") +
         hlBox("Total monthly payment", usd.format(total), `${usd.format(pi)} principal and interest + ${usd.format(tia)} taxes, insurance, HOA`) +
         hlBox("Rent needed", `${usd.format(total)} / ${usd.format(total * 1.25)}`, "for a 1.00 / 1.25 ratio") +
-        hlBox("Rate and APR", has ? `${pct(rate)} · APR ${aprTxt(apr)}` : "–", `${d.term}-year fixed, ${usd.format(loan)} loan, ${pct(+d.downPct, 1)} down`);
+        hlBox(d.est && d.est.rate ? "Estimated rate and APR" : "Rate and APR", has ? `${pct(rate)} · APR ${aprTxt(apr)}` : "–", `${d.term}-year fixed, ${usd.format(loan)} loan, ${pct(+d.downPct, 1)} down`);
       const row = (l, v, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${v}</td></tr>`;
       sec.querySelector("#dsTable").innerHTML = `<thead><tr><th></th><th>Per month</th></tr></thead><tbody>
         ${row(`Principal and interest (${usd.format(loan)} at ${pct(rate)}, ${d.term} years)`, usd.format(pi))}
         ${row("Property taxes", usd.format(d.taxes / 12))}${row("Insurance", usd.format(d.insurance / 12))}${row("HOA", usd.format(+d.hoa || 0))}
         ${row("Total payment", usd.format(total), "strong")}${row("Rent", usd.format(d.rent))}
         ${row("Rent left after the payment", sgn(d.rent - total), "strong")}</tbody>`;
-      setExample(sec, [
+      setExample(sec, estLines(d, [
         has ? `Loan: ${usd.format(loan)} (${pct(+d.downPct, 1)} down on ${usd.format(d.price)}), ${d.term}-year fixed at the ${pct(rate)} rate you entered. Principal and interest ${usd2(pi)}/mo for ${d.term * 12} months.` : "Type a rate to see the payment and APR.",
         has ? `Estimated APR ${aprTxt(apr)}, counting ${pct(+d.points || 0)} in points and ${usd.format(+d.fees || 0)} in lender fees as finance charges.` : "",
         `Taxes ${usd.format(d.taxes)}/yr, insurance ${usd.format(d.insurance)}/yr and HOA ${usd.format(+d.hoa || 0)}/mo as entered. The payment with them is higher than principal and interest alone.`,
         "Investment property loans are for business purposes. Minimum ratio, credit, reserves and down payment depend on the program."
-      ]);
+      ]));
     };
     wireCalc(sec, d, compute, changed);
+    wireEstimates(sec, d, EST_KIND.dscr);
   }
 };
 
@@ -271,14 +351,15 @@ const HELOC = {
         ${row(`Paid over ${d.years} years`, usd.format(curPaid + hPaid), usd.format(coPaid))}
         ${row(`Still owed after ${d.years} years`, usd.format(curEnd + hBalEnd), usd.format(coEnd))}
         ${row(`Cost over ${d.years} years`, usd.format(helocCost), usd.format(coCost), "strong")}</tbody>`;
-      setExample(sec, [
+      setExample(sec, estLines(d, [
         `Your current loan: ${usd.format(d.owed)} at ${pct(cur)} with ${n0} years left (principal and interest ${usd2(curPay)}/mo).`,
         has ? `HELOC: ${usd.format(d.cash)} drawn at the ${pct(hr)} variable rate you entered, ${d.helocPay === "io" ? "interest-only payments" : `paid off over ${d.helocPay} years`}, ${usd.format(+d.helocFees || 0)} to open. For a home equity line the APR is the interest rate and doesn't include fees. The rate can change, and the payment can rise when the draw period ends.` : "",
         has ? `Cash-out refinance: ${usd.format(coLoan)} loan (your balance + cash + ${usd.format((+d.coFees || 0) + (+d.coOther || 0))} closing costs), ${d.coTerm}-year fixed at the ${pct(cr)} rate you entered, ${usd2(coPay)}/mo principal and interest for ${d.coTerm * 12} months. Estimated APR ${aprTxt(coApr)}, counting ${usd.format(+d.coFees || 0)} lender fees and points.` : "Type both rates to compare the two options.",
         "Payments shown are principal and interest only. Taxes and insurance are extra and the same for both options."
-      ]);
+      ]));
     };
     wireCalc(sec, d, compute, changed);
+    wireEstimates(sec, d, EST_KIND.heloc);
   }
 };
 
@@ -338,14 +419,15 @@ const BUYDOWN = {
           hlBox("Permanent pulls ahead", cross ? `Month ${cross}` : "Not within the term", cross ? `about ${(cross / 12).toFixed(1)} years in` : "", "good") +
           hlBox(`Savings after ${d.years} years`, `${usd.format(at.pCum)} vs ${usd.format(at.tCum)}`, `permanent vs temporary · ${at.pCum >= at.tCum ? "permanent" : "temporary"} saves more`);
       }
-      setExample(sec, [
+      setExample(sec, estLines(d, [
         has ? `Loan: ${usd.format(d.loan)}, ${d.term}-year fixed at the ${pct(r)} note rate you entered. Full principal and interest ${usd2(full)}/mo; ${steps.map((s, i) => `year ${i + 1}: ${pct(Math.max(0, r - s))}, ${usd2(yrs[i].p)}/mo`).join("; ")}; then ${usd2(full)}/mo for the remaining ${d.term * 12 - steps.length * 12} months.` : "Type your note rate to see the payments.",
         has ? `Estimated APR ${aprTxt(apr)}, figured at the note rate with ${usd.format(+d.fees || 0)} in lender fees as finance charges. The buydown's ${usd.format(cost)} cost is ${d.payer === "seller" ? "paid by the seller or builder" : "paid by you at closing"}.` : "",
         hasPerm ? `Permanent buydown: the ${pct(pr)} rate you entered, bought with points equal to the temporary buydown's cost.` : "",
         "You qualify at the full note rate. Seller and builder contributions are subject to program limits. Payments shown are principal and interest only; taxes and insurance are extra."
-      ]);
+      ]));
     };
     wireCalc(sec, d, compute, changed);
+    wireEstimates(sec, d, EST_KIND.buydown);
   }
 };
 
@@ -372,21 +454,22 @@ AFF.ask = (d) => askCut(`I used your affordability calculator: ${usd.format(d.in
       const miMonths = d.program === "conv" ? (() => { let t = 0; while (t < d.term * 12 && balAfter(s.loan, +d.rate, d.term, t) > s.price * 0.78) t++; return s.mi ? t : 0; })() : d.program === "fha" ? (dp >= 0.1 ? 132 : d.term * 12) : 0;
       const aprAt = (r, x) => aprFixed(x.loan, r, d.term, (+d.fees || 0) + (x.loan - Math.max(0, x.price - x.down)), x.mi, miMonths);
       const apr = aprAt(+d.rate, s);
-      const pay = sec.querySelectorAll("#affHl .hl")[1]; if (pay) pay.querySelector(".s").textContent = `at ${pct(+d.rate)} · APR ${aprTxt(apr)}`;
+      const pay = sec.querySelectorAll("#affHl .hl")[1]; if (pay) pay.querySelector(".s").textContent = `at ${d.est && d.est.rate ? "an estimated " : ""}${pct(+d.rate)} · APR ${aprTxt(apr)}`;
       const lad = sec.querySelector("#affLadder tbody");
       if (lad) {
         const rates = [...sec.querySelectorAll("#affLadder thead th")].slice(1).map((th) => parseFloat(th.textContent));
         lad.insertAdjacentHTML("beforeend", `<tr><td>APR (estimated)</td>${rates.map((r) => `<td>${aprTxt(aprAt(r, affSolve(d, r)))}</td>`).join("")}</tr>`);
       }
       const prog = d.program === "fha" ? "FHA" : d.program === "va" ? "VA" : "Conventional";
-      setExample(sec, [
+      setExample(sec, estLines(d, [
         `${prog} ${d.term}-year fixed at the ${pct(+d.rate)} rate you entered: ${usd.format(s.loan)} loan on a ${usd.format(s.price)} home with ${usd.format(s.down)} down (${pct(dp * 100, 1)}). Principal and interest ${usd2(s.pi)}/mo for ${d.term * 12} months.`,
         `Estimated APR ${aprTxt(apr)}, counting ${usd.format(+d.fees || 0)} in lender fees${up > 0 ? `, the ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront premium"}` : ""}${s.mi ? " and mortgage insurance" : ""} as finance charges.`,
         `Total payment includes property taxes at ${pct(+d.taxRate, 2)} of the price a year, ${usd.format(+d.ins || 0)}/mo insurance${s.mi ? ", mortgage insurance" : ""}${d.hoa ? " and HOA" : ""}. Price range keeps all monthly debts at ${pct(+d.dti, 1)} of income.`,
         "Rates in the table are your rate plus or minus up to 1%, to show the effect of a rate change. They are not offers."
-      ]);
+      ]));
     };
     after();
+    wireEstimates(sec, d, EST_KIND.aff);
   };
   const blank0 = AFF.blank;
   AFF.blank = (b) => { const x = blank0(b); if (isNewSite()) { x.rate = ""; x.fees = 1495; } return x; };
