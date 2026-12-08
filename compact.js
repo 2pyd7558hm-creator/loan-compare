@@ -43,6 +43,78 @@ const COMPACT = {
       ["How fast can I get the cash?", "How long does a HELOC take compared with a cash-out refinance?"]
     ]
   },
+  cow: {
+    main: ["price", "downPct", "rate", "rateLater", "months"], empty: ["price"], req: ["price"],
+    ph: { price: "A price you're looking at" },
+    chips: (d) => [
+      ["Should I buy now or wait?", `I'm looking at a ${usd.format(+d.price || 0)} home and wondering whether to buy now or wait ${+d.months || 12} months. What would you weigh?`],
+      ["Could I refinance later?", "If I buy now and rates drop later, how does refinancing work and what does it cost?"],
+      ["What could I get approved for?", "What would I need to get pre-approved to buy now?"]
+    ]
+  },
+  rvb: {
+    main: ["rent", "price", "downPct", "rate"], empty: ["rent", "price"], req: ["rent", "price"],
+    ph: { rent: "What you pay now", price: "A price you're looking at" },
+    chips: (d) => [
+      ["Is buying right for me?", `I pay ${usd.format(+d.rent || 0)}/mo in rent and I'm looking at ${usd.format(+d.price || 0)} homes. Is buying a good move for me?`],
+      ["How much do I need to buy?", `How much cash would I need to buy a ${usd.format(+d.price || 0)} home?`],
+      ["Are there first-time buyer programs?", "Are there first-time home buyer programs or down payment help I could use?"]
+    ]
+  },
+  debt: {
+    blocks: ["#debtIn"], main: ["value", "mBal", "mRate", "mYears", "rate"], empty: ["value", "mBal", "mRate", "mYears"], req: ["value", "mBal", "mRate", "mYears"],
+    ph: { value: "Your best guess", mBal: "From your statement", mRate: "From your statement", mYears: "Years" },
+    chips: (d) => [
+      ["Does consolidating make sense?", `My home is worth about ${usd.format(+d.value || 0)} and I owe ${usd.format(+d.mBal || 0)} at ${pct(+d.mRate || 0)}. Does rolling my debts into a refinance make sense?`],
+      ["HELOC instead?", "Would a HELOC be better than a cash-out refinance to pay off my debts?"],
+      ["How much could I take out?", `How much cash could I take out of a ${usd.format(+d.value || 0)} home that has a ${usd.format(+d.mBal || 0)} mortgage?`]
+    ]
+  },
+  amort: {
+    main: ["loan", "rate", "term", "extra"], empty: ["loan", "extra"], req: ["loan"],
+    ph: { loan: "Loan amount", extra: "0" },
+    chips: (d) => [
+      ["Pay extra or invest?", `On a ${usd.format(+d.loan || 0)} mortgage, should I pay extra each month or invest the money instead?`],
+      ["Would a 15-year be better?", `Would a 15-year loan save me more than paying extra on a 30-year ${usd.format(+d.loan || 0)} loan?`],
+      ["Does paying extra lower my payment?", "If I pay extra, can my lender recast the loan to lower my monthly payment?"]
+    ]
+  },
+  arm: {
+    main: ["loan", "fixedRate", "armRate", "fixedYrs"], empty: ["loan"], req: ["loan"],
+    ph: { loan: "Loan amount" },
+    chips: (d) => [
+      ["Is an ARM right for me?", `I'm comparing a ${d.fixedYrs}-year ARM with a 30-year fixed on a ${usd.format(+d.loan || 0)} loan. Which fits me better?`],
+      ["What happens when it adjusts?", "How do ARM rate changes and caps work after the fixed period?"],
+      ["Could I refinance before it adjusts?", "Could I refinance an ARM before the rate adjusts, and what would that cost?"]
+    ]
+  },
+  equity: {
+    main: ["price", "downPct", "rate", "term"], empty: ["price"], req: ["price"],
+    ph: { price: "Price you paid or would pay" },
+    chips: (d) => [
+      ["How can I use my equity later?", "Once I build equity, what are my options to use it?"],
+      ["What should I put down?", `On a ${usd.format(+d.price || 0)} home, how much should I put down?`],
+      ["What could I get approved for?", "What would I need to get pre-approved?"]
+    ]
+  },
+  invest: {
+    main: ["price", "downPct", "rate", "rent"], empty: ["price", "rent"], req: ["price", "rent"],
+    ph: { price: "Purchase price", rent: "Expected rent" },
+    chips: (d) => [
+      ["Would this qualify?", `I'm looking at a ${usd.format(+d.price || 0)} rental that would rent for ${usd.format(+d.rent || 0)}/mo. What loan options would fit?`],
+      ["DSCR or conventional?", "Should I use a DSCR loan or a conventional investment property loan?"],
+      ["How much do I need down?", "How much do I need down on an investment property?"]
+    ]
+  },
+  cash: {
+    main: ["price", "downPct", "rate", "liquid"], empty: ["price"], req: ["price"],
+    ph: { price: "Home price", liquid: "0" },
+    chips: (d) => [
+      ["Should I pay cash or finance?", `I could pay cash for a ${usd.format(+d.price || 0)} home. Is it better to pay cash or take a mortgage?`],
+      ["Can I buy with cash and refinance later?", "If I buy with cash, can I take a mortgage out afterward to get my cash back?"],
+      ["What would my payment be?", `What would my payment be on a ${usd.format(+d.price || 0)} home if I finance it?`]
+    ]
+  },
   buydown: {
     main: ["loan", "rate", "kind", "payer"], empty: ["loan"], req: ["loan"],
     ph: { loan: "Your loan amount" },
@@ -89,8 +161,13 @@ function compactCalc(sec, kind, d) {
   while (box.nextElementSibling && !stop(box.nextElementSibling)) fine.appendChild(box.nextElementSibling);
 
   // 2. The main questions move up, in order, with friendlier empty boxes
+  (cfg.blocks || []).forEach((sel) => {
+    const b = fine.querySelector(sel); if (!b) return;
+    const h = b.previousElementSibling && b.previousElementSibling.classList.contains("calc-head") ? b.previousElementSibling : null;
+    if (h) main.before(h); main.before(b);
+  });
   cfg.main.forEach((k) => {
-    const inp = fine.querySelector(`[data-k="${k}"]`), lab = inp && inp.closest("label.f"); if (!lab) return;
+    const inp = fine.querySelector(`.calc-in [data-k="${k}"]:not([data-list])`) || fine.querySelector(`[data-k="${k}"]:not([data-list])`), lab = inp && inp.closest("label.f"); if (!lab) return;
     if (cfg.ph && cfg.ph[k] && inp.tagName === "INPUT") inp.placeholder = cfg.ph[k];
     if (cfg.hint && cfg.hint[k] && !lab.querySelector(".c-hint")) lab.querySelector(".affix, select")?.insertAdjacentHTML("afterend", `<span class="c-hint">${cfg.hint[k]}</span>`);
     if (cfg.info && cfg.info[k] && !lab.querySelector("button.info")) {

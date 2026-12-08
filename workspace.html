@@ -816,6 +816,13 @@ details.good-know ul { margin: 8px 0 0; padding-left: 20px } details.good-know l
 .compact .c-main { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 6px }
 body.newsite .compact .c-main.fields { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) }
 .compact .c-hint { grid-row: 3; font-size: 14px; color: var(--muted) }
+.compact .fill-note { display: none !important }
+.need-rate .c-in .table-wrap { display: block !important }
+.compact .c-in > .calc-in:not(.c-main) { margin-bottom: 12px }
+body.newsite .apr-h { font-size: 14px; color: var(--muted); font-weight: 600 }
+body.newsite .calc-in label.f:has(.apr-h) { display: flex; flex-direction: column; justify-content: flex-start; gap: 6px }
+body.newsite .calc-in label.f:has(.apr-h) .chips { order: 3 }
+body.newsite .calc-in label.f:has(.apr-h) > .lab { align-self: flex-start }
 .compact .c-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 6px }
 .compact .c-see { min-width: min(100%, 280px); justify-content: center }
 .compact .c-miss { color: #A3361F; font-weight: 600; font-size: 15px }
@@ -1899,8 +1906,9 @@ render();
 </script>
 
 <script src="calcs.js?v=20261207L"></script>
-<script src="calcs-site.js?v=20261208h"></script>
-<script src="compact.js?v=20261208b"></script>
+<script src="calcs-site.js?v=20261208i"></script>
+<script src="calcs-site2.js?v=20261208a"></script>
+<script src="compact.js?v=20261208c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -3844,7 +3852,8 @@ function publicView() {
   document.body.classList.add("public");
   if (embedded) document.body.classList.add("embed");
   if (newSite) document.body.classList.add("newsite", "preview");
-  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k === "compare" || CALCS[k]) : [publicTool];
+  // The new website leaves out the loan comparison (a loan officer tool with many boxes); it stays on the current website
+  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => (k === "compare" && !newSite) || CALCS[k]) : [publicTool];
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
   const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));
   file = { v: 2, active: first, calcs };
