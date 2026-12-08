@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
 <script>
 /* Frame guard (security check-up, 2026-12-03). GitHub Pages can't send a frame-ancestors header, so the page does it itself:
    inside a frame it only shows when every site around it is one of ours; framed by any other site it stops loading and stays blank. */
@@ -20,234 +20,348 @@
 <title>Pre-Approval Letter Desk</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
-/* Layout: a loan-desk worksheet. Request on the left, underwriting-style checks on the right, approved files and letter log below. */
+/* Layout (2026-12-08): same look and flow as the loan comparison workspace. Navy header with the Front Range line,
+   "Your clients" rail on the left (search, + New client, sort, list), and the open client on the right:
+   their approval limits (saved, editable) and the letter request, with every letter they've had below. */
 :root {
-  --bg: #f3f6f6;
-  --panel: #ffffff;
-  --ink: #15292c;
-  --muted: #5b6f72;
-  --line: #d6e0e0;
-  --accent: #0f7f86;        /* teal from the That Mortgage Couple mark */
-  --accent-ink: #ffffff;
-  --accent-soft: #e2f2f2;
-  --ok: #1f7a3f; --ok-soft: #e4f4ea;
-  --bad: #b3261e; --bad-soft: #fbe9e7;
-  --warn: #8a5a00; --warn-soft: #fbf1dc;
-  --display: "Manrope", "Segoe UI", system-ui, sans-serif;
-  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --navy: #1B2A3A; --teal: #3CC0C1; --teal-d: #2E8F90; --teal-t: #1f7f80; --sand: #F5F0E8; --sand-2: #EDE4D6; --tint: #E6F7F7; --on-navy: #C9D3DC; --field: #D8CEBE;
+  --bg: #F5F0E8; --surface: #ffffff; --fg: #1B2A3A; --muted: #55606A; --line: #E6DED1; --soft: #F7F2EA;
+  --ok: #1f7a4d; --ok-soft: #e6f4ec; --bad: #b42318; --bad-soft: #fbe9e7; --warn: #8a5a00; --warn-soft: #fdf0d9;
+  --display: Lora, Georgia, "Times New Roman", serif;
+  --body: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --radius: 16px; color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0f1a1c; --panel: #172628; --ink: #e3eeee; --muted: #94a8aa; --line: #2b3f42;
-  --accent: #3fb6bc; --accent-ink: #062022; --accent-soft: #173a3c;
-  --ok: #6fd394; --ok-soft: #173326; --bad: #ff8a80; --bad-soft: #3a1c1a; --warn: #f0c060; --warn-soft: #3a2f14;
-  color-scheme: dark } }
-:root[data-theme="dark"] {
-  --bg: #0f1a1c; --panel: #172628; --ink: #e3eeee; --muted: #94a8aa; --line: #2b3f42;
-  --accent: #3fb6bc; --accent-ink: #062022; --accent-soft: #173a3c;
-  --ok: #6fd394; --ok-soft: #173326; --bad: #ff8a80; --bad-soft: #3a1c1a; --warn: #f0c060; --warn-soft: #3a2f14;
-  color-scheme: dark }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
-@media (max-width: 480px) { .fig b { font-size: .88rem; overflow-wrap: normal; word-break: break-word } .fig { padding: 8px } }
-body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5 }
-.wrap { max-width: 1080px; margin: 0 auto; padding-block: 24px 48px;
-  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
-  display: grid; gap: 20px }
-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px }
-h1 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; margin: 0; letter-spacing: -0.01em }
-h2 { font-family: var(--display); font-weight: 700; font-size: 1.05rem; margin: 0 }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased }
+h1, h2, h3 { font-family: var(--display); font-weight: 500; margin: 0; letter-spacing: 0; text-wrap: balance }
+h1 em, h2 em { color: var(--teal-d); font-style: italic }
+.wrap { max-width: 1500px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+.num, td { font-variant-numeric: tabular-nums }
+
+/* Header: navy, white logo, staff links, Sign out pill (as the workspace) */
+.brandbar { background: var(--navy); color: #fff; position: relative; overflow: hidden }
+.brandbar .wrap { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding-block: 14px 24px; flex-wrap: wrap }
+.logo img { width: 330px; max-width: 100%; height: auto; display: block }
+.staff-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 18px; font-size: 14px }
+.staff-meta a { color: #fff; font-weight: 600; font-size: 14.5px; text-decoration: none }
+.staff-meta a:hover { color: var(--teal) }
+.staff-meta .who { color: var(--on-navy); font-size: 13.5px }
+.staff-meta button { font: inherit; font-weight: 600; font-size: 14.5px; background: none; border: 1.5px solid var(--teal); border-radius: 999px; padding: 5px 14px; color: var(--tint); cursor: pointer }
+@media (max-width: 760px) { .staff-meta { justify-content: flex-start } .logo img { width: 280px } }
+
+main { padding-block: 28px 48px; display: grid; gap: 24px }
+main > * { min-width: 0 }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05); min-width: 0 }
+.kick { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-d) }
 .sub { color: var(--muted); margin: 0 }
-.grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px }
-@media (max-width: 760px) { .grid { grid-template-columns: minmax(0,1fr) } }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0; align-content: start }
-label { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: grid; gap: 4px }
-input, select, textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 9px 10px; width: 100%; text-transform: none; letter-spacing: 0 }
-input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-.row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px }
-.row3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px }
-@media (max-width: 480px) { .row3 { grid-template-columns: minmax(0,1fr) minmax(0,1fr) } }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden }
-.seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 10px; font: inherit; font-size: .85rem; cursor: pointer }
-.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink) }
+.banner { background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 14.5px }
+.banner.info { background: var(--tint); color: var(--navy) }
+
+/* Fields and buttons (as the workspace) */
+label.f { display: grid; gap: 4px; align-content: start; font-size: 13px; font-weight: 600; color: var(--muted) }
+input, select, textarea { font: inherit; font-size: 15.5px; color: var(--fg); background: #fff; border: 1.5px solid var(--field); border-radius: 10px; padding: 9px 11px; width: 100%; min-width: 0 }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px }
+textarea { min-height: 150px; font-size: 14.5px; resize: vertical }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 14px; align-items: start }
+.fields .wide { grid-column: 1 / -1 }
+.btn { font: inherit; font-size: 15px; font-weight: 600; border-radius: 999px; padding: 9px 18px; cursor: pointer; border: 1.5px solid var(--field); background: #fff; color: var(--navy) }
+.btn:hover { border-color: var(--teal-d) }
+.btn.primary { background: var(--teal); border-color: var(--teal); color: var(--navy) }
+.btn.primary:hover { filter: brightness(1.06) }
+.btn.dark { background: var(--navy); border-color: var(--navy); color: #fff }
+.btn.danger { color: var(--bad) }
+.btn:disabled { opacity: .45; cursor: not-allowed; filter: none }
+.btn.link { border: 0; background: none; padding: 2px 0; color: var(--teal-t); font-weight: 600; font-size: 14px }
+.btn.link:hover { text-decoration: underline }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center }
+.msg { font-size: 14px; color: var(--muted); margin: 0; min-height: 1.3em }
+.msg.err { color: var(--bad); font-weight: 600 } .msg.ok { color: var(--ok) }
+.seg { display: inline-flex; background: var(--soft); border: 1.5px solid var(--field); border-radius: 10px; padding: 2px; gap: 2px }
+.seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 11px; font: inherit; font-size: 14px; font-weight: 600; border-radius: 7px; cursor: pointer }
+.seg button[aria-pressed="true"] { background: var(--navy); color: #fff }
 .downwrap { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: end }
-button.primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 12px 16px; font: inherit; font-weight: 600; cursor: pointer }
-button.primary:disabled { opacity: .45; cursor: not-allowed }
-button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; font-size: .9rem; cursor: pointer }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 99px; padding: 1px 8px; background: var(--ok-soft); color: var(--ok); white-space: nowrap; vertical-align: 1px }
+.pill.warn { background: var(--warn-soft); color: var(--warn) } .pill.bad { background: var(--bad-soft); color: var(--bad) }
+.pill.ar { background: var(--soft); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600 }
+
+/* Sign-in */
+.login { max-width: 440px; display: grid; gap: 12px }
+.login h2 { font-size: 24px }
+.login a { color: var(--teal-t); font-size: 14px }
+
+/* Your clients rail */
+#rail { display: grid; gap: 14px; align-content: start }
+.sp-title { font-size: 22px; color: var(--navy); margin: 0 0 10px }
+#search { margin-bottom: 8px }
+.new-client { width: 100% }
+.list-tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 13.5px; color: var(--muted) }
+.list-tools select { font-size: 13.5px; padding: 3px 6px; width: auto; border-radius: 7px }
+.list-tools .btn.link { color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 13px }
+.list { display: grid; gap: 2px; max-height: 520px; overflow-y: auto; margin-top: 10px }
+.list button { text-align: left; font: inherit; background: none; border: 0; border-radius: 9px; padding: 9px 10px; cursor: pointer; color: var(--fg); display: grid; gap: 2px }
+.list button:hover { background: var(--soft) }
+.list button[aria-current="true"] { background: var(--tint); box-shadow: inset 3px 0 0 var(--teal) }
+.list .n { font-weight: 700; font-size: 15px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center }
+.list .m { font-size: 12.5px; color: var(--muted) }
+.list .empty { font-size: 14px; color: var(--muted); padding: 8px 10px }
+.list .removed .n { color: var(--muted) }
+
+/* Open client */
+#pane { display: grid; gap: 20px; align-content: start }
+.client-head { display: grid; gap: 4px; padding: 16px 20px }
+.ch-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap }
+.ch-back { display: none; justify-self: start }
+#pane > *, #home > *, #client > *, .cols > *, section { min-width: 0 }
+.client-head h2 { font-size: 28px; line-height: 1.2; color: var(--navy) }
+.client-head .meta { font-size: 14.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center }
+.client-head .saved { font-size: 13px; color: var(--muted) }
+.cols { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px; align-items: start }
+@media (max-width: 1250px) { .cols { grid-template-columns: minmax(0, 1fr) } }
+section > h3, .sec-h { font-size: 22px; color: var(--navy); margin: 0 0 10px }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap }
+.sec-h small { font-family: var(--body); font-size: 13.5px; color: var(--muted); font-weight: 400 }
+.panel.stack { display: grid; gap: 14px }
 .figs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px }
-.fig { background: var(--bg); border-radius: 8px; padding: 10px }
-.fig b { display: block; font-family: var(--mono); font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
-.fig span { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
+.fig { background: var(--sand); border-radius: 12px; padding: 10px 12px }
+.fig b { display: block; font-family: var(--display); font-weight: 600; font-size: 19px; color: var(--navy); overflow-wrap: anywhere }
+@media (max-width: 520px) { .fig b { font-size: 16px } .fig { padding: 8px 10px } .downwrap .f { white-space: nowrap } }
+.fig span { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted) }
 ul.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
-ul.checks li { display: grid; grid-template-columns: 22px minmax(0,1fr); gap: 6px; padding: 7px 9px; border-radius: 7px; font-size: .9rem }
+ul.checks li { display: grid; grid-template-columns: 22px minmax(0,1fr); gap: 6px; padding: 7px 10px; border-radius: 9px; font-size: 14.5px }
 li.ok { background: var(--ok-soft); color: var(--ok) } li.bad { background: var(--bad-soft); color: var(--bad) } li.warn { background: var(--warn-soft); color: var(--warn) }
-.confirm { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 8px; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: .9rem; color: var(--ink) }
-.confirm input { width: 18px; height: 18px; margin-top: 2px }
-.msg { font-size: .9rem; color: var(--muted) }
-.msg.err { color: var(--bad) }
-textarea { min-height: 120px; font-size: .9rem; resize: vertical }
-.tablebox { overflow-x: auto }
-table { width: 100%; border-collapse: collapse; font-size: .88rem }
-th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line) }
-td { padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums }
-td.num { font-family: var(--mono) }
-.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .75rem; font-weight: 600 }
-.pill.ok { background: var(--ok-soft); color: var(--ok) } .pill.warn { background: var(--warn-soft); color: var(--warn) } .pill.bad { background: var(--bad-soft); color: var(--bad) }
-.empty { color: var(--muted); font-size: .9rem; padding: 8px 0 }
-details summary { cursor: pointer; font-family: var(--display); font-weight: 700 }
-.docs { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 12px; font-size: .85rem; align-items: center }
-.docs .h { font-size: .7rem; text-transform: uppercase; color: var(--muted); letter-spacing: .05em }
-.docs input { width: 16px; height: 16px }
-.tbtn { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: .85rem; padding: 0 }
-.override { display: grid; gap: 8px; border: 1px dashed var(--warn); border-radius: 8px; padding: 10px }
+.confirm { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 8px; font-size: 14.5px; font-weight: 600; color: var(--navy); cursor: pointer }
+.confirm input { width: 18px; height: 18px; margin-top: 3px; padding: 0 }
+.override { display: grid; gap: 8px; border: 1.5px dashed var(--warn); border-radius: 12px; padding: 10px 12px }
 .override .confirm { color: var(--warn) }
-tr.removed td { color: var(--muted) }
-.banner { background: var(--warn-soft); color: var(--warn); border-radius: 8px; padding: 10px 12px; font-size: .9rem }
-@media (prefers-reduced-motion: no-preference) { button { transition: opacity .15s } }
+.make { width: 100%; padding: 12px 18px; font-size: 16px }
+#sendBox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 14px }
+.from-last { font-size: 13.5px; color: var(--muted) }
+details.docs-det { background: var(--sand); border-radius: 12px; padding: 9px 12px; font-size: 14.5px }
+details.docs-det > summary { cursor: pointer; font-weight: 700; color: var(--navy) }
+details.docs-det > summary span { font-weight: 400; color: var(--muted); font-size: 13px }
+.docs { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 4px 14px; font-size: 14px; align-items: center; margin-top: 10px }
+.docs .h { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); letter-spacing: .06em }
+.docs input { width: 17px; height: 17px; padding: 0 }
+
+/* Tables */
+.tablebox { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px }
+th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; padding: 6px 10px; border-bottom: 1.5px solid var(--line) }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap }
+tr:last-child td { border-bottom: 0 }
+.empty { color: var(--muted); font-size: 14.5px; padding: 6px 0; margin: 0 }
+
+/* Start screen (no client open) */
+.hero { background: var(--navy); color: #fff; border-radius: var(--radius); padding: 28px 28px 124px; position: relative; overflow: hidden }
+.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; pointer-events: none;
+  background: url("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg") left bottom / cover no-repeat }
+/* Once the mountain art is drawn inline (it can then animate, as on the workspace), the background copy steps aside */
+.hero.drawn::after { display: none }
+.range-art { position: absolute; left: 0; bottom: 0; width: 100%; height: 110px; pointer-events: none; display: block }
+.hero .kick { color: var(--teal) }
+.hero h1 { font-size: clamp(26px, 3.4vw, 38px); line-height: 1.15; margin: 8px 0 10px }
+.hero h1 em { color: var(--teal) }
+.hero p { color: var(--on-navy); max-width: 60ch; margin: 0; font-size: 16.5px }
+.att { display: grid; gap: 6px }
+.att button { text-align: left; font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; color: var(--fg) }
+.att button:hover { border-color: var(--teal-d) }
+.att b { font-weight: 700 }
+.att .chips, .client-head .meta .chips { display: inline-flex; gap: 4px; flex-wrap: wrap }
+
+/* Computer screens: the client rail stays on the left while the client scrolls on the right */
+@media (min-width: 1000px) {
+  main.app { grid-template-columns: minmax(310px, 360px) minmax(0, 1fr); column-gap: 28px; align-items: start }
+  #rail { position: sticky; top: 12px; max-height: calc(100vh - 24px) }
+  #clientsPanel { display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 24px) }
+  #clientsPanel .list { max-height: none; flex: 1; min-height: 120px }
+}
+/* Phones and tablets: one column; an open client hides the list, with "All clients" to go back */
+@media (max-width: 999px) {
+  main.app[data-pane="client"] #rail { display: none }
+  .ch-back { display: inline-block }
+}
+@media (prefers-reduced-motion: no-preference) { .btn, .list button { transition: background-color .15s, border-color .15s } }
 </style>
 </head><body>
 
+<header class="brandbar">
+  <div class="wrap">
+    <div class="logo"><img src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></div>
+    <div class="staff-meta" id="staffMeta" hidden>
+      <a href="workspace.html" title="Loan comparisons and calculators for your clients">Loan comparisons</a>
+      <a href="lenders.html" title="Search our lender programs (staff only)">Lender finder</a>
+      <a href="leads.html" title="People who asked Stephanie to reach out from the website chat">Website leads</a>
+      <span class="who" id="who"></span>
+      <button type="button" id="signOut">Sign out</button>
+    </div>
+  </div>
+</header>
+
 <div class="wrap">
-  <header>
-    <div>
-      <h1>Pre-Approval Letter Desk</h1>
-      <p class="sub">Realtor asks, you answer in under a minute. Letters can only go out within each borrower's approved limits.</p>
-    </div>
-    <span class="sub" id="who"></span>
-  </header>
-  <div class="banner" id="dbNote" hidden></div>
-  <div class="panel" id="vLogin" style="max-width:420px">
-    <h2>Sign in</h2>
-    <p class="sub" style="font-size:.9rem">Use the same email and password as the loan comparison workspace.</p>
+<div class="banner" id="dbNote" hidden style="margin-top:16px"></div>
+
+<main id="vLogin" hidden>
+  <div class="panel login">
+    <span class="kick">Pre-approval letters · staff only</span>
+    <h2>Loan officer sign-in</h2>
+    <p class="sub">Use the same email and password as the loan comparison workspace.</p>
     <form id="loginForm" style="display:grid; gap:12px">
-      <label>Email <input id="loginEmail" type="email" autocomplete="username" required></label>
-      <label>Password <input id="loginPw" type="password" autocomplete="current-password" required></label>
-      <button class="primary" type="submit">Sign in</button>
+      <label class="f">Email <input id="loginEmail" type="email" autocomplete="username" required></label>
+      <label class="f">Password <input id="loginPw" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary" type="submit">Sign in</button>
       <p class="msg" id="loginStatus" aria-live="polite"></p>
-      <a class="msg" href="workspace.html" style="color:var(--accent)">New here or forgot your password? Set it on the workspace page.</a>
+      <a href="workspace.html">New here or forgot your password? Set it on the workspace page.</a>
     </form>
   </div>
-  <div id="app" hidden style="display:grid; gap:20px">
+</main>
 
-  <div class="grid">
-    <section class="panel" aria-labelledby="reqH">
-      <h2 id="reqH">Realtor request</h2>
-      <label>Borrower
-        <input id="borrower" list="borrowerList" autocomplete="off" placeholder="Start typing a name, e.g. Johnson">
-        <datalist id="borrowerList"></datalist>
-      </label>
-      <div class="row">
-        <label>Purchase price
-          <input id="price" inputmode="decimal" placeholder="450,000">
-        </label>
-        <div class="downwrap">
-          <label>Down payment
-            <input id="down" inputmode="decimal" placeholder="10">
-          </label>
-          <div class="seg" role="group" aria-label="Down payment unit">
-            <button type="button" id="unitPct" aria-pressed="true">%</button>
-            <button type="button" id="unitAmt" aria-pressed="false">$</button>
-          </div>
-        </div>
+<main class="app" id="app" data-pane="home" hidden>
+  <!-- Your clients: search, + New client, sort, list (same flow as the workspace) -->
+  <aside id="rail">
+    <div class="panel" id="clientsPanel">
+      <h2 class="sp-title">Your clients</h2>
+      <input id="search" type="search" placeholder="Find a client by name or Arrive loan #" aria-label="Find a client" autocomplete="off">
+      <button class="btn primary new-client" id="newB" type="button">+ New client</button>
+      <div class="banner" id="sfPending" hidden style="margin-top:10px; font-size:13.5px"></div>
+      <div class="list-tools">
+        <label>Sort <select id="listSort" aria-label="Sort clients"><option value="att">Needs attention first</option><option value="new">Recent first</option><option value="az">Last name A to Z</option></select></label>
+        <button class="btn link" id="showRemoved" type="button" aria-pressed="false" hidden>Show removed</button>
       </div>
-      <div class="row">
-        <label>Letter date <input id="letterDate" type="date"></label>
-        <label>Letter expires <input id="expDate" type="date"></label>
-      </div>
-      <label>Note for the realtor (optional, goes in the email text only)
-        <input id="note" placeholder="e.g. Offer on 123 Main St">
-      </label>
-    </section>
-
-    <section class="panel" aria-labelledby="chkH">
-      <h2 id="chkH">Check against the approval</h2>
-      <div class="figs">
-        <div class="fig"><span>Loan amount</span><b id="fLoan">—</b></div>
-        <div class="fig"><span>LTV</span><b id="fLtv">—</b></div>
-        <div class="fig"><span>Program</span><b id="fProg">—</b></div>
-      </div>
-      <ul class="checks" id="checks"><li class="warn"><span>•</span><span>Pick an approved borrower to start.</span></li></ul>
-      <div class="override" id="ovBox" hidden>
-        <label class="confirm"><input type="checkbox" id="ovOn"><span>Override the red checks. We know something that isn't in Arrive yet.</span></label>
-        <input id="ovReason" placeholder="Reason (required), e.g. new paystub received, Arrive not updated yet" hidden>
-      </div>
-      <label class="confirm"><input type="checkbox" id="confirm"><span>I confirm this letter matches the borrower's approved file and I am OK sending it.</span></label>
-      <button class="primary" id="make" disabled>Create PDF letter</button>
-      <p class="msg" id="makeMsg" aria-live="polite"></p>
-      <div id="sendBox" hidden style="display:grid; gap:8px">
-        <label>Email text for the realtor
-          <textarea id="emailText"></textarea>
-        </label>
-        <div style="display:flex; gap:8px; flex-wrap:wrap">
-          <button class="ghost" id="copyEmail">Copy email text</button>
-          <button class="ghost" id="saveAgain">Save PDF again</button>
-        </div>
-      </div>
-    </section>
-  </div>
-
-  <section class="panel" aria-labelledby="appH">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap">
-      <h2 id="appH">Approved borrowers</h2>
-      <div style="display:flex; gap:8px; flex-wrap:wrap">
-        <button class="ghost" id="showRemoved" aria-pressed="false" hidden>Show removed</button>
-        <button class="ghost" id="newB">Add approved borrower</button>
+      <div class="list" id="list"><p class="empty">Loading clients…</p></div>
+      <div class="actions" id="localTools" hidden style="margin-top:10px; font-size:13px">
+        <button class="btn link" id="backup" type="button">Back up list</button>
+        <button class="btn link" id="restore" type="button">Load backup</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden>
       </div>
     </div>
-    <p class="sub" style="font-size:.88rem">Borrowers sent from Arrive or Surefire show up here to confirm. Anyone else, add by hand when the pre-approval is issued in ARIVE. These limits are what every letter is checked against.</p>
-    <div class="banner" id="sfPending" hidden></div>
-    <form id="bForm" hidden style="display:grid; gap:12px">
-      <div class="banner" id="sfNote" hidden></div>
-      <div class="banner" id="auNote" hidden><span id="auText"></span> <button class="tbtn" type="button" id="auUse">Use Arrive's numbers</button></div>
-      <div class="row">
-        <label>Borrower name(s) as printed <input id="bName" required placeholder="John &amp; Jane Johnson"></label>
-        <label>Loan type
-          <select id="bType"><option>Conventional</option><option>FHA</option><option>VA</option><option>USDA</option><option>Jumbo</option><option>Non-QM</option></select>
-        </label>
-      </div>
-      <div class="row3">
-        <label>Max purchase price <input id="bMaxPrice" inputmode="decimal" required placeholder="500,000"></label>
-        <label>Max loan amount <input id="bMaxLoan" inputmode="decimal" required placeholder="450,000"></label>
-        <label>Max LTV % <input id="bMaxLtv" inputmode="decimal" required placeholder="97"></label>
-      </div>
-      <div class="row3">
-        <label>Loan term <input id="bTerm" value="30 Year Fixed"></label>
-        <label>Approved on <input id="bApproved" type="date"></label>
-        <label>Approval expires <input id="bExpires" type="date" required></label>
-      </div>
-      <div class="row">
-        <label>Qualifying rate <input id="bRate" value="Floating"></label>
-        <label>ARIVE loan # (optional) <input id="bLoanNo"></label>
-      </div>
-      <details>
-        <summary>Document checklist printed on the letter</summary>
-        <div class="docs" id="docGrid" style="margin-top:10px"></div>
-      </details>
-      <div style="display:flex; gap:8px; flex-wrap:wrap">
-        <button class="primary" type="submit" id="bSave">Save borrower</button>
-        <button class="ghost" type="button" id="bCancel">Cancel</button>
-      </div>
-      <p class="msg" id="bMsg" aria-live="polite"></p>
-    </form>
-    <div class="tablebox"><table>
-      <thead><tr><th>Borrower</th><th>Program</th><th>Max price</th><th>Max loan</th><th>Max LTV</th><th>Expires</th><th></th></tr></thead>
-      <tbody id="bRows"></tbody>
-    </table></div>
-    <p class="empty" id="bEmpty">Loading approved borrowers…</p>
-  </section>
+  </aside>
 
-  <section class="panel" aria-labelledby="logH">
-    <h2 id="logH">Letters sent</h2>
-    <div class="tablebox"><table>
-      <thead><tr><th>Created</th><th>Borrower</th><th>Price</th><th>Down</th><th>Loan</th><th>LTV</th><th>Expires</th></tr></thead>
-      <tbody id="lRows"></tbody>
-    </table></div>
-    <p class="empty" id="lEmpty">No letters yet. Each letter you create is logged here for your records.</p>
-  </section>
+  <div id="pane">
+    <!-- Start screen: nothing open yet -->
+    <div id="home" style="display:grid; gap:20px">
+      <div class="hero">
+        <span class="kick">Pre-approval letters · within the approval</span>
+        <h1>Answer the realtor in <em>under a minute</em></h1>
+        <p>Pick a client on the left, or start a new one. Their saved approval limits come back up so you can edit them, and every letter is checked against those limits before the PDF is made.</p>
+      </div>
+      <section id="attSec" hidden>
+        <h3>Needs your attention</h3>
+        <div class="att" id="attList"></div>
+      </section>
+      <section>
+        <h3>Recent letters</h3>
+        <div class="panel"><div class="tablebox"><table>
+          <thead><tr><th>Created</th><th>Client</th><th>Price</th><th>Down</th><th>Loan</th><th>LTV</th><th>Expires</th></tr></thead>
+          <tbody id="lRows"></tbody>
+        </table></div>
+        <p class="empty" id="lEmpty">No letters yet. Each letter you create is logged here.</p></div>
+      </section>
+    </div>
+
+    <!-- One client: header, then the letter request beside their approval limits -->
+    <div id="client" hidden style="display:grid; gap:20px">
+      <div class="panel client-head">
+        <div class="ch-top">
+          <span class="kick" id="chK">Client</span>
+          <span class="saved" id="chSaved" aria-live="polite"></span>
+        </div>
+        <button class="btn link ch-back" id="backBtn" type="button">← All clients</button>
+        <h2 id="chName">New client</h2>
+        <div class="meta" id="chMeta"></div>
+      </div>
+
+      <div class="cols">
+        <section id="letterSec">
+          <h3 class="sec-h">Write a letter <small id="fromLast"></small></h3>
+          <div class="panel stack">
+            <div class="fields">
+              <label class="f">Purchase price <input id="price" inputmode="decimal" placeholder="450,000"></label>
+              <div class="downwrap">
+                <label class="f">Down payment <input id="down" inputmode="decimal" placeholder="10"></label>
+                <div class="seg" role="group" aria-label="Down payment unit">
+                  <button type="button" id="unitPct" aria-pressed="true">%</button>
+                  <button type="button" id="unitAmt" aria-pressed="false">$</button>
+                </div>
+              </div>
+              <label class="f">Letter date <input id="letterDate" type="date"></label>
+              <label class="f">Letter expires <input id="expDate" type="date"></label>
+              <label class="f wide">Note for the realtor (optional, email text only) <input id="note" placeholder="e.g. Offer on 123 Main St"></label>
+            </div>
+            <div class="figs">
+              <div class="fig"><span>Loan amount</span><b id="fLoan">—</b></div>
+              <div class="fig"><span>LTV</span><b id="fLtv">—</b></div>
+              <div class="fig"><span>Program</span><b id="fProg">—</b></div>
+            </div>
+            <ul class="checks" id="checks"><li class="warn"><span>•</span><span>Pick a client to start.</span></li></ul>
+            <div class="override" id="ovBox" hidden>
+              <label class="confirm"><input type="checkbox" id="ovOn"><span>Override the red checks. We know something that isn't in Arrive yet.</span></label>
+              <input id="ovReason" placeholder="Reason (required), e.g. new paystub received, Arrive not updated yet" hidden>
+            </div>
+            <label class="confirm"><input type="checkbox" id="confirm"><span>I confirm this letter matches the borrower's approved file and I am OK sending it.</span></label>
+            <button class="btn dark make" id="make" disabled>Create PDF letter</button>
+            <p class="msg" id="makeMsg" aria-live="polite"></p>
+            <div id="sendBox" hidden>
+              <label class="f">Email text for the realtor <textarea id="emailText"></textarea></label>
+              <div class="actions">
+                <button class="btn" id="copyEmail" type="button">Copy email text</button>
+                <button class="btn" id="saveAgain" type="button">Save PDF again</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="approvalSec">
+          <h3 class="sec-h">Approval limits <small>every letter is checked against these</small></h3>
+          <form class="panel stack" id="bForm">
+            <div class="banner" id="sfNote" hidden></div>
+            <div class="banner" id="auNote" hidden><span id="auText"></span> <button class="btn link" type="button" id="auUse">Use Arrive's numbers</button></div>
+            <div class="fields">
+              <label class="f wide">Borrower name(s) as printed <input id="bName" required placeholder="John &amp; Jane Johnson"></label>
+              <label class="f">Loan type
+                <select id="bType"><option>Conventional</option><option>FHA</option><option>VA</option><option>USDA</option><option>Jumbo</option><option>Non-QM</option></select>
+              </label>
+              <label class="f">Loan term <input id="bTerm" value="30 Year Fixed"></label>
+              <label class="f">Max purchase price <input id="bMaxPrice" inputmode="decimal" required placeholder="500,000"></label>
+              <label class="f">Max loan amount <input id="bMaxLoan" inputmode="decimal" required placeholder="450,000"></label>
+              <label class="f">Max LTV % <input id="bMaxLtv" inputmode="decimal" required placeholder="97"></label>
+              <label class="f">Qualifying rate <input id="bRate" value="Floating"></label>
+              <label class="f">Approved on <input id="bApproved" type="date"></label>
+              <label class="f">Approval expires <input id="bExpires" type="date" required></label>
+              <label class="f wide">Arrive loan # (optional) <input id="bLoanNo"></label>
+            </div>
+            <details class="docs-det">
+              <summary>Document checklist <span>printed on the letter</span></summary>
+              <div class="docs" id="docGrid"></div>
+            </details>
+            <div class="actions">
+              <button class="btn primary" type="submit" id="bSave">Save client</button>
+              <button class="btn" type="button" id="bCancel" hidden>Undo changes</button>
+              <span class="msg" id="bMsg" aria-live="polite"></span>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <section id="clientLettersSec">
+        <h3 class="sec-h">Letters for this client <small>Reopen fills the request with that letter's numbers</small></h3>
+        <div class="panel"><div class="tablebox"><table>
+          <thead><tr><th>Created</th><th>Price</th><th>Down</th><th>Loan</th><th>LTV</th><th>Expires</th><th></th></tr></thead>
+          <tbody id="cRows"></tbody>
+        </table></div>
+        <p class="empty" id="cEmpty">No letters for this client yet.</p></div>
+      </section>
+
+      <div class="actions" id="archRow" style="justify-content:flex-end">
+        <button class="btn danger" id="archBtn" type="button">Remove from the list</button>
+      </div>
+    </div>
   </div>
+</main>
 </div>
+
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -286,23 +400,19 @@ let db = null, user = null, downloads = null, staffEmail = null;
 let borrowers = [];     // [{id, ...data}]
 let downUnit = "pct";
 let lastPdf = null, lastName = "";
-let editingId = null;
+let selectedId = null;  // the client open on the right (null = start screen or a new, unsaved client)
 
 // ---------- request form ----------
 $("letterDate").value = today();
 $("expDate").value = addDays(today(), 90);
 function setUnit(u) { downUnit = u; $("unitPct").setAttribute("aria-pressed", u === "pct"); $("unitAmt").setAttribute("aria-pressed", u === "amt"); evaluate() }
 $("unitPct").onclick = () => setUnit("pct"); $("unitAmt").onclick = () => setUnit("amt");
-["borrower","price","down","letterDate","expDate"].forEach(id => $(id).addEventListener("input", evaluate));
+["price","down","letterDate","expDate"].forEach(id => $(id).addEventListener("input", evaluate));
 $("confirm").addEventListener("change", evaluate);
 $("ovOn").addEventListener("change", () => { evaluate(); if ($("ovOn").checked) $("ovReason").focus() });
 $("ovReason").addEventListener("input", evaluate);
 
-function currentBorrower() {
-  const v = $("borrower").value.trim().toLowerCase();
-  if (!v) return null;
-  return borrowers.find(b => !b.archived && b.name.toLowerCase() === v) || null;
-}
+function currentBorrower() { return selectedId ? borrowers.find(b => b.id === selectedId && !b.archived) || null : null }
 function calc() {
   const price = num($("price").value);
   const d = num($("down").value);
@@ -322,7 +432,8 @@ function evaluate() {
   // keep letter expiry within the approval
   if (b && b.expiresOn && b.expiresOn >= today() && $("expDate").value > b.expiresOn) $("expDate").value = b.expiresOn;
 
-  if (!b) { add(false, $("borrower").value.trim() ? "Not on the approved list. Add them below once ARIVE shows an approval." : "Pick an approved borrower to start.", !$("borrower").value.trim()); pass = false }
+  const sel = selectedId ? borrowers.find(x => x.id === selectedId) : null;
+  if (!b) { add(false, sel && sel.archived ? "This client was removed from the list. Restore them to write a letter." : "Pick a client on the left to start.", true); pass = false }
   if (!(c.price > 0)) { add(false, "Enter the purchase price.", true); pass = false }
   if (!(c.down >= 0) || !(c.loan > 0)) { add(false, "Enter the down payment.", true); pass = false }
 
@@ -330,7 +441,7 @@ function evaluate() {
   $("fLtv").textContent = isFinite(c.ltv) && c.loan > 0 ? c.ltv.toFixed(2) + "%" : "—";
   $("fProg").textContent = b ? b.loanType : "—";
 
-  if (b && b.needsReview) add(false, "This borrower was sent over automatically. Tap Review on their row, check the limits, and confirm before making a letter.");
+  if (b && b.needsReview) add(false, "This client was sent over automatically. Check their approval limits, then tap Confirm limits before making a letter.");
   if (b && c.price > 0 && c.loan > 0) {
     add(c.price <= b.maxPrice, `Price ${money0(c.price)} ${c.price <= b.maxPrice ? "is within" : "is over"} the approved max of ${money0(b.maxPrice)}`);
     add(c.loan <= b.maxLoan, `Loan ${money0(c.loan)} ${c.loan <= b.maxLoan ? "is within" : "is over"} the approved max of ${money0(b.maxLoan)}`);
@@ -440,20 +551,69 @@ $("copyEmail").onclick = async () => {
   catch { $("emailText").select() }
 };
 
-// ---------- approved borrowers ----------
+// ---------- clients (rail list + the open client) ----------
 const docGrid = $("docGrid");
 docGrid.innerHTML = `<span class="h">Document</span><span class="h">Verified</span><span class="h">Need</span>` +
   DOCS.map((d, i) => `<span>${esc(d)}</span><input type="checkbox" id="dv${i}" aria-label="${esc(d)} verified"><input type="checkbox" id="dn${i}" aria-label="${esc(d)} needed">`).join("");
-function openForm(b) {
-  editingId = b ? b.id : null;
-  $("bForm").hidden = false; $("bMsg").textContent = "";
+
+let letters = [];              // every logged letter, newest first
+let formDirty = false, showRemoved = false;
+const shortDate = s => s ? new Date(s).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "";
+const lastNameOf = n => { const p = String(n || "").split(/&| and /i)[0].trim().split(/\s+/); return (p[p.length - 1] || "").toLowerCase() };
+const lettersFor = id => letters.filter(l => l.borrowerId === id);
+const activity = b => [b.updatedAt, b.surefire?.receivedAt, b.ariveUpdate?.receivedAt, lettersFor(b.id)[0]?.createdAt].filter(Boolean).sort().pop() || "";
+const arStatus = b => b.loanStatus || b.surefire?.loanStatus || "";
+// 3 = imported, limits not confirmed; 2 = Arrive sent different numbers; 1 = approval expired
+function attention(b) { if (b.archived) return 0; if (b.needsReview) return 3; if (b.ariveUpdate?.changed) return 2; if (b.expiresOn && b.expiresOn < today()) return 1; return 0 }
+function chips(b) {
+  if (b.archived) return `<span class="pill bad" title="${esc(b.archivedReason || "")}">${/arrive/i.test(b.archivedReason || "") ? "Loan closed" : "Removed"}</span>`;
+  const c = [];
+  if (b.needsReview) c.push('<span class="pill warn">Confirm limits</span>');
+  else if (b.expiresOn && b.expiresOn < today()) c.push('<span class="pill bad">Approval expired</span>');
+  if (!b.needsReview && b.ariveUpdate?.changed) c.push('<span class="pill warn" title="Arrive sent different numbers. Open the client to compare.">Arrive changed</span>');
+  if (arStatus(b)) c.push(`<span class="pill ar">Arrive · ${esc(statusLabel(arStatus(b)))}</span>`);
+  return c.join("");
+}
+function metaLine(b) {
+  const l = lettersFor(b.id)[0];
+  return [b.loanType, Number.isFinite(b.maxPrice) ? "up to " + money0(b.maxPrice) : "", b.loanNumber ? "Arrive #" + b.loanNumber : "",
+    l ? "last letter " + shortDate(l.createdAt) : (b.expiresOn && !b.needsReview ? "approved to " + usDate(b.expiresOn) : "")].filter(Boolean).map(esc).join(" · ");
+}
+
+function renderList() {
+  const removed = borrowers.filter(b => b.archived);
+  $("showRemoved").hidden = !removed.length && !showRemoved;
+  $("showRemoved").textContent = showRemoved ? "Hide removed" : `Show removed (${removed.length})`;
+  $("showRemoved").setAttribute("aria-pressed", showRemoved);
+  const q = $("search").value.trim().toLowerCase();
+  let list = borrowers.filter(b => showRemoved ? b.archived : !b.archived)
+    .filter(b => !q || [b.name, b.loanNumber, b.loanType].some(v => String(v || "").toLowerCase().includes(q)));
+  const sort = $("listSort").value;
+  list.sort((a, b) => sort === "az" ? lastNameOf(a.name).localeCompare(lastNameOf(b.name)) || a.name.localeCompare(b.name)
+    : sort === "new" ? activity(b).localeCompare(activity(a))
+    : (attention(b) - attention(a)) || activity(b).localeCompare(activity(a)));
+  $("list").innerHTML = list.length ? list.map(b => `<button type="button" data-id="${esc(b.id)}" aria-current="${b.id === selectedId}" class="${b.archived ? "removed" : ""}">
+      <span class="n">${esc(b.name)} ${chips(b)}</span><span class="m">${metaLine(b)}</span></button>`).join("")
+    : `<p class="empty">${q ? "No client matches that search." : showRemoved ? "No removed clients." : "No clients yet. Tap + New client when a pre-approval is issued in Arrive."}</p>`;
+  const pending = borrowers.filter(b => !b.archived && b.needsReview).length;
+  $("sfPending").hidden = !pending;
+  $("sfPending").textContent = pending === 1 ? "1 client sent from Arrive needs their limits confirmed." : `${pending} clients sent from Arrive need their limits confirmed.`;
+}
+$("list").addEventListener("click", e => { const t = e.target.closest("button[data-id]"); if (t) openClient(t.dataset.id) });
+$("search").addEventListener("input", renderList);
+$("listSort").addEventListener("change", renderList);
+$("showRemoved").onclick = () => { showRemoved = !showRemoved; renderList() };
+
+// ---------- approval form: always shows what's saved for the open client ----------
+function fillForm(b) {
+  $("bMsg").textContent = ""; $("bMsg").className = "msg";
   $("bName").value = b?.name || ""; $("bType").value = b?.loanType || "Conventional";
   $("bMaxPrice").value = Number.isFinite(b?.maxPrice) ? b.maxPrice.toLocaleString() : ""; $("bMaxLoan").value = Number.isFinite(b?.maxLoan) ? b.maxLoan.toLocaleString() : "";
   $("bMaxLtv").value = b?.maxLtv ?? ""; $("bTerm").value = b?.term || "30 Year Fixed"; $("bRate").value = b?.rate || "Floating";
   $("bApproved").value = b?.approvedOn || today(); $("bExpires").value = b?.expiresOn || addDays(today(), 90); $("bLoanNo").value = b?.loanNumber || "";
   const ver = b?.verified || DEFAULT_VERIFIED, need = b?.need || DEFAULT_NEED;
   DOCS.forEach((_, i) => { $("dv" + i).checked = ver.includes(i); $("dn" + i).checked = need.includes(i) });
-  $("bSave").textContent = b?.needsReview ? "Confirm limits" : b ? "Save changes" : "Save borrower";
+  $("bSave").textContent = b?.needsReview ? "Confirm limits" : b ? "Save changes" : "Save client";
   const sf = b?.surefire;
   $("sfNote").hidden = !b?.needsReview;
   if (b?.needsReview) $("sfNote").textContent = (b.source === "arive" ? "From Arrive" : "From Surefire") + (sf?.receivedAt ? " on " + new Date(sf.receivedAt).toLocaleDateString() : "") +
@@ -465,27 +625,33 @@ function openForm(b) {
     (au.receivedAt ? " on " + new Date(au.receivedAt).toLocaleDateString() : "") + ": " +
     Object.entries(au.changed).map(([k, v]) => `${AU_LABEL[k] || k} ${fmtAu(k, v.mine)} → ${fmtAu(k, v.arive)}`).join(", ") +
     ". Your limits still apply. Saving keeps what's in the form and clears this note.";
-  $("bName").focus();
+  setDirty(false);
 }
+function setDirty(on) {
+  formDirty = on;
+  $("bCancel").hidden = !on || !selectedId;
+  if (on) { $("chSaved").textContent = "Unsaved changes"; $("bMsg").textContent = "" }
+}
+$("bForm").addEventListener("input", () => setDirty(true));
+$("bCancel").onclick = () => { const b = borrowers.find(x => x.id === selectedId); fillForm(b); $("chSaved").textContent = "Changes undone"; evaluate() };
 const AU_LABEL = { name: "Name", loanType: "Loan type", maxPrice: "Max price", maxLoan: "Max loan", maxLtv: "Max LTV", term: "Term" };
 const fmtAu = (k, v) => v == null || v === "" ? "—" : (k === "maxPrice" || k === "maxLoan") ? money0(v) : k === "maxLtv" ? v + "%" : String(v);
 const STATUS_LABEL = { APPLICATION_INTAKE: "App Intake", QUALIFICATION: "Qualification", PREAPPROVED: "Pre-Approved" };
 function statusLabel(s) { s = String(s || "").toUpperCase(); return STATUS_LABEL[s] || s.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, m => m.toUpperCase()) }
 $("auUse").onclick = () => {
-  const b = borrowers.find(x => x.id === editingId); const ch = b?.ariveUpdate?.changed || {};
+  const b = borrowers.find(x => x.id === selectedId); const ch = b?.ariveUpdate?.changed || {};
   if (ch.name) $("bName").value = ch.name.arive;
   if (ch.loanType) $("bType").value = ch.loanType.arive;
   if (ch.maxPrice) $("bMaxPrice").value = Number(ch.maxPrice.arive).toLocaleString();
   if (ch.maxLoan) $("bMaxLoan").value = Number(ch.maxLoan.arive).toLocaleString();
   if (ch.maxLtv) $("bMaxLtv").value = ch.maxLtv.arive;
   if (ch.term) $("bTerm").value = ch.term.arive;
+  setDirty(true);
   $("bMsg").textContent = "Filled in Arrive's numbers. Check them, then save."; $("bMsg").className = "msg";
 };
-$("newB").onclick = () => openForm(null);
-$("bCancel").onclick = () => { $("bForm").hidden = true };
 $("bForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const prev = editingId ? { ...(borrowers.find(x => x.id === editingId) || {}) } : {};
+  const prev = selectedId ? { ...(borrowers.find(x => x.id === selectedId) || {}) } : {};
   delete prev.id;
   const body = {
     ...prev,
@@ -500,59 +666,127 @@ $("bForm").addEventListener("submit", async e => {
   };
   if (!body.name || !(body.maxPrice > 0) || !(body.maxLoan > 0) || !(body.maxLtv > 0) || !body.expiresOn) {
     $("bMsg").textContent = "Name, max price, max loan, max LTV and approval expiry are all required."; $("bMsg").className = "msg err"; return }
-  if (!db) { $("bMsg").textContent = "Sign in first to save borrowers."; $("bMsg").className = "msg err"; return }
+  if (!db) { $("bMsg").textContent = "Sign in first to save clients."; $("bMsg").className = "msg err"; return }
+  $("bSave").disabled = true; $("bMsg").textContent = "Saving…"; $("bMsg").className = "msg";
   try {
-    const ref = editingId ? db.collection("borrowers").doc(editingId) : db.collection("borrowers").doc();
-    await ref.set(body);
-    $("bForm").hidden = true;
+    const ref = selectedId ? db.collection("borrowers").doc(selectedId) : db.collection("borrowers").doc();
+    const id = await ref.set(body);
+    formDirty = false;
+    openClient(selectedId || id || ref.id, { keepRequest: !!selectedId });
+    $("chSaved").textContent = "Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   } catch (err) { $("bMsg").textContent = "Couldn't save: " + (err.message || err.code); $("bMsg").className = "msg err" }
+  $("bSave").disabled = false;
 });
-let showRemoved = false;
-$("showRemoved").onclick = () => { showRemoved = !showRemoved; renderBorrowers() };
+
+// ---------- open client / new client / start screen ----------
+function setPane(p) {
+  $("app").dataset.pane = p === "home" ? "home" : "client";
+  $("home").hidden = p !== "home"; $("client").hidden = p === "home";
+  const isNew = p === "new";
+  $("letterSec").hidden = isNew; $("clientLettersSec").hidden = isNew; $("archRow").hidden = isNew;
+}
+const leaveOk = () => !formDirty || confirm("This client's approval limits have unsaved changes. Leave without saving?");
+function resetRequest() {
+  $("price").value = ""; $("down").value = ""; $("note").value = ""; setUnit("pct");
+  $("letterDate").value = today(); $("expDate").value = addDays(today(), 90);
+  $("confirm").checked = false; $("ovOn").checked = false; $("ovReason").value = "";
+  $("sendBox").hidden = true; $("makeMsg").textContent = ""; $("makeMsg").className = "msg"; $("fromLast").textContent = "";
+  lastPdf = null;
+}
+function loadRequestFrom(l, why) {
+  $("price").value = Number.isFinite(l.price) ? l.price.toLocaleString() : "";
+  $("down").value = Number.isFinite(l.downPct) ? String(l.downPct) : ""; setUnit("pct");
+  $("note").value = l.note || "";
+  $("letterDate").value = today(); $("expDate").value = addDays(today(), 90);
+  $("fromLast").textContent = why;
+  evaluate();
+}
+function renderClientHead() {
+  const b = selectedId ? borrowers.find(x => x.id === selectedId) : null;
+  $("chK").textContent = b ? (b.archived ? "Removed client" : "Client") : "New client";
+  $("chName").textContent = b ? b.name : "Not saved yet";
+  $("chMeta").innerHTML = b ? [chips(b), esc(b.loanType), Number.isFinite(b.maxPrice) ? "Max price " + money0(b.maxPrice) : "",
+    b.loanNumber ? "Arrive #" + esc(b.loanNumber) : "", b.expiresOn ? "Approval expires " + usDate(b.expiresOn) : ""].filter(Boolean).map(x => `<span>${x}</span>`).join("")
+    : "<span>Enter the approval limits from Arrive, then save. Letters open up once the client is saved.</span>";
+  $("archBtn").textContent = b?.archived ? "Restore to the list" : "Remove from the list";
+  $("archBtn").className = b?.archived ? "btn" : "btn danger";
+}
+function renderClientLetters() {
+  const rows = selectedId ? lettersFor(selectedId) : [];
+  $("cRows").innerHTML = rows.map((l, i) => `<tr><td>${esc(new Date(l.createdAt).toLocaleString([], {month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"}))}${l.override ? ` <span class="pill warn" title="${esc("Override: " + l.override.reason)}">Override</span>` : ""}</td>
+    <td class="num">${money0(l.price)}</td><td class="num">${l.downPct}%</td><td class="num">${money0(l.loan)}</td><td class="num">${l.ltv}%</td><td>${usDate(l.expires)}</td>
+    <td><button class="btn link" type="button" data-reopen="${i}">Reopen</button></td></tr>`).join("");
+  $("cEmpty").hidden = rows.length > 0;
+}
+$("cRows").addEventListener("click", e => {
+  const i = e.target.dataset.reopen; if (i == null) return;
+  const l = lettersFor(selectedId)[+i]; if (!l) return;
+  resetRequest(); loadRequestFrom(l, "Reopened the letter from " + shortDate(l.createdAt) + ". Dates reset to today.");
+  $("letterSec").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+function openClient(id, opt = {}) {
+  if (id !== selectedId && !leaveOk()) return;
+  const b = borrowers.find(x => x.id === id);
+  if (!b) { selectedId = id; return }   // just saved: the list is still refreshing
+  const switching = id !== selectedId;
+  selectedId = id; setPane("client"); fillForm(b);
+  $("chSaved").textContent = b.updatedAt ? "Last saved " + shortDate(b.updatedAt) : "";
+  if (switching || !opt.keepRequest) {
+    resetRequest();
+    const last = lettersFor(id)[0];
+    if (last && !b.archived) loadRequestFrom(last, "Filled in from the last letter, " + shortDate(last.createdAt) + ".");
+  }
+  renderClientHead(); renderClientLetters(); renderList(); evaluate();
+  if (switching && matchMedia("(max-width: 999px)").matches) window.scrollTo({ top: 0 });
+}
+function newClient() {
+  if (!leaveOk()) return;
+  selectedId = null; setPane("new"); fillForm(null); resetRequest();
+  $("chSaved").textContent = "Not saved yet";
+  renderClientHead(); renderList(); evaluate(); $("bName").focus();
+}
+function goHome() {
+  if (!leaveOk()) return;
+  selectedId = null; formDirty = false; setPane("home"); renderList(); renderHome(); evaluate();
+}
+$("newB").onclick = newClient;
+$("backBtn").onclick = goHome;
 async function setArchived(id, on) {
   const b = borrowers.find(x => x.id === id); if (!b || !db) return;
-  if (on && !confirm(`Remove ${b.name} from the approved list? Their letters stay in the log, and you can restore them from "Show removed".`)) return;
+  if (on && !confirm(`Remove ${b.name} from the client list? Their letters stay in the log, and you can restore them from "Show removed".`)) return;
   const body = { ...b }; delete body.id;
   Object.assign(body, on ? { archived: true, archivedAt: new Date().toISOString(), archivedReason: "Removed by staff" } : { archived: false, archivedAt: null, archivedReason: null });
   try { await db.collection("borrowers").doc(id).set(body) } catch (err) { alert("Couldn't update: " + (err.message || err.code)) }
 }
-function renderBorrowers() {
-  const active = borrowers.filter(b => !b.archived), removed = borrowers.filter(b => b.archived);
-  $("showRemoved").hidden = !removed.length && !showRemoved;
-  $("showRemoved").textContent = showRemoved ? "Hide removed" : `Show removed (${removed.length})`;
-  $("showRemoved").setAttribute("aria-pressed", showRemoved);
-  const list = showRemoved ? removed : active;
-  $("borrowerList").innerHTML = active.map(b => `<option value="${esc(b.name)}"></option>`).join("");
-  const t = today();
-  $("bRows").innerHTML = list.map(b => b.archived ? `<tr class="removed">
-    <td>${esc(b.name)}</td><td>${esc(b.loanType)}</td><td class="num">${money0(b.maxPrice)}</td><td class="num">${money0(b.maxLoan)}</td>
-    <td class="num">${Number.isFinite(b.maxLtv) ? b.maxLtv + "%" : "—"}</td>
-    <td><span class="pill bad" title="${esc(b.archivedReason || "")}">${/arrive/i.test(b.archivedReason || "") ? "Loan closed" : "Removed"}</span></td>
-    <td><button class="tbtn" data-restore="${esc(b.id)}">Restore</button></td></tr>` : `<tr>
-    <td>${esc(b.name)}${(b.loanStatus || b.surefire?.loanStatus) ? `<br><small class="sub">Arrive: ${esc(statusLabel(b.loanStatus || b.surefire.loanStatus))}</small>` : ""}</td><td>${esc(b.loanType)}</td><td class="num">${money0(b.maxPrice)}</td><td class="num">${money0(b.maxLoan)}</td>
-    <td class="num">${Number.isFinite(b.maxLtv) ? b.maxLtv + "%" : "—"}</td>
-    <td>${b.needsReview ? '<span class="pill warn">Confirm limits</span>' : `<span class="pill ${b.expiresOn >= t ? "ok" : "bad"}">${usDate(b.expiresOn)}</span>`}${!b.needsReview && b.ariveUpdate?.changed ? ` <span class="pill warn" title="Arrive sent different numbers. Tap Edit to compare.">Arrive changed</span>` : ""}</td>
-    <td>${b.needsReview ? `<button class="tbtn" data-edit="${esc(b.id)}">Review</button>` : `<button class="tbtn" data-use="${esc(b.id)}">Use</button> · <button class="tbtn" data-edit="${esc(b.id)}">Edit</button>`} · <button class="tbtn" data-arch="${esc(b.id)}">Remove</button></td></tr>`).join("");
-  const pending = active.filter(b => b.needsReview).length;
-  $("sfPending").hidden = !pending;
-  $("sfPending").textContent = pending === 1 ? "1 imported borrower needs their limits confirmed." : `${pending} imported borrowers need their limits confirmed.`;
-  $("bEmpty").hidden = list.length > 0;
-  $("bEmpty").textContent = showRemoved ? "No removed borrowers." : "No approved borrowers yet. Add one when a pre-approval is issued in ARIVE.";
-  evaluate();
+$("archBtn").onclick = () => { const b = borrowers.find(x => x.id === selectedId); if (b) setArchived(b.id, !b.archived) };
+
+// ---------- start screen ----------
+function renderHome() {
+  const att = borrowers.filter(b => attention(b) > 0).sort((a, b) => attention(b) - attention(a));
+  $("attSec").hidden = !att.length;
+  $("attList").innerHTML = att.map(b => `<button type="button" data-id="${esc(b.id)}"><span><b>${esc(b.name)}</b> <span class="sub" style="font-size:14px">${
+    b.needsReview ? "sent from Arrive, confirm the limits" : b.ariveUpdate?.changed ? "Arrive sent different numbers" : "approval expired " + usDate(b.expiresOn)}</span></span><span class="chips">${chips(b)}</span></button>`).join("");
 }
-$("bRows").addEventListener("click", e => {
-  const u = e.target.dataset.use, ed = e.target.dataset.edit;
-  if (u) { const b = borrowers.find(x => x.id === u); $("borrower").value = b.name; evaluate(); $("price").focus() }
-  if (ed) openForm(borrowers.find(x => x.id === ed));
-  if (e.target.dataset.arch) setArchived(e.target.dataset.arch, true);
-  if (e.target.dataset.restore) setArchived(e.target.dataset.restore, false);
-});
+$("attList").addEventListener("click", e => { const t = e.target.closest("button[data-id]"); if (t) openClient(t.dataset.id) });
 function renderLetters(rows) {
-  $("lRows").innerHTML = rows.map(l => `<tr><td>${esc(new Date(l.createdAt).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}))}</td>
-    <td>${esc(l.borrower)}${l.override ? ` <span class="pill warn" title="${esc("Override: " + l.override.reason)}">Override</span>` : ""}</td><td class="num">${money0(l.price)}</td><td class="num">${l.downPct}%</td><td class="num">${money0(l.loan)}</td><td class="num">${l.ltv}%</td><td>${usDate(l.expires)}</td></tr>`).join("");
+  $("lRows").innerHTML = rows.slice(0, 25).map(l => `<tr><td>${esc(new Date(l.createdAt).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}))}</td>
+    <td>${borrowers.some(b => b.id === l.borrowerId) ? `<button class="btn link" type="button" data-id="${esc(l.borrowerId)}">${esc(l.borrower)}</button>` : esc(l.borrower)}${l.override ? ` <span class="pill warn" title="${esc("Override: " + l.override.reason)}">Override</span>` : ""}</td><td class="num">${money0(l.price)}</td><td class="num">${l.downPct}%</td><td class="num">${money0(l.loan)}</td><td class="num">${l.ltv}%</td><td>${usDate(l.expires)}</td></tr>`).join("");
   $("lEmpty").hidden = rows.length > 0;
 }
+$("lRows").addEventListener("click", e => { const t = e.target.closest("button[data-id]"); if (t) openClient(t.dataset.id) });
 
+// Fresh data in: redraw the list, and refresh the open client unless they're mid-edit
+function renderBorrowers() {
+  renderList(); renderHome(); renderLetters(letters);
+  if (selectedId) {
+    const b = borrowers.find(x => x.id === selectedId);
+    if (b && $("client").hidden) openClient(selectedId);           // a new client just saved
+    else if (b) { if (!formDirty) fillForm(b); renderClientHead() }
+  }
+  evaluate();
+}
+function lettersIn(rows) { letters = rows; renderLetters(rows); renderClientLetters(); renderList() }
+window.addEventListener("beforeunload", e => { if (formDirty) { e.preventDefault(); e.returnValue = "" } });
 
 // ---------- shared data (Supabase, staff sign-in) ----------
 const SUPABASE_URL = "https://qrtyewmkarwtphcoqlko.supabase.co";
@@ -578,8 +812,8 @@ function makeColl(name) {
     doc(id) { return { id, set: async d => {
         const row = { data: d }; if (name === "borrowers") row.name = d.name;
         const t = sb.from(TABLES[name]);
-        const { error } = id ? await t.update(row).eq("id", id) : await t.insert(row);
-        if (error) throw new Error(error.message); await refresh(name) } } },
+        const { data: out, error } = id ? await t.update(row).eq("id", id).select("id").single() : await t.insert(row).select("id").single();
+        if (error) throw new Error(error.message); await refresh(name); return out && out.id } } },
     add: async d => { await q.doc().set(d) }
   };
   return q;
@@ -595,20 +829,20 @@ downloads = { save: async ({ filename, data }) => {
   saveFile(filename, data); return { status: "saved" } } };
 window.addEventListener("focus", () => { if (db) { refresh("borrowers"); refresh("letters") } });
 
-function showApp(on) { $("app").hidden = !on; $("vLogin").hidden = on }
+function showApp(on) { $("app").hidden = !on; $("vLogin").hidden = on; if (!on) $("staffMeta").hidden = true }
 async function startSession(session) {
   if (!session) { showApp(false); return }
   const { data: ok } = await sb.rpc("is_staff");
   if (!ok) { showApp(false); $("loginStatus").textContent = "This login isn't set up as staff yet. Ask David to add you."; return }
   staffEmail = session.user.email || null;
-  $("who").innerHTML = esc(session.user.email) + ' · <button class="tbtn" id="signOut">Sign out</button>';
-  $("signOut").onclick = async () => { await sb.auth.signOut(); location.reload() };
+  $("who").textContent = session.user.email || ""; $("staffMeta").hidden = false;
+  $("signOut").onclick = async () => { if (!leaveOk()) return; formDirty = false; await sb.auth.signOut(); location.reload() };
   if (db) return;
   db = { collection: makeColl };
   showApp(true);
   db.collection("borrowers").orderBy("name").onSnapshot(s => { borrowers = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.needsReview ? 1 : 0) - (a.needsReview ? 1 : 0)); renderBorrowers() },
-    err => { $("bEmpty").textContent = "Approved borrowers couldn't load: " + err.message + ". If this is the first run, the database step may still be needed." });
-  db.collection("letters").orderBy("createdAt", "desc").limit(50).onSnapshot(s => renderLetters(s.docs.map(d => d.data())), () => {});
+    err => { $("list").innerHTML = `<p class="empty">Clients couldn't load: ${esc(err.message)}</p>` });
+  db.collection("letters").orderBy("createdAt", "desc").limit(1000).onSnapshot(s => lettersIn(s.docs.map(d => d.data())), () => {});
 }
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault(); $("loginStatus").textContent = "Signing in…";
@@ -618,6 +852,42 @@ $("loginForm").addEventListener("submit", async e => {
 });
 evaluate();
 (async () => { const { data } = await sb.auth.getSession(); startSession(data.session) })();
+})();
+</script>
+<script>
+/* ---- Start-screen art (same as the workspace calculator header): the house draws itself in one line as the page opens ----
+   Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
+   If the file can't load, the plain background art stays. Reduced motion: shown finished, no drawing. */
+(async () => {
+  const intro = document.querySelector(".hero");
+  if (!intro) return;
+  try {
+    const r = await fetch("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg", { cache: "force-cache" });
+    if (!r.ok) return;
+    let svg = await r.text();
+    if (!/^\s*<svg[\s>]/.test(svg) || /<script|on\w+=/i.test(svg)) return;
+    const style = "<style>.ln{stroke-dasharray:1;stroke-dashoffset:1;animation:d 1.6s ease-out .3s forwards}.l2{animation-duration:.7s;animation-delay:1.7s}.l3,.l4{animation-duration:.6s;animation-delay:1.4s}.pane{opacity:0;animation:f .5s ease-out 1.9s forwards}@keyframes d{to{stroke-dashoffset:0}}@keyframes f{to{opacity:1}}@media (prefers-reduced-motion:reduce){.ln{animation:none;stroke-dashoffset:0}.pane{animation:none;opacity:1}}</style>";
+    let n = 0;
+    svg = svg.replace(/<svg([^>]*)>/, '<svg$1 class="range-art" aria-hidden="true" focusable="false">' + style)
+      .replace(/<path (d="[^"]*" fill="none" stroke=)/g, (m, rest) => `<path class="ln l${++n}" pathLength="1" ${rest}`)
+      .replace(/<rect /g, '<rect class="pane" ');
+    const holder = document.createElement("div");
+    holder.innerHTML = svg;
+    const el = holder.querySelector("svg");
+    if (!el) return;
+    intro.appendChild(el);
+    intro.classList.add("drawn");
+    // Draw it again from the start (a fresh copy restarts the animation)
+    window.replayHouse = () => { const cur = intro.querySelector(".range-art"); if (cur) cur.replaceWith(cur.cloneNode(true)); };
+    // Signed-in pages show the calculator only after sign-in is checked, so play it when it first comes into view
+    if ("IntersectionObserver" in window) {
+      let seen = false;
+      new IntersectionObserver((ents, obs) => {
+        if (seen || !ents.some((x) => x.isIntersecting)) return;
+        seen = true; obs.disconnect(); if (performance.now() > 1500) window.replayHouse();
+      }).observe(intro);
+    }
+  } catch (e) { /* keep the background art */ }
 })();
 </script>
 </body></html>
