@@ -155,9 +155,12 @@ tr:last-child td { border-bottom: 0 }
 .empty { color: var(--muted); font-size: 14.5px; padding: 6px 0; margin: 0 }
 
 /* Start screen (no client open) */
-.hero { background: var(--navy); color: #fff; border-radius: var(--radius); padding: 28px 28px 92px; position: relative; overflow: hidden }
+.hero { background: var(--navy); color: #fff; border-radius: var(--radius); padding: 28px 28px 124px; position: relative; overflow: hidden }
 .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; pointer-events: none;
   background: url("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg") left bottom / cover no-repeat }
+/* Once the mountain art is drawn inline (it can then animate, as on the workspace), the background copy steps aside */
+.hero.drawn::after { display: none }
+.range-art { position: absolute; left: 0; bottom: 0; width: 100%; height: 110px; pointer-events: none; display: block }
 .hero .kick { color: var(--teal) }
 .hero h1 { font-size: clamp(26px, 3.4vw, 38px); line-height: 1.15; margin: 8px 0 10px }
 .hero h1 em { color: var(--teal) }
@@ -849,6 +852,42 @@ $("loginForm").addEventListener("submit", async e => {
 });
 evaluate();
 (async () => { const { data } = await sb.auth.getSession(); startSession(data.session) })();
+})();
+</script>
+<script>
+/* ---- Start-screen art (same as the workspace calculator header): the house draws itself in one line as the page opens ----
+   Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
+   If the file can't load, the plain background art stays. Reduced motion: shown finished, no drawing. */
+(async () => {
+  const intro = document.querySelector(".hero");
+  if (!intro) return;
+  try {
+    const r = await fetch("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg", { cache: "force-cache" });
+    if (!r.ok) return;
+    let svg = await r.text();
+    if (!/^\s*<svg[\s>]/.test(svg) || /<script|on\w+=/i.test(svg)) return;
+    const style = "<style>.ln{stroke-dasharray:1;stroke-dashoffset:1;animation:d 1.6s ease-out .3s forwards}.l2{animation-duration:.7s;animation-delay:1.7s}.l3,.l4{animation-duration:.6s;animation-delay:1.4s}.pane{opacity:0;animation:f .5s ease-out 1.9s forwards}@keyframes d{to{stroke-dashoffset:0}}@keyframes f{to{opacity:1}}@media (prefers-reduced-motion:reduce){.ln{animation:none;stroke-dashoffset:0}.pane{animation:none;opacity:1}}</style>";
+    let n = 0;
+    svg = svg.replace(/<svg([^>]*)>/, '<svg$1 class="range-art" aria-hidden="true" focusable="false">' + style)
+      .replace(/<path (d="[^"]*" fill="none" stroke=)/g, (m, rest) => `<path class="ln l${++n}" pathLength="1" ${rest}`)
+      .replace(/<rect /g, '<rect class="pane" ');
+    const holder = document.createElement("div");
+    holder.innerHTML = svg;
+    const el = holder.querySelector("svg");
+    if (!el) return;
+    intro.appendChild(el);
+    intro.classList.add("drawn");
+    // Draw it again from the start (a fresh copy restarts the animation)
+    window.replayHouse = () => { const cur = intro.querySelector(".range-art"); if (cur) cur.replaceWith(cur.cloneNode(true)); };
+    // Signed-in pages show the calculator only after sign-in is checked, so play it when it first comes into view
+    if ("IntersectionObserver" in window) {
+      let seen = false;
+      new IntersectionObserver((ents, obs) => {
+        if (seen || !ents.some((x) => x.isIntersecting)) return;
+        seen = true; obs.disconnect(); if (performance.now() > 1500) window.replayHouse();
+      }).observe(intro);
+    }
+  } catch (e) { /* keep the background art */ }
 })();
 </script>
 </body></html>
