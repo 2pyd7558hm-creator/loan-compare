@@ -1005,8 +1005,8 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
 // The price range comes from income (down payment = savings beyond ~3% closing costs, at least 3%). When savings wouldn't
 // cover 3% down plus closing costs at that price, a cash note says so and mentions the usual ways to bridge the gap.
 export function usualDti(p: Record<string, unknown>, pd: any = PUBLIC_DTI) {
-  // VA's number is used only when it's a real limit; a "no set max" benchmark (often 41%) would shrink a veteran's estimate
-  const t = p.veteran === true && pd?.va && !pd.va.no_max ? "va" : "conv";
+  // Veterans get VA's number (no set max: its usual range is about 50%, David 2026-12-08), everyone else conventional's
+  const t = p.veteran === true && pd?.va ? "va" : "conv";
   const v = Number(pd?.[t]?.usual);
   return isFinite(v) && v >= 36 && v <= 57 ? v : 45;
 }
