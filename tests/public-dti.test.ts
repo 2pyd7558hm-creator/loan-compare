@@ -7,8 +7,8 @@ Deno.test("usual DTI for the chat estimate", () => {
   const pd = { conv: { usual: 45 }, fha: { usual: 47 }, va: { usual: 41 } };
   assertEquals(usualDti({}, pd), 45);
   assertEquals(usualDti({ veteran: true }, pd), 41);
+  assertEquals(usualDti({ veteran: true }, { conv: { usual: 45 }, va: { usual: 50, no_max: true } }), 50);
   assertEquals(usualDti({ veteran: true }, { conv: { usual: 50 } }), 50);
-  assertEquals(usualDti({ veteran: true }, { conv: { usual: 45 }, va: { usual: 41, no_max: true } }), 45);
   assertEquals(usualDti({}, null), 45);
   assertEquals(usualDti({}, { conv: { usual: 80 } }), 45);
 });

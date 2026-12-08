@@ -40,6 +40,6 @@ Deno.test("public DTI summary: usual limit per loan type, agency primary purchas
   ], "2026-12-07");
   assertEquals(out.conv, { usual: 45, programs: 3 });
   assertEquals(out.fha, { usual: 57, programs: 1 });
-  assertEquals(out.va, { usual: 41, programs: 1, no_max: true });
+  assertEquals(out.va, { usual: 50, programs: 1, no_max: true, benchmark: 41 });
   assertEquals(JSON.stringify(out).includes("X"), false);
 });

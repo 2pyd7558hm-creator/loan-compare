@@ -126,8 +126,9 @@ export function publicDti(programs: any[], captured = "") {
     const s = [...a].sort((x, y) => x - y), mid = s.length >> 1;
     const med = s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
     out[t] = { usual: Math.round(Math.min(57, Math.max(36, med))), programs: a.length };
-    // Mostly "no set max" (VA-style): the number is a benchmark, not a limit
-    if (noMax[t] * 2 > a.length) out[t].no_max = true;
+    // Mostly "no set max" (VA-style): no cap, it works if it scores through AUS. David 2026-12-08: "we've done them into the 50%
+    // DTI range", so the usual range shown is 50% (the benchmark, e.g. 41%, is kept for reference only)
+    if (noMax[t] * 2 > a.length) { out[t].no_max = true; out[t].benchmark = out[t].usual; out[t].usual = Math.max(out[t].usual, 50); }
   }
   return out;
 }

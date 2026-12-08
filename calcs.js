@@ -419,9 +419,9 @@ const AFF = {
       <div class="cobrand-row" id="affCo"></div>`;
     const compute = () => {
       const pub = document.body.classList.contains("public"), lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA" }[d.program] || "conventional";
-      const s = affSolve(d), dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual benchmark" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
+      const s = affSolve(d), dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual range" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
       sec.querySelector("#affHl").innerHTML =
-        hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income${pub && d.dti > 36 ? (dtiNoMax(d.program) ? `<br>${progName} has no set maximum; about ${lim}% is the usual benchmark` : `<br>Most ${progName} loans allow up to about ${lim}%`) : ""}`, "good") +
+        hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income${pub && d.dti > 36 ? (dtiNoMax(d.program) ? `<br>${progName} has no set maximum: approval depends on the whole application, and up to about ${lim}% is common` : `<br>Most ${progName} loans allow up to about ${lim}%`) : ""}`, "good") +
         hlBox("Total monthly payment", usd.format(s.total), `at ${pct(+d.rate)}`) +
         hlBox("Estimated cash to close", usd.format(s.down + s.cc + s.pp), "down payment, closing costs, prepaids") +
         hlBox("Loan amount", usd.format(s.loan), (s.price ? pct(s.down / s.price * 100, 1) + " down" : "") + (s.upfront ? `, includes ${usd.format(s.loan - Math.max(0, s.price - s.down))} ${d.program === "va" ? "VA funding fee" : "FHA upfront MIP"}` : "") + affLimitNote(d, s));
