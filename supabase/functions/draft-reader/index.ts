@@ -430,7 +430,7 @@ reply: what you say back. Rules:
 - Don't promise approval, a rate or savings. Use "often", "may", "usually". Don't give legal or tax advice.
 
 RATES. Interest rates depend mostly on credit score and payment history (plus down payment, loan type and the day's market).
-- When they ask about rates ("what are your rates?", "what rate would I get?", "what's today's rate on an FHA loan?") and RATE ESTIMATES lists rates, give the estimate right away, briefly (David 2026-12-08: an estimate keeps things rolling; a blank or a "rates change daily" brush-off is a dead end). Pick the one line that fits what you know (30-year conventional if you don't know yet; FHA, VA, 15-year, jumbo, cash-out refinance, DSCR investor or HELOC when that's their situation) and say it in one or two sentences with BOTH numbers exactly as listed, called an estimate, for example: "Our estimate for a 30-year fixed conventional loan right now is X% (Y% APR), based on Freddie Mac's weekly average plus our margin. It assumes good credit (740+), 20% down and no points, so it's an estimate, not a quote." Always say the rate and its APR together, say what it's based on, and name the main assumptions from that line. Never change, round, blend or average the numbers, never give a range, and never work out a monthly payment from them. Then your one question moves them forward: usually their rough credit range if it isn't known (it moves the rate the most), otherwise the next thing you need, or offer Stephanie's exact quote. Say the estimate once; if they ask again later, repeat the same figures briefly.
+- When they ask about rates ("what are your rates?", "what rate would I get?", "what's today's rate on an FHA loan?") and RATE ESTIMATES lists rates, give the estimate right away, briefly (David 2026-12-08: an estimate keeps things rolling; a blank or a "rates change daily" brush-off is a dead end). Pick the one line that fits what you know (30-year conventional if you don't know yet; FHA, VA, 15-year, jumbo, cash-out refinance, DSCR investor or HELOC when that's their situation) and say it in one or two sentences with BOTH numbers exactly as listed, called an estimate, for example: "Our estimate for a 30-year fixed conventional loan right now is X% (Y% APR), based on Freddie Mac's weekly average adjusted to our pricing. It assumes a 780+ credit score, 25% down and no points, so it's an estimate, not a quote." When the line lists points (DSCR), say them beside the rate ("7.875% with 2 points, 8.2% APR"). Always say the rate and its APR together, say what it's based on, and name the main assumptions from that line. Never change, round, blend or average the numbers, never give a range, and never work out a monthly payment from them. Then your one question moves them forward: usually their rough credit range if it isn't known (it moves the rate the most), otherwise the next thing you need, or offer Stephanie's exact quote. Say the estimate once; if they ask again later, repeat the same figures briefly.
 - Don't bring up rates on your own before they ask, except where a section below uses an example rate. Their own current rate is fine to repeat and use.
 - If RATE ESTIMATES says it isn't available: don't state any rate. Say kindly that rates depend mostly on credit and on-time payments, and offer Stephanie's exact quote (she can price it in a few minutes).
 
@@ -565,23 +565,27 @@ export async function loadRates(): Promise<{ asof: string; est: RateEst[] } | nu
       for (let k = 0; k < 80; k++) { const m = (lo + hi) / 2; pay(loan - fc, m, n) > p ? hi = m : lo = m; }
       return Math.round(lo * 1000) / 1000;
     };
-    const ASSUME: Record<string, [string, number, number, number]> = {
-      // [assumptions, base loan, upfront premium/fee financed (share of base), monthly MI (yearly share of the loan)]
-      conv30: ["740+ credit, 20% down, a home you'll live in, no points", price * 0.8, 0, 0],
-      conv15: ["740+ credit, 20% down, a home you'll live in, no points", price * 0.8, 0, 0],
-      jumbo: ["740+ credit, 20% down, a home you'll live in, no points", 1000000, 0, 0],
-      fha: ["740+ credit, 3.5% down, a home you'll live in, no points, FHA mortgage insurance", price * 0.965, 0.0175, 0.0055],
-      va: ["740+ credit, no down payment, a home you'll live in, no points, VA funding fee", price, 0.0215, 0],
-      cashout: ["740+ credit, borrowing up to 70% of the home's value, no points", price * 0.7, 0, 0],
-      dscr: ["740+ credit, 25% down, an investment property whose rent covers the payment, no points", price * 0.75, 0, 0],
+    // Upfront premium / funding fee (financed, share of the base loan) and monthly mortgage insurance (yearly share of the loan)
+    const MI: Record<string, [number, number]> = { fha: [0.0175, 0.0055], va: [0.0215, 0] };
+    type M = { label: string; base?: string; add?: number; fixed?: number; credit?: number; down?: number; ltv?: number; points?: number };
+    const assume = (kind: string, m: M) => {
+      const bits = [`${m.credit || 780}+ credit`];
+      if (m.ltv) bits.push(`borrowing up to ${m.ltv}% of the home's value`);
+      else if (m.down !== undefined) bits.push(+m.down ? `${m.down}% down` : "no down payment");
+      bits.push(kind === "dscr" ? "an investment property whose rent covers the payment" : "a home you'll live in");
+      bits.push(+(m.points || 0) ? `${m.points} points paid at closing (counted in the APR)` : "no points");
+      if (MI[kind]) bits.push(kind === "fha" ? "FHA mortgage insurance" : "the VA funding fee");
+      if (m.fixed) bits.push("the rate is variable and can change");
+      return bits.join(", ");
     };
     const est: RateEst[] = [];
-    for (const [kind, m] of Object.entries(j.margins as Record<string, { label: string; base?: string; add?: number; fixed?: number }>)) {
-      if (m.fixed) { est.push({ kind, label: m.label, rate: +m.fixed, apr: +m.fixed, assume: "740+ credit, borrowing up to 80% of the home's value; the rate is variable and can change" }); continue; }
-      const base = +j.pmms[m.base || ""], a = ASSUME[kind]; if (!(base > 0) || !a) continue;
+    for (const [kind, m] of Object.entries(j.margins as Record<string, M>)) {
+      if (m.fixed) { est.push({ kind, label: m.label, rate: +m.fixed, apr: +m.fixed, assume: assume(kind, m) }); continue; }
+      const base = +j.pmms[m.base || ""]; if (!(base > 0)) continue;
       const rate = Math.ceil((base + (+m.add! || 0)) * 8 - 1e-9) / 8, n = m.base === "y15" ? 180 : 360;
-      const loan = a[1] * (1 + a[2]), fc = fees + a[1] * a[2];
-      est.push({ kind, label: m.label, rate, apr: aprOf(loan, rate, n, fc, loan * a[3] / 12), assume: a[0] });
+      const amt = kind === "jumbo" ? 1000000 : price, baseLoan = m.ltv ? amt * m.ltv / 100 : amt * (1 - (+(m.down ?? 20)) / 100);
+      const [up, mi] = MI[kind] || [0, 0], loan = baseLoan * (1 + up), fc = fees + baseLoan * up + loan * (+(m.points || 0)) / 100;
+      est.push({ kind, label: m.label, rate, apr: aprOf(loan, rate, n, fc, loan * mi / 12), assume: assume(kind, m) });
     }
     RATES_CACHE = { at: Date.now(), asof, est };
     return RATES_CACHE;
@@ -594,12 +598,12 @@ export async function loadRates(): Promise<{ asof: string; est: RateEst[] } | nu
 const asofWords = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 export function ratesNote(r: { asof: string; est: RateEst[] } | null): string {
   if (!r || !r.est.length) return "\nRATE ESTIMATES: (not available right now: offer Stephanie's quote instead)\n";
-  return `\nRATE ESTIMATES (Freddie Mac's weekly average for the week of ${asofWords(r.asof)}, plus our margin; use only these, see RATES):\n` +
+  return `\nRATE ESTIMATES (Freddie Mac's weekly average for the week of ${asofWords(r.asof)}, adjusted to our pricing; use only these, see RATES):\n` +
     r.est.map((e) => `- ${e.kind}: ${e.label}: ${e.rate}% rate, ${e.apr}% APR. Assumes ${e.assume}.`).join("\n") + "\n";
 }
 // The one-sentence disclosure the server adds when a reply states an estimated rate and doesn't already explain it
 export function estDisclosure(r: { asof: string }): string {
-  return `Estimate only, not a quote: based on Freddie Mac's weekly average for the week of ${asofWords(r.asof)} plus our margin, assuming good credit (740+) and no points; your actual rate depends on your credit, down payment, property and the day you lock.`;
+  return `Estimate only, not a quote: based on Freddie Mac's weekly average for the week of ${asofWords(r.asof)}, adjusted to our pricing, assuming a 780+ credit score; your actual rate depends on your credit, down payment, property and the day you lock.`;
 }
 
 // Two questions joined into one ("what's it worth and how much do you owe?")

@@ -64,7 +64,7 @@ function rateEst(kind) {
   const m = RATES && RATES.margins[kind]; if (!m) return null;
   if (m.fixed) return { kind, label: m.label, rate: +m.fixed, fixed: true };
   const base = +RATES.pmms[m.base]; if (!(base > 0)) return null;
-  return { kind, label: m.label, rate: ceil8(base + m.add), base, add: m.add, yrs: m.base === "y15" ? 15 : 30, asof: RATES.pmms.asof };
+  return { kind, label: m.label, rate: ceil8(base + m.add), base, add: m.add, points: +m.points || 0, yrs: m.base === "y15" ? 15 : 30, asof: RATES.pmms.asof };
 }
 // Which estimate fits each calculator's rate box
 const EST_KIND = {
@@ -73,10 +73,18 @@ const EST_KIND = {
   buydown: (d) => +d.term === 15 ? "conv15" : "conv30",
   heloc: (d, k) => k === "helocRate" ? "heloc" : "cashout",
 };
-const ASSUME = { conv30: "740+ credit, 20% down", conv15: "740+ credit, 20% down", jumbo: "740+ credit, 20% down", fha: "740+ credit, 3.5% down", va: "740+ credit, no down payment", cashout: "740+ credit, borrowing up to 70% of the home's value", dscr: "740+ credit, 25% down, rent covers the payment", heloc: "740+ credit, borrowing up to 80% of the home's value" };
+// The assumptions behind each estimate come from rates.json (David's pricing: credit score, down payment or loan-to-value, points)
+function assumeTxt(kind) {
+  const m = (RATES && RATES.margins[kind]) || {}, bits = [`${m.credit || 780}+ credit`];
+  if (m.ltv) bits.push(`borrowing up to ${m.ltv}% of the home's value`);
+  else if (m.down !== undefined) bits.push(+m.down ? `${m.down}% down` : "no down payment");
+  bits.push(kind === "dscr" ? "a single-family rental" : "a single-family home you live in");
+  bits.push(+m.points ? `${m.points} points paid at closing (counted in the APR)` : "no points");
+  return bits.join(", ").replace(/, ([^,]*)$/, " and $1");
+}
 function estNote(e) {
-  if (e.fixed) return `Estimated HELOC rate ${pct(e.rate)}: our conservative example rate for a home equity line. HELOC rates are variable and can change. Assumes ${ASSUME[e.kind]}. Estimate only, not a quote.`;
-  return `Estimated rate ${pct(e.rate)}: Freddie Mac's ${e.yrs}-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, plus our ${pct(e.add)} margin, rounded up to the next 1/8%. Assumes ${ASSUME[e.kind] || "740+ credit"}, a single-family home you live in${e.kind === "dscr" ? " (here, a rental)" : ""} and no points. Estimate only, not a quote.`.replace(" a single-family home you live in (here, a rental)", " a single-family rental");
+  if (e.fixed) return `Estimated HELOC rate ${pct(e.rate)}: our conservative example rate for a home equity line. HELOC rates are variable and can change. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
+  return `Estimated rate ${pct(e.rate)}: based on Freddie Mac's ${e.yrs}-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, adjusted to our pricing for this loan type and rounded up to the next 1/8%. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
 }
 // Adds the Estimate buttons to a calculator's rate boxes. Filling a box sends a regular input event, so the calculator recomputes as if typed.
 function wireEstimates(sec, d, kindOf) {
@@ -93,7 +101,10 @@ function wireEstimates(sec, d, kindOf) {
   const fill = (k) => {
     const e = rateEst(kindOf(d, k)), box = sec.querySelector(`input[data-k="${k}"]`); if (!e || !box) return;
     d.est[k] = e; box.value = e.rate;
-    filling = true; box.dispatchEvent(new Event("input", { bubbles: true })); filling = false;
+    filling = true; box.dispatchEvent(new Event("input", { bubbles: true }));
+    // An estimate priced with points (DSCR) also fills the calculator's points box, so the APR counts them
+    const pts = sec.querySelector('input[data-k="points"]'); if (pts && k === "rate") { pts.value = e.points || 0; pts.dispatchEvent(new Event("input", { bubbles: true })); }
+    filling = false;
   };
   const show = () => {
     sec.querySelectorAll("[data-est], [data-est-all], [data-est-why]").forEach((b) => { b.hidden = !RATES; });
@@ -259,7 +270,7 @@ const DSCR = {
         hlBox("Debt service coverage", ratio ? ratio.toFixed(2) : "–", `${pill} ${usd.format(d.rent)} rent ÷ ${usd.format(total)} payment`, ratio >= 1 ? "good" : "") +
         hlBox("Total monthly payment", usd.format(total), `${usd.format(pi)} principal and interest + ${usd.format(tia)} taxes, insurance, HOA`) +
         hlBox("Rent needed", `${usd.format(total)} / ${usd.format(total * 1.25)}`, "for a 1.00 / 1.25 ratio") +
-        hlBox(d.est && d.est.rate ? "Estimated rate and APR" : "Rate and APR", has ? `${pct(rate)} · APR ${aprTxt(apr)}` : "–", `${d.term}-year fixed, ${usd.format(loan)} loan, ${pct(+d.downPct, 1)} down`);
+        hlBox(d.est && d.est.rate ? "Estimated rate and APR" : "Rate and APR", has ? `${pct(rate)}${+d.points ? ` with ${d.points} pts` : ""} · APR ${aprTxt(apr)}` : "–", `${d.term}-year fixed, ${usd.format(loan)} loan, ${pct(+d.downPct, 1)} down`);
       const row = (l, v, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${v}</td></tr>`;
       sec.querySelector("#dsTable").innerHTML = `<thead><tr><th></th><th>Per month</th></tr></thead><tbody>
         ${row(`Principal and interest (${usd.format(loan)} at ${pct(rate)}, ${d.term} years)`, usd.format(pi))}

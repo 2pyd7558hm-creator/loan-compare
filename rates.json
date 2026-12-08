@@ -1,15 +1,15 @@
 {
-  "note": "Estimated rates for the public calculators and the website chat. The weekly average (pmms) is updated every Thursday by .github/workflows/update-rates.yml from Freddie Mac's Primary Mortgage Market Survey (via FRED). Margins are set by David: change them here. Estimate = average + margin, rounded UP to the next 1/8%.",
-  "pmms": { "asof": "2026-12-03", "y30": 7.21, "y15": 6.50 },
+  "note": "Estimated rates for the public calculators and the website chat. The weekly average (pmms) is updated every Thursday by .github/workflows/update-rates.yml from Freddie Mac's Primary Mortgage Market Survey. Margins and assumptions are David's (2026-12-08, indexed to his pricing for the week of Dec 3, 2026): change them here. Estimate = average + margin, rounded UP to the next 1/8%.",
+  "pmms": { "asof": "2026-12-03", "y30": 7.21, "y15": 6.5 },
   "margins": {
-    "conv30": { "label": "30-year fixed conventional", "base": "y30", "add": 0.375 },
-    "conv15": { "label": "15-year fixed conventional", "base": "y15", "add": 0.375 },
-    "fha":    { "label": "30-year fixed FHA", "base": "y30", "add": 0.25 },
-    "va":     { "label": "30-year fixed VA", "base": "y30", "add": 0.125 },
-    "jumbo":  { "label": "30-year fixed jumbo", "base": "y30", "add": 0.5 },
-    "cashout":{ "label": "30-year fixed cash-out refinance", "base": "y30", "add": 0.75 },
-    "dscr":   { "label": "30-year fixed DSCR investment property", "base": "y30", "add": 1.5 },
-    "heloc":  { "label": "Home equity line (HELOC), variable", "fixed": 8.5 }
+    "conv30": { "label": "30-year fixed conventional", "base": "y30", "add": 0.165, "credit": 780, "down": 25, "points": 0 },
+    "conv15": { "label": "15-year fixed conventional", "base": "y15", "add": 0.25, "credit": 780, "down": 25, "points": 0 },
+    "fha":    { "label": "30-year fixed FHA", "base": "y30", "add": -0.585, "credit": 780, "down": 3.5, "points": 0 },
+    "va":     { "label": "30-year fixed VA", "base": "y30", "add": -0.585, "credit": 780, "down": 0, "points": 0 },
+    "jumbo":  { "label": "30-year fixed jumbo", "base": "y30", "add": 0.54, "credit": 780, "down": 25, "points": 0 },
+    "cashout":{ "label": "30-year fixed cash-out refinance", "base": "y30", "add": 0.54, "credit": 780, "ltv": 70, "points": 0 },
+    "dscr":   { "label": "30-year fixed DSCR investment property", "base": "y30", "add": 0.665, "credit": 780, "down": 25, "points": 2 },
+    "heloc":  { "label": "Home equity line (HELOC), variable", "fixed": 8.5, "credit": 780, "ltv": 80 }
   },
   "fees": 1495,
   "stale_days": 21
