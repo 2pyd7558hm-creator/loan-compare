@@ -153,7 +153,7 @@ const KEEP = {
     sec.innerHTML = `
       <div class="calc-head"><h2>Your current home</h2></div>
       ${FILL_NOTE}<div class="panel fields calc-in">
-        ${numIn("What it's worth today", "price", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now. A recent comparable sale nearby, or an agent's opinion, is a good starting point." })}
+        ${numIn("Current value", "price", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now. A recent comparable sale nearby, or an agent's opinion, is a good starting point." })}
         ${numIn("Mortgage balance", "owed", d, { pre: "$", step: 1000, help: "What you still owe. Your latest mortgage statement shows it." })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "The rate on the loan you have now (it's on your statement). This is your existing loan, not a rate we're offering." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1 })}
@@ -301,7 +301,7 @@ const HELOC = {
     sec.innerHTML = `
       <div class="calc-head"><h2>Your home and the cash you need</h2></div>
       ${FILL_NOTE}<div class="panel fields calc-in">
-        ${numIn("What it's worth today", "value", d, { pre: "$", step: 5000 })}
+        ${numIn("Current value", "value", d, { pre: "$", step: 5000 })}
         ${numIn("Mortgage balance", "owed", d, { pre: "$", step: 1000 })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "The rate on the loan you have now (it's on your statement). This is your existing loan, not a rate we're offering." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1 })}
