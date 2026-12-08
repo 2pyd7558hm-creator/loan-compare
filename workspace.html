@@ -811,6 +811,31 @@ details.good-know { margin: 14px 0; padding: 12px 16px; background: var(--surfac
 details.good-know summary { cursor: pointer; font-weight: 600; color: var(--navy) }
 details.good-know ul { margin: 8px 0 0; padding-left: 20px } details.good-know li { margin: 4px 0 }
 @media print { .rate-ask, .preview-strip { display: none !important } }
+/* Compact layout for the new-website calculators (compact.js) */
+.compact .c-in { margin-bottom: 8px }
+.compact .c-main { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 6px }
+body.newsite .compact .c-main.fields { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) }
+.compact .c-hint { grid-row: 3; font-size: 14px; color: var(--muted) }
+.compact .c-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 6px }
+.compact .c-see { min-width: min(100%, 280px); justify-content: center }
+.compact .c-miss { color: #A3361F; font-weight: 600; font-size: 15px }
+.compact .c-fine { margin: 10px 0 4px; border-top: 1px solid var(--line); padding-top: 10px }
+.compact .c-fine > summary { cursor: pointer; font-weight: 600; font-size: 16px; min-height: 40px; display: flex; align-items: center; gap: 8px; list-style: none; color: var(--navy, #1B2A3A) }
+.compact .c-fine > summary::-webkit-details-marker { display: none }
+.compact .c-fine > summary::before { content: "+"; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; font-weight: 700; line-height: 1 }
+.compact .c-fine[open] > summary::before { content: "–" }
+.compact .c-fine-note { font-size: 14px; color: var(--muted); margin: 4px 0 10px }
+.compact.need-main > :not(.c-in), body.c-waiting #nextSteps { display: none !important }
+.compact .c-answer .hl:first-child { grid-column: 1 / -1 }
+.compact .c-answer .hl:first-child .v { font-size: clamp(34px, 6vw, 50px); line-height: 1.05 }
+.compact .c-chat { margin: 6px 0 18px }
+.compact .c-chat h3 { margin: 0 0 8px; font-size: 18px }
+.compact .c-chips { display: flex; flex-wrap: wrap; gap: 8px }
+.compact .c-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--brand-2, #3CC0C1); background: var(--surface); color: var(--navy, #1B2A3A); font-weight: 600; font-size: 15px; text-decoration: none; line-height: 1.25 }
+.compact .c-chip.solid { background: var(--brand-2, #3CC0C1) }
+.compact .c-chip:focus-visible, .compact .c-back:focus-visible, .compact .c-fine > summary:focus-visible { outline: 3px solid var(--navy, #1B2A3A); outline-offset: 2px }
+.compact .c-back { margin-top: 10px; background: none; border: 0; padding: 6px 0; color: #167f80; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; min-height: 44px }
+@media print { .compact .c-go, .compact .c-chat, .compact .c-fine > summary::before { display: none !important } }
 body.newsite #askBtn { text-decoration: none }
 body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); border: 2px solid var(--brand-deep) }
 </style>
@@ -1875,6 +1900,7 @@ render();
 
 <script src="calcs.js?v=20261207L"></script>
 <script src="calcs-site.js?v=20261208f"></script>
+<script src="compact.js?v=20261208a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -1959,6 +1985,7 @@ function showCalc() {
     const t = l.firstChild; if (!t || t.nodeType !== 3 || !t.textContent.trim()) return;
     const sp = document.createElement("span"); sp.className = "lab"; l.insertBefore(sp, t); sp.appendChild(t);
   });
+  if (document.body.classList.contains("newsite") && typeof compactCalc === "function") compactCalc($(c.kind + "Sec"), c.kind, c.data);
   drawIntro(); drawTabs(); queueState();
 }
 function calcChanged() { drawIntro(); queueState(); }
