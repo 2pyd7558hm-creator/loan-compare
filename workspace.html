@@ -677,12 +677,40 @@ body.embed { background: transparent }
   .sum-strip small { display: none }
 }
 
-/* Staff workspace panel: Assistant / Client file / Saved clients, one at a time */
 .rail-tabs { display: flex; gap: 2px; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 999px; margin-bottom: 12px }
 .rail-tabs button { flex: 1; font: inherit; font-size: 14px; font-weight: 600; border: 0; background: none; color: var(--muted); padding: 7px 8px; border-radius: 999px; cursor: pointer; white-space: nowrap }
 .rail-tabs button:hover { color: var(--navy) }
 .rail-tabs button[aria-selected=true] { background: var(--navy); color: #fff }
 .rail-tabs .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--teal); margin-left: 6px; vertical-align: 2px }
+/* One client panel (2026-12-08): the client list, or one client's header + ideas + assistant */
+#vStaff[data-pane=list] #clientHead, #vStaff[data-pane=list] #assist .as-log, #vStaff[data-pane=list] #assist .as-head, #vStaff[data-pane=list] #assist .quick-help { display: none }
+#vStaff[data-pane=client] #savedPane { display: none }
+#vStaff[data-pane=list] #assist { margin-top: 10px; padding-top: 12px; padding-bottom: 10px }
+#vStaff[data-pane=list] #assist::before { content: "Or type a new client's note"; display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--teal-d); margin-bottom: 6px }
+.sp-title { font-family: var(--font-display); font-weight: 500; font-size: 20px; color: var(--navy); margin: 0 0 10px }
+#savedPane #search { width: 100%; margin-bottom: 8px }
+#savedPane .new-client { margin-bottom: 4px }
+#clientHead { margin-bottom: 10px; padding: 12px 16px; display: grid; gap: 6px }
+.ch-top { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+.ch-back { background: none; border: 0; padding: 0; color: var(--teal-d); font-weight: 700; font-size: 14px; cursor: pointer }
+.ch-back:hover { text-decoration: underline }
+.ch-saved { font-size: 12.5px; color: var(--muted) } .ch-saved.err { color: var(--bad, #b42318); font-weight: 600 }
+.ch-k { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-d) }
+input.ch-name { font-family: var(--font-display); font-size: 22px; font-weight: 600; color: var(--navy); border: 1.5px solid transparent; background: transparent; padding: 2px 6px; margin: 0 -6px; border-radius: 8px; width: calc(100% + 12px) }
+input.ch-name:hover { border-color: var(--line) } input.ch-name:focus { border-color: var(--teal); background: #fff; outline: none }
+input.ch-name:placeholder-shown { border-color: var(--field); background: #fff; font-size: 17px }
+.file-det { background: var(--sand); border-radius: 12px; padding: 8px 12px; font-size: 14px }
+.file-det > summary { cursor: pointer; font-weight: 700; color: var(--navy) }
+.file-det > summary span { font-weight: 400; color: var(--muted); font-size: 13px }
+.file-det[open] > summary { margin-bottom: 10px }
+.leave-box { border: 1px solid #f0c36d; background: #fff8e6; border-radius: 10px; padding: 10px 12px; font-size: 14px; color: #1F2937 }
+.as-sep { justify-self: stretch; text-align: center; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px }
+.as-sep::before, .as-sep::after { content: ""; flex: 1; border-top: 1px solid var(--line) }
+.ideas-k { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-d); margin: 4px 0 6px }
+.ideas-row { display: flex; flex-wrap: wrap; gap: 6px }
+.ideas-row button { font: inherit; font-size: 13.5px; font-weight: 600; border: 1.5px solid var(--teal); border-radius: 999px; padding: 5px 11px; background: #fff; color: var(--navy); cursor: pointer; text-align: left }
+.ideas-row button:hover { background: var(--tint) }
+.ideas-row button small { font-weight: 400; color: var(--muted) }
 #vStaff > .ws-top { font-size: 13px }
 .as-head .as-for { order: 3; flex-basis: 100% }
 .sum-strip small.cc { display: none }
@@ -692,10 +720,6 @@ body.embed { background: transparent }
 #vStaff > .ws-top .btn.link { margin-right: 0 !important; font-size: 13px; padding: 2px 0 }
 #vStaff > .ws-top .who { font-size: 12.5px; margin-left: 0 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100% }
 body:not(.embed) .intro p { font-size: 16px }
-#vStaff[data-pane=assist] .ws-grid { display: none }
-#vStaff:not([data-pane=assist]) #assist { display: none }
-#vStaff[data-pane=client] #savedPane, #vStaff[data-pane=saved] #clientPane { display: none }
-#vStaff .ws-grid { grid-template-columns: minmax(0, 1fr) }
 .assist { margin-bottom: 0 }
 .client-fields { grid-template-columns: minmax(0, 1fr) }
 .new-client { width: 100% }
@@ -707,17 +731,15 @@ body:not(.embed) .intro p { font-size: 16px }
   body.app.staff:not(.locked) #ws { position: sticky; top: 12px; height: calc(100vh - 24px); display: flex; flex-direction: column; min-height: 420px }
   body.app.staff:not(.locked) #vStaff { display: flex; flex-direction: column; flex: 1; min-height: 0 }
   body.app.staff:not(.locked) #vStaff > .ws-top { margin-bottom: 10px !important }
+  body.app.staff:not(.locked) #vStaff[data-pane=list] #savedPane { display: flex; flex-direction: column; flex: 1; min-height: 0 }
+  body.app.staff:not(.locked) #vStaff[data-pane=list] #savedPane .list { max-height: none; flex: 1; min-height: 0 }
+  body.app.staff:not(.locked) #vStaff[data-pane=list] #assist { flex: none }
+  body.app.staff:not(.locked) #clientHead { flex: none; max-height: 55%; overflow-y: auto }
   body.app.staff:not(.locked) #assist { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px }
   body.app.staff:not(.locked) #assist .as-log { flex: 1; max-height: none; min-height: 120px; align-content: start }
   body.app.staff:not(.locked) #assist .quick { margin-bottom: 8px }
   body.app.staff:not(.locked) #assist .quick textarea { min-height: 64px }
   body.app.staff:not(.locked) #assist .quick-help, body.app.staff:not(.locked) #assist .ai-note { margin: 0 0 4px; flex: none }
-  body.app.staff:not(.locked) #vStaff .ws-grid { flex: 1; min-height: 0; display: grid; align-items: stretch }
-  body.app.staff:not(.locked) #vStaff[data-pane=assist] .ws-grid { display: none }
-  body.app.staff:not(.locked) #savedPane, body.app.staff:not(.locked) #clientPane { overflow-y: auto; min-height: 0 }
-  body.app.staff:not(.locked) #savedPane { display: flex; flex-direction: column }
-  body.app.staff:not(.locked) #vStaff[data-pane=client] #savedPane { display: none }
-  body.app.staff:not(.locked) #savedPane .list { max-height: none; flex: 1; min-height: 0 }
   body.app.staff:not(.locked) .main-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px }
   body.app.staff:not(.locked) .main-col > * { grid-column: 1 / -1 }
   body.app.staff:not(.locked)[data-kind=compare] .main-col > #homeSec { grid-column: 1 }
@@ -919,53 +941,34 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <p>The link may be mistyped, or sharing has been turned off. Please contact your loan officer at (303) 931-6776.</p>
     </div>
     <!-- Staff workspace -->
-    <div id="vStaff" hidden>
-      <div class="rail-tabs" id="railTabs" role="tablist" aria-label="Workspace">
-        <button type="button" role="tab" data-pane="assist" aria-selected="true">Assistant</button>
-        <button type="button" role="tab" data-pane="client" aria-selected="false">Client file</button>
-        <button type="button" role="tab" data-pane="saved" aria-selected="false">Saved clients</button>
+    <div id="vStaff" hidden data-pane="list">
+      <!-- One client panel (David 2026-12-08): the client list until a client is open, then everything for that client in one place -->
+      <div class="panel" id="savedPane">
+        <h3 class="sp-title">Your clients</h3>
+        <input id="search" type="search" placeholder="Find a client by name or TMC code" aria-label="Find a client">
+        <button class="btn primary new-client" id="newBtn" type="button">+ New client</button>
+        <div class="list-tools"><label>Sort <select id="listSort" aria-label="Sort saved clients"><option value="new">Recent first</option><option value="az">Last name A to Z</option></select></label>
+          <button class="btn link" id="showArch" type="button" hidden>Show archived</button></div>
+        <div class="list" id="list"></div>
       </div>
-      <div class="panel assist" id="assist">
-        <div class="as-head"><h3>Assistant</h3><span class="as-for" id="asFor">New client</span>
-          <label class="ai-toggle" title="Uses Claude to read your note and ask when something is missing"><input type="checkbox" id="aiOn" checked> AI reader</label></div>
-        <div class="as-log" id="asLog" aria-live="polite"></div>
-        <form class="quick" id="quickForm">
-          <textarea id="quickIn" rows="3" autocomplete="off" aria-label="Message the assistant" placeholder="Type it the way you'd say it, e.g. Jordan Smith, $450,000, Eagle County CO, conv 5% down at 6.5% vs FHA 3.5% down, $8,000 seller credit, 2-1 buydown. With a client open: &quot;add paying cash&quot; or &quot;add a 15 yr at 6%&quot;."></textarea>
-          <button class="btn primary" type="submit" id="quickBtn">Send</button>
-        </form>
-        <details class="quick-help"><summary>What can I type here?</summary>
-            <ul>
-              <li><b>A new client:</b> name, price or home value, state and county, refi or condo.</li>
-              <li><b>Up to 4 loan options:</b> conventional, FHA, VA, jumbo, ARM (7/6, 5/6), 30, 20 or 15 years, rate, points, down payment ("conv 5% down at 6.5% vs FHA 3.5% down").</li>
-              <li><b>Extras:</b> seller credit, temporary buydown (2-1, 3-2-1), down payment assistance or a 2nd loan.</li>
-              <li><b>Calculators:</b> cost of waiting, rent vs buy (rent 2400), affordability (income 95k), debts, extra payments, ARM vs fixed, bid over asking, equity, investment property, paying cash.</li>
-              <li><b>Follow-ups:</b> with a client open, a note adds to that file ("add paying cash", "add a 15 yr at 6%", "add rent vs buy, rent 2400"). Click <b>+ New client</b> first to start a different client.</li>
-              <li>Press Enter to send; Shift+Enter starts a new line.</li>
-            </ul></details>
-        <p class="ai-note" id="aiNote">The AI reader gets your note without client names or street addresses. Don't type Social Security, account or income numbers.</p>
-      </div>
-      <div class="ws-grid">
-        <div class="panel" id="savedPane">
-          <button class="btn primary new-client" id="newBtn" type="button">+ New client</button>
-          <h3 class="list-h">Saved clients</h3>
-          <input id="search" type="search" placeholder="Search by name or code" aria-label="Search saved clients">
-          <div class="list-tools"><label>Sort <select id="listSort" aria-label="Sort saved clients"><option value="new">Newest first</option><option value="az">Last name A to Z</option></select></label>
-            <button class="btn link" id="showArch" type="button" hidden>Show archived</button></div>
-          <div class="list" id="list"></div>
-        </div>
-        <div class="panel" id="clientPane">
+      <div class="panel" id="clientHead">
+        <div class="ch-top"><button class="btn link ch-back" id="backBtn" type="button">← All clients</button><span class="status ch-saved" id="chSaved" aria-live="polite"></span></div>
+        <div class="ch-k" id="chK">New client</div>
+        <input id="cName" class="ch-name" type="text" autocomplete="off" aria-label="Client name(s)" placeholder="Client name, e.g. Sam & Alex Ray">
+        <div class="arch-box" id="archBox" hidden><span id="archTxt"></span> <button class="btn" id="restoreBtn" type="button">Restore</button></div>
+        <div class="arch-box" id="dupBox" hidden></div>
+        <div class="leave-box" id="leaveBox" hidden><span id="leaveTxt"></span><div class="as-btns"><button class="btn primary" id="leaveStay" type="button">Stay here</button><button class="btn" id="leaveGo" type="button">Leave without saving</button></div></div>
+        <details class="file-det" id="fileDet"><summary>File details <span>title, private notes, archive, delete</span></summary>
+        <div id="clientPane">
           <div class="client-fields">
-            <label class="f">Client name(s)<input id="cName" type="text" autocomplete="off" placeholder="e.g. Sam & Alex Ray, or Sam Ray and Alex Jones"></label>
-            <div class="f wide arch-box" id="archBox" hidden><span id="archTxt"></span> <button class="btn" id="restoreBtn" type="button">Restore</button></div>
             <div class="f wide arive-box" id="ariveBox" hidden></div>
-            <div class="f wide arch-box" id="dupBox" hidden></div>
             <div class="f code-row" id="codeRow" hidden>Client code<div><b id="cCode"></b> <button class="btn" type="button" id="codeCopy">Copy</button></div></div>
             <label class="f wide">Title (client sees this)<input id="cTitle" type="text" placeholder="e.g. Purchase Options: 30 Yr Fixed, 15 Yr Fixed"></label>
             <label class="f wide">Private notes (client never sees these)<textarea id="cNotes"></textarea></label>
           </div>
           <div class="actions">
             <button class="btn primary" id="saveBtn" type="button">Save</button>
-            <button class="btn" id="archBtn" type="button" hidden title="Hide from Saved clients and turn the client link off. Nothing is deleted.">Archive</button>
+            <button class="btn" id="archBtn" type="button" hidden title="Hide from your client list and turn the client link off. Nothing is deleted.">Archive</button>
             <button class="btn danger" id="delBtn" type="button" hidden>Delete</button>
             <span class="status" id="saveStatus"></span>
           </div>
@@ -976,6 +979,26 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
           </div>
           <p class="tax-hint sp-hint">To send your client their link or present live, use <b>Share &amp; present</b> at the top of the calculator.</p>
         </div>
+        </details>
+        <div class="ideas" id="ideas" hidden><div class="ideas-k">Show your client</div><div class="ideas-row" id="ideasRow"></div></div>
+      </div>
+      <div class="panel assist" id="assist">
+        <div class="as-head"><h3 id="asTitle">Assistant</h3>
+          <label class="ai-toggle" title="Uses Claude to read your note and ask when something is missing"><input type="checkbox" id="aiOn" checked> AI reader</label></div>
+        <div class="as-log" id="asLog" aria-live="polite"></div>
+        <form class="quick" id="quickForm">
+          <textarea id="quickIn" rows="3" autocomplete="off" aria-label="Message the assistant" placeholder="Tell me what to change, e.g. make B 10% down, add a 15 yr at 5.875, round up A to $3,000"></textarea>
+          <button class="btn primary" type="submit" id="quickBtn">Send</button>
+        </form>
+        <details class="quick-help"><summary>What can I type here?</summary>
+            <ul>
+              <li><b>A new client:</b> name, price or home value, state and county, refi or condo, and up to 4 loan options ("Jordan Smith, $450,000, Eagle County CO, conv 5% down at 6.5% vs FHA 3.5% down").</li>
+              <li><b>Changes:</b> "make B 10% down", "add a 15 yr at 6%", "compare 2", "round up A to $3,000", "$8,000 seller credit", "2-1 buydown".</li>
+              <li><b>Calculators:</b> cost of waiting, rent vs buy (rent 2400), affordability (income 95k), debts, extra payments, ARM vs fixed, bid over asking, equity, investment property, paying cash. Or tap one under <b>Show your client</b>.</li>
+              <li><b>Another client:</b> "open Jordan Smith", or ← All clients.</li>
+              <li>Press Enter to send; Shift+Enter starts a new line.</li>
+            </ul></details>
+        <p class="ai-note" id="aiNote">The AI reader gets your note without client names or street addresses. Don't type Social Security, account or income numbers.</p>
       </div>
     </div>
   </section>
@@ -2199,7 +2222,7 @@ async function staffView(session) {
   if (window.tmcMarkStaffDevice) tmcMarkStaffDevice(); // this browser's own visits to client links don't send view alerts
   document.body.classList.add("app", "staff"); lock(false); show("vStaff"); $("hubSec").hidden = false;
   await loadList();
-  newComparison();
+  newComparison(); paneShow("list");
   loadFeeTemplates();
   loadOptTemplates();
 }
@@ -2896,6 +2919,7 @@ function asRender() {
   el.innerHTML = list.map((m, i) => {
     // Anything the assistant asked earlier fades once there's an answer after it
     const done = i < list.length - 1 && list.slice(i + 1).some((x) => x.who === "u") ? " done" : "";
+    if (m.sep) return `<div class="as-sep">${escH(m.sep)}</div>`;
     if (m.note) return `<details class="as-note"><summary><span class="as-note-h">${escH(m.note.title)}</span><span class="as-note-s">${escH(m.note.items.slice(0, 3).join(" · "))}${m.note.items.length > 3 ? " …" : ""}</span></summary><ul>${m.note.items.map((x) => `<li>${escH(x)}</li>`).join("")}</ul>${m.note.foot ? `<div class="as-note-f">${escH(m.note.foot)}</div>` : ""}</details>`;
     if (m.rec) return `<div class="as-rec"><div class="as-rec-k">Recommendation</div><div class="as-rec-h">${escH(m.rec.headline)}</div>${m.rec.rows && m.rec.rows.length ? `<table>${m.rec.rows.map((r) => `<tr${r.best ? ' class="best"' : ""}><td>${escH(r.label)}</td><td class="n">${escH(r.value)}</td><td>${escH(r.note || "")}</td></tr>`).join("")}</table>` : ""}${m.rec.why ? `<div class="as-rec-w">${escH(m.rec.why)}</div>` : ""}</div>`;
     if (m.q) return `<div class="as-q${done}">${m.step ? `<span class="as-step">${escH(m.step)}</span>` : ""}${escH(m.text)}${btns(m)}</div>`;
@@ -2907,9 +2931,7 @@ function asRender() {
   const q = last && last.q && last.who === "a" ? last : null, inp = $("quickIn");
   if (!inp.dataset.ph) inp.dataset.ph = inp.placeholder;
   inp.placeholder = q ? (q.hint ? `Type your answer here, e.g. ${q.hint}` : "Type your answer here") + (q.buttons && q.buttons.length ? ", or tap a button above" : "") : inp.dataset.ph;
-  const who = $("cName").value.trim();
-  $("asFor").textContent = current || who ? "Working on " + (who || "this comparison") + " · click + New client to start someone else" : "New client";
-  drawWho();
+  drawWho(); asPersist();
 }
 // The name bar above the calculator: whose file is open
 function drawWho() {
@@ -2920,6 +2942,9 @@ function drawWho() {
   $("whoName").textContent = who || (current ? current.client_name : "Not saved yet");
   const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : "";
   $("whoMeta").textContent = meta;
+  // The panel header: what kind of file this is, its code and Arive status
+  $("chK").textContent = current ? [current.archived ? "Archived client" : "Client", current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : ""].filter(Boolean).join(" · ") : who ? "New client · saves once it has a name" : "New client";
+  drawIdeas();
 }
 // A recommendation card: a headline, the numbers side by side and one line on why (its text still goes to the AI as history)
 function asRec(rec) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; asLog.push({ who: "a", text: "Recommendation: " + rec.headline + ". " + (rec.rows || []).map((r) => `${r.label}: ${r.value}${r.note ? " (" + r.note + ")" : ""}`).join("; ") + ". " + (rec.why || ""), rec }); asRender(); }
@@ -2933,7 +2958,7 @@ function asSay(text, buttons, pending, opts) {
   asPending = pending || null; asRender();
 }
 function asUser(text) { const last = asLog[asLog.length - 1]; if (last) last.buttons = null; asLog.push({ who: "u", text }); asRender(); }
-function asReset(hello) { asLog = []; asPending = null; asQueue = []; asDeclined = new Set(); if (hello) asLog.push({ who: "a", text: hello }); asRender(); }
+function asReset(hello) { if (typeof asStash === "function") asStash(); asOwner = null; asLog = []; asPending = null; asQueue = []; asDeclined = new Set(); if (hello) asLog.push({ who: "a", text: hello }); asRender(); }
 $("asLog").addEventListener("click", (e) => {
   const b = e.target.closest("[data-as]"), m = asLog[asLog.length - 1]; if (!b || !m || !m.buttons) return;
   const btn = m.buttons[+b.dataset.as]; if (!btn) return;
@@ -3233,7 +3258,7 @@ function applyChat(res, msg) {
 async function asChat(v) {
   const known = { name: $("cName").value.trim() || null, addr: null };
   const strip = (t) => stripNote(String(t || ""), known).note;
-  const history = asLog.slice(0, -1).slice(-12).map((m) => ({ who: m.who, text: strip(m.text) }));
+  const history = asLog.slice(0, -1).filter((m) => !m.sep).slice(-12).map((m) => ({ who: m.who, text: strip(m.text) }));
   $("quickBtn").disabled = true; asSay("Thinking…");
   let res = null;
   try {
@@ -3260,7 +3285,8 @@ async function asChat(v) {
     else asSay(t, null, null, { q: /\?\s*$/.test(t) });
   }
   const k = res.suggest_calc;
-  if (k && k !== "none" && CALCS[k] && !file.calcs.some((c) => c.kind === k) && !asDeclined.has(k)) {
+  // The "Show your client" buttons offer calculators now (David 2026-12-08), so the assistant doesn't ask about them too
+  if (false && k && k !== "none" && CALCS[k] && !file.calcs.some((c) => c.kind === k) && !asDeclined.has(k)) {
     asDeclined.add(k);
     asSay(named(res.suggest_text) || `Want to add ${KIND_LABEL[k]}?`, [
       { label: "Yes, add it", fn: () => { const t = addCalcKind(k); drawTabs(); asSay(t ? `Added ${KIND_LABEL[k]} as a tab below.` : "That one's already there."); } },
@@ -3339,6 +3365,11 @@ $("aiOn").addEventListener("change", (e) => { try { localStorage.setItem("aiRead
 $("quickForm").addEventListener("submit", (e) => {
   e.preventDefault(); const v = $("quickIn").value.trim(); if (!v) return;
   $("quickIn").value = "";
+  // From the client list, a note always starts fresh (a new client, or "open Jordan Smith"); the open client is saved first
+  if ($("vStaff").dataset.pane === "list") { leaveClient(() => { newComparison(); asReset(); paneShow("client"); submitNote(v); }); return; }
+  submitNote(v);
+});
+function submitNote(v) {
   // Shown in the conversation; names stay in the browser
   asUser(v);
   if (clientByName(v)) return;
@@ -3360,9 +3391,10 @@ $("quickForm").addEventListener("submit", (e) => {
   aiAskDone();
   if (isFollowUp(v)) { asAfterDraft(followUp(v)); return; }
   startDraft(v);
-});
-function startDraft(v, shown) {
-  asReset(); asUser(shown || v);
+}
+async function startDraft(v, shown) {
+  if (current) await flushSave(); // the client that was open keeps its last changes
+  asReset(); asUser(shown || v); paneShow("client");
   if (!$("aiOn").checked) { quickDraft(v); asAfterDraft(); offerSaved(); return; }
   newComparison(); // clear the last client while the AI reader works, so a question isn't shown over someone else's file
   const st = stripNote(v);
@@ -3386,14 +3418,16 @@ function clientByName(v) {
   const rest = v.split(b.name).join(" ").replace(/\b(new|client|clients|open|pull|up|load|show|me|find|switch|to|go|the|file|for|please|start|a|named|buyer|borrower|is)\b|[,.:;!?-]/gi, " ").trim();
   if (rest) return false;
   const isNew = /\bnew\b/i.test(v), name = b.name, hits = isNew ? [] : savedMatches(name);
-  const fresh = () => {
-    asReset(); asUser(v); newComparison();
+  const fresh = async () => {
+    if (current) await flushSave();
+    asReset(); asUser(v); newComparison(); paneShow("client");
     asSay(`New client: ${name}. What's the price, and which loans should I compare? For example "$650,000, Denver CO, 30 yr fixed vs 15 yr fixed".`, null,
       { kind: "newclient", answer: (a) => startDraft(name + ", " + a, a) });
   };
   if (!hits.length) { fresh(); return true; }
   const label = (r) => r.client_name + (r.client_code ? ` (${r.client_code})` : "");
   if (hits.length === 1) {
+    if (cmd) { openComparison(hits[0].id); return true; } // "open Jordan Smith" with one match: just open it
     const btns = [{ label: "Open it", fn: () => openComparison(hits[0].id) }, { label: "Start a new client", fn: fresh }];
     const ask = (t) => asSay(t, btns, { kind: "pick", answer: (a) => /^\s*(y|yes|yeah|yep|sure|ok|okay|open)\b/i.test(a) ? openComparison(hits[0].id) : /\b(no|nope|new)\b/i.test(a) ? fresh() : ask("Tap Open it, or Start a new client.") });
     ask(`You have a saved client named ${label(hits[0])}. Open it?`);
@@ -3502,22 +3536,124 @@ setInterval(async () => {
   if (snap !== autoPrev) { autoPrev = snap; return; } // still changing: wait until it holds still
   autoBusy = true; try { await save(true); } finally { autoBusy = false; }
 }, 2500);
+/* ---- One client panel (David 2026-12-08): the client list, or one client with its own assistant conversation ---- */
+function paneShow(p) {
+  $("vStaff").dataset.pane = p;
+  const inp = $("quickIn");
+  inp.dataset.ph = p === "list" ? 'e.g. Jordan Smith, $450,000, Eagle County CO, conv 5% down at 6.5% vs FHA 3.5% down. Or "open Jordan Smith".' : "Tell me what to change, e.g. make B 10% down, add a 15 yr at 5.875, round up A to $3,000";
+  $("leaveBox").hidden = true;
+  if (p === "list") { inp.placeholder = inp.dataset.ph; drawList(); } else asRender();
+}
+$("backBtn").addEventListener("click", () => leaveClient(() => { paneShow("list"); $("search").focus(); }, true));
+// Switching clients: save what's waiting first. Only stop when it can't be saved (no name yet, or the save failed).
+async function flushSave() {
+  const b = document.body.classList;
+  if (!b.contains("staff") || b.contains("readonly") || typeof file === "undefined" || !file || !$("cName").value.trim()) return true;
+  for (let i = 0; autoBusy && i < 50; i++) await new Promise((r) => setTimeout(r, 200));
+  if (autoLast && autoSnap() === autoLast) return true;
+  autoBusy = true; try { return (await save(true)) !== false; } finally { autoBusy = false; }
+}
+// Something typed into a new client that has no name yet (the starting sample options don't count)
+function unsavedNoName() {
+  if ($("cName").value.trim() || current || !autoLast) return false;
+  try { return autoSnap() !== autoLast; } catch (e) { return false; }
+}
+async function leaveClient(go, keepOpen) {
+  $("leaveBox").hidden = true;
+  if (unsavedNoName() && !keepOpen) return askLeave("This new client has no name yet, so it isn't saved. Type a name at the top to keep it.", go);
+  if (!(await flushSave())) return askLeave("This client couldn't be saved just now (" + ($("saveStatus").textContent.replace(/^Not saved:\s*/, "") || "no connection") + "). Try Save in File details, or leave without saving.", go);
+  go();
+}
+function askLeave(text, go) {
+  paneShow("client");
+  $("leaveTxt").textContent = text; $("leaveBox").hidden = false;
+  $("leaveGo").onclick = () => { $("leaveBox").hidden = true; autoMark(); go(); };
+  $("leaveStay").onclick = () => { $("leaveBox").hidden = true; if (!$("cName").value.trim()) $("cName").focus(); };
+}
+// Each client keeps its own assistant conversation (saved with the client, never on the client's link)
+var asOwner = null, asLogs = new Map(), asPersisted = "", asPersistT = null, asLogCol = true;
+function asSerial() {
+  return asLog.filter((m) => m.text !== "Thinking…").slice(-40).map((m) => {
+    const o = { who: m.who, text: m.text };
+    for (const k of ["note", "rec", "q", "step", "sep"]) if (m[k]) o[k] = m[k];
+    return o;
+  });
+}
+function asStash() { if (asOwner) { asLogs.set(asOwner, asSerial()); asPersist(true); } }
+function asPersist(now) {
+  if (typeof current === "undefined" || !current || !asOwner || asOwner !== current.id || !asLogCol) return;
+  const id = asOwner, log = asSerial(), js = JSON.stringify(log);
+  if (js === asPersisted) return;
+  clearTimeout(asPersistT);
+  const write = async () => {
+    asPersisted = js; asLogs.set(id, log);
+    const { error } = await sb.from("comparisons").update({ assistant_log: log }).eq("id", id);
+    if (error) { asPersisted = ""; if (/assistant_log/.test(error.message || "")) asLogCol = false; } // column not added yet: keep it for this visit only
+  };
+  if (now) write(); else asPersistT = setTimeout(write, 1500);
+}
+function asRestore(data) {
+  asOwner = data.id; asPending = null; asQueue = []; asDeclined = new Set();
+  const saved = asLogs.get(data.id) || (Array.isArray(data.assistant_log) ? data.assistant_log : []);
+  asLog = saved.map((m) => ({ ...m, buttons: null }));
+  while (asLog.length && asLog[asLog.length - 1].sep) asLog.pop();
+  asPersisted = JSON.stringify(asSerial());
+  const when = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  if (asLog.length) asLog.push({ who: "s", text: "", sep: "Opened " + when });
+  else asLog.push({ who: "a", text: `Opened ${data.client_name}${data.client_code ? " (" + data.client_code + ")" : ""}. Tell me what to change, like "make B 10% down" or "add a 15 yr at 6%".` });
+  asRender();
+}
+// "Show your client": calculators that fit this file, one tap each. Free and instant (no AI).
+function ideaList() {
+  if (typeof file === "undefined" || !file || !document.body.classList.contains("staff")) return [];
+  const comp = compareTab(); if (!comp) return [];
+  const d = comp.data, sc = d.scenarios || [], has = (k) => file.calcs.some((c) => c.kind === k);
+  const refi = /^refinance/i.test($("cTitle").value), out = [];
+  const lowDown = sc.some((x) => x.type === "fha" || (+x.downPct || 0) < 10), bigDown = sc.some((x) => (+x.downPct || 0) >= 25);
+  if (!has("amort") && sc.length) out.push({ k: "amort", label: "Pay off early", sub: "round up A" });
+  if (!has("arm") && sc.some((x) => x.arm)) out.push({ k: "arm", label: "ARM vs fixed" });
+  if (refi) { if (!has("debt")) out.push({ k: "debt", label: "Pay off debts" }); if (!has("cash") && bigDown) out.push({ k: "cash", label: "Cost of paying cash" }); }
+  else {
+    if (!has("rvb") && lowDown) out.push({ k: "rvb", label: "Rent vs buy" });
+    if (!has("cow")) out.push({ k: "cow", label: "Cost of waiting" });
+    if (!has("cash") && bigDown) out.push({ k: "cash", label: "Cost of paying cash" });
+    if (!has("equity")) out.push({ k: "equity", label: "Equity over time" });
+    if (!has("rvb") && !lowDown) out.push({ k: "rvb", label: "Rent vs buy" });
+  }
+  return out.filter((x) => CALCS[x.k]).slice(0, 4);
+}
+function drawIdeas() {
+  const box = $("ideas"); if (!box) return;
+  const list = ideaList(); box.hidden = !list.length;
+  $("ideasRow").innerHTML = list.map((x) => `<button type="button" data-idea="${x.k}">${escH(x.label)}${x.sub ? ` <small>${escH(x.sub)}</small>` : ""}</button>`).join("");
+}
+$("ideasRow").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-idea]"); if (!b) return;
+  const k = b.dataset.idea;
+  if (k === "amort") applyChat({ actions: [{ op: "round_up", index: 0, value: 0 }] }, "");
+  else addCalcKind(k);
+  const t = file.calcs.find((c) => c.kind === k);
+  if (t) { syncActive(); file.active = t.id; showCalc(); }
+  drawTabs();
+  asSay(k === "amort" ? "Added Extra payments: option A rounded up to the next $100. Change the amount on that tab." : `Added ${KIND_LABEL[k] || "that calculator"} as a tab.`);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(JSON.parse(JSON.stringify(BLANK))); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
 async function openComparison(id) {
   const { data, error } = await sb.from("comparisons").select("*").eq("id", id).single();
   if (error) { say("saveStatus", "Couldn't open it: " + error.message, true); return; }
-  titleHand = false; stopPresenting(); current = data; setState(data.data); fillClient(data); drawList(); autoMark();
+  asStash(); titleHand = false; stopPresenting(); current = data; setState(data.data); fillClient(data); drawList(); autoMark(); paneShow("client");
   // A client Arive just made has no fee template yet: fill in our default one (Save keeps it)
   if (data.data && data.data.ariveSeed && state.closing && !state.closing.template && file.active === activeCalc().id && activeCalc().kind === "compare") {
     applyDefaultTemplate(/^refinance/i.test(data.title || "")); delete file.ariveSeed;
   }
-  asReset(`Opened ${data.client_name}${data.client_code ? " (" + data.client_code + ")" : ""}. Tell me what to add or change, like "add paying cash" or "add a 15 yr at 6%".`);
+  asRestore(data);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 async function save(auto) {
   auto = auto === true;
   const name = $("cName").value.trim();
-  if (!name) { if (!auto) { say("saveStatus", "Add the client's name first.", true); railShow("client"); $("cName").focus(); } return; }
+  if (!name) { if (!auto) { say("saveStatus", "Add the client's name first.", true); paneShow("client"); $("cName").focus(); } return false; }
   const snap = autoSnap();
   const fields = { client_name: name, title: $("cTitle").value.trim() || null, notes: $("cNotes").value.trim() || null, data: getState() };
   // A new comparison for a client we already have keeps that client's code, so Surefire matches one code per client
@@ -3527,14 +3663,16 @@ async function save(auto) {
   const q = current ? sb.from("comparisons").update(fields).eq("id", current.id) : sb.from("comparisons").insert(fields);
   const { data, error } = await q.select().single();
   $("saveBtn").disabled = false;
-  if (error) { say("saveStatus", "Not saved: " + error.message, true); if (auto) autoLast = snap; return; }
+  if (error) { say("saveStatus", "Not saved: " + error.message, true); if (auto) autoLast = snap; return false; }
   const wasNew = !current;
   current = data; autoLast = snap;
   // fillClient redraws the client box; skip it on an auto-save of a client that's already open, so typing isn't interrupted
   if (!auto || wasNew) fillClient(data); else { $("delBtn").hidden = false; }
   const at = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   if (!quiet) say("saveStatus", (auto ? "Saved automatically " : "Saved ") + at);
+  if (wasNew) { asOwner = current.id; asPersisted = ""; asPersist(true); }
   await loadList();
+  return true;
 }
 $("codeCopy").addEventListener("click", () => copyOut($("cCode").textContent, "Client code copied. Paste it into Surefire."));
 async function setShared(on) {
@@ -3548,12 +3686,12 @@ function drawArive(r) {
   const a = r && r.arive, box = $("ariveBox");
   const dupBox = $("dupBox"), d = r && !r.archived ? dupsOf(r) : [];
   dupBox.hidden = !d.length;
-  if (d.length) dupBox.textContent = `Possible duplicate: ${d.map((o) => o.client_name + (o.client_code ? " (" + o.client_code + ")" : "")).join(", ")} has the same name. Open each one, keep the one you want, and delete the other. Tip: sort Saved clients by last name to see them side by side.`;
+  if (d.length) dupBox.textContent = `Possible duplicate: ${d.map((o) => o.client_name + (o.client_code ? " (" + o.client_code + ")" : "")).join(", ")} has the same name. Open each one, keep the one you want, and delete the other. Tip: sort your client list by last name to see them side by side.`;
   if (r && r.archived) {
     $("archBox").hidden = false;
     const when = r.archived_at ? new Date(r.archived_at).toLocaleDateString("en-US") : "";
     const why = /^Arive/.test(r.archived_reason || "") ? `Arive marked this loan ${(a && a.statusLabel) || (r.archived_reason || "").replace(/^Arive:\s*/, "")}` : "You archived this client";
-    $("archTxt").textContent = `Archived${when ? " " + when : ""}. ${why}. It's hidden from Saved clients and the client link is off. Restore puts it back in the list; turn the link on again in Share & present if you need it.`;
+    $("archTxt").textContent = `Archived${when ? " " + when : ""}. ${why}. It's hidden from your client list and the client link is off. Restore puts it back in the list; turn the link on again in Share & present if you need it.`;
   } else $("archBox").hidden = true;
   if (!a) { box.hidden = true; return; }
   const L = a.loan || {}, P = a.property || {}, D = a.dates || {};
@@ -3580,8 +3718,8 @@ async function setArchived(on) {
   const fields = on ? { archived: true, archived_at: new Date().toISOString(), archived_reason: "Archived by staff", shared: false } : { archived: false, archived_at: null, archived_reason: null };
   const { data, error } = await sb.from("comparisons").update(fields).eq("id", current.id).select().single();
   if (error) { say("saveStatus", (on ? "Not archived: " : "Not restored: ") + (/archived/.test(error.message) ? "the archive update hasn't been added to the database yet." : error.message), true); return; }
-  if (on) { stopPresenting(); await loadList(); newComparison(); say("saveStatus", "Archived. Find it under Show archived in Saved clients."); return; }
-  current = data; fillClient(data); showArchived = false; await loadList(); say("saveStatus", "Restored to Saved clients. The client link is still off.");
+  if (on) { stopPresenting(); await loadList(); newComparison(); say("saveStatus", "Archived. Find it under Show archived in your client list."); paneShow("list"); return; }
+  current = data; fillClient(data); showArchived = false; await loadList(); say("saveStatus", "Restored to your client list. The client link is still off.");
 }
 $("archBtn").addEventListener("click", () => setArchived(true));
 $("restoreBtn").addEventListener("click", () => setArchived(false));
@@ -3591,7 +3729,7 @@ try { const v = localStorage.getItem("tmc_list_sort"); if (v) $("listSort").valu
 async function del() {
   const { error } = await sb.from("comparisons").delete().eq("id", current.id);
   if (error) { say("saveStatus", "Not deleted: " + error.message, true); return; }
-  await loadList(); newComparison(); say("saveStatus", "Deleted.");
+  await loadList(); newComparison(); asReset(); paneShow("list"); say("saveStatus", "Deleted.");
 }
 
 
@@ -3814,8 +3952,8 @@ $("setPwForm").addEventListener("submit", async (e) => {
 });
 $("signOutBtn").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
 $("search").addEventListener("input", drawList);
-$("newBtn").addEventListener("click", () => { newComparison(); asReset(); $("quickIn").focus(); });
-$("list").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) openComparison(b.dataset.id); });
+$("newBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("client"); $("cName").focus(); }));
+$("list").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) leaveClient(() => openComparison(b.dataset.id)); });
 $("saveBtn").addEventListener("click", save);
 $("delBtn").addEventListener("click", () => { $("delConfirm").hidden = false; });
 $("delNo").addEventListener("click", () => { $("delConfirm").hidden = true; });
@@ -4100,17 +4238,8 @@ function tmcStickyH() {
 }
 // Where the calculator starts on the page (above the toolbar)
 function tmcContentTop() { return Math.max(0, $("mainCol").getBoundingClientRect().top + scrollY - 10); }
-function railShow(p) {
-  $("vStaff").dataset.pane = p;
-  $("railTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.pane === p)));
-}
-$("railTabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-pane]"); if (b) railShow(b.dataset.pane); });
-railShow("assist");
-$("list").addEventListener("click", (e) => { if (e.target.closest("button[data-id]")) railShow("assist"); });
-$("newBtn").addEventListener("click", () => railShow("assist"));
-$("delBtn").addEventListener("click", () => railShow("client"));
 
-// Save and Present live in the toolbar do exactly what the buttons in Client file do
+// Save and Present live in the toolbar do exactly what the buttons in File details do
 $("tbSave").addEventListener("click", () => $("saveBtn").click());
 $("tbPresent").addEventListener("click", () => $("presentBtn").click());
 // Share & present: one box for the client link (turn on + copy, email, text, one tab), Present live and Stop sharing
@@ -4128,6 +4257,7 @@ function tbSync() {
   hid("spUnsaved", saved); hid("spStartRow", shared); hid("spStopRow", !shared);
   txt("spStateTxt", shared ? "Client link is on" : "Client link is off"); cls("spDot", "on", shared);
   txt("tbStatus", st.textContent); cls("tbStatus", "err", st.classList.contains("err"));
+  txt("chSaved", st.textContent); cls("chSaved", "err", st.classList.contains("err"));
 }
 [$("clientPane"), $("sharePop")].forEach((el) => new MutationObserver(tbSync).observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] }));
 function sharePop(open) {
