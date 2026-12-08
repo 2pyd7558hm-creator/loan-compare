@@ -1109,6 +1109,8 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section id="dscrSec" class="calc-pane" hidden></section>
   <section id="helocSec" class="calc-pane" hidden></section>
   <section id="buydownSec" class="calc-pane" hidden></section>
+  <section id="offersSec" class="calc-pane" hidden></section>
+  <section id="closeSec" class="calc-pane" hidden></section>
 
   <section class="next-steps" id="nextSteps">
     <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p></div>
@@ -1906,7 +1908,8 @@ render();
 <script src="calcs.js?v=20261207L"></script>
 <script src="calcs-site.js?v=20261208i"></script>
 <script src="calcs-site2.js?v=20261208a"></script>
-<script src="compact.js?v=20261208c"></script>
+<script src="calcs-site3.js?v=20261208a"></script>
+<script src="compact.js?v=20261208d"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -3851,9 +3854,9 @@ function publicView() {
   if (embedded) document.body.classList.add("embed");
   if (newSite) document.body.classList.add("newsite");
   // The new website leaves out the loan comparison (a loan officer tool with many boxes); it stays on the current website
-  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => (k === "compare" && !newSite) || CALCS[k]).concat(newSite ? SITE_PREVIEW.filter((k) => CALCS[k]) : []) : [publicTool];
+  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => (k === "compare" && !newSite) || CALCS[k]).concat(newSite ? SITE_PREVIEW.filter((k) => CALCS[k]) : []) : [newSite && publicTool === "compare" ? "offers" : publicTool]; // the new website's loan comparison is the simpler Compare loan offers
   // Short tab names for the 4 new-website calculators on the all-in-one page
-  const SHORT = { keep: "Keep or sell", dscr: "Rent covers payment?", heloc: "HELOC vs cash-out", buydown: "Temporary buydown" };
+  const SHORT = { keep: "Keep or sell", dscr: "Rent covers payment?", heloc: "HELOC vs cash-out", buydown: "Temporary buydown", offers: "Compare loan offers", close: "Cash to close" };
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
   const calcs = kinds.map((k) => ({ id: k, kind: k, title: (publicTool === "all" && SHORT[k]) || KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));
   file = { v: 2, active: first, calcs };

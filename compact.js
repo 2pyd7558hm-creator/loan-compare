@@ -115,6 +115,25 @@ const COMPACT = {
       ["What would my payment be?", `What would my payment be on a ${usd.format(+d.price || 0)} home if I finance it?`]
     ]
   },
+  offers: {
+    answer: "#ofHl", main: ["loan", "rateA", "costA", "rateB", "costB"], empty: ["loan", "costA", "costB"], req: ["loan", "rateA", "rateB"],
+    ph: { loan: "Loan amount", rateA: "From quote A", costA: "0", rateB: "From quote B", costB: "0" },
+    chips: (d) => [
+      ["Which offer should I take?", OFFERS.ask(d)],
+      ["Should I pay points?", `On a ${usd.format(+d.loan || 0)} loan, how do I decide whether paying points for a lower rate is worth it?`],
+      ["Could you look at my offers?", "I have two loan offers. Could you look at them and tell me what you could do?"]
+    ]
+  },
+  close: {
+    answer: "#clHl", main: ["price", "downPct", "program", "sellerCredit"], empty: ["price"], req: ["price"],
+    ph: { price: "A price you're looking at" },
+    info: { program: "If you're not sure, choose Conventional." },
+    chips: (d) => [
+      ["How can I lower my cash to close?", CLOSE.ask(d)],
+      ["Can the seller pay my closing costs?", `I'm buying a ${usd.format(+d.price || 0)} home. Can the seller pay some of my closing costs, and how much?`],
+      ["Is there down payment help?", "Is there down payment help I could use where I'm buying?"]
+    ]
+  },
   buydown: {
     main: ["loan", "rate", "kind", "payer"], empty: ["loan"], req: ["loan"],
     ph: { loan: "Your loan amount" },
