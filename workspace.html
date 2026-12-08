@@ -3851,9 +3851,11 @@ function publicView() {
   if (embedded) document.body.classList.add("embed");
   if (newSite) document.body.classList.add("newsite");
   // The new website leaves out the loan comparison (a loan officer tool with many boxes); it stays on the current website
-  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => (k === "compare" && !newSite) || CALCS[k]) : [publicTool];
+  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => (k === "compare" && !newSite) || CALCS[k]).concat(newSite ? SITE_PREVIEW.filter((k) => CALCS[k]) : []) : [publicTool];
+  // Short tab names for the 4 new-website calculators on the all-in-one page
+  const SHORT = { keep: "Keep or sell", dscr: "Rent covers payment?", heloc: "HELOC vs cash-out", buydown: "Temporary buydown" };
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
-  const calcs = kinds.map((k) => ({ id: k, kind: k, title: KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));
+  const calcs = kinds.map((k) => ({ id: k, kind: k, title: (publicTool === "all" && SHORT[k]) || KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));
   file = { v: 2, active: first, calcs };
   $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", kinds.length < 2);
   lock(false);
