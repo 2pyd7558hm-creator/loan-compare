@@ -824,6 +824,17 @@ body.newsite .calc-in label.f:has(.apr-h) .chips { order: 3 }
 body.newsite .calc-in label.f:has(.apr-h) > .lab { align-self: flex-start }
 .compact .c-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 6px }
 .compact .c-see { min-width: min(100%, 280px); justify-content: center }
+/* "Adjust the details": the smaller button beside See my results opens the detailed view of the same calculator */
+.compact .c-more { border: 2px solid var(--brand-deep); color: var(--brand-deep); background: var(--surface); font-size: 15px; min-height: 44px; padding: 8px 18px }
+.compact .c-more:hover { background: #EAF7F7 }
+.compact .c-full-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; background: #EAF7F7; border: 1px solid #BFE6E6; border-radius: var(--radius); padding: 12px 16px; margin-bottom: 14px }
+.compact .c-full-bar p { margin: 0; flex: 1 1 320px; font-size: 15px; line-height: 1.5 }
+.compact .c-full-bar .c-simple { background: none; border: 0; padding: 6px 0; min-height: 44px; color: #167f80; font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; cursor: pointer }
+.compact.c-full .c-all { border-top: 0; padding-top: 0; margin-top: 0 }
+.compact .c-links { display: flex; flex-wrap: wrap; gap: 0 22px }
+.compact .cs-open { display: none !important }
+@media (max-width: 520px) { .compact .c-see, .compact .c-more { width: 100%; justify-content: center } }
+.compact .c-more:focus-visible, .compact .c-simple:focus-visible { outline: 3px solid var(--navy, #1B2A3A); outline-offset: 2px }
 .compact .c-miss { color: #A3361F; font-weight: 600; font-size: 15px }
 .compact .c-fine { margin: 10px 0 4px; border-top: 1px solid var(--line); padding-top: 10px }
 .compact .c-fine > summary { cursor: pointer; font-weight: 600; font-size: 16px; min-height: 40px; display: flex; align-items: center; gap: 8px; list-style: none; color: var(--navy, #1B2A3A) }
@@ -841,7 +852,7 @@ body.newsite .calc-in label.f:has(.apr-h) > .lab { align-self: flex-start }
 .compact .c-chip.solid { background: var(--brand-2, #3CC0C1) }
 .compact .c-chip:focus-visible, .compact .c-back:focus-visible, .compact .c-fine > summary:focus-visible { outline: 3px solid var(--navy, #1B2A3A); outline-offset: 2px }
 .compact .c-back { margin-top: 10px; background: none; border: 0; padding: 6px 0; color: #167f80; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; min-height: 44px }
-@media print { .compact .c-go, .compact .c-chat, .compact .c-fine > summary::before { display: none !important } }
+@media print { .compact .c-go, .compact .c-chat, .compact .c-fine > summary::before, .compact .c-full-bar .c-simple { display: none !important } }
 body.newsite #askBtn { text-decoration: none }
 body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); border: 2px solid var(--brand-deep) }
 </style>
@@ -1909,7 +1920,7 @@ render();
 <script src="calcs-site.js?v=20261208i"></script>
 <script src="calcs-site2.js?v=20261208a"></script>
 <script src="calcs-site3.js?v=20261208a"></script>
-<script src="compact.js?v=20261208d"></script>
+<script src="compact.js?v=20261208e"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */

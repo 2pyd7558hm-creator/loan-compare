@@ -153,6 +153,9 @@ Object.keys(COMPACT).forEach((k) => {
 });
 
 const compactShown = new WeakSet(); // calculator data whose results the person has opened
+// Calculators the person switched to the detailed view ("Adjust the details", David Dec 8, 2026): every box we use is shown in its
+// usual group so nothing is a hidden assumption. Same link, same numbers; "Back to the simple view" folds it again.
+const compactFull = new WeakSet();
 const isBlankVal = (v) => v === "" || v === null || v === undefined;
 
 // Where a chat question opens: the website's Ask page when embedded there, otherwise our own chat in a new tab
@@ -165,22 +168,24 @@ function chatLink(q) {
 function compactCalc(sec, kind, d) {
   const cfg = COMPACT[kind];
   if (!cfg || !document.body.classList.contains("newsite") || sec.querySelector(".c-in")) return;
-  sec.classList.add("compact");
+  const full = compactFull.has(d);
+  sec.classList.add("compact"); sec.classList.toggle("c-full", full);
   if (sec._cOff) sec._cOff.abort(); // listeners from an earlier draw of this calculator
   const ac = new AbortController(); sec._cOff = ac; const sig = { signal: ac.signal };
 
   // 1. Everything before the results (headings, notes, input panels) goes into the Fine-tune drawer
   const box = document.createElement("div"); box.className = "c-in";
-  box.innerHTML = `<div class="panel fields calc-in c-main"></div>
-    <div class="c-go"><button type="button" class="btn primary big c-see">See my results</button><span class="c-miss" role="status"></span></div>
-    <details class="c-fine"><summary>Fine-tune: taxes, insurance, fees and more</summary><p class="c-fine-note">These start at typical numbers. Change any you know, and tap <span class="info static">i</span> to see what a box means.</p></details>`;
-  const fine = box.querySelector(".c-fine"), main = box.querySelector(".c-main");
+  const go = `<div class="c-go"><button type="button" class="btn primary big c-see">See my results</button>${full ? "" : '<button type="button" class="btn c-more" aria-label="Adjust the details: show every number this calculator uses">Adjust the details</button>'}<span class="c-miss" role="status"></span></div>`;
+  box.innerHTML = full
+    ? `<div class="c-full-bar"><p><strong>All the details.</strong> These are every number the results use. Most start at typical amounts, so change any you know. Tap <span class="info static">i</span> to see what a box means.</p><button type="button" class="c-simple">Back to the simple view</button></div><div class="c-fine c-all"></div>${go}`
+    : `<div class="panel fields calc-in c-main"></div>${go}<div class="c-fine" hidden></div>`;
+  const fine = box.querySelector(".c-fine"), main = box.querySelector(".c-main") || fine;
   const stop = (el) => el.matches(".results-head, .rate-ask, .highlights, [data-rateask], [data-ex]");
   sec.insertBefore(box, sec.firstChild);
   while (box.nextElementSibling && !stop(box.nextElementSibling)) fine.appendChild(box.nextElementSibling);
 
   // 2. The main questions move up, in order, with friendlier empty boxes
-  (cfg.blocks || []).forEach((sel) => {
+  if (!full) (cfg.blocks || []).forEach((sel) => {
     const b = fine.querySelector(sel); if (!b) return;
     const h = b.previousElementSibling && b.previousElementSibling.classList.contains("calc-head") ? b.previousElementSibling : null;
     if (h) main.before(h); main.before(b);
@@ -193,10 +198,10 @@ function compactCalc(sec, kind, d) {
       const l = lab.querySelector(".lab"); if (l) l.insertAdjacentHTML("beforeend", infoBtn(l.textContent.trim()));
       lab.insertAdjacentHTML("beforeend", helpBox(cfg.info[k]));
     }
-    main.appendChild(lab);
+    if (!full) main.appendChild(lab);
   });
   // Panels left empty (and their headings) are hidden
-  fine.querySelectorAll(".calc-in").forEach((p) => {
+  if (!full) fine.querySelectorAll(".calc-in").forEach((p) => {
     if (p.querySelector("label.f, input, select")) return;
     p.hidden = true; const h = p.previousElementSibling; if (h && h.classList.contains("calc-head")) h.hidden = true;
   });
@@ -205,7 +210,7 @@ function compactCalc(sec, kind, d) {
   const ans = (cfg.answer && sec.querySelector(cfg.answer)) || sec.querySelector(".highlights");
   if (ans) {
     ans.classList.add("c-answer");
-    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>Keep going in our chat</h3><div class="c-chips"></div><button type="button" class="c-back">Change my answers</button></div>`);
+    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>Keep going in our chat</h3><div class="c-chips"></div><div class="c-links"><button type="button" class="c-back">Change my answers</button>${full ? '<button type="button" class="c-back c-simple">Back to the simple view</button>' : '<button type="button" class="c-back c-more">Adjust the details</button>'}</div></div>`);
     // Answer first: the rate prompt (if any), the answer's heading, the answer and the chat questions sit right under the questions
     const head = ans.previousElementSibling && ans.previousElementSibling.classList.contains("results-head") ? ans.previousElementSibling : null;
     const ask = sec.querySelector("[data-rateask]");
@@ -214,7 +219,7 @@ function compactCalc(sec, kind, d) {
   }
 
   const missing = () => cfg.req.filter((k) => isBlankVal(d[k]));
-  const labelOf = (k) => (main.querySelector(`[data-k="${k}"]`)?.closest("label.f")?.querySelector(".lab")?.firstChild?.textContent || "this box").trim();
+  const labelOf = (k) => (box.querySelector(`[data-k="${k}"]`)?.closest("label.f")?.querySelector(".lab")?.firstChild?.textContent || "this box").trim();
   const drawChips = () => {
     const el = sec.querySelector(".c-chips"); if (!el) return;
     let list = []; try { list = cfg.chips(d); } catch (e) { list = []; }
@@ -230,7 +235,7 @@ function compactCalc(sec, kind, d) {
     const miss = missing(), msg = box.querySelector(".c-miss");
     if (miss.length) {
       msg.textContent = `Fill in ${labelOf(miss[0]).toLowerCase()} to see your results.`;
-      main.querySelector(`[data-k="${miss[0]}"]`)?.focus();
+      box.querySelector(`[data-k="${miss[0]}"]`)?.focus();
       return;
     }
     msg.textContent = ""; compactShown.add(d); state();
@@ -238,9 +243,20 @@ function compactCalc(sec, kind, d) {
     if (target) setTimeout(() => target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 30);
   };
   box.querySelector(".c-see").addEventListener("click", reveal);
-  sec.addEventListener("click", (e) => { if (!e.target.closest(".c-back")) return; e.preventDefault(); box.scrollIntoView({ behavior: "smooth", block: "start" }); main.querySelector("input")?.focus({ preventScroll: true }); }, sig);
+  // Switch between the simple and detailed views: draw the same calculator again with the same numbers
+  sec.addEventListener("click", (e) => {
+    const b = e.target.closest(".c-more, .c-simple"); if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const toFull = b.classList.contains("c-more");
+    if (toFull) compactFull.add(d); else compactFull.delete(d);
+    if (typeof showCalc === "function") showCalc();
+    const nb = sec.querySelector(toFull ? ".c-full-bar" : ".c-in");
+    if (nb) nb.scrollIntoView({ behavior: "auto", block: "start" });
+    (sec.querySelector(toFull ? ".c-full-bar .c-simple" : ".c-go .c-more"))?.focus({ preventScroll: true });
+  }, sig);
+  sec.addEventListener("click", (e) => { if (!e.target.closest(".c-back") || e.target.closest(".c-more, .c-simple")) return; e.preventDefault(); box.scrollIntoView({ behavior: "smooth", block: "start" }); main.querySelector("input")?.focus({ preventScroll: true }); }, sig);
   // Enter in a main box works like the button
-  main.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); reveal(); } });
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); reveal(); } });
   // After the calculator's own handlers: keep the gate and chat questions current
   sec.addEventListener("input", (e) => {
     const k = e.target.dataset && e.target.dataset.k;
