@@ -381,6 +381,15 @@ async function buildPdf(b, c) {
     need.includes(i) ? n.check() : n.uncheck();
   }
   setT("Other", b.other || "");
+  // One font for every filled value: Helvetica 10pt, matching the letter's printed 10pt labels.
+  // The template's fields carry no font size of their own, so without this each value
+  // auto-sizes to its box and comes out 12-13pt, a different size on every line.
+  const helv = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+  for (const f of form.getFields()) {
+    if (!(f instanceof PDFLib.PDFTextField)) continue;
+    f.acroField.setDefaultAppearance("/Helv 10 Tf 0 g");
+    f.updateAppearances(helv);
+  }
   form.flatten();   // realtor gets a locked letter, not an editable form
   pdf.setTitle("Pre-Approval Letter - " + b.name);
   return await pdf.save();
