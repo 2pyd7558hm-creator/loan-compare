@@ -175,7 +175,7 @@ function compactCalc(sec, kind, d) {
 
   // 1. Everything before the results (headings, notes, input panels) goes into the Fine-tune drawer
   const box = document.createElement("div"); box.className = "c-in";
-  const go = `<div class="c-go"><button type="button" class="btn primary big c-see">See my results</button>${full ? "" : '<button type="button" class="btn c-more" aria-label="Adjust the details: show every number this calculator uses">Adjust the details</button>'}<span class="c-miss" role="status"></span></div>`;
+  const go = `<div class="c-go"><button type="button" class="btn primary big c-see">See my results</button>${full ? "" : '<button type="button" class="btn c-more" aria-label="Adjust loan details: show every number this calculator uses">Adjust loan details</button>'}<span class="c-miss" role="status"></span></div>`;
   box.innerHTML = full
     ? `<div class="c-full-bar"><p><strong>All the details.</strong> These are every number the results use. Most start at typical amounts, so change any you know. Tap <span class="info static">i</span> to see what a box means.</p><button type="button" class="c-simple">Back to the simple view</button></div><div class="c-fine c-all"></div>${go}`
     : `<div class="panel fields calc-in c-main"></div>${go}<div class="c-fine" hidden></div>`;
@@ -210,7 +210,7 @@ function compactCalc(sec, kind, d) {
   const ans = (cfg.answer && sec.querySelector(cfg.answer)) || sec.querySelector(".highlights");
   if (ans) {
     ans.classList.add("c-answer");
-    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>Keep going in our chat</h3><div class="c-chips"></div><div class="c-links"><button type="button" class="c-back">Change my answers</button>${full ? '<button type="button" class="c-back c-simple">Back to the simple view</button>' : '<button type="button" class="c-back c-more">Adjust the details</button>'}</div></div>`);
+    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>Keep going in our chat</h3><div class="c-chips"></div><div class="c-links"><button type="button" class="c-back">Change my answers</button>${full ? '<button type="button" class="c-back c-simple">Back to the simple view</button>' : '<button type="button" class="c-back c-more">Adjust loan details</button>'}</div></div>`);
     // Answer first: the rate prompt (if any), the answer's heading, the answer and the chat questions sit right under the questions
     const head = ans.previousElementSibling && ans.previousElementSibling.classList.contains("results-head") ? ans.previousElementSibling : null;
     const ask = sec.querySelector("[data-rateask]");
@@ -223,7 +223,7 @@ function compactCalc(sec, kind, d) {
   const drawChips = () => {
     const el = sec.querySelector(".c-chips"); if (!el) return;
     let list = []; try { list = cfg.chips(d); } catch (e) { list = []; }
-    el.innerHTML = list.map(([t, q], i) => { const l = chatLink(q); return `<a class="c-chip${i ? "" : " solid"}" href="${esc(l.href)}" target="${l.target}"${l.target === "_blank" ? ' rel="noopener"' : ""}>${esc(t)}</a>`; }).join("");
+    el.innerHTML = list.map(([t, q], i) => { const l = chatLink(q); return `<a class="c-chip${i ? "" : " solid"}" href="${esc(l.href)}" data-q="${esc(String(q).slice(0, 200))}" target="${l.target}"${l.target === "_blank" ? ' rel="noopener"' : ""}>${esc(t)}</a>`; }).join("");
   };
   const state = () => {
     const open = compactShown.has(d) && !missing().length;
@@ -253,6 +253,11 @@ function compactCalc(sec, kind, d) {
     const nb = sec.querySelector(toFull ? ".c-full-bar" : ".c-in");
     if (nb) nb.scrollIntoView({ behavior: "auto", block: "start" });
     (sec.querySelector(toFull ? ".c-full-bar .c-simple" : ".c-go .c-more"))?.focus({ preventScroll: true });
+  }, sig);
+  // Chat questions open our chat inside the calculator ("Let's chat about it" box), not a new tab (David 2026-12-08)
+  sec.addEventListener("click", (e) => {
+    const a = e.target.closest(".c-chip[data-q]"); if (!a || typeof window.tmcOpenChat !== "function" || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); window.tmcOpenChat(a.dataset.q);
   }, sig);
   sec.addEventListener("click", (e) => { if (!e.target.closest(".c-back") || e.target.closest(".c-more, .c-simple")) return; e.preventDefault(); box.scrollIntoView({ behavior: "smooth", block: "start" }); main.querySelector("input")?.focus({ preventScroll: true }); }, sig);
   // Enter in a main box works like the button

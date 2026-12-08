@@ -67,7 +67,7 @@ const OFFERS = {
         `Offer A: ${usd.format(loan)}, ${term}-year fixed at the ${pct(rA)} rate you entered, ${usd.format(cA)} in points and lender fees. ${term * 12} payments of ${usd2(pA)} principal and interest. Estimated APR ${aprTxt(aA)}.`,
         `Offer B: ${usd.format(loan)}, ${term}-year fixed at the ${pct(rB)} rate you entered, ${usd.format(cB)} in points and lender fees. ${term * 12} payments of ${usd2(pB)} principal and interest. Estimated APR ${aprTxt(aB)}.`,
         "Each APR counts that offer's points and lender fees as finance charges. Payments shown are principal and interest only; taxes, insurance and any mortgage insurance are extra.",
-        "These are the offers you typed, not offers from us. To see what we can do, use the chat questions or the \"Talk this through with us\" button."
+        "These are the offers you typed, not offers from us. To see what we can do, use the chat questions or the \"Let's chat about it\" button."
       ]);
     };
     wireCalc(sec, d, compute, changed);
