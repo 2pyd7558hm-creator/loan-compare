@@ -798,6 +798,14 @@ body.preview .preview-strip { display: block }
 .example-box .ex-foot { margin: 8px 0 0; color: var(--muted); font-size: 14px }
 .rate-ask { margin: 14px 0; padding: 14px 16px; border-radius: var(--radius); background: var(--tint, #E6F7F7); border: 1px solid var(--brand-2); font-size: 16px; line-height: 1.5 }
 .rate-ask b { display: block; margin-bottom: 4px }
+.rate-ask .est-all { display: inline-flex; margin: 6px 0 8px }
+.rate-ask .est-why { display: block; font-size: 14.5px; color: var(--muted) }
+.rate-ask [hidden] { display: none !important }
+/* "Estimate" pill beside a rate box's label: fills Freddie Mac's weekly average + our margin (calcs-site.js) */
+.est-btn { margin-left: 8px; padding: 2px 10px; border-radius: 999px; border: 1.5px solid var(--brand-2, #3CC0C1); background: #fff; color: var(--brand-deep, #1B2A3A); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.5; cursor: pointer; vertical-align: middle; white-space: nowrap }
+.est-btn:hover, .est-btn:focus-visible { background: var(--tint, #E6F7F7) }
+.est-btn[hidden] { display: none }
+@media print { .est-btn { display: none !important } }
 .need-rate .results-head:not(.rate-free), .need-rate .highlights:not(.rate-free), .need-rate .table-wrap, .need-rate .charts, .need-rate .cobrand-row { display: none !important }
 details.good-know { margin: 14px 0; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 15px }
 details.good-know summary { cursor: pointer; font-weight: 600; color: var(--navy) }
@@ -1866,7 +1874,7 @@ render();
 </script>
 
 <script src="calcs.js?v=20261207L"></script>
-<script src="calcs-site.js?v=20261207g"></script>
+<script src="calcs-site.js?v=20261208f"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */

@@ -1,0 +1,47 @@
+# Keeps the estimated rates current: every Thursday after Freddie Mac publishes its weekly average
+# (noon Eastern), this copies the new 30-year and 15-year averages into rates.json and saves it to main,
+# which the public calculators and the website chat read. Margins in rates.json are David's and are not changed.
+# No secrets and no client data.
+name: Update estimated rates
+
+on:
+  schedule:
+    - cron: "40 17 * * 4"   # Thursday about 10:40 AM Mountain
+    - cron: "40 15 * * 5"   # Friday morning, in case Thursday's number was late
+  workflow_dispatch: {}      # "Run workflow" button
+  pull_request:              # test the download (without saving) whenever these files change
+    paths:
+      - .github/workflows/update-rates.yml
+      - scripts/update_rates.py
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+      - name: Get Freddie Mac's latest weekly average
+        run: |
+          for attempt in 1 2 3; do
+            if python3 scripts/update_rates.py ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}; then break; fi
+            [ "$attempt" = 3 ] && { echo "::error::Could not get Freddie Mac's average. The calculators keep last week's number (they hide the Estimate button after 3 weeks)."; exit 1; }
+            sleep 60
+          done
+      - name: Save rates.json
+        if: github.event_name != 'pull_request'
+        run: |
+          if git diff --quiet rates.json; then echo "No change."; exit 0; fi
+          git config user.name "rates-updater"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Estimated rates: Freddie Mac weekly average $(python3 -c 'import json;print(json.load(open("rates.json"))["pmms"]["asof"])')" rates.json
+          git push origin HEAD:main
+          # Make sure the website copy rebuilds with the new file (harmless if it already started)
+          curl -s -o /dev/null -w "Pages rebuild request: HTTP %{http_code}\n" -X POST \
+            -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds" || true
