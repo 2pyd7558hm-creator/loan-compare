@@ -41,8 +41,8 @@ function setExample(sec, items) {
 // Until the person has a rate, the rate-based results stay hidden and this box asks for one (or offers an estimate)
 const RATE_ASK = (what) => `<div class="rate-ask" data-rateask hidden><b>Type your interest rate above, or let us estimate one, to see ${what}.</b>
   <button type="button" class="btn primary est-all" data-est-all hidden>Estimate my rate</button>
-  <span class="est-why" data-est-why hidden>The estimate uses Freddie Mac's weekly average rate plus a margin, for a borrower with good credit. It's not a quote. For your actual rate, use the "Talk this through with us" button below.</span>
-  <span data-est-off>Use a rate you've been quoted, or one you'd like to test. Want today's rate for your situation? Use the "Talk this through with us" button below.</span></div>`;
+  <span class="est-why" data-est-why hidden>The estimate uses Freddie Mac's weekly average rate plus a margin, for a borrower with good credit. It's not a quote. For your actual rate, use the "Let's chat about it" button below.</span>
+  <span data-est-off>Use a rate you've been quoted, or one you'd like to test. Want today's rate for your situation? Use the "Let's chat about it" button below.</span></div>`;
 function rateGate(sec, ok) {
   sec.classList.toggle("need-rate", !ok);
   const a = sec.querySelector("[data-rateask]"); if (a) a.hidden = ok;

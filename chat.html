@@ -634,6 +634,20 @@ const STARTER_MAX = 200;
   };
   setTimeout(tryIt, 300);
 })();
+/* ---- A new question from our own calculator page around this chat ("Let's chat about it" or a chat question under the results,
+   David 2026-12-08): the calculator opens this chat inside itself once, then later questions come in here, so the conversation
+   carries on instead of starting over. Only from the page directly around us, and only when it is our own site
+   (compare.thatmortgagecouple.com). Same clean-up as a starting question. Sent at once when the chat is free, otherwise left in the box. */
+if (window.parent !== window) addEventListener("message", (e) => {
+  if (e.source !== window.parent || e.origin !== location.origin || !e.data || typeof e.data.tmcAsk !== "string") return;
+  let q = e.data.tmcAsk.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
+    .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim();
+  if (q.length > STARTER_MAX) q = q.slice(0, STARTER_MAX).replace(/\s+\S*$/, "");
+  if (!/[a-z0-9]/i.test(q) || ended) return;
+  $("in").value = q; counter();
+  if (!busy && (!TURNSTILE_SITE_KEY || verified || tsToken)) $("f").requestSubmit();
+  else { try { $("in").focus({ preventScroll: true }); } catch (er) { /* keep going */ } }
+});
 phLive.start();
 // For testing: the same chat, driven from the console
 window.askTurn = turn; window.askState = () => ({ log, profile, name, contact, session, verified });
