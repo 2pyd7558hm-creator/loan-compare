@@ -87,19 +87,19 @@ function estNote(e) {
   return `Estimated rate ${pct(e.rate)}: based on Freddie Mac's ${e.yrs}-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, adjusted to our pricing for this loan type and rounded up to the next 1/8%. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
 }
 // Adds the Estimate buttons to a calculator's rate boxes. Filling a box sends a regular input event, so the calculator recomputes as if typed.
-function wireEstimates(sec, d, kindOf) {
-  const keys = [...sec.querySelectorAll(".calc-in input[data-k]")].map((i) => i.dataset.k).filter((k) => /^(rate|helocRate|coRate)$/.test(k));
+function wireEstimates(sec, d, kindOf, only) {
+  const keys = [...sec.querySelectorAll(".calc-in input[data-k]:not([data-list])")].map((i) => i.dataset.k).filter((k) => only ? only.includes(k) : /^(rate|helocRate|coRate)$/.test(k));
   if (sec._est) sec._est.forEach(([t, f, c]) => sec.removeEventListener(t, f, c));
   sec._est = null;
   if (!keys.length) return;
   d.est = d.est || {};
   let filling = false;
   keys.forEach((k) => {
-    const box = sec.querySelector(`input[data-k="${k}"]`), lab = box.closest("label").querySelector(".lab") || box.closest("label");
+    const box = sec.querySelector(`input[data-k="${k}"]:not([data-list])`), lab = box.closest("label").querySelector(".lab") || box.closest("label");
     if (!lab.querySelector(".est-btn")) lab.insertAdjacentHTML("beforeend", `<button type="button" class="est-btn" data-est="${k}" hidden>Estimate</button>`);
   });
   const fill = (k) => {
-    const e = rateEst(kindOf(d, k)), box = sec.querySelector(`input[data-k="${k}"]`); if (!e || !box) return;
+    const e = rateEst(kindOf(d, k)), box = sec.querySelector(`input[data-k="${k}"]:not([data-list])`); if (!e || !box) return;
     d.est[k] = e; box.value = e.rate;
     filling = true; box.dispatchEvent(new Event("input", { bubbles: true }));
     // An estimate priced with points (DSCR) also fills the calculator's points box, so the APR counts them
