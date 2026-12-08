@@ -9,6 +9,7 @@ const COMPACT = {
     main: ["income", "debts", "down", "program", "rate"], empty: ["income", "debts", "down"], req: ["income", "down"],
     ph: { income: "Everyone on the loan", debts: "0", down: "Savings you'll use" },
     hint: { debts: "Car, student loans, credit card minimums. Not rent." },
+    info: { program: "If you're not sure, choose Conventional." },
     chips: (d) => [
       ["What loan fits me best?", AFF.ask(d)],
       ["Is there down payment help?", `I have ${usd.format(+d.down || 0)} saved to buy a home. Is there down payment help I could use?`],
@@ -92,6 +93,10 @@ function compactCalc(sec, kind, d) {
     const inp = fine.querySelector(`[data-k="${k}"]`), lab = inp && inp.closest("label.f"); if (!lab) return;
     if (cfg.ph && cfg.ph[k] && inp.tagName === "INPUT") inp.placeholder = cfg.ph[k];
     if (cfg.hint && cfg.hint[k] && !lab.querySelector(".c-hint")) lab.querySelector(".affix, select")?.insertAdjacentHTML("afterend", `<span class="c-hint">${cfg.hint[k]}</span>`);
+    if (cfg.info && cfg.info[k] && !lab.querySelector("button.info")) {
+      const l = lab.querySelector(".lab"); if (l) l.insertAdjacentHTML("beforeend", infoBtn(l.textContent.trim()));
+      lab.insertAdjacentHTML("beforeend", helpBox(cfg.info[k]));
+    }
     main.appendChild(lab);
   });
   // Panels left empty (and their headings) are hidden

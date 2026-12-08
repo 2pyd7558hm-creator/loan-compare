@@ -47,7 +47,7 @@ function rateGate(sec, ok) {
   sec.classList.toggle("need-rate", !ok);
   const a = sec.querySelector("[data-rateask]"); if (a) a.hidden = ok;
 }
-const RATE_HELP = "Type the rate you've been quoted, or tap Estimate for an estimate from Freddie Mac's weekly average plus a margin. Your actual rate depends on your credit, down payment, loan type and the market on the day you lock.";
+const RATE_HELP = "Type a rate you've been quoted, or tap Estimate. Your actual rate depends on your credit, down payment and loan type.";
 
 /* ---- Estimated rates: Freddie Mac's weekly average (PMMS) + our margin per loan type, from rates.json ----
    rates.json is updated every Thursday by a GitHub Action; margins are David's. Estimate = average + margin, rounded UP to 1/8%.
