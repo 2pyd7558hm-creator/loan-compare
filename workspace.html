@@ -790,7 +790,6 @@ body.newsite .calc-in label.f > .lab { align-self: end }
 body.newsite .calc-in label.f > .hint, body.newsite .calc-in label.f > .help { grid-row: 3 }
 body.newsite .calc-in label.f > .hint:empty { display: none }
 .preview-strip { display: none; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff; border: 1px dashed var(--navy); color: var(--navy); font-size: 15px }
-body.preview .preview-strip { display: block }
 .example-box { margin: 18px 0 8px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--navy); border-radius: var(--radius); font-size: 15px; line-height: 1.5; color: var(--fg) }
 .example-box .ex-h { font-weight: 600; margin-bottom: 6px }
 .example-box .ex-tag { display: inline-block; background: var(--navy); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border-radius: 6px; padding: 2px 8px; margin-right: 6px }
@@ -995,7 +994,6 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <label class="switch"><input type="checkbox" id="tabShared"><span class="sw" aria-hidden="true"></span>Borrower sees this tab</label>
       <input type="text" id="tabTitle" class="quiet-input" aria-label="Tab name" placeholder="Tab name" title="Rename this tab">
   </div>
-  <p class="preview-strip"><b>Preview for review.</b> This calculator is waiting on compliance review and isn't on the website yet.</p>
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
     <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
@@ -3851,7 +3849,7 @@ function numbersFromLink(kind, base) {
 function publicView() {
   document.body.classList.add("public");
   if (embedded) document.body.classList.add("embed");
-  if (newSite) document.body.classList.add("newsite", "preview");
+  if (newSite) document.body.classList.add("newsite");
   // The new website leaves out the loan comparison (a loan officer tool with many boxes); it stays on the current website
   const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => (k === "compare" && !newSite) || CALCS[k]) : [publicTool];
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
