@@ -842,6 +842,29 @@ body.newsite .calc-in label.f > .hint:empty { display: none }
 .est-btn[hidden] { display: none }
 @media print { .est-btn { display: none !important } }
 .need-rate .results-head:not(.rate-free), .need-rate .highlights:not(.rate-free), .need-rate .table-wrap, .need-rate .charts, .need-rate .cobrand-row { display: none !important }
+/* "Did you know" notes: taped paper like the new website's "Recently added" box. Only in the staff workspace and client links (body.app). */
+.dyk-wrap { display: none; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px 22px; margin: 26px 0 22px }
+body.app .dyk-wrap:not(:empty) { display: grid }
+.dyk { position: relative; transform: rotate(-0.6deg) }
+.dyk:nth-child(even) { transform: rotate(0.5deg) }
+.dyk .tape { position: absolute; top: -11px; left: 40px; width: 88px; height: 23px; background: rgba(60, 192, 193, 0.38); transform: rotate(-4deg); z-index: 2 }
+.dyk:nth-child(even) .tape { left: auto; right: 40px; transform: rotate(5deg) }
+.dyk .paper { position: relative; background: repeating-linear-gradient(transparent 0, transparent 31px, rgba(60, 192, 193, 0.1) 31px, rgba(60, 192, 193, 0.1) 32px) #FFFDF8; color: #1B2A3A; padding: 20px 22px 20px; box-shadow: 0 8px 22px rgba(27, 42, 58, 0.12);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 3.6px), 92.86% calc(100% - 7.4px), 85.71% calc(100% - 4.1px), 78.57% calc(100% - 1.5px), 71.43% calc(100% - 5px), 64.29% calc(100% - 0.8px), 57.14% calc(100% - 0.7px), 50% calc(100% - 5.5px), 42.86% calc(100% - 7.9px), 35.71% calc(100% - 5.2px), 28.57% calc(100% - 1.3px), 21.43% calc(100% - 4.2px), 14.29% calc(100% - 1.5px), 7.14% calc(100% - 0.2px), 0 calc(100% - 3.5px)) }
+.dyk h3 { margin: 0 0 8px; font-family: Lora, Georgia, serif; font-style: italic; font-weight: 500; font-size: 21px; color: #1B2A3A }
+.dyk p { margin: 0; font-size: 16px; line-height: 1.5 }
+.dyk p b { color: #1B2A3A }
+.dyk .fine { margin-top: 10px; font-size: 12.5px; line-height: 1.45; color: #4A5865 }
+@media (max-width: 700px) { .dyk, .dyk:nth-child(even) { transform: rotate(-0.4deg) } .dyk .paper { padding: 18px 18px } }
+.dyk-tools { margin-top: 10px; display: grid; gap: 8px; transform: rotate(0.6deg) }
+.dyk-tools > div, .dyk-tools { align-items: center }
+.dyk-tools:not(:has(textarea)) { display: flex; flex-wrap: wrap; gap: 8px }
+.dyk-tools textarea { width: 100%; font: inherit; font-size: 15px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; resize: vertical }
+.dyk-tools > div { display: flex; flex-wrap: wrap; gap: 8px }
+.dyk-hint { font-size: 13px; color: var(--muted) }
+.dyk-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 14px }
+@media print { .dyk-tools, .dyk-bar { display: none !important } }
+@media print { .dyk, .dyk:nth-child(even) { transform: none; break-inside: avoid } .dyk .paper { box-shadow: none; border: 1px solid #ccc; clip-path: none } }
 details.good-know { margin: 14px 0; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 15px }
 details.good-know summary { cursor: pointer; font-weight: 600; color: var(--navy) }
 details.good-know ul { margin: 8px 0 0; padding-left: 20px } details.good-know li { margin: 4px 0 }
@@ -1137,6 +1160,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     </div>
     <div class="highlights" id="highlights"></div>
     <div class="table-wrap"><table id="table"></table></div>
+    <div class="dyk-wrap" id="dykNotes" aria-label="Did you know"></div>
     <div class="charts" id="chartsBox">
       <div class="chart"><h3>Monthly payment</h3><p>Principal and interest, mortgage insurance, and taxes, insurance and HOA.</p><div class="bars" id="payChart"></div>
         <div class="legend"><span><i style="background:var(--brand)"></i>Principal &amp; interest</span><span><i style="background:var(--brand-2)"></i>Mortgage insurance</span><span><i style="background:var(--muted);opacity:.45"></i>Taxes, insurance, HOA</span></div></div>
@@ -1661,6 +1685,102 @@ function lineChart(el, series, marker, span = MONTHS) {
 }
 
 /* ---------- Render ---------- */
+/* ---------- "Did you know" notes (shown under the table when they apply) ---------- */
+// Short, plain-language notes for the client. Each one only appears when the options on screen make it relevant.
+// Wording approved by David before going live (compliance: no promise that rates will fall or that a refinance will happen; returns labeled hypothetical).
+const DYK_YEARS = 30;
+function didYouKnow(res, refi) {
+  const notes = [], name = (i) => `Option ${LETTERS[i]}`;
+  let key = "";
+  const note = (body, fine) => notes.push({ key, body, fine });
+  if (!res.length) return notes;
+  key = "down";
+  // 1) More money down: what it saves each month vs what that money could grow to if invested instead
+  const ret = Math.max(0, +state.cashReturn || 0);
+  if (!refi && res.length > 1 && ret > 0) {
+    let lo = 0, hi = 0;
+    res.forEach((r, i) => { if (r.down < res[lo].down) lo = i; if (r.down > res[hi].down) hi = i; });
+    const extra = res[hi].down - res[lo].down, save = res[lo].total - res[hi].total;
+    if (extra >= 1000 && save > 0.5) {
+      const grow = extra * (Math.pow(1 + ret / 100, DYK_YEARS) - 1);
+      const mi = res[lo].mi > 0.5 && res[hi].mi < 0.5 ? " and avoids mortgage insurance" : res[lo].mi - res[hi].mi > 0.5 ? " and lowers your mortgage insurance" : "";
+      note(`Putting <b>${usd.format(extra)}</b> more down with ${name(hi)} lowers your payment by <b>${usd.format(save)} a month</b>${mi}. On the other hand, that same ${usd.format(extra)} invested at ${pct(ret, 1)} a year could grow by about <b>${usd.format(Math.round(grow / 1000) * 1000)}</b> over ${DYK_YEARS} years. Neither is wrong: it comes down to which matters more to you.`,
+        `Hypothetical example for illustration only. ${pct(ret, 1)} is the return used in this comparison, not a prediction; investments can earn less or lose value.`);
+    }
+  }
+  key = "mi";
+  // 2) Mortgage insurance: it can come off later, on its own (conventional) or with a refinance if rates and values allow
+  const miOpts = res.map((r, i) => r.mi > 0.5 && r.s.type !== "va" ? i : -1).filter((i) => i >= 0);
+  if (!refi && miOpts.length) {
+    const fha = miOpts.some((i) => res[i].s.type === "fha"), conv = miOpts.find((i) => res[i].s.type === "conv" && res[i].miEnd);
+    const own = conv != null ? ` On ${name(conv)} it also drops off on its own, about year ${Math.ceil(res[conv].miEnd / 12)}.` : fha ? " With FHA, a refinance to a conventional loan is usually how it comes off." : "";
+    note(`Mortgage insurance doesn't have to be forever. If rates drop down the road and a refinance makes sense for you, we can look at removing your mortgage insurance at the same time.${own} How soon? No one can say, but we'll keep an eye on rates for you.`,
+      "Future rates can't be predicted. A refinance depends on rates, your home's value, credit and approval at that time, and has its own closing costs.");
+  }
+  key = "points";
+  // 3) Points: how long until the lower payment pays them back (vs the option with the fewest points)
+  const pts = res.map((r, i) => i).filter((i) => res[i].pointsCost > 0.5);
+  if (res.length > 1 && pts.length) {
+    const low = res.reduce((b, r, i) => r.pointsCost < res[b].pointsCost ? i : b, 0), i = pts.find((k) => k !== low && res[k].s.type === res[low].s.type && res[k].s.term === res[low].s.term && Math.abs(res[k].s.downPct - res[low].s.downPct) < 0.01);
+    if (i != null) {
+      const save = res[low].total - res[i].total, extra = res[i].pointsCost - res[low].pointsCost;
+      if (save > 0.5 && extra > 0.5) {
+        const mo = Math.ceil(extra / save), when = mo < 12 ? `${mo} months` : `${(mo / 12).toFixed(1).replace(/\.0$/, "")} years`;
+        note(`The <b>${usd.format(extra)}</b> in points on ${name(i)} pays for itself through the lower payment in about <b>${when}</b>. If you might sell or refinance before then, fewer points usually cost less.`, "Simple payback: points divided by the monthly savings.");
+      }
+    }
+  }
+  key = "arm";
+  // 4) Adjustable rate: when the fixed period ends
+  const arm = res.findIndex((r) => +r.s.arm > 0);
+  if (arm >= 0) {
+    const y = +res[arm].s.arm;
+    note(`The rate on ${name(arm)} is fixed for the first <b>${y} years</b>, then can adjust every 6 months, up or down. It can make sense if you expect to move or refinance before then, but a lower rate later isn't guaranteed.`, "The ARM vs fixed tab shows how the payment could change after the fixed period.");
+  }
+  return notes;
+}
+// Staff can remove a note, reword it, or add their own (saved with the comparison in state.notes); the client sees the result.
+const DYK_LABEL = { down: "Down payment trade-off", mi: "Mortgage insurance", points: "Points payback", arm: "Adjustable rate" };
+let dykEditing = null, dykDraft = "";
+const dykEsc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+const dykPlain = (h) => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+function dykNotesState() { if (!state.notes || typeof state.notes !== "object") state.notes = {}; const n = state.notes; n.off = n.off || {}; n.edit = n.edit || {}; n.add = n.add || []; return n; }
+function renderDyk(res, refi) {
+  const staff = document.body.classList.contains("staff") && !document.body.classList.contains("readonly");
+  const ns = dykNotesState(), auto = didYouKnow(res, refi);
+  const list = auto.map((a) => ({ id: a.key, auto: a, text: ns.edit[a.key], off: !!ns.off[a.key] }))
+    .concat(ns.add.map((t, i) => ({ id: "add" + i, text: t, mine: true })));
+  const card = (n) => {
+    const body = n.text != null ? dykEsc(n.text) : n.auto.body, fine = n.text != null && !n.mine ? n.auto.fine : n.mine ? "" : n.auto.fine;
+    let tools = "";
+    if (staff) {
+      if (dykEditing === n.id) tools = `<div class="dyk-tools"><textarea id="dykText" rows="5" aria-label="Note wording">${dykEsc(dykDraft).replace(/<br>/g, "\n")}</textarea><div><button class="btn primary" type="button" data-dyk="save" data-id="${n.id}">Save note</button><button class="btn" type="button" data-dyk="cancel">Cancel</button>${n.text != null && !n.mine ? `<button class="btn link" type="button" data-dyk="reset" data-id="${n.id}">Go back to the automatic wording</button>` : ""}</div></div>`;
+      else tools = `<div class="dyk-tools"><button class="btn" type="button" data-dyk="edit" data-id="${n.id}">Edit</button><button class="btn" type="button" data-dyk="off" data-id="${n.id}">Remove</button>${n.text != null && !n.mine ? `<span class="dyk-hint">Your wording: numbers won't update on their own</span>` : ""}</div>`;
+    }
+    return `<div class="dyk"><span class="tape" aria-hidden="true"></span><div class="paper"><h3>Did you know?</h3><p>${body}</p>${fine ? `<p class="fine">${fine}</p>` : ""}</div>${tools}</div>`;
+  };
+  let html = list.filter((n) => !n.off).map(card).join("");
+  if (staff) {
+    const off = list.filter((n) => n.off);
+    html += `<div class="dyk-bar"><button class="btn" type="button" data-dyk="new">+ Add a "Did you know" note</button>${off.length ? `<span>Removed (your client won't see): ${off.map((n) => `${DYK_LABEL[n.id] || "Note"} <button class="btn link" type="button" data-dyk="on" data-id="${n.id}">Show again</button>`).join(" · ")}</span>` : ""}<span class="dyk-hint">Notes show on your client's link when they fit the options.</span></div>`;
+  }
+  $("dykNotes").innerHTML = html;
+  const ta = $("dykText"); if (ta) { ta.addEventListener("input", () => { dykDraft = ta.value; }); if (document.activeElement === document.body || !document.activeElement) ta.focus(); }
+}
+$("dykNotes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-dyk]"); if (!b) return;
+  const ns = dykNotesState(), id = b.dataset.id, act = b.dataset.dyk, mine = /^add\d+$/.test(id || ""), ai = mine ? +id.slice(3) : -1;
+  if (act === "edit") { dykEditing = id; const cur = mine ? ns.add[ai] : ns.edit[id] ?? dykPlain(didYouKnow(analyzeAll(), isRefiFile()).find((a) => a.key === id).body); dykDraft = cur; }
+  else if (act === "new") { ns.add.push(""); dykEditing = "add" + (ns.add.length - 1); dykDraft = ""; }
+  else if (act === "cancel") { if (/^add\d+$/.test(dykEditing || "") && !ns.add[+dykEditing.slice(3)]) ns.add.splice(+dykEditing.slice(3), 1); dykEditing = null; }
+  else if (act === "save") { const t = ($("dykText") ? $("dykText").value : dykDraft).trim(); if (mine) { if (t) ns.add[ai] = t; else ns.add.splice(ai, 1); } else if (t) ns.edit[id] = t; else ns.off[id] = 1; dykEditing = null; }
+  else if (act === "reset") { delete ns.edit[id]; dykEditing = null; }
+  else if (act === "off") { if (mine) ns.add.splice(ai, 1); else ns.off[id] = 1; }
+  else if (act === "on") delete ns.off[id];
+  render();
+  if (act === "edit" || act === "new") { const ta = $("dykText"); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
+});
+
 function render() {
   state.scenarios.forEach((s, i) => syncMI(i));
   const res = analyzeAll();
@@ -1721,6 +1841,8 @@ function render() {
     ${row(`Home equity at ${state.horizon} yrs`, (r) => usd.format(r.equity[h]), maxEq)}
     ${row(`Break-even vs ${LETTERS[0]}`, (r) => breakEven(r, base))}
   </tbody>`;
+
+  renderDyk(res, refiNow);
 
   const maxPay = Math.max(...res.map((r) => r.total));
   $("payChart").innerHTML = res.map((r, i) => `<div class="bar-row">
@@ -2048,6 +2170,7 @@ function setCompare(obj) {
   Object.assign(state, obj);
   state.taxPct = obj.taxPct; state.insPct = obj.insPct; // older saves: worked out from the saved amounts
   state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl; state.cashReturn = obj.cashReturn ?? 6;
+  state.notes = obj.notes ? JSON.parse(JSON.stringify(obj.notes)) : {}; dykEditing = null;
   state.closing = obj.closing ? JSON.parse(JSON.stringify(obj.closing)) : { template: "", items: [] };
   if (presetUndo) { presetUndo = null; $("presetUndo").hidden = true; $("presetNote").hidden = true; }
   TOP_KEYS.forEach((k) => { $(k).value = state[k]; });
