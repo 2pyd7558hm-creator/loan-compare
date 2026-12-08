@@ -3720,10 +3720,10 @@ function asRestore(data) {
   const saved = asLogs.get(data.id) || (Array.isArray(data.assistant_log) ? data.assistant_log : []);
   asLog = saved.map((m) => ({ ...m, buttons: null }));
   while (asLog.length && asLog[asLog.length - 1].sep) asLog.pop();
-  asPersisted = JSON.stringify(asSerial());
   const when = new Date().toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   if (asLog.length) asLog.push({ who: "s", text: "", sep: "Opened " + when });
   else asLog.push({ who: "a", text: `Opened ${data.client_name}${data.client_code ? " (" + data.client_code + ")" : ""}. Tell me what to change, like "make B 10% down" or "add a 15 yr at 6%".` });
+  asPersisted = JSON.stringify(asSerial()); // just opening a client doesn't save anything; the next message saves it all
   asRender();
 }
 // "Show your client": calculators that fit this file, one tap each. Free and instant (no AI).
