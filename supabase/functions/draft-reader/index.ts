@@ -32,12 +32,12 @@ const DRAFT_KEYS = ["refi", "condo", "jumbo_all", "price", "state", "county", "o
 // Numbers the calculator tabs need, read from the note. 0 (or "" / empty list) means not stated.
 const DEBT = { type: "object", additionalProperties: false, properties: { name: S, balance: N, rate: N, payment: N }, required: ["name", "balance", "rate", "payment"] };
 const FACT_KEYS = ["current_balance", "current_rate", "current_years_left", "second_balance", "cash_out", "irrrl", "debts_paid_off", "monthly_debts",
-  "cash_for_down", "hoa_monthly", "wait_months", "rate_if_wait", "hoped_rate", "bid_over", "savings", "investments", "retirement", "under_59"];
+  "cash_for_down", "hoa_monthly", "tax_yearly", "insurance_yearly", "wait_months", "rate_if_wait", "hoped_rate", "bid_over", "savings", "investments", "retirement", "under_59"];
 const FACTS = {
   type: "object", additionalProperties: false,
   properties: {
     current_balance: N, current_rate: N, current_years_left: N, second_balance: N, cash_out: N, irrrl: B,
-    debts_paid_off: { type: "array", items: DEBT }, monthly_debts: N, cash_for_down: N, hoa_monthly: N,
+    debts_paid_off: { type: "array", items: DEBT }, monthly_debts: N, cash_for_down: N, hoa_monthly: N, tax_yearly: N, insurance_yearly: N,
     wait_months: N, rate_if_wait: N, hoped_rate: N, bid_over: N, savings: N, investments: N, retirement: N,
     under_59: { type: "integer", enum: [-1, 0, 1] },
   },
@@ -103,11 +103,11 @@ const SYSTEM = `You read short notes that mortgage loan officers type to set up 
 The note never contains the client's real name or street address: they appear as "Client A" and "[street address]". Ignore them.
 
 Fill the draft like this:
-- options: one entry per loan option the note describes, in the order written, at most 4. "vs", commas, "then", "and" and line breaks can all separate options; a down payment followed by a rate ("20% down, 7.375%") is ONE option. If the note says "N scenarios", return exactly N options. If the note describes no options, return an empty list.
+- options: one entry per loan option the note describes, in the order written, at most 4. "vs", commas, "then", "and" and line breaks can all separate options; a down payment followed by a rate ("20% down, 7.375%") is ONE option. If the note says "N scenarios", "N options" or "compare N", return exactly N options. If the note describes no options, return an empty list.
 - type: "conv" (conventional), "fha", "va" or "jumbo"; "unknown" if not stated. A jumbo note with several options: every option is jumbo.
 - term: loan term in years (30, 25, 20, 15, 10); 0 if not stated. For an ARM, term is the full loan term (usually 30), and arm is the fixed period: "7/6 ARM" or "7 year ARM" is arm 7; a bare "ARM" is 7. A fixed-rate loan has arm 0.
 - rate: the note rate in percent, ONLY if the note states it. Never guess a rate: use 0.
-- points: discount points ("1 point" = 1, "no points" = 0); -1 if not stated.
+- points: discount points ("1 point" = 1, "no points" = 0); -1 if not stated. Never add points the note doesn't mention.
 - down_pct: down payment as a percent of price. Convert dollar down payments using the price. -1 if not stated ("no down" or "0 down" is 0).
 - buydown: temporary buydown, 2 for "2-1", 3 for "3-2-1", 1 for "1-0", else 0.
 - seller_credit / second_amount / second_rate per option only when the note ties them to one option; otherwise use seller_credit_all (dollars; convert percents using the price) and dpa_amount / dpa_rate (down payment assistance or a 2nd mortgage). Use 0 for any of these that don't apply; second_rate 0 means deferred.
@@ -118,7 +118,8 @@ Fill the draft like this:
 - facts: numbers for the calculator tabs, only when the note states them (0, false, -1 or an empty list otherwise). Dollars are whole dollars ("410" next to a home value means 410000; "1.2M" = 1200000); rates are percents.
   - Refinance or debt consolidation: current_balance (what they owe on the first mortgage), current_rate (that loan's rate), current_years_left, second_balance (a second mortgage or HELOC being paid off; 0 if none), cash_out (cash they want back at closing), irrrl (true for a VA IRRRL / VA streamline), debts_paid_off (each card, car loan, student loan or other debt being paid off: name like "Credit cards", "Car loan", balance, rate, monthly payment). The current loan's rate is never a loan option, and neither is a rate they're hoping for.
   - Affordability: monthly_debts (their monthly debt payments, e.g. car 450 + student loans 300 = 750; a small amount next to a debt, like "300 student loans" or "car pmt 450", is a monthly payment), cash_for_down (cash they have for the down payment and closing, e.g. "40k down", "15k saved").
-  - hoa_monthly: HOA dues per month.
+  - hoa_monthly: HOA dues per month (a yearly amount divided by 12, quarterly by 3).
+  - tax_yearly: property taxes in dollars a year; insurance_yearly: homeowners (hazard) insurance in dollars a year. Monthly amounts ("taxes 336/mo") times 12. Not mortgage insurance (PMI/MI). 0 if not stated.
   - Cost of waiting: wait_months ("wait 6 months" = 6, "a year" = 12), rate_if_wait (the rate if they buy later), hoped_rate (on a refinance, the lower rate they're waiting for).
   - Bid over asking: bid_over in dollars ("20k over asking" = 20000; convert a percent using the asking price). price is what they'd pay: the asking price plus bid_over.
   - Paying cash: savings (savings and checking), investments (brokerage), retirement (401k or IRA), under_59: 1 if the person taking money from retirement is under 59 and a half (from an age or a statement), 0 if 59 and a half or older, -1 if unknown.
@@ -142,7 +143,7 @@ const CALC_KINDS = ["none", "cow", "rvb", "aff", "debt", "amort", "arm", "equity
 const ACTION = {
   type: "object", additionalProperties: false,
   properties: {
-    op: { type: "string", enum: ["set_price", "set_location", "update_option", "add_option", "remove_option", "add_calc", "set_refi", "round_up"] },
+    op: { type: "string", enum: ["set_price", "set_location", "update_option", "add_option", "remove_option", "add_calc", "set_refi", "round_up", "set_taxes", "set_insurance", "set_hoa"] },
     index: { type: "integer" },
     type: { type: "string", enum: ["keep", "conv", "fha", "va", "jumbo"] },
     term: N, arm: { type: "integer", enum: [-1, 0, 3, 5, 7, 10] }, rate: N, points: N, down_pct: N,
@@ -175,13 +176,16 @@ Return:
   - remove_option: index of the option to remove.
   - add_calc: calc = one of cow (cost of waiting), rvb (rent vs buy; value = monthly rent if known), aff (affordability; value = yearly income if known), debt (debt consolidation), amort (extra payments; value = extra dollars a month if known), arm (ARM vs fixed), equity (equity and appreciation), invest (investment property), cash (cost of paying cash; value = dollars in investments or a brokerage account they would sell, if mentioned). Don't add a calculator that's already in FORM.tabs.
   - set_refi: flag true for a refinance, false for a purchase.
+  - set_taxes / set_insurance: value = property taxes / homeowners insurance in dollars a YEAR (a monthly amount times 12). set_hoa: value = HOA dues in dollars a MONTH.
   - round_up: index = the option, value = the monthly payment to round up to (e.g. "round up option B to $3,000" -> index 1, value 3000; "round up A" with no amount -> value 0, which rounds to the next $100; FORM.options[i].payment is that option's monthly payment now). This opens the Extra payments calculator from that option, with the extra amount set to the difference.
   For every action, fill fields you don't use with the keep values above, index -1, value 0, state "", county "", calc "none", flag false.
 - suggest_calc / suggest_text: when no calculator was asked for this turn, you may suggest ONE calculator that isn't in FORM.tabs and would help this client, with a short yes/no question in suggest_text (for example after three or more options: amort, "Want to show how extra payments could pay one of these off faster?"; with an ARM: arm; with a small down payment or FHA: rvb; when cash or savings come up: cash). Otherwise suggest_calc "none" and suggest_text "". Don't suggest one the conversation shows the loan officer already turned down.
 
+Points and buydowns: never set or change points or a buydown unless the loan officer's NEW MESSAGE talks about points, discount points or a buydown. "Show me option B", "make B 20% down" or "what about FHA" never add points: leave points -1 and buydown -1. A new option has 0 points unless points are asked for.
+How many options: "compare 2", "just 2", "only two options" means keep that many and remove the rest (remove_option for each extra, the last ones unless the message names which to keep). Do it right away; don't ask which to remove.
 Rates: never invent a rate in update_option or add_option; leave rate 0 unless the loan officer gave one. FORM.options[i].rate_estimated true means the page guessed it from the workspace's built-in starting rates (plus about 0.5% for a cash-out refi), not today's pricing. Whenever you mention a rate that is rate_estimated, call it "the estimated X%" every time, and never sound certain about it (say "I'll keep the estimated 7.375% for A until you type today's rate", never "I'll keep the 7.375% rate"). Never state any other rate unless the loan officer typed it.
 Voice: write to the loan officer as "you" and call the client "your client" (never a bare "their" or "they" without saying whose). Plain facts, not notes to yourself. Put any question last, one at a time.
-Saving: nothing is saved until the loan officer clicks the Save button under Private notes. The button under this chat is Send, so don't say "save when ready"; say "click Save under Private notes to keep it" when it helps.
+Saving: the workspace saves the client automatically a few seconds after each change once it has a client name, so never tell the loan officer to save.
 Cash-out or debt payoff: if the client has a low rate on their first mortgage (well under today's rates), point out that keeping the first and adding a HELOC or second for the cash often beats a cash-out refi, which moves the whole balance to today's rate; ask for their current rate and how long they've had the loan if you don't know.
 Loan limits (2027, FHFA): a conventional loan over $855,400 (price minus down payment; one unit, most counties) may be high balance or jumbo depending on the county, so ask for the county when it's missing. 2-4 units: $1,095,250 / $1,323,900 / $1,645,350 in most counties. High-cost counties go up to $1,283,100 (one unit); Denver metro $862,500. FHA one-unit limits run from $556,010 to $1,283,100 by county.
 If the message is a general mortgage question, answer it briefly in reply with no actions. If you can't tell what they want, ask one short question and make no changes.`;

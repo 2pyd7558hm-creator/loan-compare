@@ -105,6 +105,14 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .card details.more .fields { margin-top: 8px }
 .icon-btn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 20px; line-height: 1; padding: 4px 6px; border-radius: 6px }
 .icon-btn:hover { background: var(--soft); color: var(--fg) }
+.card { position: relative }
+.card-x { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 8px; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 }
+.card-x:hover { background: var(--soft); color: var(--fg); border-color: var(--muted) }
+.card:has(.card-x) .card-head { padding-right: 30px }
+.mi-unit { display: inline-flex; margin-top: 4px; background: var(--soft); border-radius: 6px; padding: 2px; gap: 2px; justify-self: start }
+.mi-unit button { font: inherit; font-size: 12px; border: 0; background: transparent; color: var(--muted); padding: 2px 8px; border-radius: 4px; cursor: pointer }
+.mi-unit button[aria-pressed=true] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.12) }
+.mi-unit[hidden] { display: none }
 .add { border: 1.5px dashed var(--line); border-radius: var(--radius); background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; min-height: 120px }
 .add:hover { border-color: var(--brand); color: var(--brand) }
 
@@ -219,7 +227,7 @@ textarea { font: inherit; font-size: 14px; color: var(--fg); background: var(--s
 .client-banner b { font-family: var(--font-display); font-size: 17px }
 body.readonly .card input, body.readonly .card select, body.readonly .panel input { pointer-events: none; background: var(--soft) }
 body.readonly .card-head textarea { pointer-events: none }
-body.readonly .icon-btn, body.readonly .add { display: none }
+body.readonly .icon-btn, body.readonly .add, body.readonly .card-x, body.readonly .mi-unit { display: none }
 body.locked main > :not(#ws) { display: none }
 </style>
 
@@ -1026,7 +1034,8 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <label class="f">Property taxes / yr<div class="affix pre"><span>$</span><input id="taxes" type="number" min="0" step="100"></div><span class="tax-hint" id="taxesHint"></span></label>
       <label class="f">Home insurance / yr<div class="affix pre"><span>$</span><input id="insurance" type="number" min="0" step="100"></div><span class="tax-hint" id="insuranceHint"></span></label>
       <label class="f">HOA dues / mo<div class="affix pre"><span>$</span><input id="hoa" type="number" min="0" step="10"></div></label>
-      <label class="f">Home value growth / yr<div class="affix"><input id="appreciation" type="number" min="-10" max="15" step="0.5"><span>%</span></div></label>
+      <label class="f">Home value growth / yr<div class="affix"><input id="appreciation" type="number" min="-10" max="15" step="0.5"><span>%</span></div><span class="tax-hint">Equity, and when PMI can come off early</span></label>
+      <label class="f">Return on extra cash / yr<div class="affix"><input id="cashReturn" type="number" min="0" max="20" step="0.5"><span>%</span></div><span class="tax-hint">What more cash at closing could earn instead</span></label>
     </div>
   </section>
 
@@ -1108,7 +1117,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <div class="charts" id="chartsBox">
       <div class="chart"><h3>Monthly payment</h3><p>Principal and interest, mortgage insurance, and taxes, insurance and HOA.</p><div class="bars" id="payChart"></div>
         <div class="legend"><span><i style="background:var(--brand)"></i>Principal &amp; interest</span><span><i style="background:var(--brand-2)"></i>Mortgage insurance</span><span><i style="background:var(--muted);opacity:.45"></i>Taxes, insurance, HOA</span></div></div>
-      <div class="chart"><h3 id="costTitle">Total cost</h3><p>Points, fees, financed upfront premiums, interest and mortgage insurance paid. Lower is better.</p><div class="bars" id="costBars"></div></div>
+      <div class="chart"><h3 id="costTitle">Total cost</h3><p>Points, fees, financed upfront premiums, interest and mortgage insurance paid, plus what extra cash at closing could have earned. Lower is better.</p><div class="bars" id="costBars"></div></div>
       <div class="chart"><h3>Total cost over time</h3><p>Where the lines cross is the break-even point.</p><div id="costChart"></div><div class="legend" id="lg1"></div></div>
       <div class="chart"><h3>Home equity over time</h3><p>Estimated home value minus loan balance.</p><div id="equityChart"></div><div class="legend" id="lg2"></div></div>
     </div>
@@ -1164,7 +1173,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <p><strong>Disclaimer.</strong> Information and interactive calculators are made available to you as self-help tools for your independent use and are not intended to provide investment advice. We cannot and do not guarantee their applicability or accuracy in regards to your individual circumstances. All examples are hypothetical and are for illustrative purposes. We encourage you to seek personalized advice from qualified professionals regarding all personal finance issues.</p>
     <p><strong>For illustration only.</strong> This is not a loan offer, a commitment to lend, or a Loan Estimate. Figures are estimates based on the inputs shown. Actual rates, APRs, fees and payments depend on credit, property, loan amount, occupancy and market conditions, and are subject to underwriting approval. Rates can change daily.</p>
     <p id="calcNote" hidden></p>
-    <p class="calc-compare">APR is estimated and treats points, lender fees, mortgage insurance and financed upfront premiums (FHA upfront MIP 1.75%; VA funding fee for first use, 2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) as finance charges. Conventional PMI is an estimate and is shown until the balance reaches 78% of the purchase price. FHA annual MIP follows HUD's current table (Mortgagee Letter 2023-05), is figured on each year's average scheduled balance as HUD does, and is shown for 11 years with 10% or more down, otherwise for the life of the loan. Jumbo loans (over the FHFA 2026 conforming loan limit for the county) are shown with no mortgage insurance. Adjustable-rate (ARM) options are shown at their starting rate for the whole loan; the ARM vs fixed tab shows how the payment can change after the fixed period. Cash to close shows down payment, points and lender fees, plus third-party fees, prepaids and escrow deposits when closing costs are itemized. Fees paid by the seller or lender are not included. A seller credit is applied to closing costs, prepaids and any buydown, never to the down payment; seller credit limits shown are typical program limits and are estimates. A temporary buydown lowers the payment by 1 to 3 points of rate in the first years; its cost is the total of those payment reductions, and the APR is figured at the note rate. A second loan or down payment assistance reduces the cash needed for the down payment; a deferred second has no monthly payment and is usually repaid on sale or refinance. Prepaids and escrow deposits are estimates. Taxes and insurance are estimates.</p>
+    <p class="calc-compare">APR is estimated and treats points, lender fees, mortgage insurance and financed upfront premiums (FHA upfront MIP 1.75%; VA funding fee for first use, 2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) as finance charges. Conventional PMI is an estimate and is shown until the balance reaches 78% of the purchase price, or sooner once the home value growth shown brings the balance to 75% of the home's value after 2 years or 80% after 5 years (early removal is at the borrower's request and needs an appraisal and the lender's approval). Total cost counts points, fees, interest and mortgage insurance, plus what any extra cash at closing could have earned at the return shown, compared with the option needing the least cash; it does not count the down payment itself. FHA annual MIP follows HUD's current table (Mortgagee Letter 2023-05), is figured on each year's average scheduled balance as HUD does, and is shown for 11 years with 10% or more down, otherwise for the life of the loan. Jumbo loans (over the FHFA 2026 conforming loan limit for the county) are shown with no mortgage insurance. Adjustable-rate (ARM) options are shown at their starting rate for the whole loan; the ARM vs fixed tab shows how the payment can change after the fixed period. Cash to close shows down payment, points and lender fees, plus third-party fees, prepaids and escrow deposits when closing costs are itemized. Fees paid by the seller or lender are not included. A seller credit is applied to closing costs, prepaids and any buydown, never to the down payment; seller credit limits shown are typical program limits and are estimates. A temporary buydown lowers the payment by 1 to 3 points of rate in the first years; its cost is the total of those payment reductions, and the APR is figured at the note rate. A second loan or down payment assistance reduces the cash needed for the down payment; a deferred second has no monthly payment and is usually repaid on sale or refinance. Prepaids and escrow deposits are estimates. Taxes and insurance are estimates.</p>
     <p class="ehl"><svg viewBox="0 0 64 64" width="34" height="34" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
     <p id="brandFoot"></p>
     <p class="links"><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
@@ -1186,7 +1195,7 @@ const COLORS = ["--s1", "--s2", "--s3", "--s4"];
 const LETTERS = ["A", "B", "C", "D"];
 const HORIZONS = [3, 5, 7, 10, 15, 30];
 const state = {
-  price: 450000, taxes: 3600, insurance: 2480, hoa: 0, appreciation: 3, horizon: 7,
+  price: 450000, taxes: 3600, insurance: 2480, hoa: 0, appreciation: 3, cashReturn: 6, horizon: 7,
   closing: { template: "", items: [] },
   scenarios: [
     { name: "30-year fixed - no points", type: "conv", term: 30, rate: 6.875, points: 0,    fees: 1495, downPct: 10,  mi: 0.45 },
@@ -1307,13 +1316,19 @@ function analyze(s) {
   if (fha) { let bb = loan; for (let y = 0; y * 12 < miMonths; y++) { let sum = 0; for (let k = 0; k < 12; k++) { bb = Math.max(0, bb + bb * r - pi); sum += bb; } fhaYr.push(sum / 12 * fha.rate / 100 / 1.0175 / 12); } }
 
   const bal = [loan], cost = [upfront], equity = [value - loan - amt2], pay = [];
-  let b = loan, cumInt = 0, cumMI = 0, firstMI = null, b2 = amt2, cum2 = 0;
+  let b = loan, cumInt = 0, cumMI = 0, firstMI = null, b2 = amt2, cum2 = 0, miGone = false, miEnd = 0;
   for (let m = 1; m <= MONTHS; m++) {
     let interest = 0, mi = 0, p = 0;
     if (m <= n && b > 0.005) {
       interest = b * r;
-      if (s.type === "conv" && s.downPct < 20 && b / value > 0.78) mi = base * s.mi / 1200;
+      if (s.type === "conv" && s.downPct < 20 && b / value > 0.78 && !miGone) {
+        // With home value growth, the borrower can ask to drop PMI with an appraisal: 75% of the value after 2 years, 80% after 5
+        const worth = value * Math.pow(1 + (+state.appreciation || 0) / 100, (m - 1) / 12);
+        if (m > 24 && (+state.appreciation || 0) > 0 && b / worth <= (m > 60 ? 0.8 : 0.75)) miGone = true;
+        else mi = s.miMode === "usd" ? miUsdOf(s, base) : base * s.mi / 1200;
+      }
       if (fha && m <= miMonths) mi = fhaYr[Math.floor((m - 1) / 12)] || 0;
+      if (!mi && cumMI > 0 && !miEnd) miEnd = m;
       p = Math.min(pi - interest, b);
       b -= p;
     }
@@ -1343,7 +1358,7 @@ function analyze(s) {
   const cashToClose = refi ? Math.max(0, costs - credit - left) : Math.max(0, down - amt2 + costs - credit);
   const cashBack = refi ? Math.max(0, left - costs + credit) : 0;
   return { s, down, loan, financed, pi, mi: firstMI || 0, escrow, total, pay1: bd ? total - pi + bdPay[0] : total, bd, bdPay, bdCost, amt2, pi2, credit, creditUnused: creditAsked - credit,
-           pointsCost, cc, lenderFees: s.fees + cc.apr, cashToClose, cashBack, refi, apr, bal, cost, equity, n };
+           pointsCost, cc, lenderFees: s.fees + cc.apr, cashToClose, cashBack, refi, apr, bal, cost, equity, n, miEnd };
 }
 
 /* ---------- Closing costs (itemized from a fee template) ---------- */
@@ -1404,6 +1419,17 @@ function closingTotals(loan, rate) {
   return t;
 }
 
+// Every option, with what its extra cash at closing could have earned (vs the option needing the least) added to its cost over time
+function analyzeAll() {
+  const res = state.scenarios.map(analyze), ret = Math.max(0, +state.cashReturn || 0) / 100;
+  const min = Math.min(...res.map((r) => r.cashToClose));
+  res.forEach((r) => {
+    r.extraCash = r.refi || !ret ? 0 : Math.max(0, r.cashToClose - min);
+    r.lost = r.cost.map((c, m) => r.extraCash * (Math.pow(1 + ret, m / 12) - 1));
+    if (r.extraCash > 0.5) r.cost = r.cost.map((c, m) => c + r.lost[m]);
+  });
+  return res;
+}
 function breakEven(a, base) {
   if (a === base) return "Baseline";
   const d0 = a.cost[0] - base.cost[0];
@@ -1434,13 +1460,19 @@ function stateEscrow(st) {
   state.taxPct = e.tax; state.insPct = e.ins;
   if (state.price > 0) setPrice(state.price);
 }
+// A tax or insurance amount the loan officer gave (dollars a year): it sets that percent of the price for this comparison
+function setEscrow(k, yearly) {
+  state[k] = Math.round(yearly); $(k).value = state[k];
+  if (state.price > 0) state[ESC_PCT[k]] = state[k] / state.price * 100;
+  escrowHints();
+}
 function setPrice(p) {
   escPct("taxes"); escPct("insurance");
   state.price = p;
   for (const k of ["taxes", "insurance"]) { state[k] = Math.round(p * escPct(k) / 100 / 10) * 10; $(k).value = state[k]; }
   $("price").value = p; escrowHints();
 }
-["price", "taxes", "insurance", "hoa", "appreciation"].forEach((k) => {
+["price", "taxes", "insurance", "hoa", "appreciation", "cashReturn"].forEach((k) => {
   $(k).value = state[k];
   $(k).addEventListener("input", () => {
     const v = +$(k).value || 0;
@@ -1463,8 +1495,8 @@ function renderCards() {
       <div class="card-head">
         <span class="tag" style="background:var(${COLORS[i]})">${LETTERS[i]}</span>
         <textarea id="s${i}-name" aria-label="Option name" rows="2" data-i="${i}" data-k="name">${s.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</textarea>
-        ${state.scenarios.length > 2 ? `<button class="icon-btn" data-remove="${i}" aria-label="Remove option ${LETTERS[i]}">×</button>` : ""}
       </div>
+      ${state.scenarios.length > 1 ? `<button class="card-x" type="button" data-remove="${i}" aria-label="Close option ${LETTERS[i]}" title="Close option ${LETTERS[i]}">×</button>` : ""}
       <div class="fields">
         ${field("Loan type", "type", i, s, { select: [["conv", "Conv."], ["jumbo", "Jumbo"], ["fha", "FHA"], ["va", "VA"]] })}
         ${field("Rate type", "arm", i, s, { select: [[0, "Fixed"], [5, "5/6 ARM"], [7, "7/6 ARM"], [10, "10/6 ARM"]] })}
@@ -1473,7 +1505,7 @@ function renderCards() {
         ${field("Points", "points", i, s, { suf: "%", step: 0.125 })}
         ${field(hasClosing() ? "Extra lender fees" : "Lender fees", "fees", i, s, { pre: "$", step: 50 })}
         ${field("Down payment", "downPct", i, s, { suf: "%", step: 0.5 })}
-        ${field(s.type === "fha" ? "Annual MIP (HUD)" : s.type === "va" ? "VA funding fee" : "PMI rate / yr", "mi", i, s, { suf: "%", step: 0.05 })}
+        <label class="f">PMI rate / yr<div class="affix"><span>%</span><input id="s${i}-mi" type="text" inputmode="decimal" autocomplete="off" value="" data-i="${i}" data-k="mi"></div><span class="mi-unit" id="s${i}-miUnit" role="group" aria-label="Mortgage insurance as a percent or dollars a month"><button type="button" data-miunit="pct" data-i="${i}">% / yr</button><button type="button" data-miunit="usd" data-i="${i}">$ / mo</button></span></label>
       </div>
       <label class="fthb" id="s${i}-fthbBox" hidden><input type="checkbox" data-i="${i}" data-k="fthb"${s.fthb ?? s.downPct < 5 ? " checked" : ""}> First-time buyer, income ≤ 80% of area median (HomeReady / Home Possible: lower MI)</label>
       <details class="more"${+s.credit || +s.bd || +s.amt2 ? " open" : ""}><summary>Seller credit, buydown, 2nd loan</summary>
@@ -1491,6 +1523,9 @@ function renderCards() {
 }
 // Conventional PMI isn't charged at 20% down or more: show the field as $0 (the rate is kept in case the down payment drops again).
 // FHA MIP and the VA funding fee come from the published tables, so their fields are read only and follow the down payment, term and price.
+// PMI typed as dollars a month (miMode "usd"): the amount stays as typed; s.mi keeps the matching yearly percent for the other calculators
+function miUsdOf(s, base) { return s.miUsd != null ? +s.miUsd : Math.round(base * (+s.mi || 0) / 1200 * 100) / 100; }
+const decIn = (v) => { const n = parseFloat(String(v).replace(/[^\d.]/g, "")); return isFinite(n) ? n : 0; };
 function syncMI(i) {
   const s = state.scenarios[i], el = document.getElementById(`s${i}-mi`); if (!el) return;
   const base = Math.max(state.price * (1 - s.downPct / 100), 0);
@@ -1498,8 +1533,14 @@ function syncMI(i) {
   if (s.type === "fha") { const f = fhaMip(base, state.price, s.term); label = `Annual MIP (HUD, ${f.years === 11 ? "11 yrs" : "life of loan"})`; val = f.rate; locked = true; }
   else if (s.type === "jumbo") { label = "No MI (jumbo)"; val = 0; locked = true; }
   else if (s.type === "va") { label = "VA funding fee (first use)"; val = vaFee(s.downPct); locked = true; }
-  else { const none = s.downPct >= 20; label = none ? "PMI (none at 20% down)" : "PMI rate / yr"; val = none ? 0 : s.mi; locked = none; }
-  el.disabled = locked; el.value = val;
+  else { const none = s.downPct >= 20, usd = s.miMode === "usd"; label = none ? "PMI (none at 20% down)" : usd ? "PMI / mo" : "PMI rate / yr"; val = none ? 0 : usd ? miUsdOf(s, base) : s.mi; locked = none; }
+  const usdMode = !locked && s.type === "conv" && s.miMode === "usd";
+  el.disabled = locked;
+  // Typing ".12" passes through "." (no number yet): leave the box alone while it has the cursor
+  if (document.activeElement !== el) el.value = val;
+  const af = el.parentElement; af.classList.toggle("pre", usdMode); af.firstElementChild.textContent = usdMode ? "$" : "%";
+  const mu = document.getElementById(`s${i}-miUnit`);
+  if (mu) { mu.hidden = locked; mu.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.miunit === "usd") === usdMode))); }
   const cEl = document.getElementById(`s${i}-credit`), cl = cEl && cEl.closest("label");
   if (cl && cl.firstChild && cl.firstChild.nodeType === 3) {
     const lim = sellerLimit(s.type, s.downPct), cap = lim === null ? null : state.price * lim / 100;
@@ -1520,25 +1561,37 @@ function syncMI(i) {
 $("cards").addEventListener("input", (e) => {
   const t = e.target, i = t.dataset.i, k = t.dataset.k;
   if (i === undefined) return;
-  const s = state.scenarios[i];
+  const s = state.scenarios[i]; delete s.sample;
   if (k === "rate" && s.est) { s.est = false; const l = t.closest("label"); if (l && l.firstChild && l.firstChild.nodeType === 3) l.firstChild.textContent = "Interest rate"; }
-  if (k === "fthb") { s.fthb = t.checked; s.mi = miOf(s); syncMI(+i); render(); return; }
+  if (k === "fthb") { s.fthb = t.checked; s.mi = miOf(s); delete s.miUsd; syncMI(+i); render(); return; }
   if (k === "name") s[k] = t.value.replace(/\s*\n\s*/g, " ");
   else if (k === "type") {
     s.type = t.value;
     if (s.type === "fha" && s.downPct < 3.5) s.downPct = 3.5;
-    if (s.type === "conv") s.mi = miOf(s);
+    if (s.type === "conv") { s.mi = miOf(s); delete s.miUsd; }
     renderCards();
   }
   else if (k === "term") s.term = +t.value;
   else if (k === "mi" && t.disabled) return;
-  else { s[k] = +t.value || 0; if (k === "downPct" && s.type === "conv") s.mi = miOf(s); }
+  else if (k === "mi") {
+    const v = decIn(t.value), base = Math.max(state.price * (1 - s.downPct / 100), 0);
+    if (s.miMode === "usd" && s.type === "conv") { s.miUsd = v; s.mi = base > 0 ? +(v * 1200 / base).toFixed(4) : 0; } else { s.mi = v; delete s.miUsd; }
+  }
+  else { s[k] = +t.value || 0; if (k === "downPct" && s.type === "conv" && s.miMode !== "usd") s.mi = miOf(s); }
   render();
   if (k === "type" || k === "term" || k === "arm") autoTitle();
 });
 $("cards").addEventListener("click", (e) => {
+  const mu = e.target.closest("[data-miunit]");
+  if (mu) {
+    e.preventDefault();
+    const s = state.scenarios[+mu.dataset.i], base = Math.max(state.price * (1 - s.downPct / 100), 0);
+    if (mu.dataset.miunit === "usd") { if (s.miMode !== "usd") { s.miMode = "usd"; s.miUsd = Math.round(base * (+s.mi || 0) / 1200 * 100) / 100; } }
+    else { s.miMode = "pct"; delete s.miUsd; }
+    syncMI(+mu.dataset.i); render(); return;
+  }
   const rm = e.target.closest("[data-remove]");
-  if (rm) { state.scenarios.splice(+rm.dataset.remove, 1); renderCards(); render(); autoTitle(); }
+  if (rm && state.scenarios.length > 1) { state.scenarios.splice(+rm.dataset.remove, 1); renderCards(); render(); autoTitle(); }
   if (e.target.id === "addBtn") {
     const last = state.scenarios[state.scenarios.length - 1];
     state.scenarios.push({ ...last, name: "New option" });
@@ -1587,7 +1640,7 @@ function lineChart(el, series, marker, span = MONTHS) {
 /* ---------- Render ---------- */
 function render() {
   state.scenarios.forEach((s, i) => syncMI(i));
-  const res = state.scenarios.map(analyze);
+  const res = analyzeAll();
   renderClosing(res[0]);
   const refiNow = isRefiFile(), anyBack = res.some((r) => r.cashBack > 0.5);
   $("priceLbl").textContent = refiNow ? "Home value" : "Purchase price";
@@ -1622,7 +1675,7 @@ function render() {
     ${any2 ? row("2nd loan / DPA", (r) => r.amt2 ? usd.format(r.amt2) + `<div style="font-size:12px;color:var(--muted)">${r.pi2 ? `${pct(+r.s.rate2 || 0)} · ${r.s.term2} yrs` : "deferred"}</div>` : "None") : ""}
     ${group("Monthly")}
     ${row("Principal &amp; interest", (r) => usd.format(r.pi))}
-    ${row("Mortgage insurance", (r) => r.mi ? usd.format(r.mi) : "None")}
+    ${row("Mortgage insurance", (r) => r.mi ? usd.format(r.mi) + (r.miEnd ? `<div style="font-size:12px;color:var(--muted)">ends about yr ${Math.ceil(r.miEnd / 12)}</div>` : "") : "None")}
     ${any2 ? row("2nd loan / DPA payment", (r) => r.pi2 ? usd.format(r.pi2) : r.amt2 ? "Deferred" : "None") : ""}
     ${row("Taxes, insurance, HOA", (r) => usd.format(r.escrow))}
     ${row("Total monthly payment", (r) => usd.format(r.total), bPay, "strong")}
@@ -1638,6 +1691,7 @@ function render() {
     ${row("Estimated cash to close", (r) => usd.format(r.cashToClose), bCash, "strong")}
     ${anyBack ? row("Cash back to you", (r) => r.cashBack > 0.5 ? usd.format(r.cashBack) : "None", -1, "strong") : ""}
     ${group("Over time")}
+    ${res.some((r) => r.extraCash > 0.5) ? row(`Lost earnings on extra cash at ${state.horizon} yrs`, (r) => r.extraCash > 0.5 ? usd.format(r.lost[h]) + `<div style="font-size:12px;color:var(--muted)">${usd.format(r.extraCash)} more at closing, at ${pct(+state.cashReturn, 1)} a year</div>` : "None") : ""}
     ${row(`Total cost at ${state.horizon} yrs`, (r, i) => usd.format(r.cost[h]) + (i === bCost ? `<span class="pill">Lowest</span>` : ""), bCost, "strong")}
     ${row("Total cost at 30 yrs", (r) => usd.format(r.cost[MONTHS]))}
     ${row(`Loan balance at ${state.horizon} yrs`, (r) => usd.format(r.bal[h]))}
@@ -1941,7 +1995,7 @@ const linkType = new URLSearchParams(location.hash.slice(1)).get("type"); // "in
 const clientToken = new URLSearchParams(location.search).get("c");
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const TOP_KEYS = ["price", "taxes", "insurance", "hoa", "appreciation"];
+const TOP_KEYS = ["price", "taxes", "insurance", "hoa", "appreciation", "cashReturn"];
 const tabParam = new URLSearchParams(location.search).get("t"); // a link straight to one tab: ?c=<token>&t=<tab id>
 // Public calculators for the website: ?tool=all (every calculator, with tabs) or one of compare, cow, rvb, aff, debt, amort, arm, equity, invest, cash.
 // Add &embed=1 inside thatmortgagecouple.com (no logo bar; the page reports its height so the frame fits).
@@ -1970,7 +2024,7 @@ function shareView(f) { return { ...f, calcs: f.calcs.filter(isShared) }; }
 function setCompare(obj) {
   Object.assign(state, obj);
   state.taxPct = obj.taxPct; state.insPct = obj.insPct; // older saves: worked out from the saved amounts
-  state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl;
+  state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl; state.cashReturn = obj.cashReturn ?? 6;
   state.closing = obj.closing ? JSON.parse(JSON.stringify(obj.closing)) : { template: "", items: [] };
   if (presetUndo) { presetUndo = null; $("presetUndo").hidden = true; $("presetNote").hidden = true; }
   TOP_KEYS.forEach((k) => { $(k).value = state[k]; });
@@ -2320,7 +2374,7 @@ function nameOptions(opts) {
   const names = opts.map((o) => {
     const s = o.s, det = [];
     if (showPts) det.push(ptsTxt(s.points));
-    if (showDown) det.push(refi ? `${+(100 - s.downPct).toFixed(1)}% LTV` : `${+s.downPct}% Down`);
+    if (showDown) det.push(refi ? `${+(100 - s.downPct).toFixed(1)}% LTV` : `${+(+s.downPct).toFixed(+s.downPct % 1 ? 1 : 0)}% Down`);
     const bd = s.bd || o.bd;
     return (showType ? { conv: "Conv", jumbo: "Jumbo", fha: "FHA", va: "VA" }[s.type] + " " : "") + (s.arm ? `${s.arm}/6 ARM` : `${s.term} Yr Fixed`) + (det.length ? " - " + det.join(", ") : "") + (bd ? `, ${{ 1: "1-0", 2: "2-1", 3: "3-2-1" }[bd]} Buydown` : "");
   });
@@ -2334,6 +2388,9 @@ function parseOption(sp, base) {
   const am = low.match(/\b(3|5|7|10)\s*(?:\/\s*\d+|-?\s*(?:yr|year)s?)?\s*(?:arm|adjustable)\b/), arm = am ? +am[1] : /\barm\b|adjustable/.test(low) ? 7 : 0;
   let points = /\b(no|zero|0)\s*(points?|pts?)\b/.test(low) ? 0 : num(/(\d+(?:\.\d+)?)\s*(?:points?|pts?)\b/);
   let down = /\b(no|zero)\s*(?:down|dn)\b/.test(low) ? 0 : num(/(\d+(?:\.\d+)?)\s*%?\s*(?:down|dn)\b/);
+  // "100k down" / "$100,000 down": a dollar down payment, as a percent of the price
+  const dd = low.match(/\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k\b)?\s*(?:down|dn)\b/);
+  if (dd && state.price > 0) { const v = parseFloat(dd[1].replace(/,/g, "")) * (dd[2] ? 1000 : 1); if (v >= 1000 && v < state.price) down = Math.round(v / state.price * 1e6) / 1e4; }
   const term = num(/\b(10|15|20|25|30)\s*-?\s*(?:yr|year|years)\b(?!\s*(?:arm|adjustable))/);
   let rate = num(/(?:\b(?:rate|at)\b|@)\s*(\d+(?:\.\d+)?)\s*%?/) ?? num(/(\d+(?:\.\d+)?)\s*%(?!\s*down)/);
   if (rate !== null && (rate < 1 || rate > 15)) rate = null;
@@ -2387,7 +2444,7 @@ function noteBasics(text) {
   const xy = text.match(/\b(\d+|one|two|three|four)\s+extra\s+(?:monthly\s+)?payments?\s+(?:a|per|each|every)\s+year/i);
   const xm = text.match(/\$\s*(\d[\d,]*)\s*(?:extra\s+)?(?:a|per|each|every)\s+month|\bextra\s+\$?\s*(\d[\d,]*)\s*(?:a|per|each|every)\s+month/i);
   const extraYearN = xy ? (NUMW[xy[1].toLowerCase()] || +xy[1]) : null, extraMonth = xm ? +(xm[1] || xm[2]).replace(/,/g, "") : null;
-  const textP = text.replace(RENT_RE, " ").replace(INC_RE, " ").replace(STREET_RE, " ").replace(/\b([A-Z]{2})\s+\d{5}(?:-\d{4})?\b/g, "$1").replace(/\b\d{1,3}\s*(?:credit\s*)?(?:score|fico)\b|\b(?:score|fico)\s*(?:of|is)?\s*\d{3}\b/gi, " ");
+  const textP = stripEscrow(text).replace(RENT_RE, " ").replace(INC_RE, " ").replace(STREET_RE, " ").replace(/\b([A-Z]{2})\s+\d{5}(?:-\d{4})?\b/g, "$1").replace(/\b\d{1,3}\s*(?:credit\s*)?(?:score|fico)\b|\b(?:score|fico)\s*(?:of|is)?\s*\d{3}\b/gi, " ");
   const m = textP.match(/\$?\s*(\d{1,3}(?:,\d{3})+|\d{4,})(?:\.\d+)?\s*(k|m)?\b|\$\s*(\d+(?:\.\d+)?)\s*(k|m)\b|\b(\d+(?:\.\d+)?)\s*(k|m)\b/i);
   if (m) {
     const num = parseFloat((m[1] || m[3] || m[5]).replace(/,/g, "")), unit = (m[2] || m[4] || m[6] || "").toLowerCase();
@@ -2462,8 +2519,8 @@ function quickDraft(text, ai) {
   // A duplex, triplex or fourplex uses the 2-4 unit loan limits
   file.units = unitsOf(raw) || undefined;
   // Use the options exactly as typed when there are at least two; otherwise fall back to a common comparison
-  let specs = ai && ai.opts ? null : optionSpecs((refi ? stripCurrentRate(text) : text).replace(CASH_RE, " "));
-  if (ai && ai.opts && !ai.opts.length) { const sp = optionSpecs((refi ? stripCurrentRate(raw) : raw).replace(CASH_RE, " ")); if (sp.length) specs = sp; }
+  let specs = ai && ai.opts ? null : optionSpecs(stripEscrow(refi ? stripCurrentRate(text) : text).replace(CASH_RE, " "));
+  if (ai && ai.opts && !ai.opts.length) { const sp = optionSpecs(stripEscrow(refi ? stripCurrentRate(raw) : raw).replace(CASH_RE, " ")); if (sp.length) specs = sp; }
   let optText, guessed = false;
   const overLimit = [];
   if (specs ? specs.length >= (ai ? 1 : 2) : ai.opts.length >= 1) {
@@ -2540,6 +2597,18 @@ function quickDraft(text, ai) {
   if (st && fhfaRate(st, DEFAULT_SRC) !== null) { state.appreciation = fhfaRate(st, DEFAULT_SRC); $("appreciation").value = state.appreciation; render(); }
   file.st = st || undefined; file.rent = rent || undefined;
   if (st) stateEscrow(st);
+  // Taxes and insurance the note gives win over the starting percents (the typed rules read them even when the AI reader is on)
+  const EF = escrowFacts(raw);
+  const taxY = +F.tax_yearly || EF.tax_yearly || (EF.tax_pct && state.price ? state.price * EF.tax_pct / 100 : 0);
+  const insY = +F.insurance_yearly || EF.insurance_yearly || (EF.insurance_pct && state.price ? state.price * EF.insurance_pct / 100 : 0);
+  if (taxY) setEscrow("taxes", taxY);
+  if (insY) setEscrow("insurance", insY);
+  const hoaM = F.hoa_monthly || EF.hoa_monthly;
+  if (hoaM) { state.hoa = Math.round(hoaM); $("hoa").value = state.hoa; }
+  // "Compare 2" / "2 options": show just that many
+  const wc = wantCount(raw);
+  if (wc && state.scenarios.length > wc) { state.scenarios = state.scenarios.slice(0, wc); draftInfo.guessed = draftInfo.guessed.filter((i) => i < wc); renderCards(); }
+  render();
   const added = calcsFromNote(text, { refi, rent, income, extraYearN, extraMonth, specs, facts: F, raw });
   if (added.length) drawTabs();
   draftInfo.overLimit = overLimit.length;
@@ -2548,13 +2617,13 @@ function quickDraft(text, ai) {
   autoTitle();
   draftNotes = [name && "Client: " + name, price && (refi ? "Home value: " : "Price: ") + usd.format(price), st && "State: " + st, "Loan options: " + optText,
     guessed && "Rates you didn't type are estimates, not today's pricing", added.length && "Calculators added: " + added.join(", "), state.creditReports > 1 && `Credit reports: ${state.creditReports} (the buyers aren't a couple, so each gets one)`].filter(Boolean);
-  say("saveStatus", "Drafted " + bits.filter(Boolean).join(", ") + "." + limNote + (guessed ? " Rates you didn't type are estimates, so enter today's pricing" : " Check the pricing") + ". Nothing is saved yet: click Save under Private notes to keep it.");
+  say("saveStatus", "Drafted " + bits.filter(Boolean).join(", ") + "." + limNote + (guessed ? " Rates you didn't type are estimates, so enter today's pricing" : " Check the pricing") + ". It saves on its own a few seconds after each change once it has a client name.");
 }
 // Numbers for the calculator tabs that the typed rules can read; the AI reader's facts take their place when it's on
 function noteFacts(text) {
   const n = (m) => m ? parseFloat(m[1].replace(/,/g, "")) * (/^k/i.test(m[2] || "") ? 1000 : 1) : null;
   const F = {};
-  const hoa = n(text.match(/\bhoa\s*(?:dues|fees?)?\s*(?:is|of|:)?\s*\$?\s*(\d[\d,]*)(k)?/i) || text.match(/\$?\s*(\d[\d,]*)(k)?\s*(?:\/\s*mo\s*)?hoa\b/i)); if (hoa >= 10 && hoa < 5000) F.hoa_monthly = hoa;
+  Object.assign(F, escrowFacts(text));
   const wm = text.match(/\bwait(?:ing)?\s+(?:for\s+)?(\d+|a|one|two|six)\s*(mo|months?|yrs?|years?)\b/i);
   if (wm) { const k = { a: 1, one: 1, two: 2, six: 6 }[wm[1].toLowerCase()] || +wm[1]; F.wait_months = /^y/i.test(wm[2]) ? k * 12 : k; }
   const bid = n(text.match(/\$?\s*(\d[\d,]*)\s*(k)?\s+(?:over|above)\s+(?:asking|ask|list)/i)); if (bid >= 1000) F.bid_over = bid;
@@ -2569,6 +2638,31 @@ function noteFacts(text) {
     if (sum) F.monthly_debts = sum;
   }
   return F;
+}
+// Taxes, homeowners insurance and HOA typed in a note, with "/mo", "a year", "annual", "quarterly" and so on.
+// Taxes and insurance come back as dollars a year, HOA as dollars a month. With no unit, a small tax or insurance amount is monthly.
+const PER = String.raw`(?:\s*(?:\/\s*|a\s+|per\s+|each\s+|every\s+)?(?:mo(?:nth)?s?|monthly|yr|years?|yearly|annual(?:ly)?|qtr|quarter(?:ly)?|month)\b)?`;
+const per = (u) => !u ? null : /mo/i.test(u) ? "m" : /q/i.test(u) ? "q" : "y";
+const ESC_WORDS = { tax: String.raw`(?:property\s+|re\s+|real\s+estate\s+)?tax(?:es)?`, ins: String.raw`(?<!mortgage\s)(?:home(?:owners'?|owner'?s)?\s+|hazard\s+|haz\s+)?(?:insurance|ins|hoi)`, hoa: String.raw`hoa'?s?|association` };
+const ESC_AMT = String.raw`\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(k\b)?\s*(%)?(` + PER + ")";
+function escRes(words, flags) {
+  return [new RegExp(String.raw`\b(?:` + words + String.raw`)\s*(?:dues|fees?|bill)?\s*(?:are|is|of|:|=|-|at|runs?|will\s+be)?\s*(?:about|around|approx\.?|~)?\s*` + ESC_AMT, flags),
+    new RegExp(String.raw`(?<![\d.,])` + ESC_AMT + String.raw`\s*(?:in\s+|for\s+)?(?:the\s+)?(?:` + words + String.raw`)\b`, flags)];
+}
+// The note with its tax, insurance and HOA amounts taken out, so they aren't read as the price
+function stripEscrow(text) { let t = String(text || ""); for (const w of Object.values(ESC_WORDS)) for (const re of escRes(w, "gi")) t = t.replace(re, " "); return t; }
+function escrowFacts(text) {
+  const out = {}, t = String(text || "");
+  const val = (m) => m ? { v: parseFloat(m[1].replace(/,/g, "")) * (m[2] ? 1000 : 1), pct: !!m[3], u: per((m[4] || "").trim()) } : null;
+  const read = (words) => { const [a, b] = escRes(words, "i"); return val(t.match(a)) || val(t.match(b)); };
+  const yearly = (x, small) => x.u === "y" ? x.v : x.u === "m" ? x.v * 12 : x.u === "q" ? x.v * 4 : x.v < small ? x.v * 12 : x.v;
+  const tx = read(ESC_WORDS.tax);
+  if (tx && tx.v > 0) { if (tx.pct) { if (tx.v < 5) out.tax_pct = tx.v; } else { const y = yearly(tx, 1200); if (y >= 100 && y < 200000) out.tax_yearly = Math.round(y); } }
+  const ins = read(ESC_WORDS.ins);
+  if (ins && ins.v > 0) { if (ins.pct) { if (ins.v < 5) out.insurance_pct = ins.v; } else { const y = yearly(ins, 600); if (y >= 100 && y < 100000) out.insurance_yearly = Math.round(y); } }
+  const hoa = read(ESC_WORDS.hoa);
+  if (hoa && hoa.v > 0 && !hoa.pct) { const mo = hoa.u === "y" ? hoa.v / 12 : hoa.u === "q" ? hoa.v / 3 : hoa.v; if (mo >= 1 && mo < 5000) out.hoa_monthly = Math.round(mo); }
+  return out;
 }
 // Refinance loan amount from a note: "owes 300k" / "balance of $300,000", plus "credit cards 40k" / "pay off $25k of debt" being consolidated
 function refiAmt(m) { return m ? parseFloat(m[1].replace(/,/g, "")) * (/^k/i.test(m[2] || "") ? 1000 : /^m/i.test(m[2] || "") ? 1e6 : 1) : 0; }
@@ -2790,7 +2884,7 @@ function followUp(text) {
   }
   const who = $("cName").value.trim() || "this comparison";
   if (!did.length) { say("saveStatus", `I couldn't tell what to add to ${who}. Try "add paying cash", "add a 15 yr at 6%" or "add rent vs buy, rent 2400". To start a different client, click + New client first.`, true); return false; }
-  say("saveStatus", `Added to ${who}: ${did.join("; ")}. Click Save under Private notes to keep it.`);
+  say("saveStatus", `Added to ${who}: ${did.join("; ")}. It saves on its own.`);
   return true;
 }
 /* ---- Assistant: a short conversation above the form. It fills the form, asks about what's missing, and suggests calculators. ---- */
@@ -2852,7 +2946,7 @@ function asAfterDraft(ok) {
   const msg = $("saveStatus").textContent.replace(/ (?:One loan is|Some loans are) over the .*?high balance from jumbo\./, "").replace(/ Rates you didn't type are estimates, so enter today's pricing/, " Check the pricing"); say("saveStatus", "");
   // A new draft: what was filled in goes on a notes card, apart from the conversation; the AI reader's notes join it
   const [main, aiNotes] = msg.split(/ AI reader notes: /), extra = aiNotes ? aiNotes.split(/(?<=\.)\s+(?=[A-Z])/).map((x) => x.replace(/\.$/, "")) : [];
-  if (draftNotes && /^Drafted\b/.test(main)) asNote("What I've filled in", [...draftNotes, ...extra], "Nothing is saved yet. Click Save under Private notes to keep this client.");
+  if (draftNotes && /^Drafted\b/.test(main)) asNote("What I've filled in", [...draftNotes, ...extra], "It saves on its own a few seconds after each change, once it has a client name.");
   else if (main) asSay(main + (extra.length ? "\n\nNotes:\n" + extra.map((x) => "• " + x).join("\n") : ""));
   draftNotes = null;
   const info = draftInfo || {}; draftInfo = null; asQueue = [];
@@ -3006,7 +3100,7 @@ function asSuggest() {
   const has = (k) => file.calcs.some((c) => c.kind === k), sc = state.scenarios, out = [];
   const offer = (key, q, fn) => { if (!asDeclined.has(key) && out.length < 2) { out.push({ key, q, fn }); asDeclined.add(key); } };
   const ctx = { refi: false, rent: null, income: null, extraYearN: null, extraMonth: null, specs: null };
-  const addTab = (txt) => { const added = calcsFromNote(txt, ctx, true); drawTabs(); asSay(`Added ${added.join(", ")} as a tab below. Click Save under Private notes when it looks right.`); asNext(); };
+  const addTab = (txt) => { const added = calcsFromNote(txt, ctx, true); drawTabs(); asSay(`Added ${added.join(", ")} as a tab below.`); asNext(); };
   if (sc.length >= 3 && !has("amort")) offer("amort", "Want to show how extra payments could pay one of these off faster?", () => addTab("extra"));
   if (sc.some((x) => x.arm) && !has("arm")) offer("arm", "One option is an ARM. Want an ARM vs fixed tab showing how the payment could change later?", () => addTab("ARM"));
   const refiOrRental = /refi/i.test($("cTitle").value) || has("invest");
@@ -3055,42 +3149,69 @@ function addCalcKind(kind, value) {
   if (t && kind === "cash" && value >= 1000) t.data.inv = Math.round(value);
   return t;
 }
-function applyChat(res) {
+// "compare 2", "just 2 options", "only two": how many options the loan officer wants on screen (null when not said)
+const NUM_W = { one: 1, two: 2, three: 3, four: 4 };
+function wantCount(msg) {
+  const m = String(msg || "").match(/\b(?:compare|show(?:\s+me)?|keep|just|only)\s+(?:just\s+|only\s+|the\s+)?(?:(?:first|top)\s+)?([1-4]|one|two|three|four)\b(?!\s*(?:%|points?|pts?|yrs?|years?|k\b|,\d|\d))(?:\s+(?:options?|scenarios?|loans?))?|\b([1-4]|two|three|four)\s+(?:options?|scenarios?)\b/i);
+  if (!m) return null;
+  const w = (m[1] || m[2]).toLowerCase();
+  return NUM_W[w] || +w;
+}
+// Points and buydowns only change when the loan officer's own words bring them up
+const saysPoints = (msg) => /\bpoints?\b|\bpts?\b|\bdiscount\b|buy\s*-?\s*down|\bbuydown\b|\b[0-9]-[0-9](?:-[0-9])?\b/i.test(String(msg || ""));
+function applyChat(res, msg) {
   const acts = Array.isArray(res.actions) ? res.actions : [];
-  if (!acts.length) return;
+  const want = wantCount(msg);
+  if (!acts.length && !(want && state.scenarios.length > want)) return;
   const comp = toCompare(); if (!comp) return;
   const sc = state.scenarios;
   for (const a of acts) {
     if (a.op === "set_price" && a.value >= 10000) setPrice(Math.round(a.value));
     else if (a.op === "set_location") { if (a.state && US_STATES.includes(a.state.toUpperCase())) { const ns = a.state.toUpperCase(); if (ns !== file.st) { file.st = ns; stateEscrow(ns); } } if (a.county) file.county = a.county.replace(/\s+county$/i, "").trim(); if (a.value >= 1 && a.value <= 4) file.units = Math.round(a.value) > 1 ? Math.round(a.value) : undefined; }
+    else if (a.op === "set_taxes" && a.value > 0) setEscrow("taxes", a.value);
+    else if (a.op === "set_insurance" && a.value > 0) setEscrow("insurance", a.value);
+    else if (a.op === "set_hoa" && a.value >= 0) { state.hoa = Math.round(a.value); $("hoa").value = state.hoa; }
     else if (a.op === "set_refi") $("cTitle").value = $("cTitle").value.replace(/^(Refinance|Purchase) options/i, a.flag ? "Refinance Options" : "Purchase Options");
   }
+  const ptsOk = saysPoints(msg), touched = new Set();
+  // The new-client sample options (one has 1.5 points) are placeholders: once the assistant works on them, no points unless asked
+  if (!ptsOk) sc.forEach((x) => { if (x.sample && (+x.points || 0) > 0) { x.rate = +(+x.rate + 0.25 * x.points).toFixed(3); x.points = 0; x.est = true; } });
   const edit = (x, a) => {
+    const was = { type: x.type, term: x.term, down: x.downPct };
     if (a.type && a.type !== "keep") x.type = a.type;
     if (a.term > 0) x.term = a.term;
     if (a.arm >= 0) x.arm = a.arm;
     if (a.rate > 0) { x.rate = a.rate; x.est = false; }
-    if (a.points >= 0) x.points = a.points;
+    if (a.points >= 0 && ptsOk) x.points = a.points;
     if (a.down_pct >= 0) x.downPct = a.down_pct;
-    if (a.buydown >= 0) x.bd = a.buydown;
+    if (a.buydown >= 0 && ptsOk) x.bd = a.buydown;
     if (a.seller_credit >= 0) x.credit = Math.round(a.seller_credit);
+    if (was.type !== x.type || was.term !== x.term || was.down !== x.downPct) touched.add(x);
   };
   // Indexes refer to the options as they were sent: edit first, then remove (highest first), then add
   acts.filter((a) => a.op === "update_option" && sc[a.index]).forEach((a) => edit(sc[a.index], a));
   [...new Set(acts.filter((a) => a.op === "remove_option" && sc[a.index]).map((a) => a.index))].sort((x, y) => y - x).forEach((i) => { if (sc.length > 1) sc.splice(i, 1); });
   for (const a of acts.filter((x) => x.op === "add_option")) {
     if (sc.length >= 4) break;
-    const base = sc[0] || state.scenarios[0], x = { ...base, name: "", est: true, bd: 0 };
-    x.arm = 0; edit(x, a);
+    const base = sc[0] || state.scenarios[0], x = { ...base, name: "", est: true, bd: 0, points: 0 };
+    delete x.miMode; delete x.miUsd;
+    x.arm = 0; edit(x, a); touched.add(x);
     if (!(a.rate > 0)) x.rate = +(base.rate - (x.type === "fha" ? 0.25 : x.type === "va" ? 0.375 : 0) + (base.type === "fha" ? 0.25 : base.type === "va" ? 0.375 : 0)
       - (x.term <= 15 && base.term > 15 ? 0.5 : 0) - 0.25 * ((x.points || 0) - (base.points || 0)) - (x.arm && !base.arm ? 0.5 : 0)).toFixed(3);
     sc.push(x);
   }
+  // "Compare 2": keep the first two (or the ones just changed) and close the rest, no need to ask
+  if (want && sc.length > want) {
+    const keep = sc.filter((x) => touched.has(x)).slice(0, want);
+    for (const x of sc) if (keep.length < want && !keep.includes(x)) keep.push(x);
+    const kept = sc.filter((x) => keep.includes(x)); sc.length = 0; sc.push(...kept);
+  }
   // Program rules: FHA at least 3.5% down, mortgage insurance by program, and conventional loans over the county limit are jumbo
+  // A PMI the loan officer typed stays unless the loan type, term or down payment changed
   sc.forEach((x) => {
     if (x.type === "fha" && x.downPct < 3.5) x.downPct = 3.5;
     if (x.type === "conv") { const lc = loanClass(state.price * (1 - x.downPct / 100), file.st, file.county); if (lc.kind === "jumbo") x.type = "jumbo"; }
-    x.mi = x.type === "conv" ? miOf(x) : x.type === "fha" ? (x.mi || 0.55) : 0;
+    if (touched.has(x)) { delete x.miMode; delete x.miUsd; x.mi = x.type === "conv" ? miOf(x) : x.type === "fha" ? (x.mi || 0.55) : 0; }
   });
   nameOptions(sc.map((x) => ({ s: x, typed: { points: sc.some((y) => y.points > 0), down: true } })));
   renderCards(); render(); syncActive(); autoTitle();
@@ -3129,7 +3250,7 @@ async function asChat(v) {
     return;
   }
   asPending = null; asQueue = [];
-  applyChat(res);
+  applyChat(res, v);
   const who = $("cName").value.trim();
   const named = (t) => who ? String(t || "").replace(/\bClient A\b/g, who) : String(t || "");
   if (res.reply) {
@@ -3142,7 +3263,7 @@ async function asChat(v) {
   if (k && k !== "none" && CALCS[k] && !file.calcs.some((c) => c.kind === k) && !asDeclined.has(k)) {
     asDeclined.add(k);
     asSay(named(res.suggest_text) || `Want to add ${KIND_LABEL[k]}?`, [
-      { label: "Yes, add it", fn: () => { const t = addCalcKind(k); drawTabs(); asSay(t ? `Added ${KIND_LABEL[k]} as a tab below. Click Save under Private notes when it looks right.` : "That one's already there."); } },
+      { label: "Yes, add it", fn: () => { const t = addCalcKind(k); drawTabs(); asSay(t ? `Added ${KIND_LABEL[k]} as a tab below.` : "That one's already there."); } },
       { label: "No thanks", fn: () => asSay("OK.") },
     ]);
   }
@@ -3367,11 +3488,25 @@ function autoTitle(force) {
   el.value = (refi ? "Refinance Options" : "Purchase Options") + ": " + words.join(", ") + (addr ? " · " + addr : "");
 }
 $("cTitle").addEventListener("input", () => { titleHand = true; });
-function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(JSON.parse(JSON.stringify(BLANK))); applyDefaultTemplate(); drawList(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
+// Auto-save (David 2026-12-08): once the client has a name, a change is saved after it holds still for a few seconds.
+// Only for signed-in staff, never on a client's link. Same fields as the Save button, nothing more.
+let autoLast = null, autoPrev = null, autoBusy = false;
+function autoSnap() { return JSON.stringify([$("cName").value.trim(), $("cTitle").value.trim(), $("cNotes").value.trim(), getState()]); }
+function autoMark() { try { autoLast = autoSnap(); autoPrev = autoLast; } catch (e) { autoLast = null; } }
+setInterval(async () => {
+  const b = document.body.classList;
+  if (!b.contains("staff") || b.contains("locked") || b.contains("readonly") || autoBusy || $("saveBtn").disabled || typeof file === "undefined" || !file) return;
+  if (!$("cName").value.trim()) { autoPrev = null; return; }
+  const snap = autoSnap();
+  if (snap === autoLast) { autoPrev = snap; return; }
+  if (snap !== autoPrev) { autoPrev = snap; return; } // still changing: wait until it holds still
+  autoBusy = true; try { await save(true); } finally { autoBusy = false; }
+}, 2500);
+function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(JSON.parse(JSON.stringify(BLANK))); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
 async function openComparison(id) {
   const { data, error } = await sb.from("comparisons").select("*").eq("id", id).single();
   if (error) { say("saveStatus", "Couldn't open it: " + error.message, true); return; }
-  titleHand = false; stopPresenting(); current = data; setState(data.data); fillClient(data); drawList();
+  titleHand = false; stopPresenting(); current = data; setState(data.data); fillClient(data); drawList(); autoMark();
   // A client Arive just made has no fee template yet: fill in our default one (Save keeps it)
   if (data.data && data.data.ariveSeed && state.closing && !state.closing.template && file.active === activeCalc().id && activeCalc().kind === "compare") {
     applyDefaultTemplate(/^refinance/i.test(data.title || "")); delete file.ariveSeed;
@@ -3379,18 +3514,26 @@ async function openComparison(id) {
   asReset(`Opened ${data.client_name}${data.client_code ? " (" + data.client_code + ")" : ""}. Tell me what to add or change, like "add paying cash" or "add a 15 yr at 6%".`);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
-async function save() {
+async function save(auto) {
+  auto = auto === true;
   const name = $("cName").value.trim();
-  if (!name) { say("saveStatus", "Add the client's name first.", true); railShow("client"); $("cName").focus(); return; }
+  if (!name) { if (!auto) { say("saveStatus", "Add the client's name first.", true); railShow("client"); $("cName").focus(); } return; }
+  const snap = autoSnap();
   const fields = { client_name: name, title: $("cTitle").value.trim() || null, notes: $("cNotes").value.trim() || null, data: getState() };
   // A new comparison for a client we already have keeps that client's code, so Surefire matches one code per client
   if (!current) { const same = rows.find((r) => r.client_code && r.client_name.trim().toLowerCase() === name.toLowerCase()); if (same) fields.client_code = same.client_code; }
-  $("saveBtn").disabled = true; say("saveStatus", "Saving…");
+  const quiet = auto && $("saveStatus").textContent && !/^(Saved|Saving|Not saved)/.test($("saveStatus").textContent);
+  $("saveBtn").disabled = true; if (!quiet) say("saveStatus", "Saving…");
   const q = current ? sb.from("comparisons").update(fields).eq("id", current.id) : sb.from("comparisons").insert(fields);
   const { data, error } = await q.select().single();
   $("saveBtn").disabled = false;
-  if (error) { say("saveStatus", "Not saved: " + error.message, true); return; }
-  current = data; fillClient(data); say("saveStatus", "Saved " + new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }));
+  if (error) { say("saveStatus", "Not saved: " + error.message, true); if (auto) autoLast = snap; return; }
+  const wasNew = !current;
+  current = data; autoLast = snap;
+  // fillClient redraws the client box; skip it on an auto-save of a client that's already open, so typing isn't interrupted
+  if (!auto || wasNew) fillClient(data); else { $("delBtn").hidden = false; }
+  const at = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  if (!quiet) say("saveStatus", (auto ? "Saved automatically " : "Saved ") + at);
   await loadList();
 }
 $("codeCopy").addEventListener("click", () => copyOut($("cCode").textContent, "Client code copied. Paste it into Surefire."));
@@ -3688,7 +3831,7 @@ function compareSummary(short) {
   if (!c || !c.data || !c.data.scenarios || c.data.scenarios.length < 2) return [];
   const saved = JSON.parse(JSON.stringify(state));
   let res;
-  try { Object.assign(state, JSON.parse(JSON.stringify(c.data))); res = state.scenarios.map(analyze); }
+  try { Object.assign(state, JSON.parse(JSON.stringify(c.data))); res = analyzeAll(); }
   finally { Object.assign(state, saved); }
   const h = Math.min(c.data.horizon || 7, 30) * 12, yrs = h / 12, money = (v) => usd.format(Math.round(v / 10) * 10);
   const L = (i) => `Option ${LETTERS[i]}`, full = (i) => `${L(i)} (${res[i].s.name})`;
@@ -4014,7 +4157,7 @@ $("jumpBar").addEventListener("click", (e) => {
 });
 function drawSum() {
   if (document.body.dataset.kind !== "compare" || !state.scenarios) return;
-  const res = state.scenarios.map(analyze);
+  const res = analyzeAll();
   $("sumStrip").innerHTML = res.map((r, i) => `<button type="button" data-opt="${i}" title="${escH(state.scenarios[i].name)}: ${usd.format(r.total)} a month, ${usd.format(r.cashToClose)} to close. Click to see how they compare."><span class="tag" style="background:var(${COLORS[i]})">${LETTERS[i]}</span><b>${usd.format(r.total)}</b><small>/mo</small><small class="cc"> · ${usd.format(r.cashToClose)} to close</small></button>`).join("");
 }
 const _renderSum = render;

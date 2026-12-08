@@ -35,7 +35,7 @@ function numIn(label, k, d, o = {}) {
 const infoBtn = (about) => `<button type="button" class="info" aria-expanded="false" aria-label="What is ${esc(String(about).replace(/<[^>]*>/g, "").replace(/&amp;/g, "&"))}?">i</button>`;
 const helpBox = (html) => `<span class="help" hidden>${html}</span>`;
 // Fill the small grey lines under boxes: { key: "text" }
-function setHints(sec, map) { Object.entries(map).forEach(([k, t]) => { const el = sec.querySelector(`[data-hint="${k}"]`); if (el) el.innerHTML = t; }); }
+function setHints(sec, map) { Object.entries(map).forEach(([k, t]) => { sec.querySelectorAll(`[data-hint="${k}"]`).forEach((el) => { el.innerHTML = t; }); }); }
 const FILL_NOTE = `<p class="fill-note public-only">We filled in typical numbers to get you started. Change any box you know, and tap <span class="info static">i</span> to see what a box means.</p>`;
 // Live text for an (i) on a results box: set after each compute
 function setHelp(sec, id, html) { const el = sec.querySelector(`[data-helpid="${id}"]`); if (el) el.innerHTML = html; }
@@ -66,9 +66,13 @@ function wireCalc(sec, data, compute0, changed) {
   };
   const sync = () => {
     sec.querySelectorAll("[data-show]").forEach((el) => {
-      const [k, v] = el.dataset.show.includes("=") ? el.dataset.show.split("=") : ["apprSrc", el.dataset.show];
-      el.hidden = String(data[k]) !== v;
+      el.hidden = !el.dataset.show.split("&").every((c) => {
+        if (!c.includes("=")) return String(data.apprSrc) === c;
+        const not = c.includes("!="), [k, v] = c.split(not ? "!=" : "=");
+        return not ? String(data[k]) !== v : String(data[k]) === v;
+      });
     });
+    sec.querySelectorAll("[data-miunit]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.miunit === "usd") === (data.miUnit === "usd"))));
     sec.querySelectorAll("[data-seg]").forEach((g) => [...g.children].forEach((b) => b.setAttribute("aria-pressed", String(data[g.dataset.seg]) === b.dataset.v)));
   };
   sec.oninput = (e) => {
@@ -102,6 +106,14 @@ function wireCalc(sec, data, compute0, changed) {
       const box = sec.querySelector(`input[data-k="${k}"]`); if (box) box.value = data[k];
       sync(); compute(); changed(); return;
     }
+    const mu = e.target.closest("[data-miunit]");
+    if (mu && !document.body.classList.contains("readonly")) {
+      e.preventDefault();
+      const usd = mu.dataset.miunit === "usd";
+      if (usd && data.miUnit !== "usd") { const loan = miLoan.get(data) || 0; data.miUsd = Math.round(loan * (+data.mi || 0) / 1200 * 100) / 100; const box = sec.querySelector('input[data-k="miUsd"]'); if (box) box.value = data.miUsd; }
+      data.miUnit = usd ? "usd" : "pct";
+      sync(); compute(); changed(); return;
+    }
     const b = e.target.closest("[data-seg] button"); if (!b || document.body.classList.contains("readonly")) return;
     data[b.closest("[data-seg]").dataset.seg] = +b.dataset.v; sync(); compute(); changed();
   };
@@ -122,8 +134,17 @@ const HELP = {
   closing: "One-time costs to get the loan and buy the home: lender and appraisal fees, title insurance and recording, plus some insurance and taxes paid ahead. They usually run 2% to 5% of the price, so 3% is a middle estimate. Sometimes the seller pays part of them.",
   upkeep: "Owners pay for repairs that a landlord covers for renters: a furnace, water heater, roof, paint and appliances. A common rule of thumb is to set aside 1% of the home's value a year. Newer homes often need less, older homes more."
 };
+// Mortgage insurance as a yearly percent of the loan, or (miUnit "usd") a dollar amount a month: one switch on the field
+const miLoan = new WeakMap(); // the loan each calculator last figured PMI on, to turn the percent into dollars when switching
+const miMo = (loan, d) => d.miUnit === "usd" ? (+d.miUsd || 0) : loan * (+d.mi || 0) / 1200;
+const miSeg = `<span class="mi-unit" role="group" aria-label="Mortgage insurance as a percent or dollars a month"><button type="button" data-miunit="pct">% / yr</button><button type="button" data-miunit="usd">$ / mo</button></span>`;
+function miIn(d, o = {}) {
+  const show = (c) => `<label class="f" data-show="${o.show ? o.show + "&" : ""}${c}"`;
+  return numIn("Mortgage insurance (PMI)", "mi", d, { suf: "% / yr", step: "any", hint: o.hint, help: HELP.mi, after: miSeg }).replace('<label class="f"', show("miUnit!=usd")) +
+    numIn("Mortgage insurance (PMI) / mo", "miUsd", d, { pre: "$", step: "any", hint: o.hint, help: HELP.mi, after: miSeg }).replace('<label class="f"', show("miUnit=usd")).replace('data-hint="miUsd"', 'data-hint="mi"');
+}
 const perMo = (yr) => usd.format((+yr || 0) / 12) + "/mo";
-const miHint = (loan, dp, miPct) => dp >= 0.2 ? "None with 20% or more down" : `About ${usd.format(loan * (+miPct || 0) / 1200)}/mo on this loan`;
+const miHint = (loan, dp, d) => dp >= 0.2 ? "None with 20% or more down" : d.miUnit === "usd" ? `About ${pct(loan > 0 ? (+d.miUsd || 0) * 1200 / loan : 0, 2)} of the loan a year` : `About ${usd.format(loan * (+d.mi || 0) / 1200)}/mo on this loan`;
 const growthHelp = (d) => `${HELP.growth} Right now it's set to ${pct(apprOf(d), 2)} a year.`;
 
 // Starting taxes and insurance as a share of the price, so they follow the price until typed by hand
@@ -157,7 +178,7 @@ const COW = {
         ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, hint: 1, help: HELP.taxes })}
         ${numIn("Home insurance / yr", "insurance", d, { pre: "$", step: 100, hint: 1, help: HELP.insurance })}
         ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
-        ${numIn("Mortgage insurance (PMI)", "mi", d, { suf: "% / yr", step: 0.05, hint: 1, help: HELP.mi })}
+        ${miIn(d, { hint: 1 })}
         ${stateSel(d)}${apprIn(d)}` : `
         ${numIn("Current loan balance", "curBal", d, { pre: "$", step: 1000 })}
         ${numIn("Current rate", "curRate", d, { suf: "%", step: 0.125 })}
@@ -198,7 +219,7 @@ const COW = {
       const g = apprOf(d) / 100, m = +d.months || 0, dp = (+d.downPct || 0) / 100;
       const pLater = d.price * Math.pow(1 + g, m / 12);
       const side = (price, rate) => {
-        const loan = price * (1 - dp), pi = pmt(loan, rate, d.term), mi = dp < 0.2 ? loan * d.mi / 1200 : 0;
+        const loan = price * (1 - dp), pi = pmt(loan, rate, d.term), mi = dp < 0.2 ? miMo(loan, d) : 0;
         const tx = d.taxes * price / d.price / 12, rest = tx + d.insurance / 12 + (+d.hoa || 0);
         return { price, loan, pi, mi, rest, down: price * dp, total: pi + mi + rest };
       };
@@ -206,7 +227,7 @@ const COW = {
       const paid = a.loan - balAfter(a.loan, d.rate, d.term, m), rise = pLater - d.price;
       const extra = b.total - a.total, gTxt = pct(apprOf(d), 2), mTxt = `${m} month${m === 1 ? "" : "s"}`, dpTxt = pct(+d.downPct, 2);
       setHints(sec, { downPct: usd.format(a.down) + " on this price", taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`,
-        insurance: perMo(d.insurance), mi: miHint(a.loan, dp, d.mi) });
+        insurance: perMo(d.insurance), mi: miHint(a.loan, dp, d) }); miLoan.set(d, a.loan);
       sec.querySelector("#cowHl").innerHTML =
         hlBox("Equity you'd give up", usd.format(rise + paid), `${usd.format(rise)} price growth + ${usd.format(paid)} loan paid down, by buying now`, "",
           `Equity is the part of the home you own: its value minus what you still owe. Buying now, you'd build it two ways during the ${mTxt} you'd otherwise wait. The home's value would rise about ${usd.format(rise)} (${usd.format(+d.price)} → ${usd.format(pLater)} at ${gTxt} a year), and your payments would pay ${usd.format(paid)} off the loan. Wait, and you miss both.`) +
@@ -254,7 +275,7 @@ const RVB = {
         ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, hint: 1, help: HELP.taxes })}
         ${numIn("Home insurance / yr", "insurance", d, { pre: "$", step: 100, hint: 1, help: HELP.insurance })}
         ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
-        ${numIn("Mortgage insurance (PMI)", "mi", d, { suf: "% / yr", step: 0.05, hint: 1, help: HELP.mi })}
+        ${miIn(d, { hint: 1 })}
         ${numIn("Closing costs", "closingPct", d, { suf: "% of price", step: 0.5, hint: 1, help: HELP.closing })}
         ${numIn("Upkeep / yr", "maint", d, { suf: "% of value", step: 0.25, hint: 1, help: HELP.upkeep })}
         ${stateSel(d)}${apprIn(d)}
@@ -273,7 +294,7 @@ const RVB = {
         const yr = Math.floor((m - 1) / 12), grow = Math.pow(1 + g, yr);
         const rentM = d.rent * Math.pow(1 + d.rentGrowth / 100, yr);
         let interest = 0, p = 0, mi = 0;
-        if (m <= n && b > 0.005) { interest = Math.round(b * r * 100) / 100; p = Math.min(pi - interest, b); if (dp < 0.2 && b / d.price > 0.78) mi = loan * d.mi / 1200; b -= p; }
+        if (m <= n && b > 0.005) { interest = Math.round(b * r * 100) / 100; p = Math.min(pi - interest, b); if (dp < 0.2 && b / d.price > 0.78) mi = miMo(loan, d); b -= p; }
         const own = (m <= n ? pi : 0) + mi + (d.taxes / 12 + d.insurance / 12 + d.price * d.maint / 1200) * grow + (+d.hoa || 0);
         if (m === 1) Object.assign(first, { rent: rentM, own, pi, mi, rest: own - pi - mi });
         R += rentM; O += own;
@@ -286,8 +307,8 @@ const RVB = {
       const Y = `${d.years} years`, eq = value[h] - bal[h], ownPaid = ownNet[h] + eq, monthly = ownPaid - cash0;
       const rentTxt = `${usd.format(+d.rent)} a month${+d.rentGrowth ? `, going up ${pct(+d.rentGrowth, 2)} a year` : ""}`;
       setHints(sec, { rentGrowth: `Next year: ${usd.format(d.rent * (1 + d.rentGrowth / 100))}/mo`, downPct: usd.format(d.price * dp) + " on this price",
-        taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`, insurance: perMo(d.insurance), mi: miHint(loan, dp, d.mi),
-        closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` });
+        taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`, insurance: perMo(d.insurance), mi: miHint(loan, dp, d),
+        closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` }); miLoan.set(d, loan);
       sec.querySelector("#rvbH").textContent = `After ${Y}`;
       sec.querySelector("#rvbHl").innerHTML =
         hlBox(diff >= 0 ? "Buying comes out ahead" : "Renting comes out ahead", usd.format(Math.abs(diff)), `renting costs ${usd.format(rentCum[h])}, owning ${usd.format(ownNet[h])} after equity`, diff >= 0 ? "good" : "",
@@ -342,15 +363,15 @@ function affSolve(d, rateOverride) {
     }
     return r;
   }
-  return affSolveAt(d, rateOverride, +d.mi || 0, 0);
+  return affSolveAt(d, rateOverride, d.miUnit === "usd" ? 0 : +d.mi || 0, 0);
 }
 function affSolveAt(d, rateOverride, miPct, upfront) {
   const prog = { ...(AFF_PROGRAMS[d.program] || AFF_PROGRAMS.conv), upfront };
   const rate = (rateOverride ?? d.rate) / 1200, n = Math.max(1, d.term) * 12;
   const dti = d.dti / 100, tax = d.taxRate / 100, ins = +d.ins || 0, hoa = +d.hoa || 0, miRate = miPct / 100, down = +d.down || 0, debts = +d.debts || 0;
   const f = rate > 0 ? rate / (1 - Math.pow(1 + rate, -n)) : 1 / n;
-  const budget = d.income / 12 * dti - debts - ins - hoa;
-  const priceFor = (withMi) => { const k = f * (1 + prog.upfront) + (withMi ? miRate / 12 : 0); return (budget + down * k) / (k + tax / 12); };
+  const budget = d.income / 12 * dti - debts - ins - hoa, miFix = d.program === "conv" && d.miUnit === "usd" ? Math.max(0, +d.miUsd || 0) : 0;
+  const priceFor = (withMi) => { const k = f * (1 + prog.upfront) + (withMi ? miRate / 12 : 0); return (budget - (withMi ? miFix : 0) + down * k) / (k + tax / 12); };
   let price, hasMi = false;
   if (prog.miUntilLtv < 0) price = priceFor(false);
   else if (prog.miUntilLtv === 0) { price = priceFor(true); hasMi = true; }
@@ -358,8 +379,8 @@ function affSolveAt(d, rateOverride, miPct, upfront) {
   if (prog.minDown > 0 && down < price * prog.minDown) price = down / prog.minDown;
   price = Math.max(0, price);
   const loan = Math.max(0, price - down) * (1 + prog.upfront);
-  const pi = loan * f, tx = price * tax / 12, mi = hasMi ? Math.max(0, price - down) * miRate / 12 : 0, total = pi + tx + ins + mi + hoa;
-  return { price, loan, pi, tx, ins, mi, hoa, total, down, miRate: miPct, upfront, dtiOut: d.income > 0 ? (total + debts) / (d.income / 12) : 0, cc: price * d.cc / 100, pp: price * d.pp / 100 };
+  const pi = loan * f, tx = price * tax / 12, mi = hasMi ? (miFix || Math.max(0, price - down) * miRate / 12) : 0, total = pi + tx + ins + mi + hoa;
+  return { price, loan, pi, tx, ins, mi, hoa, total, down, miRate: miFix && price > down ? miFix * 1200 / (price - down) : miPct, upfront, dtiOut: d.income > 0 ? (total + debts) / (d.income / 12) : 0, cc: price * d.cc / 100, pp: price * d.pp / 100 };
 }
 // 2027 loan limits (one unit; figures live in workspace.html): over the conforming baseline a conventional loan is high balance
 // or jumbo depending on the county; over the FHA floor, FHA depends on the county's limit
@@ -405,7 +426,7 @@ const AFF = {
         ${numIn("Property tax rate", "taxRate", d, { suf: "% / yr", step: 0.05, help: "Property taxes are set by the county and paid every year, usually as part of your monthly mortgage payment. We start at 0.80% of the price a year." })}
         ${numIn("Home insurance / mo", "ins", d, { pre: "$", step: 10, help: "Homeowners insurance pays to repair or rebuild after damage like fire, hail or wind, and lenders require it. An insurance agent can quote the real cost." })}
         ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
-        ${numIn("Mortgage insurance (PMI)", "mi", d, { suf: "% / yr", step: 0.05, help: HELP.mi }).replace('<label class="f"', '<label class="f" data-show="program=conv"')}
+        ${miIn(d, { show: "program=conv" })}
         ${numIn("Closing costs", "cc", d, { suf: "% of price", step: 0.25, help: "One-time fees to get the loan and buy the home: lender and appraisal fees, title insurance and recording. Prepaids are in the next box. Sometimes the seller pays part of these." })}
         ${numIn("Prepaids &amp; escrows", "pp", d, { suf: "% of price", step: 0.25, help: "Money paid at closing to start your escrow account: the first year of homeowners insurance, a few months of property taxes and insurance held for future bills, and interest until your first payment." })}
         <label class="f wide staff-only">Realtor partner shown on this tab (optional)<input type="text" data-k="realtor" value="${esc(d.realtor)}" placeholder="e.g. Jane Doe, Modern Real Estate"></label>
@@ -419,7 +440,7 @@ const AFF = {
       <div class="cobrand-row" id="affCo"></div>`;
     const compute = () => {
       const pub = document.body.classList.contains("public"), lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA" }[d.program] || "conventional";
-      const s = affSolve(d), dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual range" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
+      const s = affSolve(d); miLoan.set(d, Math.max(0, s.price - s.down)); const dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual range" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
       sec.querySelector("#affHl").innerHTML =
         hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income${pub && d.dti > 36 ? (dtiNoMax(d.program) ? `<br>${progName} has no set maximum: approval depends on the whole application, and up to about ${lim}% is common` : `<br>Most ${progName} loans allow up to about ${lim}%`) : ""}`, "good") +
         hlBox("Total monthly payment", usd.format(s.total), `at ${pct(+d.rate)}`) +
