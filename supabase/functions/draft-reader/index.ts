@@ -809,7 +809,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       const DPA_SAID = /assistance|\bDPA\b/i;
       const recent = hist.filter((m) => m.who !== "u").slice(-2).some((m) => DPA_SAID.test(String(m.text || "")));
       const t = String(r.out.reply || "").trim();
-      if (DP_AMT.test(said(r.out)) && !DPA_SAID.test(said(r.out)) && !recent && lic !== "not_licensed") {
+      // The down payment named in an estimated rate's assumptions ("It assumes ... 25% down") is not advice about their down payment
+      const dpText = said(r.out).replace(/[^.!?]*\b(?:assum\w*|estimate, not a quote)[^.!?]*[.!?]/gi, "");
+      if (DP_AMT.test(dpText) && !DPA_SAID.test(said(r.out)) && !recent && lic !== "not_licensed") {
         const DPA_LINE = (r.out.profile || {}).role === "realtor"
           ? "Down payment assistance may cover some or all of that for your client, depending on the area and their qualifications."
           : "Down payment assistance may cover some or all of that, depending on the area and your qualifications.";
