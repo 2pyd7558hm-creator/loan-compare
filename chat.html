@@ -184,7 +184,9 @@ html.full .chat-head { gap: 8px; padding-bottom: 8px; margin-bottom: 8px; flex: 
 html.full .chat-head .dot { width: 22px; height: 22px; border-radius: 5px }
 html.full .chat-head .long { display: none }
 html.full .chat-head .short { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; flex: 1 }
-html.full .fullx { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; padding: 0; margin-left: auto; border-radius: 50%; border: 1.5px solid #c9d1d8; background: #fff; color: #1b2a3a; font-size: 18px; line-height: 1 }
+html.full .fullx { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; margin-left: auto; border-radius: 50%; border: 0; background: #3cc0c1; color: #1b2a3a; font-size: 20px; font-weight: 700; line-height: 1; cursor: pointer }
+/* Close X: teal circle, navy X (6.5:1), 44px tap target, clear focus ring (Website note, David 2026-12-09) */
+html.full .fullx:focus-visible { outline: 3px solid #1b2a3a; outline-offset: 2px }
 html.full .log { flex: 1 1 auto; max-height: none !important; min-height: 0 !important }
 html.full form.send { margin-top: 8px; flex: none }
 html.full .count { min-height: 0; margin-top: 2px }
@@ -211,7 +213,7 @@ html.solo body.embed .disclosure .ehl { display: flex } html.solo body.embed .di
     <p class="note">Buying, refinancing or just curious? Ask anything about home loans. Our virtual assistant answers right away, and Stephanie can take it from there whenever you like.</p>
   </div>
   <div class="panel">
-    <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div><button type="button" class="fullx" id="fullX" aria-label="Close the chat">✕</button></div>
+    <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div><button type="button" class="fullx" id="fullX" aria-label="Close chat">✕</button></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div id="ts"></div>
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
