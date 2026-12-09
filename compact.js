@@ -209,7 +209,7 @@ function compactCalc(sec, kind, d) {
   const ans = (cfg.answer && sec.querySelector(cfg.answer)) || sec.querySelector(".highlights");
   if (ans) {
     ans.classList.add("c-answer");
-    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>Keep going in our chat</h3><div class="c-chips"></div><div class="c-links"><button type="button" class="c-back">Change my answers</button>${full ? '<button type="button" class="c-back c-simple">Back to the simple view</button>' : '<button type="button" class="c-back c-more">Adjust loan details</button>'}</div></div>`);
+    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>${cfg.chatTitle || "Keep going in our chat"}</h3><div class="c-chips"></div><div class="c-links"><button type="button" class="c-back">Change my answers</button>${full ? '<button type="button" class="c-back c-simple">Back to the simple view</button>' : '<button type="button" class="c-back c-more">Adjust loan details</button>'}</div></div>`);
     // Answer first: the rate prompt (if any), the answer's heading, the answer and the chat questions sit right under the questions
     const head = ans.previousElementSibling && ans.previousElementSibling.classList.contains("results-head") ? ans.previousElementSibling : null;
     const ask = sec.querySelector("[data-rateask]");
