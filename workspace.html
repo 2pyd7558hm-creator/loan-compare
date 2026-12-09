@@ -892,6 +892,7 @@ body.newsite .calc-in label.f > .hint:empty { display: none }
 @media print { .est-btn { display: none !important } }
 .need-rate .results-head:not(.rate-free), .need-rate .highlights:not(.rate-free), .need-rate .table-wrap, .need-rate .charts, .need-rate .cobrand-row { display: none !important }
 /* "Did you know" notes: taped paper like the new website's "Recently added" box. Only in the staff workspace and client links (body.app). */
+.pts-note { margin: 24px 0 18px; max-width: 620px } .pts-note:empty { display: none }
 .dyk-wrap { display: none; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px 22px; margin: 26px 0 22px }
 body.app .dyk-wrap:not(:empty) { display: grid }
 .dyk { position: relative; transform: rotate(-0.6deg) }
@@ -2307,7 +2308,7 @@ render();
 <script src="calcs-site2.js?v=20261209a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261209d"></script>
-<script src="calcs-points.js?v=20261209j"></script>
+<script src="calcs-points.js?v=20261209k"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
