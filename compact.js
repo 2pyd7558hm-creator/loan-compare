@@ -38,7 +38,7 @@ const COMPACT = {
     ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", cash: "How much you need" },
     chips: (d) => [
       ["Which is better for me?", HELOC.ask(d)],
-      ["How much could I borrow?", `My home is worth about ${usd.format(+d.value || 0)} and I owe ${usd.format(+d.owed || 0)}. How much equity could I borrow?`],
+      ["How much could I borrow?", `My home is worth about ${usd.format(+d.value || 0)} and I owe ${usd.format(+d.owed || 0)} at ${pct(+d.curRate || 0)}. How much equity could I borrow?`],
       ["How fast can I get the cash?", "How long does a HELOC take compared with a cash-out refinance?"]
     ]
   },

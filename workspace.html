@@ -3420,17 +3420,17 @@ function asHelocMath() {
   const e = asEq, opt = (window.hubOptions() || [])[0], a = state.scenarios[0];
   if (!e.owed || !opt || !a) { asSay(`Got it, your client's rate is ${e.rate}%. Once the balance is in, I'll show the HELOC math.`); return asNext(); }
   const amt = e.cash + (e.second || 0), left = e.left || (e.had != null ? Math.max(1, 30 - e.had) : 30);
-  const cur = pmt(e.owed, e.rate, left), heloc = pmt(amt, HELOC_EST, 15), keep = cur + heloc;
+  const cur = pmt(e.owed, e.rate, left), heloc = amt * HELOC_EST / 1200, keep = cur + heloc; // HELOC minimum: interest only (Stephanie 2026-12-09)
   const blend = (e.owed * e.rate + amt * HELOC_EST) / (e.owed + amt), est = a.est ? "estimated " : "";
   const low = e.rate <= +a.rate - 1.5, close = e.rate >= +a.rate - 0.5;
   const rec = {
     headline: low ? `Keep the ${e.rate}% loan and add a ${usd.format(amt)} HELOC` : close ? "A cash-out refi is worth showing side by side" : "Show your client both options",
     rows: [
-      { label: "Keep current loan + HELOC", value: usd.format(keep) + "/mo", note: `blended rate about ${blend.toFixed(2)}%`, best: low },
+      { label: "Keep current loan + HELOC", value: usd.format(keep) + "/mo", note: `HELOC ${usd.format(heloc)}/mo interest only, variable · blended rate about ${blend.toFixed(2)}%`, best: low },
       { label: "Cash-out refi", value: usd.format(opt.pi) + "/mo", note: `${usd.format(Math.round(opt.loan))} at ${est}${+a.rate}%, ${a.term} yrs`, best: close },
     ],
     why: (low ? `Your client's ${e.rate}% is well under today's rates, so a cash-out refi would move all ${usd.format(e.owed)} to a higher rate. ` : close ? `Your client's ${e.rate}% is close to today's rates, so replacing the whole loan doesn't cost much. ` : `Your client's ${e.rate}% is a bit under today's rates, so it's close. `)
-      + `Principal and interest only. Their current loan has about ${left} years left; the HELOC uses an estimated ${HELOC_EST}% paid off over 15 years.`,
+      + `Principal and interest only. Their current loan has about ${left} years left; the HELOC shows its interest-only minimum at an estimated ${HELOC_EST}% variable rate (the rate and payment can change, and the balance doesn't go down unless they pay extra).`,
   };
   asRec(rec);
   const plain = `${rec.headline}. ` + rec.rows.map((r) => `${r.label}: ${r.value} (${r.note})`).join(". ") + ". " + rec.why;
@@ -4486,6 +4486,7 @@ function calcSummary() {
   const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
   const ins = [...sec.querySelectorAll(c.kind === "compare" ? "#homeSec label.f, .card label.f" : ".calc-in label.f")].filter((l) => !l.closest("[hidden]") && l.offsetParent !== null).map((l) => {
     const name = clean((l.querySelector(".lab") || l).childNodes[0].textContent), el = l.querySelector("input, select"); if (!el || !name) return "";
+    if (el.dataset.opt && el.value === "") return `  ${name}: (optional, left blank; the calculator figures it)`;
     const v = el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value, aff = l.querySelector(".affix span");
     return `  ${name}: ${aff && aff.closest(".pre") ? aff.textContent + v : v + (aff && aff.textContent ? " " + aff.textContent : "")}`;
   }).filter(Boolean);

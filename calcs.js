@@ -28,7 +28,7 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;"
 function numIn(label, k, d, o = {}) {
   const pre = o.pre ? `<div class="affix pre"><span>${o.pre}</span>` : `<div class="affix"><span>${o.suf || ""}</span>`;
   const lab = o.help ? `<span class="lab">${label}${infoBtn(label)}</span>` : label;
-  return `<label class="f${o.wide ? " wide" : ""}">${lab}${pre}<input type="number" step="${o.step || "any"}" min="${o.min ?? 0}" data-k="${k}" value="${esc(d[k])}"></div>` +
+  return `<label class="f${o.wide ? " wide" : ""}">${lab}${pre}<input type="number" step="${o.step || "any"}" min="${o.min ?? 0}" data-k="${k}"${o.opt ? ' data-opt="1"' : ""} value="${esc(d[k])}"></div>` +
     `${o.hint ? `<span class="hint" data-hint="${k}"></span>` : ""}${o.after || ""}${o.help ? helpBox(o.help) : ""}</label>`;
 }
 /* (i) buttons: tap to open a short plain-words explanation under the box (works on phones, no hover needed) */
