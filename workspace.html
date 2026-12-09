@@ -193,6 +193,9 @@ table.fees input[type=number] { -moz-appearance: textfield; appearance: textfiel
 table.fees input[type=number]::-webkit-inner-spin-button, table.fees input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0 }
 table.fees .affix.pre { width: 110px }
 table.fees .affix.pre input { width: 100%; padding-left: 20px }
+/* Full-screen chat on phones (David 2026-12-09): the chat frame covers the whole screen until its X is tapped */
+html.chat-full, html.chat-full body { overflow: hidden; height: 100%; overscroll-behavior: none }
+html.chat-full #chatFrame { position: fixed; top: 0; left: 0; width: 100%; height: 100% !important; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; z-index: 2147483647; background: #f5f5f7 }
 </style>
 <style>body{margin:0} img{max-width:100%} [hidden]{display:none!important}</style>
 <style>
@@ -4423,6 +4426,25 @@ addEventListener("message", (e) => {
   if (e.source !== fr.contentWindow || e.origin !== location.origin || !e.data || typeof e.data.tmcHeight !== "number") return;
   fr.style.height = Math.max(380, Math.min(e.data.tmcHeight + 4, 2400)) + "px";
 });
+/* ---- Full-screen chat on phones (David 2026-12-09) ----
+   The chat asks to fill the screen on the first tap ({tmcFull: "open"}), and its X closes it ({tmcFull: "close"}).
+   Opened on its own (not in the website), this page stretches the chat over the screen itself. Inside the website, it can
+   only do that when the website can stretch this calculator too (the website answers {tmcFull: "ok"}); then both stretch together.
+   Otherwise the chat isn't told "ok" and opens as its own full-screen page instead. */
+let calcFullOk = window.parent === window;
+const tellChatFull = () => { if (calcFullOk && chatLoaded) try { $("chatFrame").contentWindow.postMessage({ tmcFull: "ok" }, location.origin); } catch (e) {} };
+addEventListener("message", (e) => {
+  const d = e.data; if (!d || typeof d !== "object") return;
+  if (window.parent !== window && e.source === window.parent && d.tmcFull === "ok") { calcFullOk = true; tellChatFull(); return; }
+  if (e.source !== $("chatFrame").contentWindow || e.origin !== location.origin) return;
+  if (d.tmcEmbedReady) tellChatFull();
+  if (d.tmcFull === "open" || d.tmcFull === "close") {
+    const on = d.tmcFull === "open";
+    document.documentElement.classList.toggle("chat-full", on);
+    if (window.parent !== window) try { window.parent.postMessage({ tmcFull: d.tmcFull }, "*"); } catch (er) {}
+    if (!on && window.tmcTellHeight) window.tmcTellHeight();
+  }
+});
 /* ---- Talk this over with Stephanie (public calculators) ----
    Same consent wording, "I'm human" check, limits, web_leads table and lead email as the website chat (draft-reader, mode "lead").
    Contact details go only from this form, only after the box is ticked and Send is pressed. */
@@ -4537,8 +4559,9 @@ function publicView() {
   if (embedded && window.parent !== window) {
     // Tell the website how tall this page is, so its frame grows and shrinks with the calculator
     let last = 0;
-    const tell = () => { const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: publicTool }, "*"); } };
+    const tell = () => { if (document.documentElement.classList.contains("chat-full")) return; const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: publicTool }, "*"); } };
     new ResizeObserver(tell).observe(document.body); tell();
+    window.tmcTellHeight = () => { last = 0; tell(); };
   }
 }
 

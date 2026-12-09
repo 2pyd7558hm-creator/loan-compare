@@ -171,6 +171,36 @@ button.cta svg { width: 28px; height: 28px; padding: 6px }
 .cta-alt { justify-content: center; margin-top: 4px } .cta-alt .muted { font-size: 12.5px }
 /* The message area grows with the conversation and only scrolls once it reaches most of the phone's screen (size set in the script below) */
 .log { max-height: var(--log-max, 60vh); min-height: min(var(--log-floor, 0px), var(--log-max, 60vh)) }
+
+/* Full screen on phones (David 2026-12-09): inside the website, the first tap in the chat opens it over the whole screen,
+   so only the messages scroll and the page behind it stays still. The X in the corner closes it and the website is back. */
+.fullx { display: none }
+html.full, html.full body { height: 100%; overflow: hidden; overscroll-behavior: none }
+html.full body { background: #f5f5f7 }
+html.full .wrap { height: var(--vvh, 100%); max-width: none; margin: 0; padding: env(safe-area-inset-top) 0 0; display: flex; flex-direction: column; transform: translateY(var(--vvt, 0px)) }
+html.full .top { display: none }
+html.full .panel:not(.lead) { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 0; border-radius: 0; box-shadow: none; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)) }
+html.full .chat-head { gap: 8px; padding-bottom: 8px; margin-bottom: 8px; flex: none }
+html.full .chat-head .dot { width: 22px; height: 22px; border-radius: 5px }
+html.full .chat-head .long { display: none }
+html.full .chat-head .short { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; flex: 1 }
+html.full .fullx { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; padding: 0; margin-left: auto; border-radius: 50%; border: 1.5px solid #c9d1d8; background: #fff; color: #1b2a3a; font-size: 18px; line-height: 1 }
+html.full .log { flex: 1 1 auto; max-height: none !important; min-height: 0 !important }
+html.full form.send { margin-top: 8px; flex: none }
+html.full .count { min-height: 0; margin-top: 2px }
+html.full .count:empty { display: none }
+html.full button.cta { margin-top: 8px; flex: none }
+html.full .cta-alt { margin-top: 4px; flex: none }
+html.full .infolink { display: inline }
+.infolink { display: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--brand-deep); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer }
+/* The Stephanie form and the "About this assistant" notes open as their own full-screen sheet over the chat */
+html.full .lead:not([hidden]) { position: fixed; inset: 0; z-index: 5; margin: 0; border: 0; border-radius: 0; overflow-y: auto; overscroll-behavior: contain; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)) }
+html.full .disclosure { display: none }
+html.full.info .disclosure { display: grid; position: fixed; inset: 0; z-index: 6; margin: 0; background: #fff; overflow-y: auto; overscroll-behavior: contain; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); align-content: start }
+.infoclose { display: none }
+html.full .infoclose { display: block; justify-self: start }
+/* Opened as its own page (not inside the website): the full notes with the Equal Housing Lender logo and NMLS line */
+html.solo body.embed .disclosure .ehl { display: flex } html.solo body.embed .disclosure .firm { display: block }
 </style>
 </head>
 <body>
@@ -181,13 +211,13 @@ button.cta svg { width: 28px; height: 28px; padding: 6px }
     <p class="note">Buying, refinancing or just curious? Ask anything about home loans. Our virtual assistant answers right away, and Stephanie can take it from there whenever you like.</p>
   </div>
   <div class="panel">
-    <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div></div>
+    <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div><button type="button" class="fullx" id="fullX" aria-label="Close the chat">✕</button></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div id="ts"></div>
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
     <div class="count" id="count"></div>
     <button type="button" id="leadOpen" class="cta"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg><span>Have Stephanie text or call me</span></button>
-    <div class="row cta-alt"><span class="muted">Sends her this chat. Or call/text <a href="tel:+13039316776">(303) 931-6776</a></span></div>
+    <div class="row cta-alt"><span class="muted">Sends her this chat. Or call/text <a href="tel:+13039316776">(303) 931-6776</a></span><button type="button" class="infolink" id="infoOpen">About this assistant &amp; privacy</button></div>
   </div>
 
   <form class="panel lead" id="lead" hidden novalidate>
@@ -211,6 +241,7 @@ button.cta svg { width: 28px; height: 28px; padding: 6px }
   </form>
 
   <footer class="disclosure">
+    <button type="button" class="infoclose" id="infoClose">✕ Back to the chat</button>
     <p><strong>About this assistant.</strong> This is a virtual assistant (AI). It gives general information only. It is not a loan offer, a commitment to lend, a rate quote or a Loan Estimate, and it can make mistakes. Rates, programs and approval depend on your full application, credit, property and underwriting, and can change daily. Talk with a licensed loan officer before making decisions.</p>
     <p><strong>Your privacy.</strong> What you type in the chat is sent to our AI service provider to write each reply. Phone numbers and email addresses typed into the chat are removed before anything is sent. Please don't share Social Security, account or date-of-birth information. We don't keep the chat unless you send the "Have Stephanie text or call you" form; then we save your contact details and a copy of this chat so Stephanie knows what you discussed. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
     <p class="ehl"><svg viewBox="0 0 64 64" width="30" height="30" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
@@ -543,7 +574,7 @@ $("lead").addEventListener("submit", async (e) => {
   $("lSend").disabled = true; msg("Sending…");
   const r = await call({ mode: "lead", turnstile: verified ? "" : tsToken, first_name: $("lName").value.trim(), phone, email, best_time: [($("lead").querySelector("[name=lPref]:checked") || {}).value, $("lTime").value.trim()].filter((x) => x && x !== "Any is fine").join(" · "),
     summary: lastRes ? lastRes.summary_for_lo : "", conversation: transcript(), profile: lastRes ? { ...profile, first_name: undefined } : null,
-    consent: true, consent_text: $("lText").textContent.replace(/\s+/g, " ").trim(), page_url: embedded ? document.referrer || location.href : location.href });
+    consent: true, consent_text: $("lText").textContent.replace(/\s+/g, " ").trim(), page_url: pageFrom || (embedded ? document.referrer || location.href : location.href) });
   if (r.data.ok) {
     verified = true; leadSent = true;
     // After sending: the form folds away, the chat says thanks and stays open for more questions, and the button shows it was sent (David 2026-12-08)
@@ -576,18 +607,130 @@ if (TURNSTILE_SITE_KEY) {
   s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=tmcTsLoaded&render=explicit"; s.async = true; document.head.appendChild(s);
 }
 
+/* ---- Full screen on phones (David 2026-12-09) ----
+   On a phone, the chat inside the website felt stuck: scrolling the page and scrolling the chat fought each other.
+   Now the first tap anywhere in the chat (the typing box, a tap answer, the messages) opens it over the whole screen;
+   only the messages scroll, and the X at the top right closes it and the website is back where it was.
+   Two ways, depending on the website around us:
+   1. The website has loaded compare.thatmortgagecouple.com/chat-fullscreen.js (it answers {tmcFull: "ok"}): this frame
+      asks the page to stretch it over the screen ({tmcFull: "open"} / {tmcFull: "close"}). Nothing reloads, the chat carries on.
+   2. Otherwise: the chat opens as its own full-screen page (chat.html?embed=1&full=1), with the conversation so far
+      carried in the address after "#" (never sent to any server; phone numbers and emails taken out, and wiped from the
+      address as soon as the page reads it). The X goes back to the website.
+   Computers and tablets are unchanged. */
+const FRAMED = window.parent !== window;
+const txt = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
+let pageFrom = ""; // the website page the chat was opened from (for Stephanie's lead)
+const SOLO_FULL = !FRAMED && new URLSearchParams(location.search).get("full") === "1";
+let isFull = false, parentFull = false, noFull = false, leaving = false;
+const phoneSized = () => { try { return (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) && Math.min(screen.width || 9999, screen.height || 9999) < 600; } catch (e) { return false; } };
+function fitViewport() {
+  // The keyboard on a phone shrinks the visible screen: keep the typing box just above it
+  const v = window.visualViewport, r = document.documentElement.style;
+  if (!isFull || !v || FRAMED) { r.removeProperty("--vvh"); r.removeProperty("--vvt"); return; }
+  r.setProperty("--vvh", Math.round(v.height) + "px"); r.setProperty("--vvt", Math.round(v.offsetTop) + "px");
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", () => { fitViewport(); if (isFull) keepInView(); }); visualViewport.addEventListener("scroll", fitViewport); }
+function goFull() {
+  if (isFull) return;
+  isFull = true; document.documentElement.classList.add("full");
+  if (FRAMED) try { window.parent.postMessage({ tmcFull: "open" }, "*"); } catch (e) { /* keep going */ }
+  fitViewport(); requestAnimationFrame(() => { keepInView(); setTimeout(keepInView, 350); });
+}
+function closeFull() {
+  try { document.activeElement && document.activeElement.blur(); } catch (e) { /* keep going */ }
+  document.documentElement.classList.remove("info");
+  if (SOLO_FULL) {
+    leaving = true;
+    if (history.length > 1) history.back(); else location.href = "https://www.thatmortgagecouple.com/";
+    return;
+  }
+  isFull = false; document.documentElement.classList.remove("full"); fitViewport();
+  try { window.parent.postMessage({ tmcFull: "close" }, "*"); } catch (e) { /* keep going */ }
+  // Back inside the website frame: size the chat for the frame again and tell the page its height
+  requestAnimationFrame(() => { sizeLog(); keepInView(); if (window.tmcTellHeight) window.tmcTellHeight(); });
+}
+$("fullX").addEventListener("click", (e) => { e.stopPropagation(); closeFull(); });
+$("infoOpen").addEventListener("click", (e) => { e.stopPropagation(); document.documentElement.classList.add("info"); $("infoClose").focus({ preventScroll: true }); });
+$("infoClose").addEventListener("click", () => { document.documentElement.classList.remove("info"); });
+// The page around us says it can show the chat full screen
+addEventListener("message", (e) => { if (FRAMED && e.source === window.parent && e.data && e.data.tmcFull === "ok") parentFull = true; });
+// The conversation so far, packed into the address of the full-screen page (contact details taken out)
+function packChat(extra) {
+  const clean = (t) => String(t || "").replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  const l = log.filter((m) => m.who === "u" || m.who === "a").slice(-40).map((m) => m.who === "u" ? { w: "u", t: clean(m.raw || m.text) }
+    : { w: "a", t: clean(m.text), m: m.msg ? clean(m.msg) : undefined, q: m.q ? clean(m.q) : undefined, r: m.rec || undefined, k: m.quick || undefined });
+  const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, i: clean($("in").value), u: txt(document.referrer, 300), x: typeof calcCtx === "string" && calcCtx ? calcCtx : undefined, ...extra };
+  const b = btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const u = new URL("chat.html", location.href); u.search = "?embed=1&full=1"; u.hash = "c=" + b;
+  return u.toString();
+}
+function unpackChat() {
+  const m = location.hash.match(/^#c=([\w-]+)$/); if (!m) return null;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* keep going */ }
+  try { return JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) { return null; }
+}
+if (SOLO_FULL) {
+  document.documentElement.classList.add("solo");
+  goFull();
+  const st = unpackChat();
+  if (st && typeof st === "object") {
+    if (typeof st.s === "string" && /^[\w-]{8,64}$/.test(st.s)) session = st.s;
+    if (st.v && session === st.s) { verified = true; $("ts").hidden = true; }
+    name = txt(st.n, 40).replace(/[^\p{L}' -]/gu, "").trim();
+    if (st.p && typeof st.p === "object" && !Array.isArray(st.p)) profile = st.p;
+    if (Array.isArray(st.l)) log = st.l.slice(-40).filter((x) => x && (x.w === "u" || x.w === "a")).map((x) => x.w === "u" ? { who: "u", text: txt(x.t, 2000), raw: txt(x.t, 2000) }
+      : { who: "a", text: txt(x.t, 4000), msg: x.m === undefined ? undefined : txt(x.m, 4000), q: x.q === undefined ? undefined : txt(x.q, 600),
+          rec: x.r && typeof x.r === "object" ? { headline: txt(x.r.headline, 300), details: txt(x.r.details, 1500) } : undefined,
+          quick: Array.isArray(x.k) ? x.k.slice(0, 8).map((c) => txt(c, 80)) : undefined });
+    if (txt(st.i, 2000)) { $("in").value = txt(st.i, 2000); }
+    if (/^https:\/\/([\w-]+\.)*thatmortgagecouple\.(com|pages\.dev)\//.test(txt(st.u, 300))) pageFrom = txt(st.u, 300);
+    // The calculator's numbers, when the chat came from inside a calculator (same clean-up as when the calculator sends them)
+    const x = txt(st.x, 2000).replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").trim();
+    if (x) setTimeout(() => { calcCtx = x; }, 0);
+    if (st.lead) setTimeout(() => openLead(false), 300);
+    // They tapped one of the tap answers: send it as soon as the "I'm human" check allows
+    const c = txt(st.c, 200).trim();
+    if (c) {
+      $("in").value = c; const t0 = Date.now();
+      const go = () => { if (busy || ended || $("in").value.trim() !== c) return; if (TURNSTILE_SITE_KEY && !verified && !tsToken) { if (Date.now() - t0 < 120000) setTimeout(go, 400); return; } $("f").requestSubmit(); };
+      setTimeout(go, 300);
+    }
+    if (log.length) setTimeout(() => { const el = $("log"); el.scrollTop = el.scrollHeight; }, 50);
+  }
+}
+// The first tap in the chat on a phone inside the website opens it full screen
+document.querySelector(".panel").addEventListener("click", (e) => {
+  if (isFull || noFull || leaving || !FRAMED || !embedded || !phoneSized()) return;
+  if (e.target.closest("a")) return; // the phone number link just calls
+  if (parentFull) { goFull(); return; }
+  // The website can't stretch this frame: open the chat as its own full-screen page, and pass on what they tapped
+  if (busy) return;
+  const chip = e.target.closest("[data-chip]"), lead = e.target.closest("#leadOpen");
+  const url = packChat(lead ? { lead: 1 } : chip ? { c: chip.dataset.chip.slice(0, 200) } : {});
+  e.preventDefault(); e.stopPropagation();
+  leaving = true; const t0 = Date.now();
+  try { window.top.location.href = url; } catch (er) { leaving = false; }
+  // If the website doesn't allow it, stay here and carry on as before
+  setTimeout(() => { if (!leaving || document.hidden || Date.now() - t0 > 3000) return; leaving = false; noFull = true; if (chip) chip.click(); else if (lead) lead.click(); else $("in").focus(); }, 1500);
+}, true);
+addEventListener("pagehide", () => { leaving = true; });
+addEventListener("pageshow", (e) => { if (e.persisted && !SOLO_FULL) leaving = false; });
+
 /* ---- Inside the website: tell the page how tall this is, so the frame fits ---- */
 if (embedded && window.parent !== window) {
   let last = 0, follows = false, startH = innerHeight;
   const check = () => {
     // The frame followed us at least once (it is a growing frame), so never switch to fitting inside it
-    if (fixedFrame || follows) return;
+    if (fixedFrame || follows || isFull) return;
     if (last && Math.abs(innerHeight - last) <= 3 && innerHeight !== startH) { follows = true; return; }
     if (last > innerHeight + 4) { fixedFrame = true; logFloor = 0; document.documentElement.style.setProperty("--log-floor", "0px"); sizeLog(); keepInView(); }
   };
-  addEventListener("resize", () => { if (!fixedFrame && last && Math.abs(innerHeight - last) <= 3) follows = true; });
-  const tell = () => { if (fixedFrame) return; const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: "chat" }, "*"); setTimeout(check, 900); } };
+  addEventListener("resize", () => { if (!fixedFrame && !isFull && last && Math.abs(innerHeight - last) <= 3) follows = true; });
+  // While the chat is full screen it doesn't report its height (the page has stretched the frame over the screen)
+  const tell = () => { if (fixedFrame || isFull) return; const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: "chat" }, "*"); setTimeout(check, 900); } };
   new ResizeObserver(tell).observe(document.body); tell();
+  window.tmcTellHeight = () => { last = 0; tell(); };
   // The page can ask for the height again (for example after it lays itself out or the phone rotates).
   // Any message from one of our own sites that asks about height or readiness gets the current height sent straight back.
   const OURS = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev", "https://compare.thatmortgagecouple.com"];
