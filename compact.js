@@ -34,8 +34,8 @@ const COMPACT = {
     ]
   },
   heloc: {
-    answer: "#hcHl", main: ["value", "owed", "curRate", "cash", "helocRate", "coRate"], empty: ["value", "owed", "curRate", "cash"], req: ["value", "owed", "curRate", "cash"],
-    ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", cash: "How much you need" },
+    answer: "#hcHl", main: ["value", "owed", "curRate", "curPI", "cash", "helocRate", "coRate"], empty: ["value", "owed", "curRate", "cash"], req: ["value", "owed", "curRate", "cash"],
+    ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", curPI: "Optional: with taxes and insurance", cash: "How much you need" },
     chips: (d) => [
       ["Which is better for me?", HELOC.ask(d)],
       ["How much could I borrow?", `My home is worth about ${usd.format(+d.value || 0)} and I owe ${usd.format(+d.owed || 0)} at ${pct(+d.curRate || 0)}. How much equity could I borrow?`],
@@ -124,9 +124,10 @@ const COMPACT = {
     ]
   },
   close: {
+    // Stephanie 2026-12-09: open with every box showing (the detailed view), not the simple one
+    startFull: true,
     answer: "#clHl", main: ["price", "downPct", "program", "sellerCredit"], empty: ["price"], req: ["price"],
     ph: { price: "A price you're looking at" },
-    info: { program: "If you're not sure, choose Conventional." },
     chips: (d) => [
       ["How can I lower my cash to close?", CLOSE.ask(d)],
       ["Can the seller pay my closing costs?", `I'm buying a ${usd.format(+d.price || 0)} home. Can the seller pay some of my closing costs, and how much?`],
@@ -155,6 +156,7 @@ const compactShown = new WeakSet(); // calculator data whose results the person 
 // Calculators the person switched to the detailed view ("Adjust the details", David Dec 8, 2026): every box we use is shown in its
 // usual group so nothing is a hidden assumption. Same link, same numbers; "Back to the simple view" folds it again.
 const compactFull = new WeakSet();
+const compactStarted = new WeakSet(); // calculators whose first draw has happened (startFull opens them in the detailed view once)
 const isBlankVal = (v) => v === "" || v === null || v === undefined;
 
 // Where a chat question opens: the website's Ask page when embedded there, otherwise our own chat in a new tab
@@ -167,6 +169,8 @@ function chatLink(q) {
 function compactCalc(sec, kind, d) {
   const cfg = COMPACT[kind];
   if (!cfg || !document.body.classList.contains("newsite") || sec.querySelector(".c-in")) return;
+  if (cfg.startFull && !compactStarted.has(d)) compactFull.add(d);
+  compactStarted.add(d);
   const full = compactFull.has(d);
   sec.classList.add("compact"); sec.classList.toggle("c-full", full);
   if (sec._cOff) sec._cOff.abort(); // listeners from an earlier draw of this calculator
