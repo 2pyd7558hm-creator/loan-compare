@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<script>
+/* Frame guard (security check-up, 2026-12-03). GitHub Pages can't send a frame-ancestors header, so the page does it itself:
+   inside a frame it only shows when every site around it is one of ours; framed by any other site it stops loading and stays blank. */
+(function () {
+  if (window.top === window.self) return;
+  var ok = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev", "https://compare.thatmortgagecouple.com"];
+  var a = location.ancestorOrigins, allowed = false, i, r = "";
+  if (a && a.length) { allowed = true; for (i = 0; i < a.length; i++) if (ok.indexOf(a[i]) < 0) allowed = false; }
+  else { try { r = new URL(document.referrer).origin; } catch (e) {} allowed = ok.indexOf(r) >= 0; }
+  if (!allowed) { document.documentElement.style.display = "none"; if (window.stop) window.stop(); throw new Error("framing blocked"); }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<meta name="robots" content="noindex">
+<title>Life-event answers | That Mortgage Couple</title>
+<style>
+/* Staff only: the life-event cards the website chat answers from (divorce, 1031 exchanges, inheriting a home, trusts, ...). */
+:root { --brand-deep: #1f7f80; --bg: #F5F0E8; --surface: #fff; --fg: #1B2A3A; --muted: #55606A; --line: #E6DED1; --soft: #F7F2EA; --err: #b3261e; --ok: #1f7a4d; color-scheme: light }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Source Sans 3", system-ui, sans-serif; font-size: 16px; line-height: 1.55 }
+.wrap { max-width: 980px; margin: 0 auto; padding: 26px 16px 60px }
+h1 { margin: 0 0 4px }
+.note { color: var(--muted); font-size: 14.5px; margin: 4px 0 16px }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 12px }
+.card { border-left: 5px solid var(--teal, #3CC0C1) }
+.card.off { border-left-color: var(--line); opacity: .75 }
+.card summary { cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; list-style: none }
+.card summary::-webkit-details-marker { display: none }
+.card summary h2 { font-size: 21px; margin: 0; flex: 1 }
+.card summary .meta { color: var(--muted); font-size: 13px }
+label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 4px }
+label small { font-weight: 400; color: var(--muted) }
+textarea, input[type=text] { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border: 1.5px solid #D8CEBE; border-radius: 12px; background: #fff; color: var(--fg) }
+textarea { resize: vertical }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px }
+button { font: inherit; font-weight: 600; border-radius: 999px; border: 1.5px solid #D8CEBE; background: #fff; color: #1B2A3A; padding: 7px 16px; cursor: pointer }
+button.primary { background: #3CC0C1; border-color: #3CC0C1 }
+button.danger { color: var(--err) }
+.msg { font-size: 14px; color: var(--ok) } .msg.err { color: var(--err) }
+.chk { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 14px; margin: 0 }
+.pill { font-size: 12.5px; font-weight: 600; padding: 3px 11px; border-radius: 999px; background: #E6F7F7; color: var(--brand-deep) }
+.pill.off { background: var(--soft); color: var(--muted) }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* ===== 2026-12 look: same as the new website and the workspace (sand page, navy header, Lora headlines, teal pills) ===== */
+:root, :root[data-theme="light"] {
+  --navy: #1B2A3A; --teal: #3CC0C1; --teal-d: #2E8F90; --sand: #F5F0E8; --tint: #E6F7F7; --on-navy: #C9D3DC; --field: #D8CEBE;
+  --brand-2: #3CC0C1; --brand-deep: #1f7f80; --bg: #F5F0E8; --surface: #fff; --fg: #1B2A3A; --muted: #55606A; --line: #E6DED1; --soft: #F7F2EA; --bubble: #EEF2F5;
+  --font: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color-scheme: light;
+}
+body { font-size: 16px; line-height: 1.55 }
+h1, h2, h3 { font-family: Lora, Georgia, serif; font-weight: 500; letter-spacing: 0 }
+h1 { font-size: clamp(26px, 3.4vw, 34px) } h1 em { color: var(--teal-d) }
+.tmc-head { background: var(--navy); color: #fff; position: relative; overflow: hidden }
+.tmc-head .in { max-width: 1240px; margin: 0 auto; padding: 14px 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; position: relative; z-index: 1 }
+.tmc-head img { width: 290px; max-width: 100%; height: auto; display: block }
+.tmc-head nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px }
+.tmc-head nav a { color: #fff; font-weight: 600; text-decoration: none }
+.tmc-head nav a:hover, .tmc-head nav a[aria-current=page] { color: var(--teal) }
+.wrap { padding-top: 26px }
+.top a { display: none }
+.note { font-size: 14.5px }
+.panel { border-color: var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
+button { border-radius: 999px; border: 1.5px solid var(--field); background: #fff; color: var(--navy) }
+button:hover { border-color: var(--teal-d) }
+button.primary { background: var(--teal); border-color: var(--teal); color: var(--navy) }
+textarea, input, select { border-color: var(--field) !important; border-radius: 12px }
+textarea:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 1px }
+a { color: var(--brand-deep) }
+.pill { background: var(--tint); color: var(--brand-deep) }
+.wrap { max-width: 980px }
+</style>
+</head>
+<body>
+<header class="tmc-head"><div class="in">
+  <a href="workspace.html" aria-label="Back to the workspace"><img src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a>
+  <nav aria-label="Staff pages"><a href="workspace.html">Workspace</a><a href="lenders.html">Lender finder</a><a href="ask.html">Customer chat preview</a><a href="leads.html">Website leads</a><a href="life-events.html" aria-current="page">Life-event answers</a></nav>
+</div></header>
+<div class="wrap">
+  <h1>Life-event <em>answers</em></h1>
+  <p class="note">What the website chat knows about divorce, 1031 exchanges, inheriting a home, trusts and other life events. Edit a card and press Save; the chat uses the new wording within about 10 minutes. The chat only says what's written here, keeps answers short, and never makes up a personal story. General information only: no client details, rates, payments or lender names.</p>
+  <div class="panel" id="needLogin" hidden><p>Please sign in on the <a href="workspace.html">workspace</a> first, then come back to this page.</p></div>
+  <div id="list"></div>
+  <div class="row" id="addRow" hidden><button type="button" id="addBtn">+ Add a topic</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient("https://qrtyewmkarwtphcoqlko.supabase.co", "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT");
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let rows = [], me = "", open = new Set(), askDel = null;
+const when = (t) => t ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+function card(r) {
+  const h = r.slug === "handoff";
+  return `<details class="panel card${r.active ? "" : " off"}" data-slug="${esc(r.slug)}"${open.has(r.slug) ? " open" : ""}>
+  <summary><h2>${esc(r.title)}</h2>${r.active ? "" : '<span class="pill off">Off</span>'}<span class="meta">${r.updated_at ? "Updated " + when(r.updated_at) + (r.updated_by ? " by " + esc(r.updated_by) : "") : ""}</span></summary>
+  ${h ? "" : `<label>Topic name</label><input type="text" data-f="title" value="${esc(r.title)}" maxlength="120">`}
+  <label>${h ? "The line the chat ends every life-event answer with" : 'Key facts <small>(one per line, starting with "- "; include how the loan side fits)</small>'}</label>
+  <textarea data-f="facts" rows="${h ? 3 : 12}" maxlength="5000">${esc(r.facts)}</textarea>
+  ${h ? "" : `<label>Personal line <small>(true experience only, about David and Stephanie; leave blank for none)</small></label>
+  <textarea data-f="personal_line" rows="2" maxlength="600">${esc(r.personal_line)}</textarea>
+  <label>Who handles the rest <small>(CPA, attorney, exchange company...)</small></label>
+  <textarea data-f="helpers" rows="2" maxlength="400">${esc(r.helpers)}</textarea>`}
+  <div class="row"><button type="button" class="primary" data-act="save">Save</button>
+  ${h ? "" : `<label class="chk"><input type="checkbox" data-f="active"${r.active ? " checked" : ""}> Chat uses this topic</label>`}
+  ${h ? "" : askDel === r.slug ? `<span>Delete this topic for good?</span><button type="button" class="danger" data-act="delyes">Yes, delete</button><button type="button" data-act="delno">Keep it</button>` : `<button type="button" class="danger" data-act="del">Delete</button>`}
+  <span class="msg" data-msg></span></div></details>`;
+}
+function draw() { $("list").innerHTML = rows.map(card).join(""); $("addRow").hidden = false; }
+async function load() {
+  const { data, error } = await sb.from("life_events").select("*").order("sort_order");
+  if (error) { $("list").innerHTML = `<div class="panel">Couldn't load the cards: ${esc(error.message)}</div>`; return; }
+  rows = data || []; draw();
+}
+$("list").addEventListener("toggle", (e) => { const d = e.target.closest("details"); if (!d) return; d.open ? open.add(d.dataset.slug) : open.delete(d.dataset.slug); }, true);
+$("list").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const d = b.closest("details"), slug = d.dataset.slug, msg = d.querySelector("[data-msg]");
+  if (b.dataset.act === "del") { askDel = slug; return draw(); }
+  if (b.dataset.act === "delno") { askDel = null; return draw(); }
+  if (b.dataset.act === "delyes") { askDel = null; await sb.from("life_events").delete().eq("slug", slug); return load(); }
+  const v = (f) => { const el = d.querySelector(`[data-f="${f}"]`); return !el ? undefined : el.type === "checkbox" ? el.checked : el.value.trim(); };
+  const up = { facts: v("facts"), updated_at: new Date().toISOString(), updated_by: me };
+  ["title", "personal_line", "helpers", "active"].forEach((f) => { if (v(f) !== undefined) up[f] = v(f); });
+  if (up.title === "") { msg.className = "msg err"; msg.textContent = "Please give the topic a name."; return; }
+  b.disabled = true; msg.className = "msg"; msg.textContent = "Saving…";
+  const { error } = await sb.from("life_events").update(up).eq("slug", slug);
+  b.disabled = false;
+  if (error) { msg.className = "msg err"; msg.textContent = "Not saved: " + error.message; return; }
+  Object.assign(rows.find((r) => r.slug === slug), up); msg.textContent = "Saved. The chat picks it up within about 10 minutes.";
+  d.querySelector("summary h2").textContent = rows.find((r) => r.slug === slug).title; d.classList.toggle("off", up.active === false);
+});
+$("addBtn").addEventListener("click", async () => {
+  const title = "New topic";
+  const slug = "topic-" + Date.now().toString(36);
+  const sort = Math.max(0, ...rows.map((r) => r.sort_order || 0)) + 10;
+  const { error } = await sb.from("life_events").insert({ slug, title, sort_order: sort, facts: "- ", active: false, updated_by: me });
+  if (error) { $("list").insertAdjacentHTML("beforeend", `<div class="panel">Couldn't add: ${esc(error.message)}</div>`); return; }
+  open.add(slug); load();
+});
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { $("needLogin").hidden = false; return; }
+  const { data: ok } = await sb.rpc("is_staff");
+  if (!ok) { $("needLogin").hidden = false; return; }
+  me = data.session.user.email || "";
+  load();
+})();
+</script>
+</body>
+</html>
