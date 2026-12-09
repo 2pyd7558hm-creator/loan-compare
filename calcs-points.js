@@ -124,8 +124,8 @@ const PTS = {
       hl.innerHTML =
         hlBox(refiPlan ? `Paying points, maybe refinancing in ${yTxt}` : `Paying points, keeping the loan ${yTxt}`, `<span class="tl tl-${light}">${LIGHT[light]}</span>`, verdict, "good pts-answer", verdictHelp) +
         hlBox("Paying points", be ? `Pays off in ${when(be)}` : "Doesn't pay off", `${usd2(paySave)}/mo lower payment<br>${pct(rB)} rate · APR ${aprTxt(aprFixed(loan, rB, term, cash))}<br>by year ${yrs}: ${aheadTxt(ahead.pts(H))}`, "", ptsHelp) +
-        hlBox("Keeping the cash", aheadTxt(ahead.save(H)), `earned in savings by year ${yrs}<br>and the ${usd.format(cash)} is still yours`, "", saveHelp) +
-        hlBox(dx === "down" ? "Bigger down payment" : "Extra payment", aheadTxt(ahead[dx](H)), `by year ${yrs}, mostly interest${base.hasMI ? " and PMI" : ""} saved<br>${dx === "down" ? `${usd2(base.pay - down.pay)}/mo lower payment` : "same payment, paid off sooner"}<br>${pmiTxt(dx === "down" ? down : xtra)}`, "", downHelp);
+        hlBox("Keeping the cash", `${usd.format(Math.max(0, ahead.save(H)))} earned`, `If you keep the ${usd.format(cash)} in savings at ${pct(+d.save || 0, 2)} a year, you'd earn about ${usd.format(Math.max(0, ahead.save(H)))} by year ${yrs}, and the ${usd.format(cash)} is still yours.`, "", saveHelp) +
+        hlBox(dx === "down" ? "Bigger down payment" : "Extra payment", aheadTxt(ahead[dx](H)), `by year ${yrs}, mostly interest saved: ${dx === "down" ? `${usd2(base.pay - down.pay)}/mo lower payment` : "same payment, paid off sooner"}${base.hasMI ? `<br>and less PMI paid (${pmiTxt(dx === "down" ? down : xtra)})` : ""}`, "", downHelp);
       const rows = PTS_YEARS.filter((y) => y <= term).concat(PTS_YEARS.includes(yrs) ? [] : [yrs]).sort((a, z) => a - z);
       tb.innerHTML = `<thead><tr><th>If the loan ends in</th>${Object.values(NAMES).map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>
         ${rows.map((y) => { const m = y * 12, w = best(m);
