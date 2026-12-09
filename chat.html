@@ -670,6 +670,8 @@ function fitViewport() {
 if (window.visualViewport) { visualViewport.addEventListener("resize", () => { fitViewport(); if (isFull) keepInView(); }); visualViewport.addEventListener("scroll", fitViewport); }
 function goFull() {
   if (isFull) return;
+  // Report the height once more first, so a page that is still waiting for it knows the chat is alive (and doesn't reload it)
+  if (FRAMED && window.tmcTellHeight) try { window.tmcTellHeight(); } catch (e) { /* keep going */ }
   isFull = true; document.documentElement.classList.add("full");
   if (FRAMED) try { window.parent.postMessage({ tmcFull: "open" }, "*"); } catch (e) { /* keep going */ }
   fitViewport(); requestAnimationFrame(() => { keepInView(); setTimeout(keepInView, 350); });
@@ -751,6 +753,23 @@ document.querySelector(".panel").addEventListener("click", (e) => {
   // If the website doesn't allow it, stay here and carry on as before
   setTimeout(() => { if (!leaving || document.hidden || Date.now() - t0 > 3000) return; leaving = false; noFull = true; if (chip) chip.click(); else if (lead) lead.click(); else $("in").focus(); }, 1500);
 }, true);
+// iPhones: also open on a plain tap (finger down and up without sliding) and when the typing box gets the cursor,
+// in case Safari doesn't pass the tap along as a click. Only when the page around us can stretch the frame.
+let tStart = null, lastTouch = 0;
+const wantFull = () => !isFull && !noFull && !leaving && FRAMED && embedded && phoneSized();
+document.querySelector(".panel").addEventListener("touchstart", (e) => {
+  const t = e.touches[0]; tStart = t ? { x: t.clientX, y: t.clientY, at: Date.now() } : null; lastTouch = Date.now();
+  // Ask the page again whether it can stretch the frame, in case its first answer was missed
+  if (wantFull() && !parentFull) try { window.parent.postMessage({ tmcEmbedReady: true, tool: "chat" }, "*"); } catch (er) { /* keep going */ }
+}, { passive: true, capture: true });
+document.querySelector(".panel").addEventListener("touchend", (e) => {
+  const t = e.changedTouches[0], s = tStart; tStart = null;
+  if (!s || !t || !wantFull() || !parentFull) return;
+  if (Math.abs(t.clientX - s.x) > 10 || Math.abs(t.clientY - s.y) > 10 || Date.now() - s.at > 600) return; // that was a scroll
+  if (e.target.closest && e.target.closest("a")) return;
+  goFull();
+}, { passive: true, capture: true });
+$("in").addEventListener("focus", () => { if (Date.now() - lastTouch < 1500 && wantFull() && parentFull) goFull(); }); // a finger put the cursor there (not the page itself)
 addEventListener("pagehide", () => { leaving = true; });
 addEventListener("pageshow", (e) => { if (e.persisted && !SOLO_FULL) leaving = false; });
 
