@@ -190,7 +190,7 @@ function compactCalc(sec, kind, d) {
     if (h) main.before(h); main.before(b);
   });
   cfg.main.forEach((k) => {
-    const inp = fine.querySelector(`.calc-in [data-k="${k}"]:not([data-list])`) || fine.querySelector(`[data-k="${k}"]:not([data-list])`), lab = inp && inp.closest("label.f"); if (!lab) return;
+    const inp = fine.querySelector(`.calc-in [data-k="${k}"]:not([data-list])`) || fine.querySelector(`[data-k="${k}"]:not([data-list])`), lab = inp && inp.closest(".f"); if (!lab) return;
     if (cfg.ph && cfg.ph[k] && inp.tagName === "INPUT") inp.placeholder = cfg.ph[k];
     if (cfg.hint && cfg.hint[k] && !lab.querySelector(".c-hint")) lab.querySelector(".affix, select")?.insertAdjacentHTML("afterend", `<span class="c-hint">${cfg.hint[k]}</span>`);
     if (cfg.info && cfg.info[k] && !lab.querySelector("button.info")) {
