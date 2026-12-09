@@ -617,16 +617,18 @@ table { font-size: 15px }
 .as-head h3 { font-family: var(--font-display); font-weight: 500; font-size: 20px }
 
 /* Intro: a navy band with the mountain line (not inside the website, which has its own heading) */
-body:not(.embed) .intro { background: var(--navy); color: var(--on-navy); border-radius: 20px; padding: 22px 26px 124px; position: relative; overflow: hidden }
+/* The house art is 1/5 as tall as it is wide once the hero is wider than ~550px; the chimney smoke sits 0.11 of the width above the bottom.
+   So the art (and the room under the words) grows with the screen, up to the widest hero, and the smoke is never cut off (David 2026-12-09). */
+body:not(.embed) .intro { --art-h: max(110px, min(12.5vw, 140px)); background: var(--navy); color: var(--on-navy); border-radius: 20px; padding: 22px 26px calc(var(--art-h) + 14px); position: relative; overflow: hidden }
 body:not(.embed) .intro h1 { color: #fff; font-size: clamp(25px, 3.2vw, 36px) }
 body:not(.embed) .intro h1 em { color: var(--teal) }
 body:not(.embed) .intro p { color: var(--on-navy) }
 body:not(.embed) .intro .sample { color: var(--teal) }
-body:not(.embed) .intro::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; pointer-events: none;
+body:not(.embed) .intro::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--art-h, 110px); pointer-events: none;
   background: url("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg") left bottom / cover no-repeat }
 /* Once the mountain art is drawn inline (it can then animate), the background copy steps aside */
 body:not(.embed) .intro.drawn::after { display: none }
-.range-art { position: absolute; left: 0; bottom: 0; width: 100%; height: 110px; pointer-events: none; display: block }
+.range-art { position: absolute; left: 0; bottom: 0; width: 100%; height: var(--art-h, 110px); pointer-events: none; display: block }
 body.embed .range-art { display: none }
 @media print { .range-art { display: none !important } }
 .next-steps { border-top: 4px solid var(--teal) }
