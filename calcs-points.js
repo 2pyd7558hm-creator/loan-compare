@@ -44,8 +44,8 @@ const PTS = {
         ${numIn("Home price", "price", d, { pre: "$", step: 5000 })}
         ${numIn("Down payment", "downPct", d, { ...(+d.downUsd ? { pre: "$" } : { suf: "%" }), step: +d.downUsd ? 1000 : 0.5, help: "What you plan to put down, in dollars or as a percent of the price. Don't count the cash you're deciding about: we compare it as a bigger down payment below.",
           after: `<div class="pts-unit"><div class="seg" data-seg="downUsd" role="group"><button type="button" data-v="0" aria-pressed="${!+d.downUsd}">%</button><button type="button" data-v="1" aria-pressed="${!!+d.downUsd}">$</button></div><span class="pts-eq" data-hint="downPct"></span></div>` })}
-        ${numIn("Rate with no points", "rateNo", d, { suf: "%", step: 0.125, help: "The rate you'd get without paying points. Use a rate you've been quoted. This isn't a rate we're offering." })}
-        ${numIn("Rate with points", "rateYes", d, { suf: "%", step: 0.125, help: "The lower rate you'd get by paying points. One point usually costs 1% of the loan." })}
+        ${numIn("Rate with no points", "rateNo", d, { suf: "%", step: 0.125, help: "Rate you'd get without paying points." })}
+        ${numIn("Rate with points", "rateYes", d, { suf: "%", step: 0.125, help: "Lower rate you'd get by paying points." })}
         ${numIn("Cost of the points", "cost", d, { pre: "$", step: 100, help: "What the points cost, in dollars or in points. One point is 1% of the loan, so 1 point on a $400,000 loan is $4,000. This is the cash you're deciding about. We compare paying the points with three other things that cash could do.",
           after: `<div class="pts-unit"><div class="seg" data-seg="costPts" role="group"><button type="button" data-v="0" aria-pressed="${!+d.costPts}">In dollars</button><button type="button" data-v="1" aria-pressed="${!!+d.costPts}">In points</button></div><span class="pts-eq" data-hint="cost"></span></div>` })}
         ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
