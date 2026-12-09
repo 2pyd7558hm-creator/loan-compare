@@ -502,7 +502,12 @@ async function turn(text) {
     return d;
   }
   // Didn't get an answer: take the message back off the screen only when it should be sent again
-  if (d.error === "human_check") { log.pop(); draw(); $("in").value = text; resetTs(); say("Please finish the quick \"I'm human\" check above, then press Send again."); return null; }
+  if (d.error === "human_check") {
+    // The check didn't pass: show a real checkbox and send the message again by itself once it passes (one automatic try)
+    log.pop(); draw(); verified = false;
+    if (!tsRetried) { tsRetried = true; tsRetry = text; resetTs(true); say("One quick check: if a box appears above, tap it and I'll send your message."); return null; }
+    $("in").value = text; resetTs(true); say("Please finish the quick \"I'm human\" check above, then press Send again."); return null;
+  }
   if (d.error === "too_long") { log.pop(); draw(); $("in").value = text; say(`That message is a bit long for me. Could you keep it under ${MAX_CHARS} characters?`); return null; }
   if (d.error === "limit" && d.which === "offtopic") { say(LIMIT_MSG.offtopic); closeChat(); return null; }
   if (d.error === "limit") { say(LIMIT_MSG[d.which] || LIMIT_MSG.month); end(); return null; }
@@ -628,17 +633,28 @@ $("lead").addEventListener("submit", async (e) => {
     return;
   }
   $("lSend").disabled = false;
-  if (r.data.error === "human_check") { resetTs(); return msg("Please finish the quick \"I'm human\" check above, then press Send again.", "err"); }
+  if (r.data.error === "human_check") { verified = false; resetTs(true); return msg("Please finish the quick \"I'm human\" check above, then press Send again.", "err"); }
   if (r.data.error === "limit") return msg("We already have your request. Stephanie will be in touch, or call or text (303) 931-6776.", "err");
   msg("Sorry, that didn't go through. Please call or text Stephanie at (303) 931-6776.", "err");
 });
 
 /* ---- "I'm human" check (Cloudflare Turnstile), once per conversation ---- */
-function resetTs() { tsToken = ""; $("ts").hidden = false; if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); }
-window.tmcTsLoaded = () => {
-  tsWidget = window.turnstile.render("#ts", { sitekey: TURNSTILE_SITE_KEY, appearance: "interaction-only", action: "chat",
-    callback: (t) => { tsToken = t; }, "expired-callback": () => { tsToken = ""; }, "error-callback": () => { tsToken = ""; } });
-};
+// always = true shows a visible checkbox (used after a failed check, so iPhones never get stuck with nothing to tap)
+let tsAlways = false, tsRetry = "", tsRetried = false;
+function tsRender() {
+  tsWidget = window.turnstile.render("#ts", { sitekey: TURNSTILE_SITE_KEY, appearance: tsAlways ? "always" : "interaction-only", action: "chat",
+    callback: (t) => { tsToken = t; if (tsRetry && !busy && !ended) { const v = tsRetry; tsRetry = ""; turn(v); } },
+    "expired-callback": () => { tsToken = ""; },
+    "error-callback": () => { tsToken = ""; if (!tsAlways) { tsAlways = true; setTimeout(() => resetTs(true), 50); } return true; } });
+}
+function resetTs(always) {
+  tsToken = ""; $("ts").hidden = false;
+  if (!window.turnstile || tsWidget === null) return;
+  if (always && !tsAlways) { tsAlways = true; try { window.turnstile.remove(tsWidget); } catch (_) { /* gone */ } tsRender(); }
+  else window.turnstile.reset(tsWidget);
+  try { $("ts").scrollIntoView({ block: "nearest" }); } catch (_) { /* old browser */ }
+}
+window.tmcTsLoaded = () => tsRender();
 if (TURNSTILE_SITE_KEY) {
   const s = document.createElement("script");
   s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=tmcTsLoaded&render=explicit"; s.async = true; document.head.appendChild(s);

@@ -1022,10 +1022,16 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
     if (!seen) {
       const token = String(body.turnstile || "");
       if (!token) return reply({ error: "human_check" }, 403);
-      const fd = new FormData(); fd.append("secret", tsSecret); fd.append("response", token); fd.append("remoteip", ip);
+      // No remoteip: iPhones with iCloud Private Relay reach Cloudflare and Supabase from different addresses, and a
+      // mismatch made every iPhone Safari visitor fail the check (2026-12-09)
+      const fd = new FormData(); fd.append("secret", tsSecret); fd.append("response", token);
       // deno-lint-ignore no-explicit-any
-      const v: any = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: fd }).then((r) => r.json()).catch(() => ({}));
-      if (!v.success) return reply({ error: "human_check" }, 403);
+      const v: any = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: fd }).then((r) => r.json()).catch((e) => ({ "error-codes": ["fetch-failed: " + String(e)] }));
+      if (!v.success) {
+        const codes = (v["error-codes"] || []).map((c: unknown) => String(c).slice(0, 80)).slice(0, 5);
+        console.log("human check failed", JSON.stringify({ codes, host: v.hostname || "", action: v.action || "", ua: (req.headers.get("user-agent") || "").slice(0, 120) }));
+        return reply({ error: "human_check", codes }, 403);
+      }
       await admin.from("ask_sessions").insert({ id: session, ip_hash: ipHash });
     }
   }
