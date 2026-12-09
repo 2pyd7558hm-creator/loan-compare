@@ -417,6 +417,7 @@ button.info:focus-visible { outline: 2px solid var(--brand-deep); outline-offset
 .help[hidden] { display: none }
 .fields label.f:has(> .help:not([hidden])) { grid-column: span 2 } /* an open explanation gets room to read */
 @media (max-width: 520px) { .fields label.f:has(> .help:not([hidden])) { grid-column: 1 / -1 } }
+@media (min-width: 521px) { .fields label.f:has(> .help[data-short]:not([hidden])) { grid-column: auto } }
 .hl .help { margin-top: 8px }
 .hint { font-size: 12px; font-weight: 400; color: var(--muted); min-height: 1em }
 .chips { display: flex; gap: 4px; flex-wrap: wrap }
@@ -2300,12 +2301,12 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261209j"></script>
+<script src="calcs.js?v=20261209k"></script>
 <script src="calcs-site.js?v=20261209e"></script>
 <script src="calcs-site2.js?v=20261209a"></script>
 <script src="calcs-site3.js?v=20261209b"></script>
 <script src="compact.js?v=20261209d"></script>
-<script src="calcs-points.js?v=20261209d"></script>
+<script src="calcs-points.js?v=20261209e"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */

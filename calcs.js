@@ -124,7 +124,8 @@ function numIn(label, k, d, o = {}) {
 }
 /* (i) buttons: tap to open a short plain-words explanation under the box (works on phones, no hover needed) */
 const infoBtn = (about) => `<button type="button" class="info" aria-expanded="false" aria-label="What is ${esc(String(about).replace(/<[^>]*>/g, "").replace(/&amp;/g, "&"))}?">i</button>`;
-const helpBox = (html) => `<span class="help" hidden>${html}</span>`;
+// A short explanation stays in its own column when opened; a longer one gets two columns to read
+const helpBox = (html) => `<span class="help"${String(html).length < 70 ? " data-short" : ""} hidden>${html}</span>`;
 // Fill the small grey lines under boxes: { key: "text" }
 function setHints(sec, map) { Object.entries(map).forEach(([k, t]) => { sec.querySelectorAll(`[data-hint="${k}"]`).forEach((el) => { el.innerHTML = t; }); }); }
 const FILL_NOTE = `<p class="fill-note public-only">We filled in typical numbers to get you started. Change any box you know, and tap <span class="info static">i</span> to see what a box means.</p>`;
