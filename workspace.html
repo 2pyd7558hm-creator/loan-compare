@@ -165,8 +165,9 @@ tbody tr:last-child td { border-bottom: 0 }
 .opts-head h2 { margin: 0 }
 /* A/B/C/D: give one option its own home or its own closing costs */
 .opt-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
-.opt-pick:empty, .pick-row[hidden] { display: none }
-.pick-row { margin: -4px 0 10px }
+.opt-pick:empty { display: none }
+.opts-head.pick-head { justify-content: flex-start; align-items: center }
+.fee-tpl-row { flex-wrap: wrap; margin-bottom: 14px }
 .opt-pick button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px 4px 5px; cursor: pointer; min-height: 32px; line-height: 1.15 }
 .opt-pick button.all { padding-left: 11px }
 .opt-pick button .tag { margin: 0; width: 22px; height: 22px; font-size: 12px }
@@ -1098,7 +1099,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   </div>
 
   <section id="homeSec" class="calc-compare">
-    <div class="opts-head"><h2>The home</h2><div class="opt-pick" id="homePick" role="group" aria-label="Which option's home"></div></div>
+    <div class="opts-head pick-head"><h2>The home</h2><div class="opt-pick" id="homePick" role="group" aria-label="Which option's home"></div></div>
     <div class="pick-note" id="homeNote" hidden></div>
     <div class="panel fields home-fields">
       <label class="f"><span id="priceLbl">Purchase price</span><div class="affix pre"><span>$</span><input id="price" type="number" min="0" step="1000"></div></label>
@@ -1111,23 +1112,20 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   </section>
 
   <section id="closingSec" class="calc-compare">
-    <div class="opts-head">
-      <h2>Closing costs</h2>
-      <div class="preset staff-only">
-        <label class="preset">Fee template
-          <select id="feeTpl" aria-label="Fill in closing costs from a fee template"><option value="">Choose a fee template…</option></select>
-        </label>
-        <button class="btn link" id="tplManage" type="button">Manage</button>
-      </div>
-    </div>
+    <div class="opts-head pick-head"><h2>Closing costs</h2><div class="opt-pick" id="feePick" role="group" aria-label="Which option's closing costs"></div></div>
     <div class="panel tpl-manage staff-only" id="tplManageBox" hidden>
       <div class="ws-top"><b>Fee templates</b><button class="btn link" id="tplManageClose" type="button">Done</button></div>
       <div id="tplList"></div>
       <div class="status" id="tplManageStatus"></div>
     </div>
-    <div class="pick-row" id="feePickRow" hidden><div class="opt-pick" id="feePick" role="group" aria-label="Which option's closing costs"></div></div>
     <div class="pick-note" id="feeNote" hidden></div>
     <div class="panel">
+      <div class="preset staff-only fee-tpl-row">
+        <label class="preset">Fee template
+          <select id="feeTpl" aria-label="Fill in closing costs from a fee template"><option value="">Choose a fee template…</option></select>
+        </label>
+        <button class="btn link" id="tplManage" type="button">Manage</button>
+      </div>
       <p class="fee-empty" id="feeEmpty">No itemized closing costs. Choose a fee template to fill them in, or use each option's lender fees.</p>
       <div class="fee-bar" id="feeBar" hidden>
         <div class="fee-sum" id="feeSum"></div>
@@ -1423,7 +1421,6 @@ function renderPicks() {
   // Closing costs: only once there are itemized fees
   const showF = n > 1 && (hasClosing() || ownF.length > 0) && (!ro || ownF.length > 0);
   if (!showF) feeEdit = -1;
-  $("feePickRow").hidden = !showF;
   $("feePick").innerHTML = showF ? pickBtns("fee", feeEdit, (s) => s.closing ? `<small>own fees</small>` : "") : "";
   let fn = "";
   if (showF) {
@@ -1663,12 +1660,14 @@ function field(label, key, i, s, opts = {}) {
   return `<label class="f">${label}${pre}<input id="${id}" type="number" step="${opts.step || "any"}" min="0" value="${s[key] ?? 0}" data-i="${i}" data-k="${key}"></div></label>`;
 }
 
+// Option names break after each dash: "30-year fixed -" then "no points" on the next line
+const nameBr = (n) => String(n || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/ - /g, "\u00a0-<br>");
 function renderCards() {
   const html = state.scenarios.map((s, i) => `
     <div class="card">
       <div class="card-head">
         <span class="tag" style="background:var(${COLORS[i]})">${LETTERS[i]}</span>
-        <textarea id="s${i}-name" aria-label="Option name" rows="2" data-i="${i}" data-k="name">${s.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</textarea>
+        <textarea id="s${i}-name" aria-label="Option name" rows="${Math.max(2, s.name.split(" - ").length)}" data-i="${i}" data-k="name">${s.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/ - /g, " -\n")}</textarea>
       </div>
       ${state.scenarios.length > 1 ? `<button class="card-x" type="button" data-remove="${i}" aria-label="Close option ${LETTERS[i]}" title="Close option ${LETTERS[i]}">×</button>` : ""}
       <div class="fields">
@@ -1940,7 +1939,7 @@ function render() {
   const typeName = { conv: "Conventional", jumbo: "Jumbo", fha: "FHA", va: "VA" };
   const any2 = res.some((r) => r.amt2), anyBd = res.some((r) => r.bd), anyCredit = res.some((r) => r.credit || r.creditUnused);
   const typeOf = (r) => { if (r.s.type !== "conv") return typeName[r.s.type]; const k = loanClass(Math.max(0, homeOf(r.s).price - r.down), where().st, where().county).kind; return k === "high" ? "High balance" : k === "jumbo" ? "Conventional (over limit)" : "Conventional"; };
-  $("table").innerHTML = `<thead><tr><th></th>${res.map((r, i) => `<th>${tagOf(i)}${r.s.name.replace(/ - /g, "\u00a0- ")}</th>`).join("")}</tr></thead><tbody>
+  $("table").innerHTML = `<thead><tr><th></th>${res.map((r, i) => `<th>${tagOf(i)}${nameBr(r.s.name)}</th>`).join("")}</tr></thead><tbody>
     ${!refiNow && res.some((r) => r.s.home) ? group("Home") + row("Purchase price", (r) => usd.format(homeOf(r.s).price)) + row("Taxes, insurance / yr", (r) => usd.format(homeOf(r.s).taxes) + " · " + usd.format(homeOf(r.s).insurance)) + (res.some((r) => homeOf(r.s).hoa) ? row("HOA / mo", (r) => usd.format(homeOf(r.s).hoa)) : "") : ""}
     ${group("Loan")}
     ${row("Loan type / term", (r) => `${typeOf(r)} · ${r.s.term} yr ${r.s.arm ? `${r.s.arm}/6 ARM` : "fixed"}`)}
@@ -3962,7 +3961,14 @@ $("ideasRow").addEventListener("click", (e) => {
   asSay(k === "amort" ? "Added Extra payments: option A rounded up to the next $100. Change the amount on that tab." : `Added ${KIND_LABEL[k] || "that calculator"} as a tab.`);
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
-function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(JSON.parse(JSON.stringify(BLANK))); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
+// A new client starts without the points / buydown sample (David 2026-12-09): those come in when the assistant or staff add them
+function sampleStart() {
+  const b = JSON.parse(JSON.stringify(BLANK)), d = b.v === 2 ? null : b;
+  const fix = (o) => { if (!o || !Array.isArray(o.scenarios)) return; o.scenarios = o.scenarios.filter((x) => !(+x.points > 0)); o.scenarios.forEach((x) => { x.name = String(x.name).replace(/\s*-\s*no points$/i, ""); }); };
+  fix(d); if (b.calcs) b.calcs.forEach((c) => fix(c.data));
+  return b;
+}
+function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(sampleStart()); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
 async function openComparison(id) {
   const { data, error } = await sb.from("comparisons").select("*").eq("id", id).single();
   if (error) { say("saveStatus", "Couldn't open it: " + error.message, true); return; }
