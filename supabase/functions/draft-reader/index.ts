@@ -830,7 +830,11 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       const t = String(r.out.reply || "").trim();
       // The down payment named in an estimated rate's assumptions ("It assumes ... 25% down") is not advice about their down payment
       const dpText = said(r.out).replace(/[^.!?]*\b(?:assum\w*|estimate, not a quote)[^.!?]*[.!?]/gi, "");
-      if (DP_AMT.test(dpText) && !DPA_SAID.test(said(r.out)) && !recent && lic !== "not_licensed") {
+      // Assistance is for homes they'll live in: never on a rental, investment, DSCR or second-home loan (2026-12-09)
+      const pr = r.out.profile || {};
+      const rental = ["investment", "second_home"].includes(String(pr.occupancy)) || pr.goal === "investment"
+        || (Array.isArray(pr.product_tags) && pr.product_tags.some((x: unknown) => ["dscr", "str", "investor"].includes(String(x))));
+      if (DP_AMT.test(dpText) && !DPA_SAID.test(said(r.out)) && !recent && lic !== "not_licensed" && !rental) {
         const DPA_LINE = (r.out.profile || {}).role === "realtor"
           ? "Down payment assistance may cover some or all of that for your client, depending on the area and their qualifications."
           : "Down payment assistance may cover some or all of that, depending on the area and your qualifications.";
