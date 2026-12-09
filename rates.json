@@ -9,7 +9,7 @@
     "jumbo":  { "label": "30-year fixed jumbo", "base": "y30", "add": 0.54, "credit": 780, "down": 25, "points": 0 },
     "cashout":{ "label": "30-year fixed cash-out refinance", "base": "y30", "add": 0.54, "credit": 780, "ltv": 70, "points": 0 },
     "dscr":   { "label": "30-year fixed DSCR investment property", "base": "y30", "add": 0.665, "credit": 780, "down": 25, "points": 2 },
-    "heloc":  { "label": "Home equity line (HELOC), variable", "fixed": 8.5, "credit": 780, "ltv": 80 }
+    "heloc":  { "label": "Home equity line (HELOC), variable", "fixed": 8.5, "credit": 780, "ltv": 90 }
   },
   "fees": 1495,
   "stale_days": 21
