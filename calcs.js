@@ -26,11 +26,25 @@ const balAfter = (loan, ratePct, years, m) => { const r = ratePct / 1200, p = pm
    then the balance is paid off over the last 30 years. The Term box offers "40 years" and "40 years, first 10 interest-only"
    (value "40io": d.term = 40, d.io = 10). Shown mostly to illustrate how much more a 40-year loan costs. */
 const TERM40 = [[40, "40 years"], ["40io", "40 years, first 10 interest-only"]];
-const ioYrs = (d) => +d.term === 40 ? +d.io || 0 : 0;
-const termSelVal = (d) => ioYrs(d) ? "40io" : d.term;
+const ioKey = (k) => k === "term" ? "io" : k + "Io"; // where a term box keeps its interest-only years
+const ioYrs = (d, k = "term") => +d[k] === 40 ? +d[ioKey(k)] || 0 : 0;
+const termSelVal = (d, k = "term") => ioYrs(d, k) ? "40io" : d[k];
+// First payment (interest only when io), and the payment once the interest-only years end
+const payFirst = (loan, ratePct, years, io) => io ? loan * ratePct / 1200 : pmt(loan, ratePct, years);
+const payLater = (loan, ratePct, years, io) => pmt(loan, ratePct, years - io);
+const ioLine = (loan, ratePct, years, io) => io ? `interest only for ${io} years, then ${usd.format(payLater(loan, ratePct, years, io))}/mo` : "";
+// Month-by-month payoff: interest-only years first (if any), and optionally a fixed amount paid each month when it's more than the payment due
+function schedIO(loan, ratePct, years, io, pay = 0) {
+  const r = ratePct / 1200, n = years * 12; let b = loan, int = 0, p = io ? 0 : pmt(loan, ratePct, years), m = 0;
+  while (b > 0.005 && m < n) {
+    m++; if (io && m === io * 12 + 1) p = pmt(b, ratePct, years - io);
+    const i = b * r, due = io && m <= io * 12 ? i : p; b -= Math.min(Math.max(due, pay) - i, b); int += i;
+  }
+  return { months: m, interest: int };
+}
 // Balance after m payments when the first io years are interest-only
 const balAfterIO = (loan, ratePct, years, io, m) => !io ? balAfter(loan, ratePct, years, m) : m <= io * 12 ? loan : balAfter(loan, ratePct, years - io, m - io * 12);
-function termIn(d, opts) { return selIn("Term", "term", { term: termSelVal(d) }, opts, HELP.term); }
+function termIn(d, opts, k = "term", label = "Term") { return selIn(label, k, { [k]: termSelVal(d, k) }, opts, HELP.term).replace("<select ", '<select data-term="1" '); }
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /* Impossible numbers (Stephanie 2026-12-09: rate typed "3500", years left "240" made the keep-or-sell results overflow).
@@ -164,7 +178,7 @@ function wireCalc(sec, data, compute0, changed) {
       if (!data[pk]) return; data[f] = Math.round(val * data[pk]);
       const box = sec.querySelector(`input[data-k="${f}"]`); if (box) box.value = data[f];
     });
-    if (k === "term" && t.tagName === "SELECT") { data.io = val === "40io" ? 10 : 0; val = parseInt(val, 10) || 30; }
+    if (t.dataset.term) { data[ioKey(k)] = val === "40io" ? 10 : 0; val = parseInt(val, 10) || 30; }
     data[k] = val;
     sync(); compute(); changed();
   };
@@ -253,7 +267,7 @@ const COW = {
         ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, hint: 1, help: HELP.down })}
         ${numIn("Rate today", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
         ${numIn("Rate if you wait", "rateLater", d, { suf: "%", step: 0.125, help: HELP.rateLater, after: RATE_CHIPS("rateLater", "rate") })}
-        ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"], ...TERM40])}
         ${numIn("Months you'd wait", "months", d, { step: 1 })}
         ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, hint: 1, help: HELP.taxes })}
         ${numIn("Home insurance / yr", "insurance", d, { pre: "$", step: 100, hint: 1, help: HELP.insurance })}
@@ -264,7 +278,7 @@ const COW = {
         ${numIn("Current rate", "curRate", d, { suf: "%", step: 0.125 })}
         ${numIn("Years left on it", "curYears", d, { step: 1 })}
         ${numIn("New loan amount", "newAmt", d, { pre: "$", step: 1000 })}
-        ${selIn("New term", "newTerm", d, [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"], ...TERM40], "newTerm", "New term")}
         ${numIn("Rate available today", "rateNow", d, { suf: "%", step: 0.125 })}
         ${numIn("Rate you're hoping for", "rateHope", d, { suf: "%", step: 0.125 })}
         ${numIn("Months you'd wait for it", "wait", d, { step: 1 })}`}
@@ -278,7 +292,7 @@ const COW = {
       const h2 = sec.querySelector(".results-head h2");
       if (d.mode === "refi") {
         h2.textContent = `Waiting ${d.wait} months for ${pct(+d.rateHope || 0)}`;
-        const cur = pmt(d.curBal, d.curRate, d.curYears), now = pmt(d.newAmt, d.rateNow, d.newTerm), later = pmt(d.newAmt, d.rateHope, d.newTerm);
+        const nio = ioYrs(d, "newTerm"), cur = pmt(d.curBal, d.curRate, d.curYears), now = payFirst(d.newAmt, d.rateNow, d.newTerm, nio), later = payFirst(d.newAmt, d.rateHope, d.newTerm, nio);
         const sNow = cur - now, sLater = cur - later, cost = Math.max(0, sNow) * d.wait, gain = sLater - sNow;
         const back = gain > 0 ? Math.ceil(cost / gain) : null;
         sec.querySelector("#cowHl").innerHTML =
@@ -290,8 +304,8 @@ const COW = {
         sec.querySelector("#cowTable").innerHTML = `<thead><tr><th></th><th>Current loan</th><th>Refinance now</th><th>Refinance in ${d.wait} months</th></tr></thead><tbody>
           ${row("Loan amount", usd.format(d.curBal), usd.format(d.newAmt), usd.format(d.newAmt))}
           ${row("Rate", pct(+d.curRate), pct(+d.rateNow), pct(+d.rateHope))}
-          ${row("Term", d.curYears + " yrs left", d.newTerm + " yrs", d.newTerm + " yrs")}
-          ${row("Principal &amp; interest", usd.format(cur), usd.format(now), usd.format(later), "strong")}
+          ${row("Term", d.curYears + " yrs left", d.newTerm + " yrs" + (nio ? `, first ${nio} interest-only` : ""), d.newTerm + " yrs" + (nio ? `, first ${nio} interest-only` : ""))}
+          ${row(nio ? "Payment (interest only at first)" : "Principal &amp; interest", usd.format(cur), usd.format(now) + (nio ? ` <span class="est">then ${usd.format(payLater(d.newAmt, d.rateNow, d.newTerm, nio))}</span>` : ""), usd.format(later) + (nio ? ` <span class="est">then ${usd.format(payLater(d.newAmt, d.rateHope, d.newTerm, nio))}</span>` : ""), "strong")}
           ${row("Monthly savings", "–", usd.format(sNow), usd.format(sLater))}</tbody>`;
         return;
       }
@@ -299,12 +313,12 @@ const COW = {
       const g = apprOf(d) / 100, m = +d.months || 0, dp = (+d.downPct || 0) / 100;
       const pLater = d.price * Math.pow(1 + g, m / 12);
       const side = (price, rate) => {
-        const loan = price * (1 - dp), pi = pmt(loan, rate, d.term), mi = dp < 0.2 ? miMo(loan, d) : 0;
+        const loan = price * (1 - dp), pi = payFirst(loan, rate, d.term, ioYrs(d)), mi = dp < 0.2 ? miMo(loan, d) : 0;
         const tx = d.taxes * price / d.price / 12, rest = tx + d.insurance / 12 + (+d.hoa || 0);
         return { price, loan, pi, mi, rest, down: price * dp, total: pi + mi + rest };
       };
       const a = side(+d.price, +d.rate), b = side(pLater, +d.rateLater);
-      const paid = a.loan - balAfter(a.loan, d.rate, d.term, m), rise = pLater - d.price;
+      const paid = a.loan - balAfterIO(a.loan, d.rate, d.term, ioYrs(d), m), rise = pLater - d.price;
       const extra = b.total - a.total, gTxt = pct(apprOf(d), 2), mTxt = `${m} month${m === 1 ? "" : "s"}`, dpTxt = pct(+d.downPct, 2);
       setHints(sec, { downPct: usd.format(a.down) + " on this price", taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`,
         insurance: perMo(d.insurance), mi: miHint(a.loan, dp, d) }); miLoan.set(d, a.loan);
@@ -323,7 +337,7 @@ const COW = {
         ${row("Down payment", (s) => usd.format(s.down))}
         ${row("Loan amount", (s) => usd.format(s.loan))}
         ${row("Rate", (s) => pct(s === a ? +d.rate : +d.rateLater))}
-        ${row("Principal &amp; interest", (s) => usd.format(s.pi))}
+        ${row(ioYrs(d) ? `Interest only (first ${ioYrs(d)} years)` : "Principal &amp; interest", (s) => usd.format(s.pi) + (ioYrs(d) ? ` <span class="est">then ${usd.format(payLater(s.loan, s === a ? +d.rate : +d.rateLater, d.term, ioYrs(d)))}</span>` : ""))}
         ${row("Mortgage insurance", (s) => s.mi ? usd.format(s.mi) : "None")}
         ${row("Taxes, insurance, HOA", (s) => usd.format(s.rest))}
         ${row("Total monthly payment", (s) => usd.format(s.total), "strong")}
@@ -351,7 +365,7 @@ const RVB = {
         ${numIn("Home price", "price", d, { pre: "$", step: 1000 })}
         ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, hint: 1, help: HELP.down })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
-        ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"], ...TERM40])}
         ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, hint: 1, help: HELP.taxes })}
         ${numIn("Home insurance / yr", "insurance", d, { pre: "$", step: 100, hint: 1, help: HELP.insurance })}
         ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
@@ -367,13 +381,13 @@ const RVB = {
         <div class="legend"><span><i style="background:var(--s4)"></i>Renting: all rent paid so far</span><span><i style="background:var(--s2)"></i>Buying: all you've paid to own, minus the equity you'd keep</span></div></div></div>`;
     const compute = () => {
       const g = apprOf(d) / 100, dp = (+d.downPct || 0) / 100, loan = d.price * (1 - dp), n = d.term * 12, r = d.rate / 1200;
-      const pi = pmtC(loan, d.rate, d.term), cash0 = d.price * dp + d.price * d.closingPct / 100;
+      const io = ioYrs(d), piIO = Math.round(loan * r * 100) / 100, piAm = pmtC(loan, d.rate, d.term - io), cash0 = d.price * dp + d.price * d.closingPct / 100;
       const rentCum = [0], ownNet = [cash0 - d.price * dp], value = [d.price], bal = [loan], first = {};
       let R = 0, O = cash0, b = loan;
       for (let m = 1; m <= MONTHS; m++) {
         const yr = Math.floor((m - 1) / 12), grow = Math.pow(1 + g, yr);
         const rentM = d.rent * Math.pow(1 + d.rentGrowth / 100, yr);
-        let interest = 0, p = 0, mi = 0;
+        let interest = 0, p = 0, mi = 0; const pi = io && m <= io * 12 ? piIO : piAm;
         if (m <= n && b > 0.005) { interest = Math.round(b * r * 100) / 100; p = Math.min(pi - interest, b); if (dp < 0.2 && b / d.price > 0.78) mi = miMo(loan, d); b -= p; }
         const own = (m <= n ? pi : 0) + mi + (d.taxes / 12 + d.insurance / 12 + d.price * d.maint / 1200) * grow + (+d.hoa || 0);
         if (m === 1) Object.assign(first, { rent: rentM, own, pi, mi, rest: own - pi - mi });
@@ -396,7 +410,7 @@ const RVB = {
         hlBox("Home equity", usd.format(eq), `home worth ${usd.format(value[h])} − ${usd.format(bal[h])} still owed`, "",
           `Equity is what you'd own outright: the home's value minus what you still owe. The loan starts at ${usd.format(loan)} (the ${usd.format(+d.price)} price minus your ${pct(+d.downPct, 2)} down payment). After ${Y} of payments you'd still owe ${usd.format(bal[h])}. If the home's value grows ${pct(apprOf(d), 2)} a year, it would be worth about ${usd.format(value[h])}.`) +
         hlBox("Monthly today", `${usd.format(first.own)} <span class="vs">vs ${usd.format(first.rent)}</span>`, "owning vs rent, first month", "",
-          `Owning: ${usd.format(first.pi)} principal and interest + ${first.mi ? usd.format(first.mi) + " mortgage insurance + " : ""}${usd.format(first.rest)} taxes, insurance, HOA and upkeep. Renting: your rent of ${usd.format(first.rent)}. Part of each mortgage payment pays down the loan, which comes back to you as equity.`) +
+          `Owning: ${usd.format(first.pi)} ${io ? `interest only for the first ${io} years (then ${usd.format(piAm)})` : "principal and interest"} + ${first.mi ? usd.format(first.mi) + " mortgage insurance + " : ""}${usd.format(first.rest)} taxes, insurance, HOA and upkeep. Renting: your rent of ${usd.format(first.rent)}. Part of each mortgage payment pays down the loan, which comes back to you as equity.`) +
         hlBox("Buying starts to win", beTxt, be === null ? "renting stays cheaper the whole 30 years" : "from then on, owning has cost less than renting", "",
           be === null ? "With these numbers, the real cost of owning (everything paid minus equity) stays above total rent paid for all 30 years."
             : `Early on, owning costs more because of the down payment, closing costs and interest. Each month your equity grows. After about ${beTxt}, the real cost of owning (everything paid minus your equity) drops below the total rent you'd have paid, and stays there. That's where the two lines in the chart cross.`);
@@ -404,7 +418,7 @@ const RVB = {
       sec.querySelector("#rvbTable").innerHTML = `<thead><tr><th></th><th>Rent</th><th>Buy</th></tr></thead><tbody>
         <tr class="group"><td colspan="3">First month</td></tr>
         ${row("Rent", usd.format(first.rent), "–")}
-        ${row("Principal &amp; interest", "–", usd.format(first.pi))}
+        ${row(io ? `Interest only (first ${io} years)` : "Principal &amp; interest", "–", usd.format(first.pi))}
         ${row("Mortgage insurance", "–", first.mi ? usd.format(first.mi) : "None")}
         ${row("Taxes, insurance, HOA, upkeep", "–", usd.format(first.rest))}
         ${row("Total per month", usd.format(first.rent), usd.format(first.own), "strong")}
@@ -584,7 +598,7 @@ const DEBT = {
         ${numIn("Current rate", "mRate", d, { suf: "%", step: 0.125 })}
         ${numIn("Years left on it", "mYears", d, { step: 1 })}
         ${numIn("New rate", "rate", d, { suf: "%", step: 0.125 })}
-        ${selIn("New term", "term", d, [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"], ...TERM40], "term", "New term")}
         ${numIn("Closing costs (added to loan)", "cc", d, { pre: "$", step: 100 })}
         ${numIn("Monthly income (optional)", "income", d, { pre: "$", step: 100 })}
       </div>
@@ -614,7 +628,7 @@ const DEBT = {
       const allBal = sum(d.debts, (x) => x.bal);
       const blendDebts = allBal ? sum(d.debts, (x) => x.bal * x.rate) / allBal : 0;
       const blendAll = (allBal + d.mBal) ? (sum(d.debts, (x) => x.bal * x.rate) + d.mBal * d.mRate) / (allBal + d.mBal) : 0;
-      const mPI = pmt(d.mBal, d.mRate, d.mYears), loan = d.mBal + debtBal + (+d.cc || 0), newPI = pmt(loan, d.rate, d.term);
+      const mPI = pmt(d.mBal, d.mRate, d.mYears), loan = d.mBal + debtBal + (+d.cc || 0), io = ioYrs(d), newPI = payFirst(loan, d.rate, d.term, io);
       const before = mPI + debtPay, save = before - newPI, ltv = d.value ? loan / d.value * 100 : 0;
       const keptPay = sum(kept, (x) => x.pay);
       const dtiB = d.income ? (before + keptPay) / d.income * 100 : null, dtiA = d.income ? (newPI + keptPay) / d.income * 100 : null;
@@ -625,7 +639,7 @@ const DEBT = {
         hlBox("Debts paid off", usd.format(debtBal), `${paid.length} of ${d.debts.length} debts`);
       const row = (l, a, b, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
       sec.querySelector("#debtTable").innerHTML = `<thead><tr><th></th><th>Today</th><th>After refinancing</th></tr></thead><tbody>
-        ${row("Mortgage principal &amp; interest", `${usd.format(mPI)} <span class="est">${pct(+d.mRate)}</span>`, `${usd.format(newPI)} <span class="est">${pct(+d.rate)}, ${d.term} yrs</span>`)}
+        ${row("Mortgage principal &amp; interest", `${usd.format(mPI)} <span class="est">${pct(+d.mRate)}</span>`, `${usd.format(newPI)} <span class="est">${pct(+d.rate)}, ${d.term} yrs${io ? `, ${ioLine(loan, +d.rate, d.term, io)}` : ""}</span>`)}
         ${paid.map((x) => row(esc(x.name), `${usd.format(x.pay)} <span class="est">${pct(+x.rate, 2)}</span>`, "Paid off")).join("")}
         ${row("Total monthly", usd.format(before), usd.format(newPI), "strong")}
         ${kept.length ? row("Debts you keep", usd.format(keptPay), usd.format(keptPay)) : ""}
@@ -637,7 +651,7 @@ const DEBT = {
         work = hlBox(`Invest ${usd.format(Math.max(0, save))}/mo for ${d.years} yrs`, usd.format(fv), `at ${pct(+d.investRate, 1)} a year, compounded monthly`, "good") +
           hlBox("You put in", usd.format(Math.max(0, save) * n), "") + hlBox("Growth", usd.format(fv - Math.max(0, save) * n), "");
       } else {
-        const std = payoff(loan, d.rate, newPI), fast = payoff(loan, d.rate, Math.max(newPI, before));
+        const std = schedIO(loan, d.rate, d.term, io), fast = schedIO(loan, d.rate, d.term, io, Math.max(newPI, before));
         work = hlBox("Paid off in", yrsMo(fast.months), `by paying today's ${usd.format(before)} a month instead of ${usd.format(newPI)}`, "good") +
           hlBox("Time saved", yrsMo(std.months - fast.months), `vs ${d.term} years`) +
           hlBox("Interest saved", usd.format(std.interest - fast.interest), `on the new loan`);
@@ -762,7 +776,8 @@ const AMORT = {
 // Monthly simulation of an ARM: fixed for `fixedYrs`, then the rate moves by up to the caps at each reset and the payment re-amortizes.
 function armRun(d, path) {
   const n = d.term * 12, step = +d.adjMonths || 12, first = d.fixedYrs * 12;
-  let b = d.loan, rate = +d.armRate, pay = pmt(b, rate, d.term), int = 0, maxPay = pay;
+  const io = ioYrs(d), ioM = io * 12; // interest-only years at the start (40-year option)
+  let b = d.loan, rate = +d.armRate, pay = payFirst(b, rate, d.term, io), int = 0, maxPay = pay;
   const bal = [b], cumInt = [0], rates = [];
   for (let m = 1; m <= MONTHS; m++) {
     if (m > first && (m - first - 1) % step === 0 && m <= n) {
@@ -772,24 +787,28 @@ function armRun(d, path) {
       let target = path === "up" ? ceil : path === "down" ? floor : +d.flatRate;
       target = Math.min(ceil, Math.max(floor, target));
       rate = target > rate ? Math.min(target, rate + cap) : Math.max(target, rate - cap);
-      pay = pmt(b, rate, (n - m + 1) / 12); maxPay = Math.max(maxPay, pay);
-    }
+      pay = m <= ioM ? b * rate / 1200 : pmt(b, rate, (n - m + 1) / 12); maxPay = Math.max(maxPay, pay);
+    } else if (io && m === ioM + 1) { pay = pmt(b, rate, (n - m + 1) / 12); maxPay = Math.max(maxPay, pay); }
     if (m <= n && b > 0.005) { const i = b * rate / 1200; int += i; b -= Math.min(pay - i, b); }
     bal.push(b); cumInt.push(int); if (m % 12 === 1) rates.push({ yr: Math.ceil(m / 12), rate, pay });
   }
-  return { bal, cumInt, rates, maxPay, first: pmt(d.loan, d.armRate, d.term) };
+  return { bal, cumInt, rates, maxPay, first: payFirst(d.loan, +d.armRate, d.term, io) };
 }
 function fixedRun(d) {
-  const n = d.term * 12, pay = pmt(d.loan, d.fixedRate, d.term), cumInt = [0], bal = [d.loan];
+  const n = d.term * 12, io = ioYrs(d), pay = payFirst(d.loan, +d.fixedRate, d.term, io), later = payLater(d.loan, +d.fixedRate, d.term, io), cumInt = [0], bal = [d.loan], rates = [];
   let b = d.loan, int = 0;
-  for (let m = 1; m <= MONTHS; m++) { if (m <= n && b > 0.005) { const i = b * d.fixedRate / 1200; int += i; b -= Math.min(pay - i, b); } bal.push(b); cumInt.push(int); }
-  return { pay, cumInt, bal };
+  for (let m = 1; m <= MONTHS; m++) {
+    const p = io && m <= io * 12 ? pay : later;
+    if (m <= n && b > 0.005) { const i = b * d.fixedRate / 1200; int += i; b -= Math.min(p - i, b); }
+    bal.push(b); cumInt.push(int); if (m % 12 === 1) rates.push({ rate: +d.fixedRate, pay: p });
+  }
+  return { pay, cumInt, bal, rates };
 }
 const ARM = {
   label: "ARM vs fixed", tag: "ARM vs fixed",
   title: () => "Adjustable rate vs fixed rate",
   intro: () => "An adjustable-rate loan starts lower and is fixed for a set number of years, then can move up or down within limits. This compares it with a fixed rate if rates rise as far as allowed, stay level, or fall.",
-  note: "ARM vs fixed assumes the ARM rate moves at each reset by no more than its caps, toward the scenario chosen: up to its lifetime cap, to the level rate shown, or down to the lowest rate shown. Actual ARM rates follow an index plus a margin. Interest shown is principal and interest only.",
+  note: "ARM vs fixed assumes the ARM rate moves at each reset by no more than its caps, toward the scenario chosen: up to its lifetime cap, to the level rate shown, or down to the lowest rate shown. Actual ARM rates follow an index plus a margin. Interest shown is principal and interest only. With the 40-year interest-only option, both loans pay interest only for the first 10 years, then the balance is paid off over the last 30.",
   blank: (b) => ({ loan: b.price ? Math.round(b.price * (1 - (b.downPct ?? 10) / 100)) : 400000, term: 30, fixedRate: b.rate || 6.75,
     armRate: +((b.rate || 6.75) - 0.75).toFixed(3), fixedYrs: 7, adjMonths: 6, capFirst: 5, capEach: 1, capLife: 5,
     flatRate: b.rate || 6.75, floor: 3, years: 7 }),
@@ -798,7 +817,7 @@ const ARM = {
       <div class="calc-head"><h2>The two loans</h2></div>
       <div class="panel fields calc-in" id="armIn">
         ${numIn("Loan amount", "loan", d, { pre: "$", step: 1000 })}
-        ${selIn("Term", "term", d, [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"], ...TERM40])}
         ${numIn("Fixed rate", "fixedRate", d, { suf: "%", step: 0.125 })}
         ${numIn("ARM starting rate", "armRate", d, { suf: "%", step: 0.125 })}
         ${selIn("ARM fixed for", "fixedYrs", d, [[3, "3 years"], [5, "5 years"], [7, "7 years"], [10, "10 years"]])}
@@ -820,7 +839,7 @@ const ARM = {
       const saveFixed = (f.pay - up.first) * Math.min(h, fp);
       let cross = null; for (let m = 1; m <= MONTHS; m++) if (up.cumInt[m] > f.cumInt[m]) { cross = m; break; }
       sec.querySelector("#armHl").innerHTML =
-        hlBox("ARM payment, first years", usd.format(up.first), `vs ${usd.format(f.pay)} fixed · ${usd.format(f.pay - up.first)}/mo less for ${d.fixedYrs} yrs`, "good") +
+        hlBox("ARM payment, first years", usd.format(up.first), `vs ${usd.format(f.pay)} fixed · ${usd.format(f.pay - up.first)}/mo less for ${d.fixedYrs} yrs${ioYrs(d) ? ` · both interest only for the first ${ioYrs(d)} yrs` : ""}`, "good") +
         hlBox(`Saved in ${Math.min(d.years, d.fixedYrs)} yrs before any change`, usd.format(saveFixed), "lower payments while the ARM rate is fixed") +
         hlBox("Highest ARM payment", usd.format(up.maxPay), `if rates rise as far as the caps allow (${pct(+d.armRate + +d.capLife)})`) +
         hlBox("Worst case costs more after", cross ? yrsMo(cross) : "Never", "when total ARM interest passes the fixed loan's");
@@ -829,7 +848,7 @@ const ARM = {
       sec.querySelector("#armTable").innerHTML = `<thead><tr><th></th><th>Fixed ${pct(+d.fixedRate)}</th><th>ARM, rates rise</th><th>ARM, rates level</th><th>ARM, rates fall</th></tr></thead><tbody>
         ${row("Payment, first years", (x, i) => usd.format(i ? x.first : x.pay))}
         ${row(`Rate in year ${Math.min(d.years, d.term)}`, (x, i) => i ? pct(x.rates[Math.min(d.years, d.term) - 1].rate) : pct(+d.fixedRate))}
-        ${row(`Payment in year ${Math.min(d.years, d.term)}`, (x, i) => usd.format(i ? x.rates[Math.min(d.years, d.term) - 1].pay : x.pay))}
+        ${row(`Payment in year ${Math.min(d.years, d.term)}`, (x) => usd.format(x.rates[Math.min(d.years, d.term) - 1].pay))}
         ${row(`Interest paid in ${d.years} yrs`, (x) => usd.format(intAt(x)), "strong")}
         ${row(`vs fixed`, (x, i) => i ? (intAt(x) <= intAt(f) ? "−" : "+") + usd.format(Math.abs(intAt(x) - intAt(f))) : "–")}
         ${row(`Balance at ${d.years} yrs`, (x) => usd.format(x.bal[h]))}</tbody>`;
@@ -862,7 +881,7 @@ const EQUITY = {
         ${numIn("Purchase price", "price", d, { pre: "$", step: 1000, help: "The price you're paying for the home (or paid, if you already own it). Everything here starts from the day you buy: the loan, and the value growth from this price." })}`}
         ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, hint: 1, help: HELP.down })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
-        ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"], ...TERM40])}
         ${stateSel(d)}${apprIn(d)}
       </div>
       <div class="results-head"><h2 id="eqH"></h2>${bid ? "" : `<div><span class="seg-label">Show</span>${segIn("years", d, [5, 10, 15, 30], "yrs")}</div>`}</div>
@@ -877,12 +896,12 @@ const EQUITY = {
       if (d.mode === "bid") {
         const paid = +d.asking + +d.over, gap = paid - d.value;
         let m = 0; if (gap > 0) { m = g > 0 ? Math.ceil(Math.log(paid / d.value) / Math.log(1 + g) * 12) : Infinity; }
-        const extraPI = pmt(d.over * (1 - dp), d.rate, d.term);
+        const extraPI = payFirst(d.over * (1 - dp), d.rate, d.term, ioYrs(d));
         sec.querySelector("#eqH").textContent = `Paying ${usd.format(paid)}`;
         sec.querySelector("#eqHl").innerHTML =
           hlBox("Earned back in", gap <= 0 ? "Right away" : yrsMo(m), gap <= 0 ? "the offer is at or below today's value" : `at ${pct(apprOf(d), 2)} a year in value growth`, "good") +
           hlBox("Extra cash at closing", usd.format(d.over * dp), `${pct(+d.downPct, 2)} down on the extra ${usd.format(+d.over)}`) +
-          hlBox("Extra monthly payment", usd.format(extraPI), "principal and interest on the extra") +
+          hlBox("Extra monthly payment", usd.format(extraPI), ioYrs(d) ? `interest only on the extra for the first ${ioYrs(d)} years` : "principal and interest on the extra") +
           hlBox("Value in 5 years", usd.format(d.value * Math.pow(1 + g, 5)), `vs ${usd.format(paid)} paid`);
         const yrs = [1, 2, 3, 5, 7, 10];
         sec.querySelector("#eqTable").innerHTML = `<thead><tr><th>Year</th><th>Estimated value</th><th>vs price paid</th></tr></thead><tbody>` +
@@ -893,7 +912,7 @@ const EQUITY = {
       const loan = d.price * (1 - dp), down = d.price * dp, H = d.years;
       const rows = [], s1 = [down], s2 = [down], s3 = [down];
       for (let m = 1; m <= MONTHS; m++) {
-        const b = balAfter(loan, d.rate, d.term, Math.min(m, d.term * 12)), v = d.price * Math.pow(1 + g, m / 12);
+        const b = balAfterIO(loan, d.rate, d.term, ioYrs(d), Math.min(m, d.term * 12)), v = d.price * Math.pow(1 + g, m / 12);
         s1.push(down); s2.push(down + (loan - b)); s3.push(down + (loan - b) + (v - d.price));
         if (m % 12 === 0 && m / 12 <= H) rows.push({ y: m / 12, v, b, paid: loan - b, gain: v - d.price, eq: v - b });
       }
@@ -906,7 +925,7 @@ const EQUITY = {
         hlBox("From value growth", usd.format(last.gain), `price ${usd.format(+d.price)} → worth ${usd.format(last.v)}`, "",
           `How much more the home could be worth than you paid. If its value rises ${gTxt} a year${FHFA[d.st] && d.apprSrc !== "custom" ? ` (the Federal Housing Finance Agency's ${APPR_SRC.find((x) => x[0] === d.apprSrc)[1].toLowerCase()} for ${d.st})` : ""}, a ${usd.format(+d.price)} home would be worth about ${usd.format(last.v)} after ${Y}: ${usd.format(last.gain)} more. This isn't guaranteed, and prices can also fall.`) +
         hlBox("From loan paid down", usd.format(last.paid), `loan ${usd.format(loan)} → ${usd.format(last.b)}`, "",
-          `Part of every monthly payment pays down the loan. You'd borrow ${usd.format(loan)}, and after ${Y} of payments you'd owe ${usd.format(last.b)}. The difference is yours. These balances match a standard amortization schedule.`) +
+          `Part of every monthly payment pays down the loan. You'd borrow ${usd.format(loan)}, and after ${Y} of payments you'd owe ${usd.format(last.b)}. The difference is yours. These balances match a standard amortization schedule.${ioYrs(d) ? ` With the first ${ioYrs(d)} years interest-only, nothing is paid down until year ${ioYrs(d) + 1}.` : ""}`) +
         hlBox("From down payment", usd.format(down), pct(+d.downPct, 2) + " down", "", `The cash you pay up front (${pct(+d.downPct, 2)} of ${usd.format(+d.price)}) is equity from day one.`);
       lineChart(sec.querySelector("#eqChart"), [{ color: "--s2", values: s3 }, { color: "--s3", values: s2 }, { color: "--s1", values: s1 }], H * 12, H * 12);
       sec.querySelector("#eqTable").innerHTML = `<thead><tr><th>Year</th><th>Estimated value</th><th>Loan balance</th><th>Down payment</th><th>Loan paid down</th><th>Value growth</th><th>Equity</th></tr></thead><tbody>` +
@@ -1037,7 +1056,7 @@ const CASH = {
         ${numIn("Home price", "price", d, { pre: "$", step: 1000 })}
         ${numIn("Down payment if financing", "downPct", d, { suf: "%", step: 1 })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125 })}
-        ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"], ...TERM40])}
         ${numIn("Loan closing costs", "closing", d, { pre: "$", step: 100 })}
         ${numIn("Closing costs paying cash", "cashClose", d, { pre: "$", step: 50 })}
         ${numIn("Tax savings on interest", "deduct", d, { suf: "% if you itemize", step: 1 })}
@@ -1081,12 +1100,12 @@ const CASH = {
       // Financing: the down payment and closing costs usually come from cash on hand (bank, home sale proceeds, a gift or a seller credit),
       // so nothing has to be sold. "From the same accounts" takes them from the accounts above instead, with any tax that brings.
       const f = +d.finSrc ? pull(Math.min(D + CC, P + CC), 0) : { gross: Math.min(D + CC, P + CC), tax: 0, pen: 0, fee: 0 };
-      const g = Math.pow(1 + (+d.ret_r || 0) / 100, 1 / 12) - 1, t = (+d.deduct || 0) / 100, pi = pmt(L, d.rate, d.term), n = d.term * 12, rm = d.rate / 1200;
+      const g = Math.pow(1 + (+d.ret_r || 0) / 100, 1 / 12) - 1, t = (+d.deduct || 0) / 100, io = ioYrs(d), piAm = payLater(L, d.rate, d.term, io), n = d.term * 12, rm = d.rate / 1200;
       const cashV = [], finV = [], rows = [];
       let bal = L, fvPay = 0, paid = 0, intSum = 0, taxSave = 0;
       for (let m = 0; m <= MONTHS; m++) {
         if (m > 0 && m <= n && bal > 0) {
-          const int = bal * rm, prin = Math.min(bal, pi - int), net = int + prin - int * t;
+          const int = bal * rm, prin = io && m <= io * 12 ? 0 : Math.min(bal, piAm - int), net = int + prin - int * t;
           bal -= prin; intSum += int; taxSave += int * t; paid += net; fvPay = fvPay * (1 + g) + net;
         } else if (m > 0) fvPay *= 1 + g;
         const grow = Math.pow(1 + g, m);
@@ -1129,7 +1148,7 @@ const CASH = {
         ${row(`Interest paid, ${d.years} yrs` + (t ? ", less tax savings" : ""), dash, m0(x.intSum - x.taxSave))}
         ${row(`Investment growth given up, ${d.years} yrs`, usd.format(c.gross * (x.grow - 1)) + "<br><small>on everything put into the house</small>", usd.format(f.gross * (x.grow - 1) + x.fvPay - x.paid) + "<br><small>on the down payment, closing costs and payments</small>")}
         ${row(`Total cost over ${d.years} years`, neg(costC), neg(costF), "strong")}
-        ${row("Monthly principal and interest", dash, usd.format(pi))}
+        ${row(io ? `Monthly payment (interest only for ${io} years)` : "Monthly principal and interest", dash, usd.format(payFirst(L, d.rate, d.term, io)) + (io ? ` <span class="est">then ${usd.format(piAm)}</span>` : ""))}
         ${row(`Loan balance at ${d.years} yrs`, dash, usd.format(x.bal))}</tbody>`;
       sec.querySelector("#cashHow").textContent = `Both sides start with the same money. Paying cash puts ${usd.format(c.gross)} into the house, so all of it stops growing. Financing puts in ${usd.format(f.gross)} and leaves ${usd.format(Math.max(0, c.gross - f.gross))} invested and growing; it pays interest instead.`;
       [...sec.querySelectorAll("#cashTable tbody tr.strong td")].slice(1).forEach((td, i) => { if ((i ? costF : costC) === Math.min(costC, costF)) td.classList.add("best"); });

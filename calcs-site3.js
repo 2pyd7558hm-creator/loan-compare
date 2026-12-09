@@ -13,7 +13,12 @@ const rowsHtml = (list) => `<div class="rows">${list.filter(Boolean).map(([k, v,
 /* ---------- Compare two loan offers ---------- */
 const OFFER_COST_HELP = "Add up the points and lender fees on this offer. On a Loan Estimate that's section A, Origination Charges. Leave out title, appraisal and escrow costs, which are usually about the same for both offers. Put 0 if there are none.";
 // Interest paid in the first m months (principal you pay down is still yours)
-const interestIn = (loan, r, term, m) => pmtC(loan, r, term) * m - (loan - balAfter(loan, r, term, m));
+// Interest paid in the first m months (io: interest-only years at the start, 40-year option)
+const interestIn = (loan, r, term, m, io = 0) => {
+  if (!io) return pmtC(loan, r, term) * m - (loan - balAfter(loan, r, term, m));
+  const ioM = io * 12, ip = Math.round(loan * r / 1200 * 100) / 100;
+  return m <= ioM ? ip * m : ip * ioM + interestIn(loan, r, term - io, m - ioM);
+};
 const OFFERS = {
   label: "Compare loan offers", tag: "Compare loan offers", rateKeys: ["rateA", "rateB"],
   title: () => "Compare two loan offers",
@@ -30,7 +35,7 @@ const OFFERS = {
         ${numIn("Offer A: points and lender fees", "costA", d, { pre: "$", step: 100, help: OFFER_COST_HELP })}
         ${numIn("Offer B: interest rate", "rateB", d, { suf: "%", step: 0.125, help: "The rate on the second quote. Often one offer has a lower rate with more points, and the other a higher rate with fewer costs." })}
         ${numIn("Offer B: points and lender fees", "costB", d, { pre: "$", step: 100, help: OFFER_COST_HELP })}
-        ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"], ...TERM40])}
       </div>
       <div class="rate-ask" data-rateask hidden><b>Type both offers' rates above to compare them.</b></div>
       <div class="results-head"><h2>Which offer costs less</h2><div><span class="seg-label">If you keep the loan</span>${segIn("years", d, [3, 5, 7, 10], "yrs")}</div></div>
@@ -43,9 +48,10 @@ const OFFERS = {
       const has = rateIs(d.rateA) && rateIs(d.rateB); rateGate(sec, has);
       sec.querySelectorAll(".apr-h").forEach((e) => e.remove());
       if (!has || !(loan > 0)) { sec.querySelector("#ofHl").innerHTML = ""; sec.querySelector("#ofTable").innerHTML = ""; setExample(sec, ["Type the loan amount and both rates to compare the offers."]); return; }
-      const pA = pmtC(loan, rA, term), pB = pmtC(loan, rB, term), aA = aprFixed(loan, rA, term, cA), aB = aprFixed(loan, rB, term, cB);
+      const io = ioYrs(d), first = (r) => io ? Math.round(loan * r / 1200 * 100) / 100 : pmtC(loan, r, term), later = (r) => pmtC(loan, r, term - io);
+      const pA = first(rA), pB = first(rB), aA = aprIO(loan, rA, term, io, cA), aB = aprIO(loan, rB, term, io, cB);
       [["rateA", aA], ["rateB", aB]].forEach(([k, a]) => sec.querySelector(`input[data-k="${k}"]`)?.closest("label.f")?.querySelector(".affix")?.insertAdjacentHTML("afterend", `<span class="apr-h">Estimated APR ${aprTxt(a)}</span>`));
-      const cost = (r, c, m) => c + interestIn(loan, r, term, m);
+      const cost = (r, c, m) => c + interestIn(loan, r, term, m, io);
       const m = Math.min(+d.years * 12, term * 12), tA = cost(rA, cA, m), tB = cost(rB, cB, m), diff = Math.abs(tA - tB);
       const win = Math.abs(tA - tB) < 1 ? "" : tA < tB ? "A" : "B";
       // Break-even: the month the offer that costs more up front catches up through its lower payment
@@ -55,8 +61,8 @@ const OFFERS = {
       const yrsTxt = (t) => t < 24 ? `${t} months` : `about ${(t / 12).toFixed(1).replace(/\.0$/, "")} years`;
       sec.querySelector("#ofHl").innerHTML =
         hlBox(`Keeping it ${d.years} years`, win ? `Offer ${win} costs less` : "About the same", win ? `by about ${usd.format(diff)} in up-front costs and interest` : "in up-front costs and interest", "good") +
-        hlBox("Offer A", usd.format(pA) + "/mo", `${pct(rA)} rate · APR ${aprTxt(aA)}<br>${usd.format(cA)} up front`) +
-        hlBox("Offer B", usd.format(pB) + "/mo", `${pct(rB)} rate · APR ${aprTxt(aB)}<br>${usd.format(cB)} up front`) +
+        hlBox("Offer A", usd.format(pA) + "/mo", `${io ? `interest only, then ${usd.format(later(rA))}/mo<br>` : ""}${pct(rA)} rate · APR ${aprTxt(aA)}<br>${usd.format(cA)} up front`) +
+        hlBox("Offer B", usd.format(pB) + "/mo", `${io ? `interest only, then ${usd.format(later(rB))}/mo<br>` : ""}${pct(rB)} rate · APR ${aprTxt(aB)}<br>${usd.format(cB)} up front`) +
         hlBox("Paying more up front pays off", be ? `Month ${be}` : hiUp && hiUp === lowPay ? "Not within the term" : "Right away",
           be ? `${yrsTxt(be)} in: keep the loan longer than that and Offer ${hiUp} wins` : hiUp && lowPay && hiUp !== lowPay ? `Offer ${lowPay} has the lower payment and costs less up front` : "no trade-off between payment and up-front cost");
       const rowsY = [3, 5, 7, 10, 15, term].filter((y, i, a) => y <= term && a.indexOf(y) === i);
@@ -64,8 +70,8 @@ const OFFERS = {
         ${rowsY.map((y) => { const a = cost(rA, cA, y * 12), b = cost(rB, cB, y * 12), w = Math.abs(a - b) < 1 ? "" : a < b ? "A" : "B";
           return `<tr${y === +d.years ? ' class="strong"' : ""}><td>${y} years</td><td class="${w === "A" ? "best" : ""}">${usd.format(a)}</td><td class="${w === "B" ? "best" : ""}">${usd.format(b)}</td><td>${w ? `Offer ${w} saves ${usd.format(Math.abs(a - b))}` : "–"}</td></tr>`; }).join("")}</tbody>`;
       setExample(sec, [
-        `Offer A: ${usd.format(loan)}, ${term}-year fixed at the ${pct(rA)} rate you entered, ${usd.format(cA)} in points and lender fees. ${term * 12} payments of ${usd2(pA)} principal and interest. Estimated APR ${aprTxt(aA)}.`,
-        `Offer B: ${usd.format(loan)}, ${term}-year fixed at the ${pct(rB)} rate you entered, ${usd.format(cB)} in points and lender fees. ${term * 12} payments of ${usd2(pB)} principal and interest. Estimated APR ${aprTxt(aB)}.`,
+        `Offer A: ${usd.format(loan)}, ${term}-year fixed at the ${pct(rA)} rate you entered, ${usd.format(cA)} in points and lender fees. ${io ? `${io * 12} interest-only payments of ${usd2(pA)}, then ${(term - io) * 12} payments of ${usd2(later(rA))} principal and interest` : `${term * 12} payments of ${usd2(pA)} principal and interest`}. Estimated APR ${aprTxt(aA)}.`,
+        `Offer B: ${usd.format(loan)}, ${term}-year fixed at the ${pct(rB)} rate you entered, ${usd.format(cB)} in points and lender fees. ${io ? `${io * 12} interest-only payments of ${usd2(pB)}, then ${(term - io) * 12} payments of ${usd2(later(rB))} principal and interest` : `${term * 12} payments of ${usd2(pB)} principal and interest`}. Estimated APR ${aprTxt(aB)}.`,
         "Each APR counts that offer's points and lender fees as finance charges. Payments shown are principal and interest only; taxes, insurance and any mortgage insurance are extra.",
         "These are the offers you typed, not offers from us. To see what we can do, use the chat questions or the \"Let's chat about it\" button."
       ]);

@@ -11,10 +11,11 @@ function miMonthsConv(loan, rate, term, price) {
   let t = 0; while (t < term * 12 && balAfter(loan, rate, term, t) > price * 0.78) t++;
   return t;
 }
-const termKind = (term) => +term === 15 ? "conv15" : "conv30";
+const termKind = (term) => +term === 40 ? "none" : +term === 15 ? "conv15" : "conv30"; // no estimate for 40-year loans: their rates run higher
 // One loan described in words for the Example only box
 function loanLine(lead, L, rate) {
-  return `${lead}: ${L.term}-year fixed at the ${pct(+rate)} rate you entered, ${usd.format(L.loan)} loan${L.what ? " " + L.what : ""}. Principal and interest ${usd2(pmtC(L.loan, +rate, L.term))}/mo for ${L.term * 12} months. Estimated APR ${aprTxt(L.apr)}.`;
+  const pay = L.io ? `Interest only ${usd2(Math.round(L.loan * rate / 1200 * 100) / 100)}/mo for ${L.io * 12} months, then principal and interest ${usd2(pmtC(L.loan, +rate, L.term - L.io))}/mo for ${(L.term - L.io) * 12} months` : `Principal and interest ${usd2(pmtC(L.loan, +rate, L.term))}/mo for ${L.term * 12} months`;
+  return `${lead}: ${L.term}-year fixed at the ${pct(+rate)} rate you entered, ${usd.format(L.loan)} loan${L.what ? " " + L.what : ""}. ${pay}. Estimated APR ${aprTxt(L.apr)}.${L.term === 40 ? " 40-year and interest-only loans are shown as an illustration, not an offer; not every borrower or property qualifies." : ""}`;
 }
 const feesLine = (d, k, extra) => `APRs count ${usd.format(+d[k] || 0)} in lender fees${extra || ""} as finance charges. Taxes, insurance and HOA are not finance charges.`;
 
@@ -56,7 +57,8 @@ function siteify(kind, spec) {
       loans.forEach((L) => {
         const pts = d.est && d.est[L.k] ? +d.est[L.k].points || 0 : 0;
         L.fc = (+d[feeKey] || 0) + (L.fin || 0) + L.loan * pts / 100;
-        L.apr = L.pays ? aprSolve(L.loan - L.fc, L.pays) : aprFixed(L.loan, +d[L.k], L.term, L.fc, L.mi || 0, L.miMonths || 0);
+        if (L.io === undefined) L.io = +L.term === 40 ? ioYrs(d) : 0;
+        L.apr = L.pays ? aprSolve(L.loan - L.fc, L.pays) : aprIO(L.loan, +d[L.k], L.term, L.io, L.fc, L.mi || 0, L.miMonths || 0);
         const lab = sec.querySelector(`.calc-in input[data-k="${L.k}"]:not([data-list])`)?.closest("label.f");
         if (lab && !lab.querySelector(".apr-h")) lab.querySelector(".affix")?.insertAdjacentHTML("afterend", `<span class="apr-h">Estimated APR ${aprTxt(L.apr)}</span>`);
       });
@@ -98,7 +100,7 @@ siteify("rvb", {
 /* Debt consolidation (cash-out refinance) */
 siteify("debt", {
   rateKeys: ["rate"], what: "your payments before and after",
-  est: () => "cashout",
+  est: (d) => +d.term === 40 ? "none" : "cashout",
   blank: (x) => { x.debts = [["Credit card", "revolving"], ["Car loan", "installment"], ["Other debt", "installment"]].map(([name, kind]) => ({ name, kind, bal: "", rate: "", pay: "", payoff: true })); },
   loans: (d) => {
     const debtBal = (d.debts || []).filter((x) => x.payoff).reduce((a, x) => a + (+x.bal || 0), 0);
@@ -119,14 +121,16 @@ siteify("amort", {
 /* ARM vs fixed */
 function armPays(d) {
   const n = (+d.term || 30) * 12, step = +d.adjMonths || 12, first = (+d.fixedYrs || 7) * 12, pays = [];
-  let b = +d.loan || 0, rate = +d.armRate, pay = pmtC(b, rate, n / 12);
+  const ioM = ioYrs(d) * 12; // 40-year option: interest only at first
+  let b = +d.loan || 0, rate = +d.armRate, pay = ioM ? Math.round(b * rate / 1200 * 100) / 100 : pmtC(b, rate, n / 12);
   for (let m = 1; m <= n; m++) {
+    if (ioM && m === ioM + 1) pay = pmtC(b, rate, (n - m + 1) / 12);
     if (m > first && (m - first - 1) % step === 0) {
       const cap = Math.floor((m - first - 1) / step) === 0 ? +d.capFirst : +d.capEach;
       const ceil = +d.armRate + +d.capLife, floor = Math.max(+d.floor || 0, 0);
       const target = Math.min(ceil, Math.max(floor, +d.flatRate || rate));
       rate = target > rate ? Math.min(target, rate + cap) : Math.max(target, rate - cap);
-      pay = pmtC(b, rate, (n - m + 1) / 12);
+      pay = m <= ioM ? Math.round(b * rate / 1200 * 100) / 100 : pmtC(b, rate, (n - m + 1) / 12);
     }
     const i = b * rate / 1200, p = Math.min(pay, b + i); b = Math.max(0, b - (p - i)); pays.push(p);
   }
@@ -147,7 +151,7 @@ siteify("arm", {
     const out = [];
     loans.forEach((L) => {
       if (L.k === "fixedRate") out.push(loanLine("Fixed", L, d.fixedRate));
-      else out.push(`ARM: ${d.fixedYrs}-year fixed then adjusts every ${+d.adjMonths === 6 ? "6 months" : "year"}, ${usd.format(L.loan)} loan, ${L.term} years. Starts at the ${pct(+d.armRate)} rate you entered, principal and interest ${usd2(pmtC(L.loan, +d.armRate, L.term))}/mo for the first ${d.fixedYrs * 12} months; then it moves toward ${pct(+d.flatRate)} within the caps (${d.capFirst}/${d.capEach}/${d.capLife}), so the payment can change. Estimated APR ${aprTxt(L.apr)}, figured with that reset rate.`);
+      else out.push(`ARM: ${d.fixedYrs}-year fixed then adjusts every ${+d.adjMonths === 6 ? "6 months" : "year"}, ${usd.format(L.loan)} loan, ${L.term} years. Starts at the ${pct(+d.armRate)} rate you entered, ${ioYrs(d) ? `interest only for the first ${ioYrs(d)} years (${usd2(Math.round(L.loan * d.armRate / 1200 * 100) / 100)}/mo at that rate)` : `principal and interest ${usd2(pmtC(L.loan, +d.armRate, L.term))}/mo for the first ${d.fixedYrs * 12} months`}; then it moves toward ${pct(+d.flatRate)} within the caps (${d.capFirst}/${d.capEach}/${d.capLife}), so the payment can change. Estimated APR ${aprTxt(L.apr)}, figured with that reset rate.`);
     });
     out.push(feesLine(d, "fees"));
     return out;
@@ -165,7 +169,7 @@ siteify("equity", {
 /* Investment property */
 siteify("invest", {
   rateKeys: ["rate"], what: "the cash flow and return",
-  est: () => "dscr",
+  est: (d) => +d.term === 40 ? "none" : "dscr",
   loans: (d) => { const dp = (+d.downPct || 0) / 100; return [{ k: "rate", loan: (+d.price || 0) * (1 - dp), term: +d.term || 30, what: `on a ${usd.format(+d.price || 0)} rental with ${pct(dp * 100, 1)} down` }]; },
   lines: (d, loans) => [...loans.map((L) => loanLine("Investment property loan", L, d.rate)), feesLine(d, "fees", d.est && d.est.rate && d.est.rate.points ? ` and ${d.est.rate.points} points` : "")]
 });

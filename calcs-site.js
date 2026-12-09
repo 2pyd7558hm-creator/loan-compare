@@ -28,6 +28,13 @@ function aprFixed(loan, ratePct, years, financeCharges, miMonthly = 0, miMonths 
   for (let t = 0; t < n; t++) pays[t] = p + (t < miMonths ? miMonthly : 0);
   return aprSolve(loan - (+financeCharges || 0), pays);
 }
+// APR with interest-only years first (40-year option): interest-only payments, then the balance paid off over the rest of the term
+function aprIO(loan, ratePct, years, io, financeCharges, miMonthly = 0, miMonths = 0) {
+  if (!io) return aprFixed(loan, ratePct, years, financeCharges, miMonthly, miMonths);
+  const ip = Math.round(loan * ratePct / 1200 * 100) / 100, p = pmtC(loan, ratePct, years - io), pays = new Array(years * 12);
+  for (let t = 0; t < pays.length; t++) pays[t] = (t < io * 12 ? ip : p) + (t < miMonths ? miMonthly : 0);
+  return aprSolve(loan - (+financeCharges || 0), pays);
+}
 const aprTxt = (v) => v === null || !isFinite(v) ? "–" : pct(v, 3);
 const rateIs = (v) => +v > 0;
 
@@ -71,7 +78,7 @@ function rateEst(kind) {
 // Which estimate fits each calculator's rate box
 const EST_KIND = {
   aff: (d) => d.program === "fha" ? "fha" : d.program === "va" ? "va" : +d.term === 15 ? "conv15" : "conv30",
-  dscr: () => "dscr",
+  dscr: (d) => +d.term === 40 ? "none" : "dscr", // no estimate for 40-year loans: their rates run higher
   buydown: (d) => +d.term === 15 ? "conv15" : "conv30",
   heloc: (d, k) => k === "helocRate" ? "heloc" : "cashout",
 };
@@ -104,7 +111,10 @@ function wireEstimates(sec, d, kindOf, only) {
     if (!lab.querySelector(".est-btn")) lab.insertAdjacentHTML("beforeend", `<button type="button" class="est-btn" data-est="${k}" hidden>Estimate</button>`);
   });
   const fill = (k) => {
-    const e = rateEst(kindOf(d, k)), box = sec.querySelector(`input[data-k="${k}"]:not([data-list])`); if (!e || !box) return;
+    const e = rateEst(kindOf(d, k)), box = sec.querySelector(`input[data-k="${k}"]:not([data-list])`);
+    // No estimate for this choice (a 40-year term): an estimate already in the box is cleared rather than left looking like a fit
+    if (!e) { if (box && d.est[k]) { delete d.est[k]; box.value = ""; filling = true; box.dispatchEvent(new Event("input", { bubbles: true })); filling = false; } return; }
+    if (!box) return;
     d.est[k] = e; box.value = e.rate;
     filling = true; box.dispatchEvent(new Event("input", { bubbles: true }));
     // An estimate priced with points (DSCR) also fills the calculator's points box, so the APR counts them
@@ -112,7 +122,7 @@ function wireEstimates(sec, d, kindOf, only) {
     filling = false;
   };
   const show = () => {
-    sec.querySelectorAll("[data-est], [data-est-all], [data-est-why]").forEach((b) => { b.hidden = !RATES; });
+    sec.querySelectorAll("[data-est], [data-est-all], [data-est-why]").forEach((b) => { b.hidden = !RATES || (!!b.dataset.est && !rateEst(kindOf(d, b.dataset.est))); });
     const off = sec.querySelector("[data-est-off]"); if (off) off.hidden = !!RATES;
   };
   const onClick = (ev) => {
@@ -127,6 +137,7 @@ function wireEstimates(sec, d, kindOf, only) {
   const onChoice = (ev) => {
     const k = ev.target.dataset && ev.target.dataset.k; if (filling || !k || keys.includes(k)) return;
     keys.filter((x) => d.est[x] && kindOf(d, x) !== d.est[x].kind).forEach(fill);
+    show();
   };
   sec._est = [["click", onClick, true], ["input", onType, true], ["input", onChoice, false]];
   sec._est.forEach(([t, f, c]) => sec.addEventListener(t, f, c));
@@ -242,7 +253,7 @@ const DSCR = {
         ${numIn("Price or value", "price", d, { pre: "$", step: 5000 })}
         ${numIn("Down payment", "downPct", d, { suf: "%", step: 1, help: "Investor loans usually need 20% to 25% down. Some allow 15%." })}
         ${numIn("Your interest rate", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP })}
-        ${selIn("Term", "term", d, [[30, "30 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [15, "15 years"], ...TERM40])}
         ${numIn("Points", "points", d, { suf: "% of loan", step: 0.125, help: "Points are an upfront fee to lower the rate. Investor loans often have some. They count in the APR." })}
         ${numIn("Lender fees", "fees", d, { pre: "$", step: 100, help: FEES_HELP })}
       </div>
@@ -268,22 +279,22 @@ const DSCR = {
         hlBox("Most total payment at 1.00", usd.format(maxAt(1)) + "/mo", `rent covers the payment exactly, leaving ${usd.format(Math.max(0, maxAt(1) - tia))} for principal and interest`) +
         hlBox("Most total payment at 1.25", usd.format(maxAt(1.25)) + "/mo", "a stronger ratio, which often gets better pricing");
       rateGate(sec, has);
-      const rate = +d.rate || 0, pi = pmtC(loan, rate, d.term), total = pi + tia, ratio = total > 0 ? d.rent / total : 0;
-      const fc = loan * (+d.points || 0) / 100 + (+d.fees || 0), apr = has ? aprFixed(loan, rate, d.term, fc) : null;
+      const rate = +d.rate || 0, io = ioYrs(d), pi = io ? Math.round(loan * rate / 1200 * 100) / 100 : pmtC(loan, rate, d.term), later = pmtC(loan, rate, d.term - io), total = pi + tia, ratio = total > 0 ? d.rent / total : 0;
+      const fc = loan * (+d.points || 0) / 100 + (+d.fees || 0), apr = has ? aprIO(loan, rate, d.term, io, fc) : null;
       const pill = ratio >= 1.25 ? '<span class="pill">Strong</span>' : ratio >= 1 ? '<span class="pill">Rent covers it</span>' : '<span class="pill warn">Below 1.00</span>';
       sec.querySelector("#dsHl").innerHTML =
         hlBox("Debt service coverage", ratio ? ratio.toFixed(2) : "–", `${pill} ${usd.format(d.rent)} rent ÷ ${usd.format(total)} payment`, ratio >= 1 ? "good" : "", DSCR_HELP) +
-        hlBox("Total monthly payment", usd.format(total), `${usd.format(pi)} principal and interest + ${usd.format(tia)} taxes, insurance, HOA`) +
+        hlBox("Total monthly payment", usd.format(total), `${usd.format(pi)} ${io ? `interest only (then ${usd.format(later)})` : "principal and interest"} + ${usd.format(tia)} taxes, insurance, HOA`) +
         hlBox("Rent needed", `${usd.format(total)} / ${usd.format(total * 1.25)}`, "for a 1.00 / 1.25 ratio") +
-        hlBox(d.est && d.est.rate ? "Estimated rate and APR" : "Rate and APR", has ? `${pct(rate)}${+d.points ? ` with ${d.points} pts` : ""} · APR ${aprTxt(apr)}` : "–", `${d.term}-year fixed, ${usd.format(loan)} loan, ${pct(+d.downPct, 1)} down`);
+        hlBox(d.est && d.est.rate ? "Estimated rate and APR" : "Rate and APR", has ? `${pct(rate)}${+d.points ? ` with ${d.points} pts` : ""} · APR ${aprTxt(apr)}` : "–", `${d.term}-year fixed${io ? `, first ${io} interest-only` : ""}, ${usd.format(loan)} loan, ${pct(+d.downPct, 1)} down`);
       const row = (l, v, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${v}</td></tr>`;
       sec.querySelector("#dsTable").innerHTML = `<thead><tr><th></th><th>Per month</th></tr></thead><tbody>
-        ${row(`Principal and interest (${usd.format(loan)} at ${pct(rate)}, ${d.term} years)`, usd.format(pi))}
+        ${row(io ? `Interest only, first ${io} years (${usd.format(loan)} at ${pct(rate)}; then ${usd.format(later)} principal and interest)` : `Principal and interest (${usd.format(loan)} at ${pct(rate)}, ${d.term} years)`, usd.format(pi))}
         ${row("Property taxes", usd.format(d.taxes / 12))}${row("Insurance", usd.format(d.insurance / 12))}${row("HOA", usd.format(+d.hoa || 0))}
         ${row("Total payment", usd.format(total), "strong")}${row("Rent", usd.format(d.rent))}
         ${row("Rent left after the payment", sgn(d.rent - total), "strong")}</tbody>`;
       setExample(sec, estLines(d, [
-        has ? `Loan: ${usd.format(loan)} (${pct(+d.downPct, 1)} down on ${usd.format(d.price)}), ${d.term}-year fixed at the ${pct(rate)} rate you entered. Principal and interest ${usd2(pi)}/mo for ${d.term * 12} months.` : "Type a rate to see the payment and APR.",
+        has ? `Loan: ${usd.format(loan)} (${pct(+d.downPct, 1)} down on ${usd.format(d.price)}), ${d.term}-year fixed at the ${pct(rate)} rate you entered. ${io ? `Interest only ${usd2(pi)}/mo for ${io * 12} months, then principal and interest ${usd2(later)}/mo for ${(d.term - io) * 12} months. 40-year and interest-only loans are shown as an illustration, not an offer; not every property or borrower qualifies.` : `Principal and interest ${usd2(pi)}/mo for ${d.term * 12} months.`}` : "Type a rate to see the payment and APR.",
         has ? `Estimated APR ${aprTxt(apr)}, counting ${pct(+d.points || 0)} in points and ${usd.format(+d.fees || 0)} in lender fees as finance charges.` : "",
         `Taxes ${usd.format(d.taxes)}/yr, insurance ${usd.format(d.insurance)}/yr and HOA ${usd.format(+d.hoa || 0)}/mo as entered. The payment with them is higher than principal and interest alone.`,
         "Investment property loans are for business purposes. Minimum ratio, credit, reserves and down payment depend on the program."
