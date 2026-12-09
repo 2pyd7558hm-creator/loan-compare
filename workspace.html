@@ -163,6 +163,25 @@ tbody tr:last-child td { border-bottom: 0 }
 .disclosure p { margin: 0 }
 .opts-head { display: flex; justify-content: space-between; align-items: end; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px }
 .opts-head h2 { margin: 0 }
+/* A/B/C/D: give one option its own home or its own closing costs */
+.opt-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.opt-pick:empty, .pick-row[hidden] { display: none }
+.pick-row { margin: -4px 0 10px }
+.opt-pick button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px 4px 5px; cursor: pointer; min-height: 32px; line-height: 1.15 }
+.opt-pick button.all { padding-left: 11px }
+.opt-pick button .tag { margin: 0; width: 22px; height: 22px; font-size: 12px }
+.opt-pick button small { font-size: 12px; font-weight: 500; color: var(--muted) }
+.opt-pick button[aria-pressed=true] { background: var(--navy, #1B2A3A); border-color: var(--navy, #1B2A3A); color: #fff }
+.opt-pick button[aria-pressed=true] small { color: rgba(255,255,255,.8) }
+.pick-note { font-size: 13px; color: var(--muted); background: var(--soft); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; line-height: 1.4 }
+.pick-note b { color: var(--fg) }
+.pick-note .btn.link { font-size: 13px; padding: 0; margin-left: 4px }
+/* The home: labels, boxes and hints line up across each row even when a label wraps */
+.home-fields { align-content: start }
+.home-fields > label.f { grid-row: span 3; grid-template-rows: subgrid; row-gap: 4px }
+.home-fields > label.f > .affix { align-self: end }
+.home-fields .tax-hint { margin-top: 0 }
+.home-fields .tax-hint:empty { display: none }
 .preset { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 500 }
 .preset select { width: auto; max-width: 100%; font-size: 14px }
 .preset-note { margin: -4px 0 12px; font-size: 13px; color: var(--brand-deep) }
@@ -410,7 +429,7 @@ body[data-kind=compare] #linkBtn, body[data-kind=compare] #linkOut { display: no
 .chat-box .cb-head .btn { min-height: 44px }
 .chat-box iframe { display: block; width: 100%; height: 560px; border: 0; background: transparent; color-scheme: light }
 @media (max-width: 600px) { .chat-box iframe { width: calc(100% + 40px); margin: 0 -20px } }
-@media print { .chat-box { display: none !important } }
+@media print { .chat-box { display: none !important } .pick-note .btn.link { display: none !important } }
 .talk input[type=text], .talk input[type=tel], .talk input[type=email] { width: 100% }
 .talk .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); line-height: 1.45 }
 .talk .consent input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--brand-deep) }
@@ -1076,14 +1095,15 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   </div>
 
   <section id="homeSec" class="calc-compare">
-    <h2>The home</h2>
-    <div class="panel fields">
+    <div class="opts-head"><h2>The home</h2><div class="opt-pick" id="homePick" role="group" aria-label="Which option's home"></div></div>
+    <div class="pick-note" id="homeNote" hidden></div>
+    <div class="panel fields home-fields">
       <label class="f"><span id="priceLbl">Purchase price</span><div class="affix pre"><span>$</span><input id="price" type="number" min="0" step="1000"></div></label>
       <label class="f">Property taxes / yr<div class="affix pre"><span>$</span><input id="taxes" type="number" min="0" step="100"></div><span class="tax-hint" id="taxesHint"></span></label>
       <label class="f">Home insurance / yr<div class="affix pre"><span>$</span><input id="insurance" type="number" min="0" step="100"></div><span class="tax-hint" id="insuranceHint"></span></label>
       <label class="f">HOA dues / mo<div class="affix pre"><span>$</span><input id="hoa" type="number" min="0" step="10"></div></label>
-      <label class="f">Home value growth / yr<div class="affix"><input id="appreciation" type="number" min="-10" max="15" step="0.5"><span>%</span></div><span class="tax-hint">Equity, and when PMI can come off early</span></label>
-      <label class="f">Return on extra cash / yr<div class="affix"><input id="cashReturn" type="number" min="0" max="20" step="0.5"><span>%</span></div><span class="tax-hint">What more cash at closing could earn instead</span></label>
+      <label class="f">Value growth / yr<div class="affix"><input id="appreciation" type="number" min="-10" max="15" step="0.5"><span>%</span></div><span class="tax-hint">For equity, and when PMI can drop</span></label>
+      <label class="f">Cash could earn / yr<div class="affix"><input id="cashReturn" type="number" min="0" max="20" step="0.5"><span>%</span></div><span class="tax-hint">On extra cash at closing</span></label>
     </div>
   </section>
 
@@ -1102,6 +1122,8 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <div id="tplList"></div>
       <div class="status" id="tplManageStatus"></div>
     </div>
+    <div class="pick-row" id="feePickRow" hidden><div class="opt-pick" id="feePick" role="group" aria-label="Which option's closing costs"></div></div>
+    <div class="pick-note" id="feeNote" hidden></div>
     <div class="panel">
       <p class="fee-empty" id="feeEmpty">No itemized closing costs. Choose a fee template to fill them in, or use each option's lender fees.</p>
       <div class="fee-bar" id="feeBar" hidden>
@@ -1335,7 +1357,101 @@ function unitsOf(text) {
 // Where the home is (saved with the comparison); safe to call before the workspace has loaded
 const where = () => { try { return file || {}; } catch (e) { return {}; } };
 
-function analyze(s) {
+/* ---------- Each option's own home and closing costs (the A/B/C/D pills) ----------
+   An option can carry its own home (s.home: price, taxes, insurance, HOA) and its own closing costs (s.closing).
+   Without them it uses the shared ones on state. withOpt() swaps an option's own figures onto state while fn runs,
+   so everything that reads state.price / state.closing works for that option. keepHome: write state's home back to s.home. */
+const HOME_KEYS = ["price", "taxes", "insurance", "hoa", "taxPct", "insPct"];
+let homeEdit = -1, feeEdit = -1; // which option The home / Closing costs is showing (-1: the ones every option shares)
+const homeOf = (s) => (s && s.home) || state;
+function withOpt(s, fn, keepHome) {
+  if (!s || (!s.home && !s.closing)) return fn();
+  const old = {}, oc = state.closing;
+  HOME_KEYS.forEach((k) => { old[k] = state[k]; if (s.home && s.home[k] != null) state[k] = s.home[k]; });
+  if (s.closing) state.closing = s.closing;
+  try { return fn(); } finally {
+    if (keepHome && s.home) HOME_KEYS.forEach((k) => { s.home[k] = state[k]; });
+    if (s.closing) s.closing = state.closing;
+    HOME_KEYS.forEach((k) => { state[k] = old[k]; }); state.closing = oc;
+  }
+}
+function ensureHome(i) {
+  const s = state.scenarios[i];
+  if (!s.home) { escPct("taxes"); escPct("insurance"); s.home = {}; HOME_KEYS.forEach((k) => { s.home[k] = state[k]; }); }
+  return s.home;
+}
+const optsWith = (k) => state.scenarios.map((s, i) => s[k] ? LETTERS[i] : null).filter(Boolean);
+const andList = (a) => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+// The closing costs being edited in the fee table: the option's own (made from the shared ones on its first change) or the shared ones
+function edClosing() {
+  const s = feeEdit >= 0 && state.scenarios[feeEdit]; if (!s) return state.closing;
+  if (!s.closing) s.closing = JSON.parse(JSON.stringify(state.closing));
+  return s.closing;
+}
+const viewClosing = () => { const s = feeEdit >= 0 && state.scenarios[feeEdit]; return (s && s.closing) || state.closing; };
+function pickBtns(which, sel, own) {
+  const users = state.scenarios.map((s, i) => own(s) ? null : LETTERS[i]).filter(Boolean);
+  const lbl = users.length === state.scenarios.length ? "Same for all" : users.length ? `Shared · ${users.join(", ")}` : "Shared";
+  const all = `<button type="button" class="all" data-pick="${which}" data-i="-1" aria-pressed="${sel < 0}">${lbl}</button>`;
+  return all + state.scenarios.map((s, i) => `<button type="button" data-pick="${which}" data-i="${i}" aria-pressed="${sel === i}" title="Option ${LETTERS[i]}"><span class="tag" style="background:var(${COLORS[i]})">${LETTERS[i]}</span>${own(s)}</button>`).join("");
+}
+function renderPicks() {
+  // Staff and client links only: the public website calculators stay as they are
+  const ro = document.body.classList.contains("readonly"), refi = isRefiFile(), n = document.body.classList.contains("public") ? 0 : state.scenarios.length;
+  if (homeEdit >= n) homeEdit = -1; if (feeEdit >= n) feeEdit = -1;
+  // An option copied from another must not share its home or fees object
+  const seen = new Set();
+  state.scenarios.forEach((s) => { for (const k of ["home", "closing"]) if (s[k]) { if (seen.has(s[k])) s[k] = JSON.parse(JSON.stringify(s[k])); seen.add(s[k]); } });
+  const ownH = optsWith("home"), ownF = optsWith("closing");
+  // The home: staff see the letters whenever there are 2+ options; the client only when an option has its own home
+  const showH = n > 1 && !refi && (!ro || ownH.length > 0);
+  if (!showH) homeEdit = -1;
+  $("homePick").innerHTML = showH ? pickBtns("home", homeEdit, (s) => s.home ? `<small>${usdK(+s.home.price || 0)}</small>` : "") : "";
+  let hn = "";
+  if (showH) {
+    const L = LETTERS[homeEdit];
+    const useH = state.scenarios.map((s, i) => s.home ? null : LETTERS[i]).filter(Boolean);
+    if (homeEdit < 0) hn = !ownH.length ? "" : !useH.length ? "Every option has its own home: tap a letter to see it." : `This home is for ${useH.length > 1 ? "options" : "option"} <b>${andList(useH)}</b>. ${andList(ownH)} ${ownH.length > 1 ? "have their" : "has its"} own (tap a letter to see ${ro ? "it" : "or change it"}).`;
+    if (homeEdit < 0) hn = hn || (ro ? "" : "Every option uses this home. To compare different prices, tap a letter and type that option's price.");
+    else if (state.scenarios[homeEdit].home) hn = ro ? `Option <b>${L}</b>'s home.` : `Showing option <b>${L}</b>'s own home. Changes here only change option ${L}. <button class="btn link" type="button" data-same="home">Use the same home as the others</button>`;
+    else hn = ro ? `Option <b>${L}</b> uses the same home as the others.` : `Option <b>${L}</b> uses the same home as the others. Type a new price (or taxes, insurance, HOA) to give option ${L} its own.`;
+  }
+  $("homeNote").innerHTML = hn; $("homeNote").hidden = !hn;
+  // Closing costs: only once there are itemized fees
+  const showF = n > 1 && (hasClosing() || ownF.length > 0) && (!ro || ownF.length > 0);
+  if (!showF) feeEdit = -1;
+  $("feePickRow").hidden = !showF;
+  $("feePick").innerHTML = showF ? pickBtns("fee", feeEdit, (s) => s.closing ? `<small>own fees</small>` : "") : "";
+  let fn = "";
+  if (showF) {
+    const L = LETTERS[feeEdit];
+    const useF = state.scenarios.map((s, i) => s.closing ? null : LETTERS[i]).filter(Boolean);
+    if (feeEdit < 0) fn = !ownF.length ? "" : !useF.length ? "Every option has its own closing costs: tap a letter to see them." : `These fees are for ${useF.length > 1 ? "options" : "option"} <b>${andList(useF)}</b>. ${andList(ownF)} ${ownF.length > 1 ? "have their" : "has its"} own (tap a letter to see ${ro ? "them" : "or change them"}).`;
+    if (feeEdit < 0) fn = fn || (ro ? "" : "Every option uses these fees. To change fees for one option (say, a higher price), tap its letter and edit.");
+    else if (state.scenarios[feeEdit].closing) fn = ro ? `Option <b>${L}</b>'s closing costs.` : `Showing option <b>${L}</b>'s own closing costs. Changes here only change option ${L}. <button class="btn link" type="button" data-same="fee">Use the same fees as the others</button>`;
+    else fn = ro ? `Option <b>${L}</b> uses the same closing costs as the others.` : `Option <b>${L}</b> uses the same fees as the others (amounts that follow the price, like taxes and reserves, are figured on its own price). Edit a fee or pick a template to give option ${L} its own.`;
+  }
+  $("feeNote").innerHTML = fn; $("feeNote").hidden = !fn;
+}
+// Fill The home's boxes from the home being shown (skips the box being typed in)
+function showHome() {
+  withOpt(homeEdit >= 0 ? state.scenarios[homeEdit] : null, () => {
+    ["price", "taxes", "insurance", "hoa"].forEach((k) => { const el = $(k); if (document.activeElement !== el && +el.value !== +state[k]) el.value = state[k]; });
+    escrowHints();
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pick], [data-same]"); if (!b) return;
+  if (b.dataset.pick === "home") homeEdit = +b.dataset.i;
+  else if (b.dataset.pick === "fee") { feeEdit = +b.dataset.i; feeRowsKey = ""; }
+  else if (b.dataset.same === "home" && homeEdit >= 0) delete state.scenarios[homeEdit].home;
+  else if (b.dataset.same === "fee" && feeEdit >= 0) { delete state.scenarios[feeEdit].closing; feeRowsKey = ""; }
+  else return;
+  render();
+});
+
+function analyze(s) { return withOpt(s, () => analyzeOne(s)); }
+function analyzeOne(s) {
   const value = state.price;
   const down = value * s.downPct / 100;
   const base = Math.max(value - down, 0);
@@ -1525,9 +1641,15 @@ function setPrice(p) {
   $(k).value = state[k];
   $(k).addEventListener("input", () => {
     const v = +$(k).value || 0;
-    if (k === "price") { if (v > 0) { escPct("taxes"); escPct("insurance"); state.price = v; for (const e of ["taxes", "insurance"]) { state[e] = Math.round(v * state[ESC_PCT[e]] / 100 / 10) * 10; $(e).value = state[e]; } } else state.price = v; }
-    else { state[k] = v; if (ESC_PCT[k] && state.price > 0) state[ESC_PCT[k]] = v / state.price * 100; }
-    escrowHints(); render();
+    const run = () => {
+      if (k === "price") { if (v > 0) { escPct("taxes"); escPct("insurance"); state.price = v; for (const e of ["taxes", "insurance"]) { state[e] = Math.round(v * state[ESC_PCT[e]] / 100 / 10) * 10; $(e).value = state[e]; } } else state.price = v; }
+      else { state[k] = v; if (ESC_PCT[k] && state.price > 0) state[ESC_PCT[k]] = v / state.price * 100; }
+      escrowHints();
+    };
+    // A letter is picked: this changes only that option's own home
+    const s = homeEdit >= 0 && HOME_KEYS.includes(k) && state.scenarios[homeEdit];
+    if (s) { ensureHome(homeEdit); withOpt(s, run, true); } else run();
+    render();
   });
 });
 
@@ -1577,9 +1699,9 @@ function miUsdOf(s, base) { return s.miUsd != null ? +s.miUsd : Math.round(base 
 const decIn = (v) => { const n = parseFloat(String(v).replace(/[^\d.]/g, "")); return isFinite(n) ? n : 0; };
 function syncMI(i) {
   const s = state.scenarios[i], el = document.getElementById(`s${i}-mi`); if (!el) return;
-  const base = Math.max(state.price * (1 - s.downPct / 100), 0);
+  const hp = homeOf(s).price, base = Math.max(hp * (1 - s.downPct / 100), 0);
   let label, val, locked;
-  if (s.type === "fha") { const f = fhaMip(base, state.price, s.term); label = `Annual MIP (HUD, ${f.years === 11 ? "11 yrs" : "life of loan"})`; val = f.rate; locked = true; }
+  if (s.type === "fha") { const f = fhaMip(base, hp, s.term); label = `Annual MIP (HUD, ${f.years === 11 ? "11 yrs" : "life of loan"})`; val = f.rate; locked = true; }
   else if (s.type === "jumbo") { label = "No MI (jumbo)"; val = 0; locked = true; }
   else if (s.type === "va") { label = "VA funding fee (first use)"; val = vaFee(s.downPct); locked = true; }
   else { const none = s.downPct >= 20, usd = s.miMode === "usd"; label = none ? "PMI (none at 20% down)" : usd ? "PMI / mo" : "PMI rate / yr"; val = none ? 0 : usd ? miUsdOf(s, base) : s.mi; locked = none; }
@@ -1592,7 +1714,7 @@ function syncMI(i) {
   if (mu) { mu.hidden = locked; mu.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.miunit === "usd") === usdMode))); }
   const cEl = document.getElementById(`s${i}-credit`), cl = cEl && cEl.closest("label");
   if (cl && cl.firstChild && cl.firstChild.nodeType === 3) {
-    const lim = sellerLimit(s.type, s.downPct), cap = lim === null ? null : state.price * lim / 100;
+    const lim = sellerLimit(s.type, s.downPct), cap = lim === null ? null : homeOf(s).price * lim / 100;
     cl.firstChild.textContent = cap === null ? "Seller credit" : (+s.credit || 0) > cap ? `Seller credit (over the ${lim}% limit, ${usdK(cap)})` : `Seller credit (up to ${lim}%, ${usdK(cap)})`;
   }
   const tEl = document.getElementById(`s${i}-type`), tl = tEl && tEl.closest("label");
@@ -1623,7 +1745,7 @@ $("cards").addEventListener("input", (e) => {
   else if (k === "term") s.term = +t.value;
   else if (k === "mi" && t.disabled) return;
   else if (k === "mi") {
-    const v = decIn(t.value), base = Math.max(state.price * (1 - s.downPct / 100), 0);
+    const v = decIn(t.value), base = Math.max(homeOf(s).price * (1 - s.downPct / 100), 0);
     if (s.miMode === "usd" && s.type === "conv") { s.miUsd = v; s.mi = base > 0 ? +(v * 1200 / base).toFixed(4) : 0; } else { s.mi = v; delete s.miUsd; }
   }
   else { s[k] = +t.value || 0; if (k === "downPct" && s.type === "conv" && s.miMode !== "usd") s.mi = miOf(s); }
@@ -1634,16 +1756,16 @@ $("cards").addEventListener("click", (e) => {
   const mu = e.target.closest("[data-miunit]");
   if (mu) {
     e.preventDefault();
-    const s = state.scenarios[+mu.dataset.i], base = Math.max(state.price * (1 - s.downPct / 100), 0);
+    const s = state.scenarios[+mu.dataset.i], base = Math.max(homeOf(s).price * (1 - s.downPct / 100), 0);
     if (mu.dataset.miunit === "usd") { if (s.miMode !== "usd") { s.miMode = "usd"; s.miUsd = Math.round(base * (+s.mi || 0) / 1200 * 100) / 100; } }
     else { s.miMode = "pct"; delete s.miUsd; }
     syncMI(+mu.dataset.i); render(); return;
   }
   const rm = e.target.closest("[data-remove]");
-  if (rm && state.scenarios.length > 1) { state.scenarios.splice(+rm.dataset.remove, 1); renderCards(); render(); autoTitle(); }
+  if (rm && state.scenarios.length > 1) { state.scenarios.splice(+rm.dataset.remove, 1); homeEdit = feeEdit = -1; feeRowsKey = ""; renderCards(); render(); autoTitle(); }
   if (e.target.id === "addBtn") {
     const last = state.scenarios[state.scenarios.length - 1];
-    state.scenarios.push({ ...last, name: "New option" });
+    state.scenarios.push({ ...JSON.parse(JSON.stringify(last)), name: "New option" });
     renderCards(); render(); autoTitle();
   }
 });
@@ -1699,7 +1821,9 @@ function didYouKnow(res, refi) {
   key = "down";
   // 1) More money down: what it saves each month vs what that money could grow to if invested instead
   const ret = Math.max(0, +state.cashReturn || 0);
-  if (!refi && res.length > 1 && ret > 0) {
+  // Options on different home prices: the down payment and points notes would mix in the price difference, so they're left out
+  const samePrice = res.every((r) => +homeOf(r.s).price === +homeOf(res[0].s).price);
+  if (!refi && res.length > 1 && ret > 0 && samePrice) {
     let lo = 0, hi = 0;
     res.forEach((r, i) => { if (r.down < res[lo].down) lo = i; if (r.down > res[hi].down) hi = i; });
     const extra = res[hi].down - res[lo].down, save = res[lo].total - res[hi].total;
@@ -1722,7 +1846,7 @@ function didYouKnow(res, refi) {
   key = "points";
   // 3) Points: how long until the lower payment pays them back (vs the option with the fewest points)
   const pts = res.map((r, i) => i).filter((i) => res[i].pointsCost > 0.5);
-  if (res.length > 1 && pts.length) {
+  if (res.length > 1 && pts.length && samePrice) {
     const low = res.reduce((b, r, i) => r.pointsCost < res[b].pointsCost ? i : b, 0), i = pts.find((k) => k !== low && res[k].s.type === res[low].s.type && res[k].s.term === res[low].s.term && Math.abs(res[k].s.downPct - res[low].s.downPct) < 0.01);
     if (i != null) {
       const save = res[low].total - res[i].total, extra = res[i].pointsCost - res[low].pointsCost;
@@ -1786,7 +1910,10 @@ $("dykNotes").addEventListener("click", (e) => {
 function render() {
   state.scenarios.forEach((s, i) => syncMI(i));
   const res = analyzeAll();
-  renderClosing(res[0]);
+  renderPicks(); showHome();
+  // The fee table shows the picked option (option A for the shared fees), figured on that option's own price
+  const fi = Math.max(0, feeEdit), fo = state.scenarios[fi];
+  withOpt(feeEdit >= 0 ? fo : fo && { home: fo.home }, () => renderClosing(res[fi]));
   const refiNow = isRefiFile(), anyBack = res.some((r) => r.cashBack > 0.5);
   $("priceLbl").textContent = refiNow ? "Home value" : "Purchase price";
   const h = state.horizon * 12;
@@ -1809,8 +1936,9 @@ function render() {
   const group = (t) => `<tr class="group"><td colspan="${res.length + 1}">${t}</td></tr>`;
   const typeName = { conv: "Conventional", jumbo: "Jumbo", fha: "FHA", va: "VA" };
   const any2 = res.some((r) => r.amt2), anyBd = res.some((r) => r.bd), anyCredit = res.some((r) => r.credit || r.creditUnused);
-  const typeOf = (r) => { if (r.s.type !== "conv") return typeName[r.s.type]; const k = loanClass(Math.max(0, state.price - r.down), where().st, where().county).kind; return k === "high" ? "High balance" : k === "jumbo" ? "Conventional (over limit)" : "Conventional"; };
+  const typeOf = (r) => { if (r.s.type !== "conv") return typeName[r.s.type]; const k = loanClass(Math.max(0, homeOf(r.s).price - r.down), where().st, where().county).kind; return k === "high" ? "High balance" : k === "jumbo" ? "Conventional (over limit)" : "Conventional"; };
   $("table").innerHTML = `<thead><tr><th></th>${res.map((r, i) => `<th>${tagOf(i)}${r.s.name.replace(/ - /g, "\u00a0- ")}</th>`).join("")}</tr></thead><tbody>
+    ${!refiNow && res.some((r) => r.s.home) ? group("Home") + row("Purchase price", (r) => usd.format(homeOf(r.s).price)) + row("Taxes, insurance / yr", (r) => usd.format(homeOf(r.s).taxes) + " · " + usd.format(homeOf(r.s).insurance)) + (res.some((r) => homeOf(r.s).hoa) ? row("HOA / mo", (r) => usd.format(homeOf(r.s).hoa)) : "") : ""}
     ${group("Loan")}
     ${row("Loan type / term", (r) => `${typeOf(r)} · ${r.s.term} yr ${r.s.arm ? `${r.s.arm}/6 ARM` : "fixed"}`)}
     ${row("Interest rate", (r) => pct(r.s.rate))}
@@ -1904,10 +2032,10 @@ function renderClosing(a) {
   // This loan's fees in dollars. The rules behind them (flat $, %, per $100, months of reserves, APR, prepaid) live in the fee template (Manage > Edit).
   // Staff can type over an amount for this loan only; Reset puts the template's figure back.
   const ro = document.body.classList.contains("readonly");
-  const key = items.length + ":" + state.closing.template + ":" + ro;
+  const key = items.length + ":" + state.closing.template + ":" + ro + ":" + feeEdit;
   if (key !== feeRowsKey || !$("feeTable").rows.length || !$("feeTable").contains(document.activeElement)) {
     feeRowsKey = key;
-    $("feeTable").innerHTML = `<thead><tr><th>Fee</th><th>Paid by</th><th class="num">Amount${state.scenarios.length > 1 ? " (option A)" : ""}</th><th class="staff-only"></th></tr></thead><tbody>` +
+    $("feeTable").innerHTML = `<thead><tr><th>Fee</th><th>Paid by</th><th class="num">Amount${state.scenarios.length > 1 ? ` (option ${LETTERS[Math.max(0, feeEdit)]})` : ""}</th><th class="staff-only"></th></tr></thead><tbody>` +
       items.map((it, i) => `<tr data-f="${i}">
         <td>${it.custom && !ro ? `<input type="text" data-k="name" value="${escAttr(it.name)}" aria-label="Fee name">` : `<span class="fee-nm">${escAttr(it.name)}</span>`}</td>
         <td>${ro ? (it.by === "X" ? "Split" : (BY.find(([v]) => v === it.by) || BY[0])[1]) : `<select data-k="by" aria-label="Paid by">${BY.map(([v, t]) => `<option value="${v}"${it.by === v ? " selected" : ""}>${t}</option>`).join("")}</select>${splitBox(it, "data-k")}`}</td>
@@ -1936,7 +2064,7 @@ function renderClosing(a) {
 }
 $("feeTable").addEventListener("input", (e) => {
   const t = e.target, tr = t.closest("tr[data-f]"); if (!tr || !t.dataset.k) return;
-  const it = state.closing.items[+tr.dataset.f], k = t.dataset.k;
+  const it = edClosing().items[+tr.dataset.f], k = t.dataset.k;
   // An amount typed here is this loan's figure: it replaces the template's rule (%, per $100, months) for this loan only
   if (k === "over") { it.amt = +t.value || 0; it.pct = 0; it.auto = false; it.over = true; render(); return; }
   it[k] = (k === "name" || k === "by" || k === "splitBy") ? t.value : (+t.value || 0);
@@ -1947,24 +2075,29 @@ $("feeTable").addEventListener("input", (e) => {
 $("feeTable").addEventListener("click", (e) => {
   const r = e.target.closest("[data-reset]");
   if (r) {
-    const it = state.closing.items[+r.dataset.reset], tpl = feeTemplates.find((t) => t.name === state.closing.template);
+    const ec = edClosing(), it = ec.items[+r.dataset.reset], tpl = feeTemplates.find((t) => t.name === ec.template);
     const orig = tpl && tpl.items.find((x) => x.name === it.name);
     if (orig) Object.assign(it, JSON.parse(JSON.stringify(orig)));
     delete it.over; if (!orig || orig.auto !== false) delete it.auto;
     render(); return;
   }
   const d = e.target.closest("[data-del]"); if (!d) return;
-  state.closing.items.splice(+d.dataset.del, 1); feeRowsKey = ""; renderCards(); render();
+  edClosing().items.splice(+d.dataset.del, 1); feeRowsKey = ""; renderCards(); render();
 });
 $("feeAdd").addEventListener("click", () => {
   if (!hasClosing()) state.scenarios.forEach((s) => s.fees = 0);
-  state.closing.items.push({ name: "New fee", amt: 0, pct: 0, by: "B", apr: false, prepaid: false, custom: true, over: true });
-  state.closing.open = true;
+  const ec = edClosing();
+  ec.items.push({ name: "New fee", amt: 0, pct: 0, by: "B", apr: false, prepaid: false, custom: true, over: true });
+  ec.open = true;
   feeRowsKey = ""; renderCards(); render();
   const rows = $("feeTable").querySelectorAll("tbody tr"); const inp = rows[rows.length - 1].querySelector("input"); inp.focus(); inp.select();
 });
-$("feeToggle").addEventListener("click", () => { state.closing.open = !state.closing.open; render(); });
-$("feeClear").addEventListener("click", () => { state.closing = { template: "", items: [] }; renderCards(); render(); });
+$("feeToggle").addEventListener("click", () => { const c = viewClosing(); c.open = !c.open; render(); });
+$("feeClear").addEventListener("click", () => {
+  if (feeEdit >= 0) state.scenarios[feeEdit].closing = { template: "", items: [] };
+  else state.closing = { template: "", items: [] };
+  renderCards(); render();
+});
 function fillFeeTemplateSelect() {
   const sel = $("feeTpl"), states = [...new Set(feeTemplates.filter((t) => !isCashTpl(t)).map((t) => t.state || "Other"))].sort();
   sel.innerHTML = `<option value="">Choose a fee template…</option>` + states.map((st) => `<optgroup label="${escAttr(st)}">` +
@@ -1985,7 +2118,18 @@ function applyFeeTemplate(t) {
   feeRowsKey = ""; renderCards(); render();
   say("feeStatus", `Filled in from “${t.name}”. Edit any fee for this client; the template itself doesn't change.`);
 }
-$("feeTpl").addEventListener("change", (e) => { const t = feeTemplates[+e.target.value]; if (e.target.value !== "" && t) applyFeeTemplate(t); e.target.value = ""; });
+$("feeTpl").addEventListener("change", (e) => {
+  const t = feeTemplates[+e.target.value];
+  if (e.target.value !== "" && t) {
+    const s = feeEdit >= 0 && state.scenarios[feeEdit];
+    if (s) { // a letter is picked: the template fills in that option's own closing costs only
+      s.closing = { template: t.name, items: normFeeItems(JSON.parse(JSON.stringify(t.items)), t.state), open: false }; s.fees = 0;
+      feeRowsKey = ""; renderCards(); render();
+      say("feeStatus", `Filled in option ${LETTERS[feeEdit]}'s fees from “${t.name}”. The other options don't change.`);
+    } else applyFeeTemplate(t);
+  }
+  e.target.value = "";
+});
 fillFeeTemplateSelect();
 
 /* ---------- Quick-start presets: build options from option A's rate and fees ---------- */
@@ -2172,7 +2316,7 @@ function setCompare(obj) {
   Object.assign(state, obj);
   state.taxPct = obj.taxPct; state.insPct = obj.insPct; // older saves: worked out from the saved amounts
   state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl; state.cashReturn = obj.cashReturn ?? 6;
-  state.notes = obj.notes ? JSON.parse(JSON.stringify(obj.notes)) : {}; dykEditing = null;
+  state.notes = obj.notes ? JSON.parse(JSON.stringify(obj.notes)) : {}; dykEditing = null; homeEdit = feeEdit = -1;
   state.closing = obj.closing ? JSON.parse(JSON.stringify(obj.closing)) : { template: "", items: [] };
   if (presetUndo) { presetUndo = null; $("presetUndo").hidden = true; $("presetNote").hidden = true; }
   TOP_KEYS.forEach((k) => { $(k).value = state[k]; });
@@ -2368,8 +2512,8 @@ async function loadFeeTemplates() {
   if (!current && !(state.closing && state.closing.template)) applyDefaultTemplate();
 }
 $("tplSaveOpen").addEventListener("click", () => {
-  const cur = feeTemplates.find((t) => t.name === state.closing.template);
-  $("tplName").value = state.closing.template || ""; $("tplState").value = cur ? cur.state || "" : "";
+  const cur = feeTemplates.find((t) => t.name === viewClosing().template);
+  $("tplName").value = viewClosing().template || ""; $("tplState").value = cur ? cur.state || "" : "";
   $("tplDelBtn").hidden = !(cur && cur.id);
   $("tplSaveBox").hidden = false; $("tplName").focus();
 });
@@ -2380,9 +2524,9 @@ $("tplSaveBtn").addEventListener("click", async () => {
   if (!name) { say("feeStatus", "Give the template a name.", true); return; }
   if (!tplFromDb) { say("feeStatus", "Fee templates can't be saved yet: the fee_templates table isn't set up in the database.", true); return; }
   const exists = feeTemplates.some((t) => t.name === name && t.id);
-  const { error } = await sb.from("fee_templates").upsert({ name, state: st, items: state.closing.items }, { onConflict: "name" });
+  const { error } = await sb.from("fee_templates").upsert({ name, state: st, items: viewClosing().items }, { onConflict: "name" });
   if (error) { say("feeStatus", "Template not saved: " + error.message, true); return; }
-  state.closing.template = name; $("tplSaveBox").hidden = true;
+  viewClosing().template = name; $("tplSaveBox").hidden = true;
   await loadFeeTemplates(); render();
   say("feeStatus", exists ? `Updated the “${name}” template for everyone.` : `Saved “${name}” as a new template.`);
 });
@@ -2629,6 +2773,45 @@ function noteBasics(text) {
   }
   return { parts, low, price, st, name, addr, rent, income, extraYearN, extraMonth };
 }
+// "compare 450k, 500k and 550k" / "$450,000 vs $500,000" / "450k/500k/550k": 2 to 4 home prices in a row (null when there aren't)
+function pricesIn(text) {
+  const T = String(text || "");
+  const re = /\$?\s*(\d{1,3}(?:,\d{3})+|\d{6,7}|\d{2,4}(?:\.\d+)?\s*k|\d(?:\.\d+)?\s*m(?:il(?:lion)?)?)\b/gi, toks = [];
+  let m;
+  while ((m = re.exec(T))) {
+    const raw = m[1].toLowerCase().replace(/\s+/g, ""), num = parseFloat(raw.replace(/,/g, ""));
+    const v = /k$/.test(raw) ? num * 1000 : /m/.test(raw) ? num * 1e6 : num;
+    const after = T.slice(re.lastIndex, re.lastIndex + 24);
+    if (/^\s*(?:%|down\b|dpa\b|cash\b|saved?\b|savings\b|income\b|a\s+year|\/\s*y|per\b|in\s+(?:savings|the\s+bank|cash)|owed\b|left\b|balance\b|loan\b|credit\b|limit\b)/i.test(after)) { toks.push(null); continue; }
+    toks.push({ v, start: m.index, end: re.lastIndex });
+  }
+  let best = null;
+  for (let i = 0; i < toks.length; i++) {
+    if (!toks[i]) continue;
+    const run = [toks[i]];
+    for (let j = i + 1; j < toks.length && toks[j]; j++) {
+      const gap = T.slice(run[run.length - 1].end, toks[j].start);
+      if (!/^\s*(?:,|\/|&|\band\b|\bor\b|\bvs\.?|\bversus\b)?\s*,?\s*(?:and\s+|or\s+)?$/i.test(gap)) break;
+      run.push(toks[j]);
+    }
+    const vals = [...new Set(run.map((t) => Math.round(t.v)))];
+    if (vals.length >= 2 && vals.length === run.length && vals.every((v) => v >= 50000 && v <= 2e7)) { best = vals.slice(0, 4); break; }
+  }
+  return best;
+}
+// One option per home price: option A keeps the shared home (the first price), the others get their own home.
+// pair: the options on screen already match the prices one to one (the loan officer typed one loan per price).
+// Otherwise every price gets a copy of one loan: the one with the "10% down" the text names, else option A.
+function spreadPrices(prices, pair, text) {
+  const dm = String(text || "").match(/\b(\d{1,2}(?:\.\d+)?)\s*%\s*down\b/i);
+  const a = (dm && state.scenarios.find((x) => +x.downPct === +dm[1])) || state.scenarios[0];
+  if (!(pair && state.scenarios.length === prices.length)) state.scenarios = prices.map((p, i) => i ? JSON.parse(JSON.stringify(a)) : a);
+  state.scenarios.forEach((x) => { delete x.home; });
+  setPrice(prices[0]);
+  state.scenarios.forEach((x, i) => { if (i) { ensureHome(i); withOpt(x, () => setPrice(prices[i]), true); } });
+  state.scenarios.forEach((x, i) => { x.name = String(x.name || "").replace(/\s*-\s*\$[\d.,]+[km]? home$/i, "") + ` - ${usdK(prices[i])} home`; });
+  homeEdit = -1;
+}
 // ai (from the AI reader): { name, opts: [...] } replaces the rule-read name and options
 function quickDraft(text, ai) {
   let { parts, low, price, st, name, addr, rent, income, extraYearN, extraMonth } = noteBasics(text);
@@ -2756,6 +2939,15 @@ function quickDraft(text, ai) {
   // "Compare 2" / "2 options": show just that many
   const wc = wantCount(raw);
   if (wc && state.scenarios.length > wc) { state.scenarios = state.scenarios.slice(0, wc); draftInfo.guessed = draftInfo.guessed.filter((i) => i < wc); renderCards(); }
+  // "Compare 450k, 500k and 550k": one option per price, each with its own home
+  const pl = refi ? null : pricesIn(text);
+  if (pl) {
+    const pair = !!(specs && specs.length === pl.length), g0 = draftInfo.guessed.includes(0);
+    spreadPrices(pl, pair, text);
+    if (!pair) draftInfo.guessed = g0 ? state.scenarios.map((x, i) => i) : [];
+    optText = state.scenarios.map((x) => x.name).join(" vs ");
+    renderCards();
+  }
   render();
   const added = calcsFromNote(text, { refi, rent, income, extraYearN, extraMonth, specs, facts: F, raw });
   if (added.length) drawTabs();
@@ -3000,7 +3192,9 @@ function followUp(text) {
   const comp = file.calcs.find((c) => c.kind === "compare");
   const did = [];
   if (comp && file.active !== comp.id) { syncActive(); file.active = comp.id; showCalc(); }
-  if (b.price && comp) { setPrice(b.price); render(); did.push("price " + usd.format(b.price)); }
+  const pl = comp && !refi && pricesIn(text);
+  if (pl) { spreadPrices(pl, false, text); renderCards(); render(); did.push("one option per price: " + pl.map((p) => usd.format(p)).join(", ")); }
+  else if (b.price && comp) { setPrice(b.price); render(); did.push("price " + usd.format(b.price)); }
   if (b.st) file.st = b.st;
   { const u = unitsOf(text); if (u) { file.units = u; did.push(`${u} units (${u}-unit loan limits)`); } }
   // Loan options typed in the follow-up are added after the ones already there (up to 4)
@@ -3311,8 +3505,8 @@ function wantCount(msg) {
 const saysPoints = (msg) => /\bpoints?\b|\bpts?\b|\bdiscount\b|buy\s*-?\s*down|\bbuydown\b|\b[0-9]-[0-9](?:-[0-9])?\b/i.test(String(msg || ""));
 function applyChat(res, msg) {
   const acts = Array.isArray(res.actions) ? res.actions : [];
-  const want = wantCount(msg);
-  if (!acts.length && !(want && state.scenarios.length > want)) return;
+  const want = wantCount(msg), pl = isRefiFile() ? null : pricesIn(msg);
+  if (!acts.length && !(want && state.scenarios.length > want) && !pl) return;
   const comp = toCompare(); if (!comp) return;
   const sc = state.scenarios;
   for (const a of acts) {
@@ -3364,6 +3558,8 @@ function applyChat(res, msg) {
     if (touched.has(x)) { delete x.miMode; delete x.miUsd; x.mi = x.type === "conv" ? miOf(x) : x.type === "fha" ? (x.mi || 0.55) : 0; }
   });
   nameOptions(sc.map((x) => ({ s: x, typed: { points: sc.some((y) => y.points > 0), down: true } })));
+  // "Compare 450k, 500k and 550k": one option per price, each with its own home
+  if (pl) spreadPrices(pl, false, msg);
   renderCards(); render(); syncActive(); autoTitle();
   let added = null;
   for (const a of acts.filter((x) => x.op === "add_calc" && x.calc && x.calc !== "none")) added = addCalcKind(a.calc, a.value) || added;
