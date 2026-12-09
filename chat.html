@@ -419,7 +419,7 @@ async function turn(text) {
   const history = log.filter((m) => m.who !== "t").map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : histText(m) }));
   log.push({ who: "u", text, raw: text }, { who: "t", text: "Thinking…", at: Date.now(), steps: tStepsFor(text) }); draw(); tTick();
   busy = true; $("send").disabled = true;
-  const r = await call({ mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, turnstile: verified ? "" : tsToken });
+  const r = await call({ mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, ...(calcCtx ? { calc: calcCtx } : {}), turnstile: verified ? "" : tsToken });
   log.pop(); busy = false; $("send").disabled = false;
   const d = r.data;
   if (d.kind === "customer") {
@@ -611,6 +611,15 @@ if (embedded && window.parent !== window) {
    Plain text only, control characters taken out, at most 200 characters. Phone numbers, emails and SSNs are removed,
    so a link can never fill in contact details. */
 const STARTER_MAX = 200;
+/* ---- The calculator around this chat sends its numbers (what they typed and what it shows), so answers use them
+   instead of asking again (Stephanie 2026-12-09). Only from our own page directly around us. Plain text, at most 2,000
+   characters; anything that looks like a phone number, email or SSN is taken out. Sent with each message. */
+let calcCtx = "";
+if (window.parent !== window) addEventListener("message", (e) => {
+  if (e.source !== window.parent || e.origin !== location.origin || !e.data || typeof e.data.tmcCalc !== "string") return;
+  calcCtx = e.data.tmcCalc.replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
+    .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").slice(0, 2000).trim();
+});
 (() => {
   let q = "", autoSend = false;
   try { const p = new URLSearchParams(location.search); q = p.get("q") || ""; autoSend = p.get("send") === "1"; } catch (e) { return; }
@@ -628,6 +637,8 @@ const STARTER_MAX = 200;
   const started = Date.now();
   const tryIt = () => {
     if (log.length || busy || ended || $("in").value.trim() !== q) return;       // already chatting, or they edited it
+    // Inside our calculator: give its numbers a moment to arrive so the first answer can use them
+    if (window.parent !== window && !calcCtx && Date.now() - started < 1500) { setTimeout(tryIt, 200); return; }
     if (TURNSTILE_SITE_KEY && !verified && !tsToken) { if (Date.now() - started < 120000) setTimeout(tryIt, 400); return; }
     try { sessionStorage.setItem(key, "1"); } catch (e) { /* keep going */ }
     $("f").requestSubmit();
