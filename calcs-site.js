@@ -35,7 +35,7 @@ const rateIs = (v) => +v > 0;
 const EX_BOX = `<div class="example-box" data-ex><div class="ex-h"><span class="ex-tag">Example only</span> Not a loan offer or a rate quote</div><ul class="ex-list"></ul>
   <p class="ex-foot">Subject to credit approval. Your actual rate, APR, payment and costs depend on your credit, the property, the loan amount and the market, and can change daily. Nothing here is a commitment to lend.</p></div>`;
 function setExample(sec, items) {
-  const ul = sec.querySelector("[data-ex] .ex-list"); if (!ul) return;
+  const ul = sec.querySelector("[data-ex] .ex-list") || (sec._exBox && sec._exBox.querySelector(".ex-list")); if (!ul) return;
   ul.innerHTML = items.filter(Boolean).map((t) => `<li>${t}</li>`).join("");
 }
 // Until the person has a rate, the rate-based results stay hidden and this box asks for one (or offers an estimate)
