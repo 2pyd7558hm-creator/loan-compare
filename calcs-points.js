@@ -28,6 +28,7 @@ function ptsRun(loan, ratePct, years, months, o = {}) {
   return { pay: p, intAt, miAt, miEnd: hasMI ? miEnd : 0, hasMI };
 }
 
+const PTS_MI = 0.55; // typical mortgage insurance, % of the loan a year, with less than 20% down
 const PTS_YEARS = [1, 2, 3, 5, 7, 10, 15, 30];
 const PTS = {
   label: "Should I pay points?", tag: "Should I pay points?", rateKeys: ["rateNo", "rateYes"],
@@ -35,7 +36,7 @@ const PTS = {
   intro: () => "Paying points lowers your rate, but only pays off if you keep the loan long enough. Tell us how long you'll own the home and whether you might refinance, and see what that cash does best: points, savings, a bigger down payment or an extra payment.",
   note: "Should I pay points: compares four uses of the same cash by the time you sell or refinance. Cost = points paid + interest + mortgage insurance, less what savings would earn. Principal you pay down is yours either way. Payments are principal and interest on a fixed-rate loan. Mortgage insurance is assumed to come off when you ask at 80% of the price, or on its own at 78% on the original schedule; no change in home value is assumed. Future rates are not predicted.",
   // Down payment starts empty on the website; from a client's Loan comparison in the staff workspace it carries over (David 2026-12-09)
-  blank: (b = {}) => ({ price: b.price || "", downPct: b.price && b.downPct != null ? b.downPct : "", term: [15, 20, 30].includes(+b.term) ? +b.term : 30, rateNo: b.rate || "", rateYes: "", cost: "", ownYrs: 10, refi: 0, save: 2, mi: b.mi != null && b.mi > 0 ? b.mi : 0.55 }),
+  blank: (b = {}) => ({ price: b.price || "", downPct: b.price && b.downPct != null ? b.downPct : "", term: [15, 20, 30].includes(+b.term) ? +b.term : 30, rateNo: b.rate || "", rateYes: "", cost: "", ownYrs: 10, refi: 0, save: 2, mi: b.mi != null && b.mi > 0 ? b.mi : "", miAuto: !(b.mi > 0) }),
   ask: (d) => askCut(`I could pay ${usd.format(ptsCash(d))} in points to lower my rate from ${pct(+d.rateNo || 0)} to ${pct(+d.rateYes || 0)} on a ${usd.format(ptsLoan(d))} loan. I plan to own the home about ${d.ownYrs} years${+d.refi ? ` and might refinance in about ${d.refi} year${+d.refi === 1 ? "" : "s"}` : ""}. Should I pay the points or keep the cash?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -50,7 +51,7 @@ const PTS = {
         <div class="f wide pts-q"><span class="lab">How long will you own the home?${infoBtn("How long will you own the home")}</span>${segIn("ownYrs", d, [3, 5, 7, 10, 15, 30], "yrs")}<input type="hidden" data-k="ownYrs">${helpBox("Your best guess. If you sell, the loan is paid off and the points stop working for you.")}</div>
         <div class="f wide pts-q"><span class="lab">Might you refinance?${infoBtn("Might you refinance")}</span><div class="seg" data-seg="refi" role="group">${[[0, "Not planning to"], [1, "In 1 yr"], [2, "In 2 yrs"], [3, "In 3 yrs"], [5, "In 5 yrs"]].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${+d.refi === v}">${t}</button>`).join("")}</div><input type="hidden" data-k="refi">${helpBox("If rates drop, many people refinance to a lower rate. A refinance pays off this loan and starts a new one, so the points you paid now stop working for you then. We don't guess where rates will go: pick when you think you might.")}</div>
         ${numIn("Savings account earns", "save", d, { suf: "% / yr", step: 0.25, help: "What the cash would earn if you kept it. We start at 2%, about what a savings account pays. Change it if your money earns more." })}
-        ${numIn("Mortgage insurance", "mi", d, { suf: "% / yr", step: 0.05, help: "Conventional loans with less than 20% down have mortgage insurance (PMI). We start at 0.55% of the loan a year. You can ask to drop it once you owe 80% of the price (extra payments count), and it ends on its own at 78%." })}
+        ${amtIn("Mortgage insurance", "mi", d, { help: "Conventional loans with less than 20% down have mortgage insurance (PMI). Type it as a percent of the loan a year (like 0.55) or dollars a month (like 180). With less than 20% down we start at 0.55% a year; with 20% or more down there's none, so the box stays empty. You can ask to drop it once you owe 80% of the price (extra payments count), and it ends on its own at 78%." })}
       </div>
       <div class="rate-ask" data-rateask hidden><b>Type both rates above to compare.</b></div>
       <div class="results-head"><h2>What your cash does best</h2></div>
@@ -65,13 +66,21 @@ const PTS = {
       amtShow(sec, "downPct", dn.blank || !price ? "" : dn.unit === "pct" ? `= ${usd.format(dn.usd)}` : `= ${pct(dn.pct, 1)} of the price`,
         dn.blank || !price ? "" : dn.usd > price ? "That's more than the home price. Please check this number." : dn.unit === "pct" && dn.num > 100 ? "That's more than 100%. Please check this number." :
         dn.guessed && dn.unit === "usd" && dn.num < 1000 ? `Did you mean $${dn.num.toLocaleString("en-US")} down? Please check this number.` : "");
+      // Mortgage insurance: filled in at 0.55% a year only while the down payment is under 20%, until someone types their own
+      // (David 2026-12-09). Percent a year or dollars a month, figured out from what was typed.
+      const under20 = price > 0 && loan / price > 0.8, miBox = sec.querySelector('input[data-k="mi"]');
+      if (miBox && document.activeElement === miBox) d.miAuto = String(d.mi ?? "").trim() === "";
+      if (d.miAuto !== false) { const want = under20 ? PTS_MI : ""; if (String(d.mi ?? "") !== String(want)) { d.mi = want; if (miBox && document.activeElement !== miBox) miBox.value = want; } }
+      const mr = amtRead(d.mi, 100, 5), miPct = !under20 || mr.blank ? 0 : mr.unit === "pct" ? mr.num : loan > 0 ? mr.num * 12 / loan * 100 : 0;
+      amtShow(sec, "mi", !price || !loan ? "" : !under20 ? (mr.blank ? "None with 20% or more down" : "Not used: 20% or more down has none") : mr.blank ? "" : mr.unit === "pct" ? `= ${usd.format(loan * mr.num / 1200)}/mo` : `= ${pct(miPct, 2)} of the loan a year`,
+        under20 && !mr.blank && miPct > 2.5 ? "That's high for mortgage insurance. Please check this number." : "");
       const pc = ptsPts(d), cash = pc.usd;
       amtShow(sec, "cost", pc.blank || !loan ? "" : pc.unit === "pct" ? `= ${usd.format(cash)} (${+pc.num.toFixed(3)} point${pc.num === 1 ? "" : "s"})` : `= ${+(cash / loan * 100).toFixed(3)} point${+(cash / loan * 100).toFixed(3) === 1 ? "" : "s"}`,
         pc.blank || !loan ? "" : pc.guessed && pc.num > 5 && pc.num < 500 ? `Is that $${pc.num.toLocaleString("en-US")} or ${pc.num} points? Type the dollar amount (like 4,000) or the points (like 1.5).` : cash > loan * 0.025 + 0.5 ? "That's more than 2.5 points, which is a lot. Worth double-checking your quote." : "");
       const has = rateIs(d.rateNo) && rateIs(d.rateYes); rateGate(sec, has);
       const hl = sec.querySelector("#ptHl"), tb = sec.querySelector("#ptTable");
       if (!has || !(loan > 0) || !(cash > 0)) { hl.innerHTML = ""; tb.innerHTML = ""; setExample(sec, ["Type the home price, both rates and the cost of the points to compare."]); return; }
-      const N = term * 12, mi = +d.mi || 0, save = (+d.save || 0) / 100;
+      const N = term * 12, mi = miPct, save = (+d.save || 0) / 100;
       const own = +d.ownYrs || 10, refi = +d.refi || 0, yrs = refi && refi < own ? refi : own, H = Math.min(yrs * 12, N);
       const base = ptsRun(loan, rA, term, N, { price, mi }), pts = ptsRun(loan, rB, term, N, { price, mi });
       const down = ptsRun(Math.max(0, loan - cash), rA, term, N, { price, mi }), xtra = ptsRun(loan, rA, term, N, { price, mi, lump: cash });
@@ -106,7 +115,7 @@ const PTS = {
       else if (light === "green") verdict = `Points pay off after ${when(be)}, and you'd keep the loan ${yTxt}. Paying them leaves you about ${usd.format(pH - ahead[other](H))} ahead of the next best choice, ${ING[other]}.`;
       else verdict = `It's close. Points pay off after ${be ? when(be) : "a while"}, and ${why}. ${b === "pts" ? `Paying them comes out only about ${usd.format(pH - ahead[other](H))} ahead of ${ING[other]}` : `${ING[b][0].toUpperCase() + ING[b].slice(1)} comes out about ${usd.format(ahead[b](H) - pH)} ahead of paying points`}, so it depends on whether you'd rather lower the payment or keep the cash.`;
       const refiLine = refi && refi < own ? ` When you refinance, this loan ends and the new loan starts over, so points paid now stop working for you then. Cash you kept could go toward the new loan's costs or points instead.` : "";
-      const verdictHelp = `<b>Not worth it:</b> the loan ends or is refinanced before you break even on the points. <b>Judgment call:</b> points come out ahead, but not by much, or the answer changes depending on whether you refinance. <b>Yes, makes sense:</b> points clearly come out on top.<br><br><b>Methodology:</b> We follow your cash until this loan ends (${why}). For each choice we add up the points paid, interest and mortgage insurance, take off what savings would earn, and compare with leaving the cash in checking. Principal you pay down is yours either way, so it isn't a cost.${refiLine} Rates in the future aren't predicted.<br><br><b>Things to try:</b> tap other years for owning the home or refinancing to see where the answer changes.`;
+      const verdictHelp = `<b>Not worth it:</b> the loan ends or is refinanced before you break even on the points. <b>Judgment call:</b> points come out ahead, but not by much, or the answer changes depending on whether you refinance. <b>Yes, makes sense:</b> points clearly come out on top.<br><br><b>Methodology:</b> We follow your cash until this loan ends (${why}). We estimate your savings earn ${pct(+d.save || 0, 2)} a year (change it under Adjust loan details). For each choice we add up the points paid, interest and mortgage insurance, take off what savings would earn, and compare with leaving the cash in checking. Principal you pay down is yours either way, so it isn't a cost.${refiLine} Rates in the future aren't predicted.<br><br><b>Things to try:</b> tap other years for owning the home or refinancing to see where the answer changes.`;
       const ptsHelp = `Two ways to count it. <b>Payment method:</b> ${usd.format(cash)} ÷ ${usd2(paySave)} lower payment = ${payback ? when(payback) : "never"}. That's when the lower payment has paid back the points in cash. <b>Counting everything:</b> at the lower rate more of each payment goes to principal, so you're truly ahead ${be ? `after ${when(be)}` : "only after the term"}, counting the interest saved and the faster paydown. The table below also counts what the cash could have earned in savings. The extra paydown is real, but you only get it back when you sell or refinance.`;
       const saveHelp = `Cash kept in savings earns about ${pct(+d.save || 0, 2)} a year, and it stays yours: for emergencies, repairs, or the costs of a future refinance. Many people keep this cash if they think they may refinance or move in the next few years.`;
       const pmiTxt = (r) => r.hasMI ? (r.miEnd ? `PMI ends about year ${Math.ceil(r.miEnd / 12)}` : "PMI for the whole term") : "no PMI";
