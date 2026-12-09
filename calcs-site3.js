@@ -87,13 +87,15 @@ const OFFERS = {
 const CLOSE_PROG = { conv: ["Conventional", 3], fha: ["FHA", 3.5], va: ["VA", 0], jumbo: ["Jumbo", 10], dscr: ["DSCR", 20] };
 const CLOSE_CC = 4800;
 // Down payment in dollars, whichever way it was typed
-const closeDown = (d) => { const price = +d.price || 0, v = Math.max(0, +d.downPct || 0); return Math.min(price, +d.downUsd ? v : price * Math.min(100, v) / 100); };
+// Down payment in dollars or percent, figured out from what was typed (David 2026-12-09)
+const closeDownRead = (d) => amtRead(d.downPct, +d.price || 0, 100, d.downUsd);
+const closeDown = (d) => { const price = +d.price || 0, r = closeDownRead(d); return Math.min(price, r.unit === "pct" ? price * Math.min(100, r.num) / 100 : r.usd); };
 const CLOSE = {
   label: "Cash to close", tag: "Cash to close", rateKeys: [],
   title: () => "How much cash you'll need to close",
   intro: () => "Your down payment is only part of it. Add closing costs, the first year of homeowners insurance and the money that starts your escrow account, take off any seller credit, and see about how much to bring to closing.",
   note: "Cash to close is an estimate for buying a home. Closing costs start at a rough $4,800 (lender fees, appraisal, credit report, title, closing and recording, with owner's title insurance paid by the seller, as is usual in Colorado); they vary by state, lender, title company and loan, and your Loan Estimate shows the real figure. Escrows: the first year of homeowners insurance plus about 3 months of property taxes and 3 months of insurance to start your escrow account. Daily interest from closing to the end of that month isn't included because it depends on your rate and closing date. FHA's upfront premium and the VA funding fee are usually added to the loan, not paid in cash. DSCR loans are for rental properties.",
-  blank: () => ({ price: "", downPct: 5, downUsd: 0, program: "conv", closing: CLOSE_CC, taxes: "", insurance: "", taxPct: 0.008, insPct: 0.0055, escrow: "", escAuto: true, sellerCredit: 0, deposit: 0 }),
+  blank: () => ({ price: "", downPct: 5, program: "conv", closing: CLOSE_CC, taxes: "", insurance: "", taxPct: 0.008, insPct: 0.0055, escrow: "", escAuto: true, sellerCredit: 0, deposit: 0 }),
   ask: (d) => askCut(`I'm buying a ${usd.format(+d.price || 0)} home with ${usd.format(closeDown(d))} down. How much cash will I need to close, and how could I lower it?`),
   mount(sec, d, changed) {
     // Links made before Dec 9, 2026 carried itemized fees and taxes/insurance as a percent: carry them over
@@ -108,8 +110,7 @@ const CLOSE = {
       <div class="calc-head"><h2>Your purchase</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Home price", "price", d, { pre: "$", step: 5000 })}
-        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, help: "Type it in dollars or as a percent of the price. VA can be 0% down, conventional loans for first-time buyers as little as 3%, FHA 3.5%. Down payment help can cover some or all of it, depending on the area and your qualifications.",
-          after: `<div class="pts-unit"><div class="seg" data-seg="downUsd" role="group"><button type="button" data-v="1" aria-pressed="${!!+d.downUsd}">$</button><button type="button" data-v="0" aria-pressed="${!+d.downUsd}">%</button></div><span class="pts-eq" data-hint="downPct"></span></div>` })}
+        ${amtIn("Down payment", "downPct", d, { help: "A dollar amount (like 25,000) or a percent of the price (like 5). VA can be 0% down, conventional loans for first-time buyers as little as 3%, FHA 3.5%. Down payment help can cover some or all of it, depending on the area and your qualifications." })}
         ${selIn("Loan type", "program", d, Object.entries(CLOSE_PROG).map(([k, [t]]) => [k, t]), "If you're not sure, choose Conventional. Jumbo is for loans above the usual loan limit for the county. DSCR is for a rental property, qualified on its rent.")}
         ${numIn("Closing costs", "closing", d, { pre: "$", step: 100, help: "Everything together: lender fees, appraisal, credit report, title, closing and recording. Your Loan Estimate shows the total. If you don't know it yet, $4,800 is a rough estimate." })}
         ${numIn("Property taxes per year", "taxes", d, { pre: "$", step: 100, help: "Property taxes for a year. If you don't know them, we start at about 0.80% of the price. The listing or the county often shows the real amount." })}
@@ -125,14 +126,6 @@ const CLOSE = {
       ${EX_BOX}`;
     const compute = () => {
       const price = +d.price || 0, prog = CLOSE_PROG[d.program] ? d.program : "conv", [pName, minDown] = CLOSE_PROG[prog];
-      // Down payment in dollars or percent: switching converts what's in the box
-      const inUsd = !!+d.downUsd, box = sec.querySelector('input[data-k="downPct"]'), af = box && box.closest(".affix");
-      if (d._dUnit !== undefined && d._dUnit !== inUsd && price > 0 && d.downPct !== "") {
-        d.downPct = inUsd ? Math.round(price * (+d.downPct || 0) / 100) : +((+d.downPct || 0) / price * 100).toFixed(2);
-        if (box) box.value = d.downPct;
-      }
-      d._dUnit = inUsd;
-      if (af) { af.classList.toggle("pre", inUsd); af.querySelector("span").textContent = inUsd ? "$" : "%"; box.step = inUsd ? 1000 : 0.5; }
       const down = closeDown(d), dp = price > 0 ? down / price * 100 : 0, base = price - down;
       const up = prog === "fha" ? base * 0.0175 : prog === "va" ? base * (dp >= 10 ? 0.0125 : dp >= 5 ? 0.015 : 0.0215) : 0;
       const loan = base + up;
@@ -145,9 +138,12 @@ const CLOSE = {
       const esc = +d.escrow || 0, cc = +d.closing || 0, escrows = insYr + esc;
       const credit = Math.min(+d.sellerCredit || 0, cc + escrows), total = down + cc + escrows - credit, dep = Math.min(+d.deposit || 0, total);
       setHints(sec, {
-        downPct: price > 0 && +d.downPct > 0 ? (inUsd ? `= ${pct(dp, 1)} of the price` : `= ${usd.format(down)}`) : "",
         escrow: d.escAuto ? `3 months of taxes + 3 months of insurance` : `About ${usd.format(escAutoAmt)} for 3 months of each`
       });
+      const dr = closeDownRead(d);
+      amtShow(sec, "downPct", dr.blank || !price ? "" : dr.unit === "pct" ? `= ${usd.format(down)}` : `= ${pct(dp, 1)} of the price`,
+        dr.blank || !price ? "" : dr.usd > price ? "That's more than the home price. Please check this number." : dr.unit === "pct" && dr.num > 100 ? "That's more than 100%. Please check this number." :
+        dr.guessed && dr.unit === "usd" && dr.num < 1000 ? `Did you mean $${dr.num.toLocaleString("en-US")} down? Please check this number.` : "");
       sec.querySelector("#clHl").innerHTML =
         hlBox("Estimated cash to close", usd.format(total), dep ? `bring about ${usd.format(total - dep)} at closing, after your ${usd.format(dep)} earnest money` : "down payment, closing costs and escrows, less any seller credit", "good") +
         hlBox("Down payment", usd.format(down), `${pct(dp, 1)} of ${usd.format(price)}${dp < minDown ? `<br><span class="pill warn">${pName} usually needs at least ${minDown}%</span>` : ""}`) +
