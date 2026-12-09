@@ -81,11 +81,14 @@ function assumeTxt(kind) {
   if (m.ltv) bits.push(`borrowing up to ${m.ltv}% of the home's value`);
   else if (m.down !== undefined) bits.push(+m.down ? `${m.down}% down` : "no down payment");
   bits.push(kind === "dscr" ? "a single-family rental" : "a single-family home you live in");
-  bits.push(+m.points ? `${m.points} points paid at closing (counted in the APR)` : "no points");
+  // Points are named only when the estimate includes them (DSCR); no "no points" line (Stephanie/David 2026-12-09: points depend on the borrower)
+  if (+m.points) bits.push(`${m.points} points paid at closing (counted in the APR)`);
   return bits.join(", ").replace(/, ([^,]*)$/, " and $1");
 }
 function estNote(e) {
   if (e.fixed) return `Estimated HELOC rate ${pct(e.rate)}: our conservative example rate for a home equity line. HELOC rates are variable and can change. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
+  // Cash-out isn't priced like the Freddie Mac average, so its line doesn't mention it (David 2026-12-09, Stephanie's review)
+  if (e.kind === "cashout") return `Estimated cash-out rate ${pct(e.rate)}: our example rate for a ${e.yrs}-year fixed cash-out refinance this week. Assumes excellent credit (${(RATES && RATES.margins.cashout && RATES.margins.cashout.credit) || 780}+), borrowing up to ${(RATES && RATES.margins.cashout && RATES.margins.cashout.ltv) || 80}% of the home's value and a single-family home you live in. Your rate depends on your credit and how much you borrow. Estimate only, not a quote.`;
   return `Estimated rate ${pct(e.rate)}: based on Freddie Mac's ${e.yrs}-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, adjusted to our pricing for this loan type and rounded up to the next 1/8%. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
 }
 // Adds the Estimate buttons to a calculator's rate boxes. Filling a box sends a regular input event, so the calculator recomputes as if typed.
