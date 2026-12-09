@@ -67,7 +67,7 @@ const PTS = {
         dn.guessed && dn.unit === "usd" && dn.num < 1000 ? `Did you mean $${dn.num.toLocaleString("en-US")} down? Please check this number.` : "");
       const pc = ptsPts(d), cash = pc.usd;
       amtShow(sec, "cost", pc.blank || !loan ? "" : pc.unit === "pct" ? `= ${usd.format(cash)} (${+pc.num.toFixed(3)} point${pc.num === 1 ? "" : "s"})` : `= ${+(cash / loan * 100).toFixed(3)} point${+(cash / loan * 100).toFixed(3) === 1 ? "" : "s"}`,
-        pc.blank || !loan ? "" : pc.guessed && pc.num > 5 && pc.num < 500 ? `Is that $${pc.num.toLocaleString("en-US")} or ${pc.num} points? Type the dollar amount (like 4,000) or the points (like 1.5).` : cash > loan * 0.06 ? "That's more than 6 points. Please check this number." : "");
+        pc.blank || !loan ? "" : pc.guessed && pc.num > 5 && pc.num < 500 ? `Is that $${pc.num.toLocaleString("en-US")} or ${pc.num} points? Type the dollar amount (like 4,000) or the points (like 1.5).` : cash > loan * 0.025 + 0.5 ? "That's more than 2.5 points, which is a lot. Worth double-checking your quote." : "");
       const has = rateIs(d.rateNo) && rateIs(d.rateYes); rateGate(sec, has);
       const hl = sec.querySelector("#ptHl"), tb = sec.querySelector("#ptTable");
       if (!has || !(loan > 0) || !(cash > 0)) { hl.innerHTML = ""; tb.innerHTML = ""; setExample(sec, ["Type the home price, both rates and the cost of the points to compare."]); return; }
