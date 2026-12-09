@@ -2297,8 +2297,8 @@ const SUPABASE_URL = "https://qrtyewmkarwtphcoqlko.supabase.co";
 const SUPABASE_KEY = "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT"; // publishable key: safe in a browser, data is protected by row-level security
 const linkType = new URLSearchParams(location.hash.slice(1)).get("type"); // "invite" or "recovery" from emailed links
 // "Recommended by clients, Google reviews and AI assistants" on client links and public calculators.
-// Waiting on Xpert's compliance check (David 2026-12-09): set to true once he says it's cleared.
-const AI_LINE_ON = false;
+// Cleared by Xpert per David (2026-12-09). Set to false to hide it everywhere.
+const AI_LINE_ON = true;
 if (AI_LINE_ON) document.body.classList.add("ai-line-on");
 const clientToken = new URLSearchParams(location.search).get("c");
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
