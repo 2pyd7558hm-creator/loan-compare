@@ -722,12 +722,14 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   let fast = Deno.env.get("CHAT_FAST_MODE") === "true" || (body.public !== true && body.fast === true);
   // How long each AI call took, for the staff preview and the logs
   const t0 = Date.now(), calls: { why: string; ms: number; out: number; cached: number; fast: boolean; model?: string }[] = [];
-  // Quick lane (David 2026-12-09): a short answer to our last question ("Colorado", "David", "yes", "620 to 679") is first drafted
-  // by the smaller, faster model (Claude Haiku 5.5) with the same instructions; every server check still runs, and any rewrite
-  // (or a refusal) goes to the main model. On with the secret CHAT_QUICK_LANE=true, or quick: true from the staff preview.
+  // Quick lane (David 2026-12-09): a short answer to our last question ("Colorado", "David", "yes", "620 to 679") is answered by the
+  // same model at fast output speed (~1.5 s instead of ~3 s, about twice the price for that reply); every server check still runs.
+  // Tested 2026-12-09: Claude Haiku 5.5 was barely faster and broke rules (wrote the visitor's name, read "around 700" as $700,
+  // repeated the assistance line every reply), so it's off unless CHAT_QUICK_MODEL=haiku.
+  // On with the secret CHAT_QUICK_LANE=true, or quick: true from the staff preview.
   const quickOn = Deno.env.get("CHAT_QUICK_LANE") === "true" || (body.public !== true && body.quick === true);
   const quick = quickOn && !fast && simpleAnswer(note, hist) && !calc && !strikes && !pendLine;
-  const ask = async (extra: string, why = "first", small = false) => {
+  const ask = async (extra: string, why = "first", small = false, speedyTurn = false) => {
     const t = Date.now();
     const req = (speedy: boolean) => client.beta.messages.create({
       ...(small ? { model: "claude-haiku-5-5" } : {
@@ -747,13 +749,14 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     // Fast output that's busy falls back to normal speed right away instead of waiting to retry
     }, speedy ? { maxRetries: 0 } : undefined);
     let msg;
-    try { msg = await req(fast); } catch (e) {
+    let wantFast = fast || (speedyTurn && !small);
+    try { msg = await req(wantFast); } catch (e) {
       // Fast output busy or not available: answer at normal speed instead
-      if (!fast || !(e instanceof Anthropic.APIError) || ![400, 429, 529].includes(Number(e.status))) throw e;
+      if (!wantFast || !(e instanceof Anthropic.APIError) || ![400, 429, 529].includes(Number(e.status))) throw e;
       console.error("fast mode unavailable, normal speed", e.status, String(e.message || "").slice(0, 200));
-      fast = false; msg = await req(false);
+      fast = false; wantFast = false; msg = await req(false);
     }
-    calls.push({ why, ms: Date.now() - t, out: msg.usage.output_tokens, cached: msg.usage.cache_read_input_tokens || 0, fast, model: small ? "haiku" : "opus" });
+    calls.push({ why, ms: Date.now() - t, out: msg.usage.output_tokens, cached: msg.usage.cache_read_input_tokens || 0, fast: wantFast, model: small ? "haiku" : "opus" });
     if (msg.stop_reason === "refusal") { refused = true; return null; }
     if (msg.stop_reason === "max_tokens") return null;
     const out = JSON.parse(msg.content.map((b) => b.type === "text" ? b.text : "").join(""));
@@ -769,7 +772,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   let retried = false;
   try {
     // The quick lane's draft: anything wrong with it (an error, a refusal, cut off) goes to the main model instead
-    let r = quick ? await ask("", "quick", true).catch((e) => { console.error("quick lane failed", String(e).slice(0, 200)); return null; }) : null;
+    let r = quick ? await ask("", "quick", Deno.env.get("CHAT_QUICK_MODEL") === "haiku", true).catch((e) => { console.error("quick lane failed", String(e).slice(0, 200)); return null; }) : null;
     if (quick && !r) refused = false;
     if (!r) r = await ask("");
     // A message the AI won't touch (crude, harmful or a jailbreak) gets a plain decline instead of an error, and counts as misuse
