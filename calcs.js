@@ -24,6 +24,74 @@ const pmtC = (loan, ratePct, years) => Math.round(pmt(loan, ratePct, years) * 10
 const balAfter = (loan, ratePct, years, m) => { const r = ratePct / 1200, p = pmtC(loan, ratePct, years); return r ? Math.max(0, loan * Math.pow(1 + r, m) - p * (Math.pow(1 + r, m) - 1) / r) : Math.max(0, loan - p * m); };
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
+/* Impossible numbers (Stephanie 2026-12-09: rate typed "3500", years left "240" made the keep-or-sell results overflow).
+   Each number box gets a sensible ceiling from its unit. Over it, the calculator uses the likely meaning right away
+   (3500% -> 3.5%, 240 years -> 20 years as months) and a short note under the box says so; when the person leaves
+   the box, the box itself is changed to that number. Without a likely meaning (a price of $5 billion) it uses the
+   ceiling and asks them to check the box. */
+const GUARD_MAX_PCT = { downPct: 100, gainPct: 100, dti: 65, deduct: 50, capLife: 15, capFirst: 10, capEach: 10 };
+function guardRule(t) {
+  if (!t || t.type !== "number" || !t.dataset) return null;
+  const k = t.dataset.k, af = t.closest(".affix"), sp = af && af.querySelector("span"), unit = sp ? sp.textContent.trim() : "";
+  if (!af) return null;
+  if (af.classList.contains("pre") && unit === "$") return { max: 100000000, kind: "usd" };
+  if (unit === "years") return { max: 40, kind: "years" };
+  if (unit === "months") return { max: 36, kind: "months" };
+  if (k === "months") return { max: 120, kind: "months" }; // cost of waiting: up to 10 years
+  if (unit.startsWith("%")) {
+    if (t.dataset.list === "debts") return { max: 36, kind: "pct" }; // credit cards can run near 30%
+    return { max: GUARD_MAX_PCT[k] ?? 30, kind: "pct", noFix: k in GUARD_MAX_PCT && GUARD_MAX_PCT[k] >= 100 };
+  }
+  return null;
+}
+const guardFmt = (v, r) => r.kind === "usd" ? usd.format(v) : r.kind === "pct" ? `${+v.toFixed(3)}%` : `${+v.toFixed(1)} ${r.kind}`;
+function guardNote(t, html) {
+  const lab = t.closest("label, td"); if (!lab) return;
+  let n = lab.querySelector(".guard-note");
+  if (!html) { if (n) n.remove(); t.classList.remove("guard-bad"); return; }
+  if (!n) { n = document.createElement("span"); n.className = "guard-note"; n.setAttribute("role", "status"); (t.closest(".affix") || t).after(n); }
+  n.innerHTML = html;
+}
+// The number to calculate with for box t holding v (and the note under the box)
+function guardVal(t, v) {
+  const r = guardRule(t); if (!r || !isFinite(v)) { if (!isFinite(v)) return 0; guardNote(t, ""); t._fix = null; return v; }
+  if (v <= r.max) { if (!t._fixedNote) guardNote(t, ""); t._fixedNote = false; t._fix = null; t.classList.remove("guard-bad"); return v; }
+  let fix = null;
+  if (r.kind === "pct" && !r.noFix) { fix = v; while (fix > r.max) fix /= 10; fix = +fix.toFixed(3); }
+  if (r.kind === "years" && v <= r.max * 12) fix = Math.round(v / 12 * 10) / 10;
+  if (fix !== null && fix > 0) {
+    t._fix = fix; t.classList.remove("guard-bad");
+    guardNote(t, r.kind === "years" ? `That's a lot of years. Did you mean ${v} months? We're using ${guardFmt(fix, r)}.` : `That looks high. Did you mean ${guardFmt(fix, r)}? We're using ${guardFmt(fix, r)}.`);
+    return fix;
+  }
+  t._fix = null; t.classList.add("guard-bad");
+  guardNote(t, `That looks too high. Please check this number. We're using ${guardFmt(r.max, r)} for now.`);
+  return r.max;
+}
+// Leaving a box: put the likely number in the box itself
+document.addEventListener("change", (e) => {
+  const t = e.target; if (!t || t._fix == null || t.type !== "number") return;
+  const r = guardRule(t), from = t.value, fix = t._fix; t._fix = null;
+  t.value = fix; t._fixedNote = true;
+  t.dispatchEvent(new Event("input", { bubbles: true }));
+  guardNote(t, `We changed ${esc(from)} to ${guardFmt(fix, r)}${r.kind === "years" ? ` (${esc(from)} months)` : ""}. Change it back if that's not right.`);
+}, true);
+// A saved or linked calculator with an impossible number: fix the boxes before the first results show
+function guardAll(sec) {
+  sec.querySelectorAll('input[type="number"][data-k]').forEach((t) => {
+    if (t.value === "" || !guardRule(t)) return;
+    const v = +t.value, g = guardVal(t, v);
+    if (g !== v && t._fix != null) t.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+// Last line of defense: never show an overflowed or broken number in the results
+function guardResults(sec) {
+  sec.querySelectorAll(".hl .v, .hl .s, .help, td, .c-answer, .answer").forEach((el) => {
+    if (el.querySelector("input, select, textarea, button")) return;
+    if (/NaN|Infinity|∞|\$[\d,]{17,}|\d{1,3}(,\d{3}){5,}/.test(el.textContent)) el.textContent = "Check your numbers";
+  });
+}
+
 /* Small form builders. Inputs carry data-k so one listener can update the calculator's data. */
 function numIn(label, k, d, o = {}) {
   const pre = o.pre ? `<div class="affix pre"><span>${o.pre}</span>` : `<div class="affix"><span>${o.suf || ""}</span>`;
@@ -57,7 +125,7 @@ function wireCalc(sec, data, compute0, changed) {
   // Results boxes are redrawn on every edit: keep any (i) explanation the person opened open
   const open = new Set();
   const compute = () => {
-    compute0();
+    compute0(); guardResults(sec);
     sec.querySelectorAll("button.info").forEach((i) => {
       if (!open.has(i.getAttribute("aria-label"))) return;
       const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help");
@@ -77,7 +145,8 @@ function wireCalc(sec, data, compute0, changed) {
   };
   sec.oninput = (e) => {
     const t = e.target, k = t.dataset.k; if (!k) return;
-    const val = t.type === "checkbox" ? t.checked : t.tagName === "SELECT" || t.type === "text" ? t.value : (t.value === "" ? 0 : +t.value);
+    let val = t.type === "checkbox" ? t.checked : t.tagName === "SELECT" || t.type === "text" ? t.value : (t.value === "" ? 0 : +t.value);
+    if (t.type === "number" && t.value !== "") val = guardVal(t, val);
     if (t.dataset.row !== undefined) { data[t.dataset.list][+t.dataset.row][k] = val; compute(); changed(); return; }
     // Taxes and insurance start as a share of the price and keep following it until someone types their own amount
     if (k === "taxes") data.taxPct = null;
@@ -117,7 +186,7 @@ function wireCalc(sec, data, compute0, changed) {
     const b = e.target.closest("[data-seg] button"); if (!b || document.body.classList.contains("readonly")) return;
     data[b.closest("[data-seg]").dataset.seg] = +b.dataset.v; sync(); compute(); changed();
   };
-  sync(); compute();
+  sync(); guardAll(sec); compute();
 }
 
 /* Plain-words help for the (i) buttons, shared by the borrower calculators */

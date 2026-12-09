@@ -199,6 +199,9 @@ table.fees .affix.pre input { width: 100%; padding-left: 20px }
 /* Full-screen chat on phones (David 2026-12-09): the chat frame covers the whole screen until its X is tapped */
 html.chat-full, html.chat-full body { overflow: hidden; height: 100%; overscroll-behavior: none }
 html.chat-full #chatFrame { position: fixed; top: 0; left: 0; width: 100%; height: 100% !important; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; z-index: 2147483647; background: #f5f5f7 }
+/* Impossible-number notes under a box (calcs.js guardVal) */
+.guard-note { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: #8a4b00; background: #fff6e5; border-radius: 6px; padding: 4px 7px; }
+input.guard-bad { border-color: #c0392b !important; box-shadow: 0 0 0 2px rgba(192, 57, 43, .15); }
 </style>
 <style>body{margin:0} img{max-width:100%} [hidden]{display:none!important}</style>
 <style>
@@ -1645,7 +1648,7 @@ function setPrice(p) {
 ["price", "taxes", "insurance", "hoa", "appreciation", "cashReturn"].forEach((k) => {
   $(k).value = state[k];
   $(k).addEventListener("input", () => {
-    const v = +$(k).value || 0;
+    const v = guardVal($(k), +$(k).value || 0);
     const run = () => {
       if (k === "price") { if (v > 0) { escPct("taxes"); escPct("insurance"); state.price = v; for (const e of ["taxes", "insurance"]) { state[e] = Math.round(v * state[ESC_PCT[e]] / 100 / 10) * 10; $(e).value = state[e]; } } else state.price = v; }
       else { state[k] = v; if (ESC_PCT[k] && state.price > 0) state[ESC_PCT[k]] = v / state.price * 100; }
@@ -1755,7 +1758,7 @@ $("cards").addEventListener("input", (e) => {
     const v = decIn(t.value), base = Math.max(homeOf(s).price * (1 - s.downPct / 100), 0);
     if (s.miMode === "usd" && s.type === "conv") { s.miUsd = v; s.mi = base > 0 ? +(v * 1200 / base).toFixed(4) : 0; } else { s.mi = v; delete s.miUsd; }
   }
-  else { s[k] = +t.value || 0; if (k === "downPct" && s.type === "conv" && s.miMode !== "usd") s.mi = miOf(s); }
+  else { s[k] = t.type === "number" ? guardVal(t, +t.value || 0) : +t.value || 0; if (k === "downPct" && s.type === "conv" && s.miMode !== "usd") s.mi = miOf(s); }
   render();
   if (k === "type" || k === "term" || k === "arm") autoTitle();
 });
@@ -2279,7 +2282,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261207L"></script>
+<script src="calcs.js?v=20261209g"></script>
 <script src="calcs-site.js?v=20261209b"></script>
 <script src="calcs-site2.js?v=20261208a"></script>
 <script src="calcs-site3.js?v=20261208b"></script>
