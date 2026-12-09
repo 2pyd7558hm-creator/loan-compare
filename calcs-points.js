@@ -35,14 +35,15 @@ const PTS = {
   intro: () => "Paying points lowers your rate, but only pays off if you keep the loan long enough. Tell us how long you'll own the home and whether you might refinance, and see what that cash does best: points, savings, a bigger down payment or an extra payment.",
   note: "Should I pay points: compares four uses of the same cash by the time you sell or refinance. Cost = points paid + interest + mortgage insurance, less what savings would earn. Principal you pay down is yours either way. Payments are principal and interest on a fixed-rate loan. Mortgage insurance is assumed to come off when you ask at 80% of the price, or on its own at 78% on the original schedule; no change in home value is assumed. Future rates are not predicted.",
   // Down payment starts empty on the website; from a client's Loan comparison in the staff workspace it carries over (David 2026-12-09)
-  blank: (b = {}) => ({ price: b.price || "", downPct: b.price && b.downPct != null ? b.downPct : "", term: [15, 20, 30].includes(+b.term) ? +b.term : 30, rateNo: b.rate || "", rateYes: "", cost: "", costPts: 0, ownYrs: 10, refi: 0, save: 2, mi: b.mi != null && b.mi > 0 ? b.mi : 0.55 }),
+  blank: (b = {}) => ({ price: b.price || "", downPct: b.price && b.downPct != null ? b.downPct : "", term: [15, 20, 30].includes(+b.term) ? +b.term : 30, rateNo: b.rate || "", rateYes: "", cost: "", costPts: 0, downUsd: 0, ownYrs: 10, refi: 0, save: 2, mi: b.mi != null && b.mi > 0 ? b.mi : 0.55 }),
   ask: (d) => askCut(`I could pay ${usd.format(ptsCash(d))} in points to lower my rate from ${pct(+d.rateNo || 0)} to ${pct(+d.rateYes || 0)} on a ${usd.format(ptsLoan(d))} loan. I plan to own the home about ${d.ownYrs} years${+d.refi ? ` and might refinance in about ${d.refi} year${+d.refi === 1 ? "" : "s"}` : ""}. Should I pay the points or keep the cash?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Your loan and the points</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Home price", "price", d, { pre: "$", step: 5000 })}
-        ${numIn("Down payment", "downPct", d, { suf: "% of price", step: 0.5, help: "What you plan to put down, not counting the cash you're deciding about. That cash is compared as a bigger down payment below." })}
+        ${numIn("Down payment", "downPct", d, { ...(+d.downUsd ? { pre: "$" } : { suf: "%" }), step: +d.downUsd ? 1000 : 0.5, help: "What you plan to put down, in dollars or as a percent of the price. Don't count the cash you're deciding about: we compare it as a bigger down payment below.",
+          after: `<div class="pts-unit"><div class="seg" data-seg="downUsd" role="group"><button type="button" data-v="0" aria-pressed="${!+d.downUsd}">%</button><button type="button" data-v="1" aria-pressed="${!!+d.downUsd}">$</button></div><span class="pts-eq" data-hint="downPct"></span></div>` })}
         ${numIn("Rate with no points", "rateNo", d, { suf: "%", step: 0.125, help: "The rate you'd get without paying points. Use a rate you've been quoted. This isn't a rate we're offering." })}
         ${numIn("Rate with points", "rateYes", d, { suf: "%", step: 0.125, help: "The lower rate you'd get by paying points. One point usually costs 1% of the loan." })}
         ${numIn("Cost of the points", "cost", d, { pre: "$", step: 100, help: "What the points cost, in dollars or in points. One point is 1% of the loan, so 1 point on a $400,000 loan is $4,000. This is the cash you're deciding about. We compare paying the points with three other things that cash could do.",
@@ -61,6 +62,15 @@ const PTS = {
       <div class="table-wrap"><table id="ptTable"></table></div>
       ${EX_BOX}`;
     const compute = () => {
+      // Down payment in % or $ (David 2026-12-09): switching converts what's in the box, and the box shows % or $
+      const dUsd = !!+d.downUsd, dBox = sec.querySelector('input[data-k="downPct"]'), dAf = dBox && dBox.closest(".affix"), pr = +d.price || 0;
+      if (d._dUnit !== undefined && d._dUnit !== dUsd && +d.downPct > 0 && pr > 0) {
+        d.downPct = dUsd ? Math.round(d.downPct * pr / 100) : +(d.downPct / pr * 100).toFixed(2);
+        if (dBox) dBox.value = d.downPct;
+      }
+      d._dUnit = dUsd;
+      if (dAf) { dAf.classList.toggle("pre", dUsd); dAf.querySelector("span").textContent = dUsd ? "$" : "%"; dBox.step = dUsd ? 1000 : 0.5; }
+      setHints(sec, { downPct: +d.downPct > 0 && pr > 0 ? (dUsd ? `= ${pct(d.downPct / pr * 100, 1)} of the price` : `= ${usd.format(pr * d.downPct / 100)}`) : "" });
       const price = +d.price || 0, loan = ptsLoan(d), term = +d.term || 30, rA = +d.rateNo || 0, rB = +d.rateYes || 0;
       // Points cost in dollars or in points: switching converts what's in the box, and the box shows $ or "points"
       const inPts = !!+d.costPts, box = sec.querySelector('input[data-k="cost"]'), af = box && box.closest(".affix");
@@ -126,7 +136,7 @@ const PTS = {
         ${rows.map((y) => { const m = y * 12, w = best(m);
           return `<tr${y === yrs ? ' class="strong"' : ""}><td>${y} year${y === 1 ? "" : "s"}</td>${Object.keys(NAMES).map((k) => `<td class="${k === w ? "best" : ""}">${aheadTxt(ahead[k](m))}</td>`).join("")}</tr>`; }).join("")}</tbody>`;
       setExample(sec, [
-        `A ${usd.format(price)} home with ${pct(+d.downPct || 0, 1)} down: a ${usd.format(loan)} ${term}-year fixed loan at the ${pct(rA)} rate you entered (${usd2(base.pay)}/mo principal and interest, APR ${aprTxt(aprFixed(loan, rA, term, 0))}), or ${pct(rB)} with ${usd.format(cash)} in points (${usd2(pts.pay)}/mo, APR ${aprTxt(aprFixed(loan, rB, term, cash))}).`,
+        `A ${usd.format(price)} home with ${pct(price ? (price - loan) / price * 100 : 0, 1)} down: a ${usd.format(loan)} ${term}-year fixed loan at the ${pct(rA)} rate you entered (${usd2(base.pay)}/mo principal and interest, APR ${aprTxt(aprFixed(loan, rA, term, 0))}), or ${pct(rB)} with ${usd.format(cash)} in points (${usd2(pts.pay)}/mo, APR ${aprTxt(aprFixed(loan, rB, term, cash))}).`,
         `Savings earn ${pct(+d.save || 0, 2)} a year. ${base.hasMI ? `Mortgage insurance ${pct(mi, 2)} of the loan a year, removed at 80% of the price on request or 78% on its own; no change in home value assumed.` : "No mortgage insurance with 20% or more down."}`,
         "Each APR counts the points as a finance charge. Taxes, insurance and closing costs other than points are left out because they're the same for every choice.",
         "These are the rates you typed, not offers from us. Future rates aren't predicted. To see what we can do, use the \"Let's chat about it\" button."
@@ -136,14 +146,14 @@ const PTS = {
   }
 };
 const ptsCash = (d) => +d.costPts ? ptsLoan(d) * (+d.cost || 0) / 100 : +d.cost || 0;
-const ptsLoan = (d) => Math.max(0, (+d.price || 0) * (1 - (+d.downPct || 0) / 100));
+const ptsLoan = (d) => Math.max(0, +d.downUsd ? (+d.price || 0) - (+d.downPct || 0) : (+d.price || 0) * (1 - (+d.downPct || 0) / 100));
 const aheadTxt = (v) => Math.abs(v) < 1 ? "$0" : v > 0 ? `${usd.format(v)} ahead` : `${usd.format(-v)} behind`;
 
 Object.assign(CALCS, { points: PTS });
 Object.assign(COMPACT, {
   points: {
     answer: "#ptHl", chatTitle: "Explain it to me", main: ["price", "downPct", "rateNo", "rateYes", "cost", "ownYrs", "refi"], empty: ["price", "downPct", "cost"], req: ["price", "downPct", "rateNo", "rateYes", "cost"],
-    ph: { price: "Home price", downPct: "What you plan to put down", rateNo: "From your quote", rateYes: "From your quote", cost: "From your quote" },
+    ph: { price: "Home price", downPct: "Amount", rateNo: "From your quote", rateYes: "From your quote", cost: "From your quote" },
     chips: (d) => [
       ["Why this answer?", "Explain what the math says for my numbers on this calculator, and why paying points does or doesn't make sense for me."],
       ["What if I refinance later?", "If I might refinance in a couple of years, does paying points still make sense?"],
