@@ -2276,7 +2276,7 @@ render();
 </script>
 
 <script src="calcs.js?v=20261207L"></script>
-<script src="calcs-site.js?v=20261208j"></script>
+<script src="calcs-site.js?v=20261209a"></script>
 <script src="calcs-site2.js?v=20261208a"></script>
 <script src="calcs-site3.js?v=20261208b"></script>
 <script src="compact.js?v=20261208g"></script>
@@ -4385,11 +4385,35 @@ function openChat(q) {
     chatLoaded = true;
     fr.src = "chat.html?embed=1&q=" + encodeURIComponent(text) + "&send=1";
   } else if (q) {
+    sendCalc();
     try { fr.contentWindow.postMessage({ tmcAsk: text }, location.origin); } catch (e) {}
   }
   setTimeout(() => box.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 30);
 }
 window.tmcOpenChat = openChat;
+/* The calculator's numbers go to the chat too (Stephanie 2026-12-09: the chat asked for a home price she had already typed).
+   Plain text from the page: what they typed (blank boxes say so) and, once every box is filled in, the results.
+   Sent when the chat says it's ready, before each new question, and again a moment after they change a number.
+   Only numbers and labels from the calculator; the chat strips anything that looks like a phone, email or SSN. */
+function calcContext() {
+  try {
+    const t = calcSummary().text, W = "\n\nWhat they entered:\n", i = t.indexOf(W), j = t.indexOf("\n\nResults");
+    if (i < 0) return "";
+    const ins = t.slice(i + W.length, j < 0 ? undefined : j).split("\n").map((l) => /:\s*[$%]?\s*$/.test(l) ? l.replace(/:[^:]*$/, ": (blank, not entered yet)") : l);
+    const blank = ins.some((l) => l.includes("(blank, not entered yet)"));
+    return (t.slice(0, i) + W + ins.join("\n") +
+      (blank ? "\n\n(Results aren't shown yet: some boxes are still blank.)" : j < 0 ? "" : t.slice(j))).slice(0, 2000);
+  } catch (e) { return ""; }
+}
+function sendCalc() {
+  if (!chatLoaded) return;
+  try { $("chatFrame").contentWindow.postMessage({ tmcCalc: calcContext() }, location.origin); } catch (e) {}
+}
+let calcTimer = 0;
+const chatCalcChanged = () => { if (!chatLoaded) return; clearTimeout(calcTimer); calcTimer = setTimeout(sendCalc, 600); };
+document.addEventListener("input", (e) => { if (!e.target.closest("#chatBox")) chatCalcChanged(); });
+document.addEventListener("change", (e) => { if (!e.target.closest("#chatBox")) chatCalcChanged(); });
+document.addEventListener("click", (e) => { if (!e.target.closest("#chatBox")) chatCalcChanged(); });
 $("askBtn").addEventListener("click", () => {
   if (!$("chatBox").hidden) { $("chatBox").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   openChat(chatLoaded ? "" : calcQuestion());
@@ -4398,6 +4422,7 @@ $("chatClose").addEventListener("click", () => { $("chatBox").hidden = true; $("
 // The chat frame says how tall it is; the frame follows it (with room to spare on a phone screen)
 addEventListener("message", (e) => {
   const fr = $("chatFrame");
+  if (e.source === fr.contentWindow && e.origin === location.origin && e.data && e.data.tmcEmbedReady) { sendCalc(); return; }
   if (e.source !== fr.contentWindow || e.origin !== location.origin || !e.data || typeof e.data.tmcHeight !== "number") return;
   fr.style.height = Math.max(380, Math.min(e.data.tmcHeight + 4, 2400)) + "px";
 });
