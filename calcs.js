@@ -115,6 +115,38 @@ function guardResults(sec) {
   });
 }
 
+/* Boxes that take dollars OR a percent (David 2026-12-09: no switch, the box figures it out).
+   A typed $ or % (or "k" for thousands, "pts" for points) always wins. Otherwise a small number is a percent
+   (down payment: up to 100; points: up to 5) and a bigger one is dollars. What we understood shows beside the box,
+   and a number that doesn't make sense gets a short question under it. */
+function amtParse(raw) {
+  const s = String(raw ?? "").trim().toLowerCase().replace(/,/g, "");
+  if (!s) return { num: 0, unit: null, blank: true };
+  let unit = /\$|dollar/.test(s) ? "usd" : /%|percent|pt|point/.test(s) ? "pct" : null;
+  const m = s.replace(/[$\s]/g, "").match(/\d*\.?\d+/); let num = m ? +m[0] : 0;
+  if (/\d\s*k\b/.test(s)) { num *= 1000; unit = "usd"; }
+  return { num: Math.max(0, num), unit, blank: false };
+}
+// raw: what's in the box; base: the price or loan the percent is of; small: the largest number read as a percent;
+// legacy: an older saved switch (1 = dollars, 0 = percent) for a plain number with no symbol
+function amtRead(raw, base, small, legacy) {
+  const p = amtParse(raw), unit = p.unit || (typeof raw === "number" && legacy != null ? (+legacy ? "usd" : "pct") : p.num <= small ? "pct" : "usd");
+  const usd = unit === "pct" ? base * p.num / 100 : p.num;
+  return { ...p, unit, guessed: !p.unit, usd, pct: unit === "pct" ? p.num : base > 0 ? usd / base * 100 : 0 };
+}
+// Draws an amount box: what we understood beside it (data-hint) and, when it doesn't add up, a question under it
+function amtShow(sec, k, html, ask) {
+  setHints(sec, { [k]: html || "" });
+  const box = sec.querySelector(`input[data-k="${k}"]`); if (!box) return;
+  guardNote(box, ask || "");
+  // What we understood, the question and the (i) text stack in one spot under the box, so they never overlap
+  const lab = box.closest("label"), wrap = lab && lab.querySelector(".amt-wrap"); if (!wrap) return;
+  [lab.querySelector(".guard-note"), lab.querySelector(":scope > .help")].forEach((el) => { if (el) wrap.appendChild(el); });
+}
+// An amount box: a text box (so $ and % can be typed) with a spot beside it for what we understood
+const amtIn = (label, k, d, o = {}) => numIn(label, k, d, { ...o, after: `<span class="amt-wrap"><span class="hint amt-eq" data-hint="${k}"></span></span>${o.after || ""}` })
+  .replace('type="number"', 'type="text" inputmode="decimal" autocomplete="off"');
+
 /* Small form builders. Inputs carry data-k so one listener can update the calculator's data. */
 function numIn(label, k, d, o = {}) {
   const pre = o.pre ? `<div class="affix pre"><span>${o.pre}</span>` : `<div class="affix"><span>${o.suf || ""}</span>`;

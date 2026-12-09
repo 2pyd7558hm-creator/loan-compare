@@ -873,6 +873,7 @@ body.newsite .calc-in label.f { grid-row: span 3; grid-template-rows: subgrid; r
 body.newsite .calc-in label.f > .lab { align-self: end }
 body.newsite .calc-in label.f > .hint, body.newsite .calc-in label.f > .help { grid-row: 3 }
 body.newsite .calc-in label.f > .hint:empty { display: none }
+.amt-wrap { display: block } body.newsite .calc-in label.f > .amt-wrap { grid-row: 3 } .amt-wrap .amt-eq { display: block } .amt-wrap .amt-eq:empty { display: none }
 .preview-strip { display: none; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff; border: 1px dashed var(--navy); color: var(--navy); font-size: 15px }
 .example-box { margin: 18px 0 8px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--navy); border-radius: var(--radius); font-size: 15px; line-height: 1.5; color: var(--fg) }
 .example-box .ex-h { font-weight: 600; margin-bottom: 6px }
@@ -2301,12 +2302,12 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261209k"></script>
+<script src="calcs.js?v=20261209n"></script>
 <script src="calcs-site.js?v=20261209e"></script>
 <script src="calcs-site2.js?v=20261209a"></script>
-<script src="calcs-site3.js?v=20261209b"></script>
+<script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261209d"></script>
-<script src="calcs-points.js?v=20261209e"></script>
+<script src="calcs-points.js?v=20261209f"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -4516,7 +4517,8 @@ function calcSummary() {
     const tap = l.querySelector(".calc-in > div.f [aria-pressed=true], div.f > .seg [aria-pressed=true]"); if (tap) return `  ${name} ${clean(tap.textContent)}`;
     if (el.dataset.opt && el.value === "") return `  ${name}: (optional, left blank; the calculator figures it)`;
     const v = el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value, aff = l.querySelector(".affix span");
-    return `  ${name}: ${aff && aff.closest(".pre") ? aff.textContent + v : v + (aff && aff.textContent ? " " + aff.textContent : "")}`;
+    const eq = clean((l.querySelector(".amt-eq") || {}).textContent); // what a dollars-or-percent box understood
+    return `  ${name}: ${aff && aff.closest(".pre") ? aff.textContent + v : v + (aff && aff.textContent ? " " + aff.textContent : "")}${eq ? " (" + eq + ")" : ""}`;
   }).filter(Boolean);
   const kText = (el) => { const x = el.cloneNode(true); x.querySelectorAll("button, .help").forEach((n) => n.remove()); return x.textContent; };
   const outs = [...sec.querySelectorAll(c.kind === "compare" ? "#highlights .hl" : ".highlights .hl")].map((h) => `  ${clean(kText(h.querySelector(".k")))}: ${clean(h.querySelector(".v").textContent)} (${clean(h.querySelector(".s").innerText || h.querySelector(".s").textContent)})`);
