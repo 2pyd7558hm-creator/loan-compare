@@ -662,7 +662,12 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   const calc = calcBlock(body.calc);
   // CAPABILITIES (the program summary) changes only when the program list does, so it goes first in the message where it can be cached
   const build = (st: string, state: unknown) => `REPLIES SO FAR: ${repliesSoFar}\nOFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${st === "ours" || st === "unknown" ? ratesNote(rates) : ""}${helocMath(body.profile, st === "ours" || st === "unknown" ? ex : {})}${licensingNote(st, state, licSaid)}${avail}${calc}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
-  let content = build(lic, st0);
+  // Speed (David 2026-12-09): a program match found on the last turn was not rewritten into that reply; it's told now, on the first call
+  const pend = (body.profile || {}).product_check_pending;
+  const pendLine = pend && ["may_fit", "closer_look"].includes(String(pend.verdict)) && lic !== "not_licensed"
+    ? `\n\nPRODUCT CHECK: ${pend.verdict}${pend.verdict === "may_fit" && pend.type ? `\nPROGRAM TYPE: ${String(pend.type).slice(0, 200)}` : ""}\n(Found after your last reply: share it in this reply, then answer their new message.)`
+    : "";
+  let content = build(lic, st0) + pendLine;
   // Percents the borrower typed (their own rate, a down payment, or a rate in their calculator) are fine to repeat; anything else is a rate we made up
   const theirs = new Set([...hist.filter((m) => m.who === "u").map((m) => m.text || ""), note, calc].flatMap((t) => allPcts(String(t))));
   // deno-lint-ignore no-explicit-any
@@ -727,6 +732,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     const prevCheck = String((body.profile || {}).product_check || "");
     // deno-lint-ignore no-explicit-any
     let pc: any = null;
+    let deferPc: { verdict: string; type: string } | null = null;
     { const [now, pcNow] = await Promise.all([
         licensing((r.out.profile || {}).state),
         productCheck(body, r.out.profile || {}).catch((e) => { console.error("product check failed", String(e).slice(0, 200)); return null; }),
@@ -742,8 +748,11 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       // Private product check: matches never go to the AI or the public page, only a one-word result (never outside Xpert's states)
       pc = now === "not_licensed" ? null : pcNow;
       const pcNew = !!pc && (pc.verdict === "may_fit" || pc.verdict === "closer_look") && pc.verdict !== prevCheck && prevCheck !== "may_fit";
-      if (avNow !== avail || licNew) { avail = avNow; content = build(now, r.out.profile.state); }
-      if (avNew || licNew || pcNew) {
+      if (avNow !== avail || licNew) { avail = avNow; content = build(now, r.out.profile.state) + pendLine; }
+      // A program match alone doesn't cost a second AI call: this reply goes out as is and the next one shares the news
+      // (David 2026-12-09: ask the next question while the checking happens). With another reason to rewrite, it rides along.
+      if (pcNew && !avNew && !licNew && !hedged) deferPc = { verdict: pc!.verdict, type: pc!.verdict === "may_fit" ? pc!.programType || "" : "" };
+      if (avNew || licNew || (pcNew && !deferPc)) {
         const follow = [avNew && "STATE AVAILABILITY", licNew && "LICENSING and PROPERTY STATE", pcNew && "PRODUCT CHECK"].filter(Boolean).join(", ");
         const pcLine = pcNew ? `\n\nPRODUCT CHECK: ${pc!.verdict}${pc!.verdict === "may_fit" && pc!.programType ? `\nPROGRAM TYPE: ${pc!.programType}` : ""}` : "";
         const r2 = await ask(`${pcLine}\n\nYour last draft reply was: ${JSON.stringify(r.out.reply)}\n${hedged ? "Drop the hedge (\"availability varies by state\" / \"the details decide what fits\"): it isn't needed here. " : ""}Rewrite it following ${follow}${pcNew ? ", keeping everything else that still fits" : ""}.`,
@@ -786,6 +795,8 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       else r.out.reply = String(r.out.reply).replace(/[^.!?]*\{afford_[^.!?]*[.!?]?\s*/g, "").trim() || "Thanks! To give you a good estimate, what are your total monthly debt payments, like a car, student loans or credit card minimums?";
     }
     if (r.out.profile) r.out.profile.product_check = pc && pc.verdict !== "not_run" ? (prevCheck === "may_fit" ? "may_fit" : pc.verdict) : prevCheck;
+    // The match waits for the next reply (told once, then cleared)
+    if (r.out.profile) r.out.profile.product_check_pending = deferPc || null;
     if (pc && pc.verdict !== "not_run") r.out.summary_for_lo = `${String(r.out.summary_for_lo || "")} Product check: ${pc.verdict === "may_fit" ? `${pc.fits.length} program(s) may fit` : pc.verdict === "closer_look" ? "worth a call, nothing confirmed" : "no match yet"} (see the leads page).`.trim();
     if (body.public !== true && pc) (r.out as Record<string, unknown>).product_matches = { verdict: pc.verdict, scenario: pc.scenario, fits: pc.fits.slice(0, 10), call: pc.call.slice(0, 10) };
     const leak = leaks(r.out);
@@ -893,7 +904,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     console.log("customer turn timing", JSON.stringify(timing));
     // How many investors (lenders) are in the program list: a count only, for the page's "Checking investors 1, 2, 3…" bubble
     const investors = DIRECTORY ? new Set(DIRECTORY.programs.map((x: { lender?: string }) => String(x?.lender || "").trim().toLowerCase()).filter(Boolean)).size : 0;
-    return reply({ kind: "customer", ...r.out, retried, usage: r.usage, timing, investors });
+    // ...and how many loan programs (the bubble counts these on the public page: "never say 'our investors'" in public)
+    const programs = DIRECTORY ? DIRECTORY.programs.length : 0;
+    return reply({ kind: "customer", ...r.out, retried, usage: r.usage, timing, investors, programs });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return reply({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return reply({ error: "bad_key" }, 503);
@@ -1474,7 +1487,10 @@ export function loanLimitsText(synced: unknown = null) {
   return lines.join("\n");
 }
 // County and state words: not lender names, even when a program name uses one ("Summit", "Denver")
-const PLACE_WORDS = new Set([...Object.values(LIMITS_2027.high).flatMap((o) => Object.keys(o)), "Larimer", "Weld", "El Paso", "Denver", "Colorado"]
+// State names and plain English words in program names aren't private either (2026-12-09: "Texas" and "Refi" made every DSCR-in-Texas
+// reply go back for a rewrite)
+const PLACE_WORDS = new Set([...Object.values(LIMITS_2027.high).flatMap((o) => Object.keys(o)), "Larimer", "Weld", "El Paso", "Denver", "Colorado",
+  ...Object.values(STATE_NAMES), "affordable", "agency", "enhanced", "experienced", "refi", "streamline", "solar", "connecting"]
   .map((w) => w.toLowerCase()));
 
 let CAPS: { at: number; text: string; names: string[] } | null = null;
