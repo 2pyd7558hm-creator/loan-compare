@@ -956,6 +956,8 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     }
     const timing = { total_ms: Date.now() - t0, ai_calls: calls.length, calls };
     console.log("customer turn timing", JSON.stringify(timing));
+    // Daily totals for the before/after cost check (public chat only; counts and sums, nothing about the visitor)
+    if (typeof body.onTiming === "function") await body.onTiming(timing).catch((e: unknown) => console.error("stats failed", String(e).slice(0, 200)));
     // How many investors (lenders) are in the program list: a count only, for the page's "Checking investors 1, 2, 3…" bubble
     const investors = DIRECTORY ? new Set(DIRECTORY.programs.map((x: { lender?: string }) => String(x?.lender || "").trim().toLowerCase()).filter(Boolean)).size : 0;
     // ...and how many loan programs (the bubble counts these on the public page: "never say 'our investors'" in public)
@@ -1064,6 +1066,21 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
     }
   };
 
+  // Fast-lane check (David 2026-12-09): per day, replies, how many went through the quick lane, total wait and the AI's written
+  // tokens at normal and fast speed, kept in ask_usage under stat_* kinds (key "all"), so cost and wait can be compared over time
+  const onTiming = async (t: { total_ms: number; calls: { why: string; out: number; fast: boolean }[] }) => {
+    const add: Record<string, number> = {
+      stat_replies: 1, stat_quick: t.calls.some((c) => c.why === "quick") ? 1 : 0, stat_wait_ms: Math.round(t.total_ms),
+      stat_out_normal: t.calls.filter((c) => !c.fast).reduce((a, c) => a + (c.out || 0), 0),
+      stat_out_fast: t.calls.filter((c) => c.fast).reduce((a, c) => a + (c.out || 0), 0),
+      stat_calls_fast: t.calls.filter((c) => c.fast).length, stat_calls_normal: t.calls.filter((c) => !c.fast).length };
+    for (const [kind, v] of Object.entries(add)) {
+      if (!v) continue;
+      const { data } = await admin.from("ask_usage").select("n").eq("day", today).eq("kind", kind).eq("key", "all").maybeSingle();
+      await admin.from("ask_usage").upsert({ day: today, kind, key: "all", n: (data?.n || 0) + v });
+    }
+  };
+
   const L = lead ? { s: 3, ip: 5, day: 50, month: 500 }
     : { s: envInt("CHAT_MAX_PER_CONVERSATION", 25), ip: envInt("CHAT_MAX_PER_VISITOR_DAY", 50), day: envInt("CHAT_MAX_PER_DAY", 100), month: envInt("CHAT_MAX_PER_MONTH", 600) };
   const { data: gate, error: gateErr } = await admin.rpc("ask_gate", { p_kind: lead ? "lead" : "chat", p_ip: ipHash, p_session: session,
@@ -1086,7 +1103,7 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   if (!key) return reply({ error: "not_configured" }, 503);
   // A shorter memory than the staff preview, so one conversation can't send a huge amount
   const history = (Array.isArray(body.history) ? body.history.slice(-12) : []).map((m: { who?: string; text?: string }) => ({ who: m.who === "u" ? "u" : "a", text: String(m.text || "").slice(0, 600) }));
-  return customerTurn(key, { mode: "customer", public: true, note, history, profile: body.profile, examples: body.examples, calc: body.calc, strikes, onStrike }, reply);
+  return customerTurn(key, { mode: "customer", public: true, note, history, profile: body.profile, examples: body.examples, calc: body.calc, strikes, onStrike, onTiming }, reply);
 }
 
 // ---- Affordability estimate for the customer chat (same idea as the affordability calculator) ----
