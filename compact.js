@@ -178,7 +178,7 @@ function compactCalc(sec, kind, d) {
 
   // 1. Everything before the results (headings, notes, input panels) goes into the Fine-tune drawer
   const box = document.createElement("div"); box.className = "c-in";
-  const go = `<div class="c-go"><button type="button" class="btn primary big c-see">See my results</button>${full ? "" : '<button type="button" class="btn c-more" aria-label="Adjust loan details: show every number this calculator uses">Adjust loan details</button>'}<span class="c-miss" role="status"></span></div>`;
+  const go = `<div class="c-go"><button type="button" class="btn primary big c-see">See my results</button>${full ? '<button type="button" class="btn c-simple">Back to the simple view</button>' : '<button type="button" class="btn c-more" aria-label="Adjust loan details: show every number this calculator uses">Adjust loan details</button>'}<span class="c-miss" role="status"></span></div>`;
   box.innerHTML = full
     ? `<div class="c-full-bar"><p><strong>All the details.</strong> These are every number the results use. Most start at typical amounts, so change any you know. Tap <span class="info static">i</span> to see what a box means.</p><button type="button" class="c-simple">Back to the simple view</button></div><div class="c-fine c-all"></div>${go}`
     : `<div class="panel fields calc-in c-main"></div>${go}<div class="c-fine" hidden></div>`;
