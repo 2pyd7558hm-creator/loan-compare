@@ -233,7 +233,20 @@ function holdQ(m, after) {
 }
 // While the reply is on its way, a short status beside the dots shows the assistant working (not "Typing", which read like a prompt to type), changing about every 2 seconds (David 2026-12-07)
 // The middle steps follow what they asked about (matched on the page, no extra AI call; David 2026-12-07). No lender names, no rates.
+// 2026-12-09 (David): the words change from question to question so they never feel canned: a human opener ("Hmm…", "Good
+// question…", "Let me look…"; "Got it…" when they just answered), never the same one twice in a row, then the topic steps, then for
+// program questions a count up through the investors we check ("Checking investors… 1, 2, 3…": a number only, never a name).
+// Purely on the page, so nothing waits on it.
 const T_STEPS = ["Thinking…", "Looking at our programs…", "Putting your answer together…"];
+const T_OPEN_Q = ["Hmm…", "Good question…", "Let me look…", "Let me check on that…", "Okay, let me see…", "Let me think about that…", "One moment…"];
+const T_OPEN_A = ["Got it…", "Thanks…", "Okay…", "Perfect…", "Great, thanks…", "Noted…"];
+const T_END = ["Putting your answer together…", "Almost there…", "Pulling it together…", "Writing that up for you…", "Just about ready…"];
+const T_PROGRAM = /investor loan|equity|VA |FHA|USDA|self-employed|ITIN|doctor|larger loan|debt-to-income|credit score|payment history|down payment|first-time|that type of home|reverse|renovation|refinance|what's offered in/;
+const tUsed = {};
+function tPick(list, key) { const opts = list.filter((x) => x !== tUsed[key]); const x = opts[Math.floor(Math.random() * opts.length)]; tUsed[key] = x; return x; }
+// How many investors are in our program list (a count only, from the last reply; remembered for the next visit)
+let tInvestors = 0; try { tInvestors = Number(localStorage.getItem("tmcInvestors")) || 0; } catch (e) { /* private mode */ }
+function tSetInvestors(n) { n = Math.floor(Number(n) || 0); if (n > 0 && n < 1000) { tInvestors = n; try { localStorage.setItem("tmcInvestors", String(n)); } catch (e) { /* private mode */ } } }
 const T_STATES = "Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming";
 const T_TOPICS = [
   [/^(buy a home|buying)\b|\bbuy(ing)? (a |my |our )?(first )?(home|house)\b|purchase/i, "Looking at home buying options…"],
@@ -265,13 +278,35 @@ function tSteps(text) {
   for (const [re, phrase] of T_TOPICS) if (mid.length < 2 && re.test(t) && !mid.includes(phrase)) mid.push(phrase);
   const st = t.match(new RegExp("\\b(" + T_STATES + ")\\b", "i"));
   if (st && mid.length < 2) mid.push("Checking what's offered in " + st[1].replace(/\b\w/g, (c) => c.toUpperCase()) + "…");
-  return mid.length ? ["Thinking…", ...mid, "Putting your answer together…"] : T_STEPS;
+  return mid;
 }
 // The question they're answering (a tap answer like "620 to 679" only makes sense next to it)
 function lastQ() { for (let i = log.length - 1; i >= 0; i--) { const m = log[i]; if (m.who === "a") return String(m.q || (String(m.text || "").match(/[^.!?]*\?\s*$/) || [""])[0]); if (m.who === "u" && i < log.length - 1) break; } return ""; }
 // What they typed or tapped decides first; a short tap answer ("620 to 679", "Yes, please") borrows the topic of the question it answers
-function tStepsFor(text) { const a = tSteps(text); return a === T_STEPS ? tSteps(text + " \n" + lastQ()) : a; }
-function tLabel(m) { const s = m.steps || T_STEPS; return s[Math.min(s.length - 1, Math.floor((Date.now() - (m.at || Date.now())) / 2000))]; }
+function tStepsFor(text) {
+  const t = String(text || "").trim();
+  let mid = tSteps(t); if (!mid.length) mid = tSteps(t + " \n" + lastQ());
+  // A short reply with no question mark is an answer to our question: "Got it…", not "Good question…"
+  const answer = !/\?/.test(t) && t.split(/\s+/).length <= 6 && !/^(what|how|can|do|does|is|are|should|will|why|when|which|who)\b/i.test(t);
+  const steps = [{ t: tPick(answer ? T_OPEN_A : T_OPEN_Q, "open"), ms: 1300 }, ...mid.map((x) => ({ t: x, ms: 1800 }))];
+  if (tInvestors && mid.some((x) => T_PROGRAM.test(x))) steps.push({ count: tInvestors, ms: Math.min(3200, Math.max(1600, tInvestors * 70)) + 900 });
+  if (!mid.length) steps.push({ t: answer ? "Looking at what's next…" : "Looking at our programs…", ms: 1800 });
+  steps.push({ t: tPick(T_END, "end"), ms: 0 });
+  return steps;
+}
+function tLabel(m) {
+  const s = m.steps || T_STEPS.map((t) => ({ t, ms: 2000 }));
+  let left = Date.now() - (m.at || Date.now());
+  for (let i = 0; i < s.length; i++) {
+    const x = typeof s[i] === "string" ? { t: s[i], ms: 2000 } : s[i];
+    if (i < s.length - 1 && left >= x.ms) { left -= x.ms; continue; }
+    if (!x.count) return x.t;
+    // Count up through the investors, then hold on the total for a moment
+    const k = Math.min(x.count, Math.max(1, Math.ceil(left / ((x.ms - 900) / x.count))));
+    return k < x.count ? "Checking investors… " + k : "Checked " + x.count + " investors…";
+  }
+  return "";
+}
 function tTick() {
   const m = log[log.length - 1]; if (!m || m.who !== "t") return;
   const el = document.querySelector("#log .msg.t .tlab"); if (el) { const t = tLabel(m); if (el.textContent !== t) el.textContent = t; }
@@ -347,6 +382,7 @@ async function turn(text) {
   } catch (e) { res = null; }
   log.pop(); busy = false; $("send").disabled = false;
   if (!res) { log.push({ who: "a", text: "Sorry, I'm having trouble answering right now. You can always call Stephanie at (303) 931-6776." }); draw(); return null; }
+  tSetInvestors(res.investors);
   const p = res.profile || {};
   if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
   profile = { ...p, first_name: name ? "(known)" : "" };

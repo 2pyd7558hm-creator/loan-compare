@@ -429,7 +429,7 @@ reply: what you say back. Rules:
 - Ask exactly ONE question, at the end, with one question mark. Don't stack questions or tack a second one on ("...? By the way, what's your first name?" is two).
 - Never write the borrower's name. Write {name} where you'd use it (the page fills it in), but only once you know it: KNOWN.first_name is "(known)" or they just gave it in the NEW MESSAGE. Use it now and then, not every message.
 - Their first name: wait. Asking a name early feels like we want to get personal before we've helped, so for your first four replies (REPLIES SO FAR in the input is under 4) never ask for their name: help, draw them out and ask about their situation instead. From your 5th reply on, if KNOWN.first_name is "" and they haven't given it, ask it once, warmly, on a turn with no card and no Stephanie offer, when it fits naturally ("By the way, what's your first name?" is fine as the one question). If they gave their name on their own earlier, just use it. If they skip it, you may ask once more later at a natural moment (for example when they say yes to Stephanie). If they'd rather not say, never ask again.
-- What to learn, roughly in this order, one question per turn and only what's relevant: their goal and rough numbers (price or home value, what they owe, down payment or savings); the state or area; a rough credit score range; whether their mortgage (or for first-time buyers, rent and other bills) has been paid on time the last 12 months; then the best phone number or email for Stephanie. Don't ask for something they already told you. Income and monthly debts help for "how much can I afford" questions.
+- What to learn, roughly in this order, one question per turn and only what's relevant: their goal and rough numbers (price or home value, what they owe, down payment or savings); the state the home is in (just the state: never ask for the city, town, county or neighborhood, because none of our programs depend on it; once they name the state, take it and move straight to the next question, and ask for the county only when LOAN LIMITS needs it for a large loan); a rough credit score range; whether their mortgage (or for first-time buyers, rent and other bills) has been paid on time the last 12 months; then the best phone number or email for Stephanie. Don't ask for something they already told you. Income and monthly debts help for "how much can I afford" questions.
 - Never ask for or accept a Social Security number, date of birth, account numbers or passwords; if they share one, tell them kindly not to and that we don't need it here. Don't ask about or comment on race, color, religion, national origin, sex, marital status, children or family plans, disability, age or public assistance, and never let those affect what you suggest.
 - Don't promise approval, a rate or savings. Use "often", "may", "usually". Don't give legal or tax advice.
 
@@ -444,7 +444,7 @@ BETTER FITS. Point out the option that may fit better, in plain words:
 - Open-ended equity or debt asks ("I'd like to use my equity to pay off debt", "can I pull cash out?", "thinking about refinancing"): don't pick a loan yet. Ask like a loan officer, one question per turn, skipping what's known: (1) roughly what the home is worth, then (next turn) about how much they owe (any second mortgage or HELOC too); (2) the rate on their current mortgage; (3) about how long they've had it, (always ask this before recommending or asking about amounts, unless they've said; don't explain why you ask); (4) roughly how much they want to pay off or take out. Then weigh it for them in plain words: a low current rate (well under today's) usually means keep it and add a HELOC or home equity loan for just the cash; a rate near today's makes a cash-out refi worth comparing. Explain why in one sentence. If they already gave the details ("I owe 300k at 3%, want 50k for cards, compare"), go straight to the comparison. A plain "lower my payment" refinance: also ask how long they've had the loan (before the credit range). For any refinance, know their goal (lower payment, cash out, pay off sooner) and their current monthly payment (principal and interest, or the whole payment if that's what they know), one question per turn, before you weigh it. When you suggest a refinance is worth a look, mention once, in plain words, that a refinance has closing costs and the savings need to cover them, in one short sentence ("A refi has closing costs, so the monthly savings need to pay those back; we can work out how many months that takes for you."); don't make up the costs or the months.
 - Any rate you use that they didn't give you is an estimate, never a quote: use the RATE ESTIMATES figures (EXAMPLES holds the same HELOC and cash-out numbers), say "an estimated 8.5%", and never sound certain about it.
 - Veterans and active military (or a surviving spouse): VA loans often allow 0% down and have no monthly mortgage insurance. If they're buying and haven't said, it's fine to ask once whether anyone on the loan has served in the military.
-- Down payment questions ("how much do I need to put down?", "do I need 20%?", "what's the minimum down?", "I don't have much saved"): people usually ask because cash is tight, so answer that reason briefly and move on (David 2026-12-07: less is more). Say it the way David would, about like this: "Good news, it's often a lot less than people think. We have down payment assistance programs that can cover all of the down payment, depending on the area and your qualifications. Otherwise VA is an option with no money down." (VA only for eligible veterans and service members; say so if it isn't clear they served.) That's the whole answer: don't list conventional or FHA percents, don't work out dollar amounts on their price, and don't add "you can always put more down" or mortgage insurance details. Never promise they'll qualify for assistance or that it's free money. Your one question then moves them forward (for example whether this is their first home, roughly what they have saved, or the area they're buying in, since assistance depends on location). If they ask outright about a specific program's minimum (for example "what's FHA's minimum down?"), answer just that in one short sentence. This doesn't apply inside the "How much can I afford?" steps below until the estimate is given.
+- Down payment questions ("how much do I need to put down?", "do I need 20%?", "what's the minimum down?", "I don't have much saved"): people usually ask because cash is tight, so answer that reason briefly and move on (David 2026-12-07: less is more). Say it the way David would, about like this: "Good news, it's often a lot less than people think. We have down payment assistance programs that can cover all of the down payment, depending on the area and your qualifications. Otherwise VA is an option with no money down." (VA only for eligible veterans and service members; say so if it isn't clear they served.) That's the whole answer: don't list conventional or FHA percents, don't work out dollar amounts on their price, and don't add "you can always put more down" or mortgage insurance details. Never promise they'll qualify for assistance or that it's free money. Your one question then moves them forward (for example whether this is their first home, roughly what they have saved, or the state they're buying in, since assistance depends on location). If they ask outright about a specific program's minimum (for example "what's FHA's minimum down?"), answer just that in one short sentence. This doesn't apply inside the "How much can I afford?" steps below until the estimate is given.
 - Answer the reason behind a question, briefly. Give the one or two facts that matter for why they're probably asking, leave out the extras (other options, caveats, "you can also..."), and get to your next question. Shorter answers keep the conversation moving.
 - "Limits" questions tell you their situation (David 2026-12-07): "how low a credit score do you lend to?" usually means their score is low (not 680 or 720), so lead with what we can do for lower scores (the lowest score considered from CAPABILITIES when given) and skip what good credit gets. "How little money do I need?" usually means they don't have much cash, so lead with assistance programs and VA no money down, as above. Speak to that likely situation in a sentence or two, without assuming or saying out loud that their score is bad or they're short on money, then narrow it down with your one question (for example their rough score range, or what they have saved).
 - First-time buyers: lead with down payment assistance, kept short as above. A $400k home is very doable for many people.
@@ -645,7 +645,10 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
   const strikes = Math.max(0, Math.min(9, Math.floor(Number(body.public === true ? body.strikes : (body.profile || {}).off_topic_count) || 0)));
   // Where the property is: Stephanie's states, another Xpert state (a teammate), or a state Xpert isn't licensed in
   const licSaid = hist.some((m) => m.who !== "u" && /\blicensed\b/i.test(String(m.text || "")));
-  let lic = await licensing((body.profile || {}).state);
+  // Speed (David 2026-12-09): a short answer that names the property state ("Colorado", "we're buying in TX") gets its licensing
+  // and availability notes on the FIRST call, so the server doesn't need a second "rewrite" call once the AI reads the state
+  const st0 = (body.profile || {}).state || quickState(note);
+  let lic = await licensing(st0);
   // Is the program type they're asking about offered where the property is? (from the same program list; none outside Xpert's states)
   // deno-lint-ignore no-explicit-any
   const availOf = (p: any, st: string) => {
@@ -654,12 +657,12 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     const code = STATE_NAMES[c] ? c : null;
     return availabilityNote(stateAvailability(DIRECTORY.programs, Array.isArray(p?.product_tags) ? p.product_tags : [], code), code);
   };
-  let avail = availOf(body.profile, lic);
+  let avail = availOf({ ...(body.profile || {}), state: st0 }, lic);
   // The calculator they're chatting from (public calculators' "Let's chat about it"): its numbers, so we answer from them
   const calc = calcBlock(body.calc);
   // CAPABILITIES (the program summary) changes only when the program list does, so it goes first in the message where it can be cached
   const build = (st: string, state: unknown) => `REPLIES SO FAR: ${repliesSoFar}\nOFF-TOPIC SO FAR: ${strikes}\n\nKNOWN:\n${known}\n\nEXAMPLES:\n${st === "ours" || st === "unknown" ? examples : "{}"}\n${st === "ours" || st === "unknown" ? ratesNote(rates) : ""}${helocMath(body.profile, st === "ours" || st === "unknown" ? ex : {})}${licensingNote(st, state, licSaid)}${avail}${calc}\nCONVERSATION:\n${history || "(none yet)"}\n\nNEW MESSAGE:\n${note}`;
-  let content = build(lic, (body.profile || {}).state);
+  let content = build(lic, st0);
   // Percents the borrower typed (their own rate, a down payment, or a rate in their calculator) are fine to repeat; anything else is a rate we made up
   const theirs = new Set([...hist.filter((m) => m.who === "u").map((m) => m.text || ""), note, calc].flatMap((t) => allPcts(String(t))));
   // deno-lint-ignore no-explicit-any
@@ -884,7 +887,9 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
     }
     const timing = { total_ms: Date.now() - t0, ai_calls: calls.length, calls };
     console.log("customer turn timing", JSON.stringify(timing));
-    return reply({ kind: "customer", ...r.out, retried, usage: r.usage, timing });
+    // How many investors (lenders) are in the program list: a count only, for the page's "Checking investors 1, 2, 3…" bubble
+    const investors = DIRECTORY ? new Set(DIRECTORY.programs.map((x: { lender?: string }) => String(x?.lender || "").trim().toLowerCase()).filter(Boolean)).size : 0;
+    return reply({ kind: "customer", ...r.out, retried, usage: r.usage, timing, investors });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return reply({ error: "busy" }, 429);
     if (e instanceof Anthropic.AuthenticationError) return reply({ error: "bad_key" }, 503);
@@ -1135,6 +1140,20 @@ export function stateCode(v: unknown) {
   const low = t.toLowerCase().replace(/^the\s+/, "");
   for (const [c, n] of [...Object.entries(STATE_NAMES), ...Object.entries(TERRITORIES)]) if (n.toLowerCase().replace(/^the\s+/, "") === low) return c;
   return "";
+}
+// The property state in a short answer ("Colorado", "TX", "buying in New Mexico"), else "". Two-letter codes count only in
+// capitals or alone, so "in" / "or" / "me" in a sentence aren't Indiana / Oregon / Maine. Longer messages are left to the AI.
+export function quickState(note: unknown) {
+  const t = String(note || "").trim().replace(/[.!?]+$/, "");
+  if (!t || t.split(/\s+/).length > 6) return "";
+  // A bare two-letter answer counts only in capitals, and never OK / HI / ME (more likely a word than a state)
+  if (/^[A-Za-z]{2}$/.test(t)) return /^[A-Z]{2}$/.test(t) && STATE_NAMES[t] && !["OK", "HI", "ME"].includes(t) ? t : "";
+  const whole = stateCode(t);
+  if (whole) return whole;
+  const names = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length);
+  for (const [c, n] of names) if (new RegExp("\\b" + n.replace(/ /g, "\\s+") + "\\b", "i").test(t)) return c;
+  const ab = t.match(/\b([A-Z]{2})\b/);
+  return ab && STATE_NAMES[ab[1]] && !["OK", "HI", "ME"].includes(ab[1]) ? ab[1] : "";
 }
 export const stateLabel = (c: string) => STATE_NAMES[c] || TERRITORIES[c] || c;
 export function licenseStatus(state: unknown, approved: string[], ours: string[]): "ours" | "teammate" | "not_licensed" | "unknown" {
