@@ -926,7 +926,8 @@ body.newsite .calc-in label.f:has(.apr-h) > .lab { align-self: flex-start }
 .compact .c-fine > summary::before { content: "+"; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; font-weight: 700; line-height: 1 }
 .compact .c-fine[open] > summary::before { content: "–" }
 .compact .c-fine-note { font-size: 14px; color: var(--muted); margin: 4px 0 10px }
-.compact.need-main > :not(.c-in), body.c-waiting #nextSteps { display: none !important }
+.compact.need-main > :not(.c-in), body.c-waiting #nextSteps, body.c-waiting #exSlot { display: none !important }
+.ex-slot .example-box { margin: 0 0 22px } .ex-slot .example-box[hidden] { display: none }
 .compact .c-answer .hl:first-child { grid-column: 1 / -1 }
 .compact .c-answer .hl:first-child .v { font-size: clamp(34px, 6vw, 50px); line-height: 1.05 }
 .compact .c-chat { margin: 6px 0 18px }
@@ -1241,6 +1242,8 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <div class="status" id="tStatus" role="status"></div>
     </form>
   </section>
+  <!-- New-site calculators: the "Example only" box sits here, below the chat and above the disclosures (David 2026-12-09) -->
+  <div id="exSlot" class="ex-slot"></div>
   <footer class="disclosure">
     <p><strong>Disclaimer.</strong> Information and interactive calculators are made available to you as self-help tools for your independent use and are not intended to provide investment advice. We cannot and do not guarantee their applicability or accuracy in regards to your individual circumstances. All examples are hypothetical and are for illustrative purposes. We encourage you to seek personalized advice from qualified professionals regarding all personal finance issues.</p>
     <p><strong>For illustration only.</strong> This is not a loan offer, a commitment to lend, or a Loan Estimate. Figures are estimates based on the inputs shown. Actual rates, APRs, fees and payments depend on credit, property, loan amount, occupancy and market conditions, and are subject to underwriting approval. Rates can change daily.</p>
@@ -2275,7 +2278,7 @@ render();
 </script>
 
 <script src="calcs.js?v=20261207L"></script>
-<script src="calcs-site.js?v=20261209a"></script>
+<script src="calcs-site.js?v=20261209b"></script>
 <script src="calcs-site2.js?v=20261208a"></script>
 <script src="calcs-site3.js?v=20261208b"></script>
 <script src="compact.js?v=20261208g"></script>
@@ -2365,7 +2368,16 @@ function showCalc() {
     const sp = document.createElement("span"); sp.className = "lab"; l.insertBefore(sp, t); sp.appendChild(t);
   });
   if (document.body.classList.contains("newsite") && typeof compactCalc === "function") compactCalc($(c.kind + "Sec"), c.kind, c.data);
+  placeExample(c.kind);
   drawIntro(); drawTabs(); queueState();
+}
+// New-site calculators: move the calculator's "Example only" box below Next steps and the chat, just above the disclosures
+// (David 2026-12-09). The calculator keeps a handle on it (sec._exBox) so it still fills it in; only the open calculator's box shows.
+function placeExample(kind) {
+  const slot = $("exSlot"); if (!slot || !document.body.classList.contains("newsite")) return;
+  const sec = $(kind + "Sec"), box = sec && sec.querySelector("[data-ex]");
+  if (box) { if (sec._exBox && sec._exBox !== box) sec._exBox.remove(); sec._exBox = box; box.dataset.for = kind; slot.appendChild(box); }
+  slot.querySelectorAll("[data-ex]").forEach((b) => { b.hidden = b.dataset.for !== kind; });
 }
 function calcChanged() { drawIntro(); queueState(); }
 let stateTimer2 = null;
