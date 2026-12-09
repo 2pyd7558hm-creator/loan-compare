@@ -419,6 +419,9 @@ body.public .next-steps, body.readonly .next-steps { display: grid; grid-templat
 .talk { grid-template-columns: minmax(0, 1fr) }
 .ns-head h2 { font-size: 20px; margin: 0 }
 .ns-head p { margin: 4px 0 0; color: var(--muted); font-size: 14.5px }
+/* AI referral line (Website project standard 2026-12-09): Lora italic 16px, soft gray, never teal. Off until Xpert clears it: AI_LINE_ON */
+.ai-line { display: none; font-family: Lora, Georgia, serif; font-style: italic; font-weight: 400; font-size: 16px; color: #55606A; margin: 8px 0 0 }
+body.ai-line-on .client-banner .ai-line, body.ai-line-on.public .ns-head .ai-line { display: block }
 .ns-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
 .btn.big { display: inline-flex; align-items: center; gap: 8px; font-size: 15.5px; padding: 12px 20px }
 .btn.outline { border: 2px solid var(--brand-deep); color: var(--brand-deep); background: var(--surface) }
@@ -987,7 +990,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     </div>
     <!-- Client view banner -->
     <div id="vClient" class="client-banner" hidden>
-      <div><span class="sample">Prepared for you</span><br><b id="cvName"></b> <span id="cvTitle" style="color:var(--muted)"></span></div>
+      <div><span class="sample">Prepared for you</span><br><b id="cvName"></b> <span id="cvTitle" style="color:var(--muted)"></span><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
       <div style="display:grid;gap:4px;justify-items:end"><span class="live-pill" id="livePill" hidden>Your loan officer is presenting</span><label class="follow" id="followWrap" hidden><input type="checkbox" id="followOn" checked> Follow along</label><div style="font-size:13px;color:var(--muted)" id="cvDate"></div></div>
     </div>
     <div id="vClientMissing" class="panel login" hidden>
@@ -1218,7 +1221,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section id="closeSec" class="calc-pane" hidden></section>
 
   <section class="next-steps" id="nextSteps">
-    <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p></div>
+    <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
     <div class="ns-btns">
       <button class="btn primary big newsite-only" id="askBtn" type="button" aria-expanded="false" aria-controls="chatBox"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Let's chat about it</button>
       <button class="btn primary big public-btn" id="talkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Talk this over with Stephanie</button>
@@ -2293,6 +2296,10 @@ render();
 const SUPABASE_URL = "https://qrtyewmkarwtphcoqlko.supabase.co";
 const SUPABASE_KEY = "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT"; // publishable key: safe in a browser, data is protected by row-level security
 const linkType = new URLSearchParams(location.hash.slice(1)).get("type"); // "invite" or "recovery" from emailed links
+// "Recommended by clients, Google reviews and AI assistants" on client links and public calculators.
+// Waiting on Xpert's compliance check (David 2026-12-09): set to true once he says it's cleared.
+const AI_LINE_ON = false;
+if (AI_LINE_ON) document.body.classList.add("ai-line-on");
 const clientToken = new URLSearchParams(location.search).get("c");
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
