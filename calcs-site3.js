@@ -80,60 +80,88 @@ const OFFERS = {
   }
 };
 
-/* ---------- Cash to close (purchase) ---------- */
+/* ---------- Cash to close (purchase) ----------
+   Stephanie's review (2026-12-09): down payment in $ or %; Jumbo and DSCR loan types; opens in the detailed view; one closing-cost box
+   ($4,800 rough estimate); taxes and insurance in dollars a year; an "Escrow account" box explained in plain words (3 months of taxes
+   + 3 months of insurance on a purchase); one breakdown box with the total at the bottom. */
+const CLOSE_PROG = { conv: ["Conventional", 3], fha: ["FHA", 3.5], va: ["VA", 0], jumbo: ["Jumbo", 10], dscr: ["DSCR", 20] };
+const CLOSE_CC = 4800;
+// Down payment in dollars, whichever way it was typed
+const closeDown = (d) => { const price = +d.price || 0, v = Math.max(0, +d.downPct || 0); return Math.min(price, +d.downUsd ? v : price * Math.min(100, v) / 100); };
 const CLOSE = {
   label: "Cash to close", tag: "Cash to close", rateKeys: [],
   title: () => "How much cash you'll need to close",
-  intro: () => "Your down payment is only part of it. Add closing costs and the prepaid taxes and insurance that start your escrow account, take off any seller credit, and see about how much to bring to closing.",
-  note: "Cash to close is an estimate for buying a home you'll live in. Closing costs start at typical Colorado figures (owner's title insurance paid by the seller, as is usual there); fees vary by state, lender, title company and loan. Prepaids: the first year of homeowners insurance plus months of insurance and property taxes held in escrow. Daily interest from closing to the end of that month isn't included because it depends on your rate and closing date. FHA's upfront premium and the VA funding fee are usually added to the loan, not paid in cash.",
-  blank: () => ({ price: "", downPct: 5, program: "conv", lenderFees: 1495, thirdParty: 950, title: 1550, taxRate: 0.8, insPct: 0.55, reserveMo: 3, sellerCredit: 0, deposit: 0 }),
-  ask: (d) => askCut(`I'm buying a ${usd.format(+d.price || 0)} home with ${pct(+d.downPct || 0, 1)} down. How much cash will I need to close, and how could I lower it?`),
+  intro: () => "Your down payment is only part of it. Add closing costs, the first year of homeowners insurance and the money that starts your escrow account, take off any seller credit, and see about how much to bring to closing.",
+  note: "Cash to close is an estimate for buying a home. Closing costs start at a rough $4,800 (lender fees, appraisal, credit report, title, closing and recording, with owner's title insurance paid by the seller, as is usual in Colorado); they vary by state, lender, title company and loan, and your Loan Estimate shows the real figure. Escrows: the first year of homeowners insurance plus about 3 months of property taxes and 3 months of insurance to start your escrow account. Daily interest from closing to the end of that month isn't included because it depends on your rate and closing date. FHA's upfront premium and the VA funding fee are usually added to the loan, not paid in cash. DSCR loans are for rental properties.",
+  blank: () => ({ price: "", downPct: 5, downUsd: 0, program: "conv", closing: CLOSE_CC, taxes: "", insurance: "", taxPct: 0.008, insPct: 0.0055, escrow: "", escAuto: true, sellerCredit: 0, deposit: 0 }),
+  ask: (d) => askCut(`I'm buying a ${usd.format(+d.price || 0)} home with ${usd.format(closeDown(d))} down. How much cash will I need to close, and how could I lower it?`),
   mount(sec, d, changed) {
+    // Links made before Dec 9, 2026 carried itemized fees and taxes/insurance as a percent: carry them over
+    const price0 = +d.price || 0;
+    if (d.closing === undefined) d.closing = d.lenderFees !== undefined ? (+d.lenderFees || 0) + (+d.thirdParty || 0) + (+d.title || 0) : CLOSE_CC;
+    if (d.insPct > 0.05) d.insPct = d.insPct / 100;
+    if (d.taxRate !== undefined && d.taxes === undefined) { d.taxPct = (+d.taxRate || 0) / 100; d.taxes = ""; }
+    if (d.escAuto === undefined) d.escAuto = true;
+    if (price0 && d.taxPct && (d.taxes === "" || d.taxes === undefined)) d.taxes = Math.round(price0 * d.taxPct);
+    if (price0 && d.insPct && (d.insurance === "" || d.insurance === undefined)) d.insurance = Math.round(price0 * d.insPct);
     sec.innerHTML = `
       <div class="calc-head"><h2>Your purchase</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Home price", "price", d, { pre: "$", step: 5000 })}
-        ${numIn("Down payment", "downPct", d, { suf: "% of price", step: 0.5, help: "Some loans need very little down: VA can be 0%, conventional loans for first-time buyers as little as 3%, and FHA 3.5%. Down payment help can cover some or all of it, depending on the area and your qualifications." })}
-        ${selIn("Loan type", "program", d, [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"]])}
-        ${numIn("Seller credit", "sellerCredit", d, { pre: "$", step: 500, help: "Money the seller agrees to pay toward your closing costs and prepaids, written into the purchase contract. Each loan type limits how much the seller can pay." })}
+        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, help: "Type it in dollars or as a percent of the price. VA can be 0% down, conventional loans for first-time buyers as little as 3%, FHA 3.5%. Down payment help can cover some or all of it, depending on the area and your qualifications.",
+          after: `<div class="pts-unit"><div class="seg" data-seg="downUsd" role="group"><button type="button" data-v="1" aria-pressed="${!!+d.downUsd}">$</button><button type="button" data-v="0" aria-pressed="${!+d.downUsd}">%</button></div><span class="pts-eq" data-hint="downPct"></span></div>` })}
+        ${selIn("Loan type", "program", d, Object.entries(CLOSE_PROG).map(([k, [t]]) => [k, t]), "If you're not sure, choose Conventional. Jumbo is for loans above the usual loan limit for the county. DSCR is for a rental property, qualified on its rent.")}
+        ${numIn("Closing costs", "closing", d, { pre: "$", step: 100, help: "Everything together: lender fees, appraisal, credit report, title, closing and recording. Your Loan Estimate shows the total. If you don't know it yet, $4,800 is a rough estimate." })}
+        ${numIn("Property taxes per year", "taxes", d, { pre: "$", step: 100, help: "Property taxes for a year. If you don't know them, we start at about 0.80% of the price. The listing or the county often shows the real amount." })}
+        ${numIn("Homeowners insurance per year", "insurance", d, { pre: "$", step: 100, help: "Homeowners insurance for a year. You pay the first year before closing. If you don't know it, we start at about 0.55% of the price; an insurance agent can quote the real cost." })}
+        ${numIn("Escrow account", "escrow", d, { pre: "$", step: 50, hint: true, help: "Most loans have an escrow account. Part of each monthly payment goes into it, and your lender uses it to pay your property taxes and homeowners insurance when they're due. At closing you start it off with about 3 months of taxes and 3 months of insurance, so the money is there when the first bills come. We figure it from your taxes and insurance; change it if your Loan Estimate shows a different amount." })}
+        ${numIn("Seller credit", "sellerCredit", d, { pre: "$", step: 500, help: "Money the seller agrees to pay toward your closing costs and escrows, written into the purchase contract. Each loan type limits how much the seller can pay." })}
         ${numIn("Earnest money already paid", "deposit", d, { pre: "$", step: 500, help: "The deposit you paid when your offer was accepted. It counts toward your cash to close, so you bring that much less at closing." })}
-        ${numIn("Lender fees", "lenderFees", d, { pre: "$", step: 100, help: "Underwriting, processing and any points. Change it to match your Loan Estimate." })}
-        ${numIn("Appraisal and credit report", "thirdParty", d, { pre: "$", step: 50, help: "The appraisal (often $600 to $900) and the credit report. Paid to outside companies." })}
-        ${numIn("Title, closing and recording", "title", d, { pre: "$", step: 50, help: "The lender's title insurance policy, the title company's closing fee, recording the deed and loan, and small title and county fees. Transfer taxes vary by state and are low in Colorado." })}
-        ${numIn("Property tax rate", "taxRate", d, { suf: "% / yr", step: 0.05, help: "Property taxes as a percent of the price each year. We start at 0.80%." })}
-        ${numIn("Homeowners insurance", "insPct", d, { suf: "% of price / yr", step: 0.05, help: "We start at 0.55% of the price a year. An insurance agent can quote the real cost." })}
-        ${numIn("Months held in escrow", "reserveMo", d, { suf: "months", step: 1, help: "Months of taxes and insurance the lender collects at closing to start your escrow account. Often 2 to 3 months for a purchase." })}
       </div>
       <div class="results-head"><h2>What to bring to closing</h2></div>
       <div class="highlights" id="clHl"></div>
       <div class="results-head"><h2>The breakdown</h2></div>
-      <div class="charts"><div class="chart"><h3>Cash to close</h3><div id="clRows"></div></div>
-        <div class="chart"><h3>Prepaids and escrow</h3><div id="clPp"></div></div></div>
+      <div class="charts"><div class="chart"><h3>Cash to close</h3><div id="clRows"></div></div></div>
       ${EX_BOX}`;
     const compute = () => {
-      const price = +d.price || 0, dp = Math.max(0, Math.min(100, +d.downPct || 0)), down = price * dp / 100, base = price - down;
-      const up = d.program === "fha" ? base * 0.0175 : d.program === "va" ? base * (dp >= 10 ? 0.0125 : dp >= 5 ? 0.015 : 0.0215) : 0;
+      const price = +d.price || 0, prog = CLOSE_PROG[d.program] ? d.program : "conv", [pName, minDown] = CLOSE_PROG[prog];
+      // Down payment in dollars or percent: switching converts what's in the box
+      const inUsd = !!+d.downUsd, box = sec.querySelector('input[data-k="downPct"]'), af = box && box.closest(".affix");
+      if (d._dUnit !== undefined && d._dUnit !== inUsd && price > 0 && d.downPct !== "") {
+        d.downPct = inUsd ? Math.round(price * (+d.downPct || 0) / 100) : +((+d.downPct || 0) / price * 100).toFixed(2);
+        if (box) box.value = d.downPct;
+      }
+      d._dUnit = inUsd;
+      if (af) { af.classList.toggle("pre", inUsd); af.querySelector("span").textContent = inUsd ? "$" : "%"; box.step = inUsd ? 1000 : 0.5; }
+      const down = closeDown(d), dp = price > 0 ? down / price * 100 : 0, base = price - down;
+      const up = prog === "fha" ? base * 0.0175 : prog === "va" ? base * (dp >= 10 ? 0.0125 : dp >= 5 ? 0.015 : 0.0215) : 0;
       const loan = base + up;
-      const cc = (+d.lenderFees || 0) + (+d.thirdParty || 0) + (+d.title || 0) + price * 0.0001; // Colorado documentary fee: $0.01 per $100
-      const insYr = price * (+d.insPct || 0) / 100, taxYr = price * (+d.taxRate || 0) / 100, mo = +d.reserveMo || 0;
-      const pp = insYr + insYr / 12 * mo + taxYr / 12 * mo;
-      const credit = Math.min(+d.sellerCredit || 0, cc + pp), total = down + cc + pp - credit, dep = Math.min(+d.deposit || 0, total);
-      const minDown = d.program === "fha" ? 3.5 : d.program === "va" ? 0 : 3;
+      const taxYr = d.taxes === "" ? price * (d.taxPct || 0) : +d.taxes || 0, insYr = d.insurance === "" ? price * (d.insPct || 0) : +d.insurance || 0;
+      // Escrow account follows taxes and insurance (3 months of each) until someone types their own amount
+      const escBox = sec.querySelector('input[data-k="escrow"]');
+      if (escBox && document.activeElement === escBox) d.escAuto = false;
+      const escAutoAmt = Math.round((taxYr + insYr) * 3 / 12);
+      if (d.escAuto) { d.escrow = escAutoAmt; if (escBox) escBox.value = price ? d.escrow : ""; }
+      const esc = +d.escrow || 0, cc = +d.closing || 0, escrows = insYr + esc;
+      const credit = Math.min(+d.sellerCredit || 0, cc + escrows), total = down + cc + escrows - credit, dep = Math.min(+d.deposit || 0, total);
+      setHints(sec, {
+        downPct: price > 0 && +d.downPct > 0 ? (inUsd ? `= ${pct(dp, 1)} of the price` : `= ${usd.format(down)}`) : "",
+        escrow: d.escAuto ? `3 months of taxes + 3 months of insurance` : `About ${usd.format(escAutoAmt)} for 3 months of each`
+      });
       sec.querySelector("#clHl").innerHTML =
-        hlBox("Estimated cash to close", usd.format(total), dep ? `bring about ${usd.format(total - dep)} at closing, after your ${usd.format(dep)} earnest money` : "down payment, closing costs and prepaids, less any seller credit", "good") +
-        hlBox("Down payment", usd.format(down), `${pct(dp, 1)} of ${usd.format(price)}${dp < minDown ? `<br><span class="pill warn">${d.program === "fha" ? "FHA" : "Conventional"} usually needs at least ${minDown}%</span>` : ""}`) +
-        hlBox("Closing costs", usd.format(cc), "lender, appraisal, title and recording") +
-        hlBox("Prepaids and escrow", usd.format(pp), `1 year of insurance + ${mo} months of taxes and insurance`);
-      sec.querySelector("#clRows").innerHTML = rowsHtml([["Down payment", usd.format(down)], ["Lender fees", usd.format(+d.lenderFees || 0)], ["Appraisal and credit report", usd.format(+d.thirdParty || 0)],
-        ["Title, closing and recording", usd.format((+d.title || 0) + price * 0.0001)], ["Prepaids and escrow", usd.format(pp)],
+        hlBox("Estimated cash to close", usd.format(total), dep ? `bring about ${usd.format(total - dep)} at closing, after your ${usd.format(dep)} earnest money` : "down payment, closing costs and escrows, less any seller credit", "good") +
+        hlBox("Down payment", usd.format(down), `${pct(dp, 1)} of ${usd.format(price)}${dp < minDown ? `<br><span class="pill warn">${pName} usually needs at least ${minDown}%</span>` : ""}`) +
+        hlBox("Closing costs", usd.format(cc), +d.closing === CLOSE_CC ? "rough estimate: lender, appraisal, title and recording" : "lender, appraisal, title and recording") +
+        hlBox("Escrows", usd.format(escrows), d.escAuto ? "1 year of insurance + 3 months of taxes and insurance" : "1 year of insurance + your escrow account");
+      sec.querySelector("#clRows").innerHTML = rowsHtml([["Down payment", usd.format(down)], ["Closing costs", usd.format(cc)],
+        ["Homeowners insurance, first year", usd.format(insYr)], ["Escrow account (taxes and insurance)", usd.format(esc)],
         credit ? ["Seller credit", "−" + usd.format(credit)] : null, ["Estimated cash to close", usd.format(total), "total"],
         dep ? ["Earnest money already paid", "−" + usd.format(dep)] : null, dep ? ["Bring to closing", usd.format(total - dep), "total"] : null]);
-      sec.querySelector("#clPp").innerHTML = rowsHtml([["Homeowners insurance, first year", usd.format(insYr)], [`Insurance held in escrow (${mo} mo)`, usd.format(insYr / 12 * mo)], [`Property taxes held in escrow (${mo} mo)`, usd.format(taxYr / 12 * mo)], ["Total", usd.format(pp), "total"]]);
       setExample(sec, [
-        `A ${usd.format(price)} home with ${pct(dp, 1)} (${usd.format(down)}) down. ${d.program === "fha" ? "FHA" : d.program === "va" ? "VA" : "Conventional"} loan of ${usd.format(loan)}${up ? `, including the ${usd.format(up)} ${d.program === "fha" ? "FHA upfront premium" : "VA funding fee"} added to the loan` : ""}.`,
-        `Closing costs: ${usd.format(+d.lenderFees || 0)} lender fees, ${usd.format(+d.thirdParty || 0)} appraisal and credit report, ${usd.format(+d.title || 0)} title, closing and recording, plus Colorado's documentary fee. Owner's title insurance is assumed paid by the seller.`,
-        `Prepaids: homeowners insurance at ${pct(+d.insPct || 0, 2)} of the price a year, property taxes at ${pct(+d.taxRate || 0, 2)}, ${mo} months of each held in escrow. Daily interest from closing to month end is not included.`,
-        credit < (+d.sellerCredit || 0) ? `Seller credit limited to ${usd.format(credit)}, the closing costs and prepaids it can pay for.` : "Seller credits are subject to loan program limits."
+        `A ${usd.format(price)} home with ${usd.format(down)} (${pct(dp, 1)}) down. ${pName} loan of ${usd.format(loan)}${up ? `, including the ${usd.format(up)} ${prog === "fha" ? "FHA upfront premium" : "VA funding fee"} added to the loan` : ""}${prog === "dscr" ? ", for a rental property" : ""}.`,
+        `Closing costs of ${usd.format(cc)}${+d.closing === CLOSE_CC ? ", a rough estimate" : ""}: lender fees, appraisal, credit report, title, closing and recording. Owner's title insurance is assumed paid by the seller.`,
+        `Escrows: the first year of homeowners insurance (${usd.format(insYr)}) plus ${usd.format(esc)} to start the escrow account${d.escAuto ? ` (3 months of ${usd.format(taxYr)} a year in property taxes and 3 months of insurance)` : ""}. Daily interest from closing to month end is not included.`,
+        credit < (+d.sellerCredit || 0) ? `Seller credit limited to ${usd.format(credit)}, the closing costs and escrows it can pay for.` : "Seller credits are subject to loan program limits."
       ]);
     };
     wireCalc(sec, d, compute, changed);

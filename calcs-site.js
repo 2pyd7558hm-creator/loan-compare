@@ -308,7 +308,9 @@ const DSCR = {
 /* ---------- HELOC or cash-out refinance? ----------
    Stephanie's review (2026-12-09): the HELOC minimum is interest only (draw × rate ÷ 12, variable); closing costs come out of the
    cash on both paths (nothing out of pocket); HELOC costs ≈ $1,700 + a 1–2% origination fee; cash-out other costs ≈ $4,600 (no escrows);
-   home equity lines go up to 90% of the value (both loans together), cash-out refinances up to 80%. The HELOC details live in the (i). */
+   home equity lines go up to 90% of the value (both loans together), cash-out refinances up to 80%. The HELOC details live in the (i).
+   Her 2026-12-09 follow-ups: HELOC costs are "roughly" (could be up to); cash-out closing costs are one $4,600 figure; the current payment box
+   is the TOTAL payment (principal, interest, taxes and insurance) and the cash-out payment adds the same escrow, so both sides compare apples to apples. */
 // A loan paid at a set monthly payment: what's paid and what's still owed after m months (stops once it's paid off)
 function amortAt(bal, ratePct, pay, m) {
   const r = ratePct / 1200; let paid = 0;
@@ -321,10 +323,11 @@ const HELOC = {
   title: () => "HELOC or cash-out refinance?",
   intro: () => "Two ways to turn equity into cash: keep your current mortgage and add a home equity line (HELOC), or replace it with one bigger new loan. Which costs less depends mostly on your current rate.",
   note: "HELOC vs cash-out: the HELOC path keeps your current loan as it is and shows the HELOC's interest-only minimum payment. HELOC rates are variable and shown here at today's rate for the whole period. On both paths the closing costs come out of the cash you take, so nothing comes out of your pocket. Cost over the period = every payment made + what's still owed at the end − what you owe today and the cash you actually receive.",
-  blank: () => ({ value: 600000, owed: 300000, curRate: 3.5, yrsLeft: 25, curPI: "", cash: 75000, helocRate: "", helocOrig: 1.5, helocFees: 1700, helocPay: "io", coRate: "", coTerm: 30, coFees: 1495, coOther: 4600, years: 10 }),
+  blank: () => ({ value: 600000, owed: 300000, curRate: 3.5, yrsLeft: 25, curPI: "", cash: 75000, helocRate: "", helocOrig: 1.5, helocFees: 1700, helocPay: "io", coRate: "", coTerm: 30, coFees: 0, coOther: 4600, years: 10 }),
   ask: (d) => askCut(`I compared a HELOC with a cash-out refi: home ${usd.format(d.value)}, owe ${usd.format(d.owed)} at ${pct(+d.curRate || 0)}, need ${usd.format(d.cash)}. Which makes more sense for me?`),
   mount(sec, d, changed) {
     if (d.helocOrig === undefined) d.helocOrig = 1.5;
+    if (+d.coFees === 1495) d.coFees = 0; // links made before Dec 9, 2026: the $4,600 is now the whole closing cost
     sec.innerHTML = `
       <div class="calc-head"><h2>Your home and the cash you need</h2></div>
       ${FILL_NOTE}<div class="panel fields calc-in">
@@ -332,22 +335,21 @@ const HELOC = {
         ${numIn("Mortgage balance", "owed", d, { pre: "$", step: 1000 })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "The rate on the loan you have now (it's on your statement). This is your existing loan, not a rate we're offering." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1 })}
-        ${numIn("Current principal and interest payment", "curPI", d, { pre: "$", step: 10, hint: true, opt: true, help: "Your monthly payment for principal and interest only, from your statement (leave out taxes and insurance, which don't change with either option). Leave it blank and we'll figure it from your balance, rate and years left." })}
+        ${numIn("Current total monthly payment", "curPI", d, { pre: "$", step: 10, hint: true, opt: true, help: "Your whole monthly payment from your statement: principal, interest, property taxes and homeowners insurance. The taxes and insurance part stays with you either way, so we add it to the cash-out payment too. Leave it blank and we'll estimate it from your balance, rate, years left and the home's value." })}
         ${numIn("Cash to take out", "cash", d, { pre: "$", step: 5000, help: "The amount you'd borrow: drawn on the HELOC, or added to the new loan with a cash-out refinance. The closing costs come out of this amount, so nothing comes out of your pocket." })}
       </div>
       <div class="calc-head"><h2>Home equity line (HELOC)</h2></div>
       <div class="panel fields calc-in">
         ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " HELOC rates are variable, so the rate and the payment can go up or down." })}
         ${selIn("How you'd pay it", "helocPay", d, [["io", "Interest only (the minimum)"], ["10", "Pay off in 10 years"], ["20", "Pay off in 20 years"]], "During the draw period (often 10 years) the minimum payment is usually interest only: the amount drawn × the rate ÷ 12. Paying principal too costs more each month but clears the debt.")}
-        ${numIn("Origination fee", "helocOrig", d, { suf: "%", step: 0.25, help: "The fee to open the line, as a percent of the line. It's often 1% to 2%. It comes out of the draw." })}
-        ${numIn("Other HELOC costs", "helocFees", d, { pre: "$", step: 100, help: "Appraisal, title, recording and similar costs to open the line, often about $1,700. They come out of the draw, so nothing comes out of your pocket." })}
+        ${numIn("Origination fee", "helocOrig", d, { suf: "%", step: 0.25, help: "The fee to open the line, as a percent of the line. Roughly 1.5%; it's often 1% to 2% and can be more. It comes out of the draw." })}
+        ${numIn("Other HELOC costs", "helocFees", d, { pre: "$", step: 100, help: "Appraisal, title, recording and similar costs to open the line: roughly $1,700, and they can be more or less. They come out of the draw, so nothing comes out of your pocket." })}
       </div>
       <div class="calc-head"><h2>Cash-out refinance</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Cash-out rate", "coRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " Cash-out rates are usually a bit higher than a regular refinance." })}
         ${selIn("Term", "coTerm", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
-        ${numIn("Lender fees and points", "coFees", d, { pre: "$", step: 100, help: FEES_HELP })}
-        ${numIn("Other closing costs", "coOther", d, { pre: "$", step: 100, help: "Appraisal, title and recording, often about $4,600. Setting up escrow for taxes and insurance isn't included. These come out of the cash you take, so nothing comes out of your pocket." })}
+        ${numIn("Closing costs", "coOther", d, { pre: "$", step: 100, help: "Everything together: lender fees, appraisal, title and recording, roughly $4,600. Setting up escrow for taxes and insurance isn't included. They come out of the cash you take, so nothing comes out of your pocket." })}
       </div>
       <div class="results-head rate-free"><h2>Your equity</h2></div>
       <div class="highlights rate-free" id="hcFree"></div>
@@ -371,25 +373,30 @@ const HELOC = {
       const has = rateIs(d.helocRate) && rateIs(d.coRate); rateGate(sec, has);
       const hr = +d.helocRate || 0, cr = +d.coRate || 0, m = d.years * 12, io = d.helocPay === "io";
       // Current loan: the payment they typed, or the one figured from balance, rate and years left
-      const typed = +d.curPI > 0, curPay = typed ? +d.curPI : pmtC(owed, cur, n0);
+      // The box is the TOTAL payment (Stephanie 2026-12-09). Principal and interest come from balance, rate and years left; the rest is
+      // taxes and insurance (escrow), which stays the same either way and is added to both sides. Blank: escrow estimated from the value.
+      const typed = +d.curPI > 0, piCalc = pmtC(owed, cur, n0), escEst = Math.round(value * (0.008 + 0.0055) / 12 * 100) / 100;
+      const curPay = typed ? Math.min(+d.curPI, piCalc) : piCalc, escrow = typed ? Math.max(0, +d.curPI - piCalc) : escEst;
       const curA = amortAt(owed, cur, curPay, m);
-      setHints(sec, { curPI: typed ? "" : `We figured ${usd2(pmtC(owed, cur, n0))}/mo from your balance, rate and years left.` });
+      setHints(sec, { curPI: typed ? (escrow > 0 ? `About ${usd2(curPay)} principal and interest + ${usd2(escrow)} taxes and insurance.` : `That's about the principal and interest alone, so we added no taxes and insurance.`)
+        : `We estimated ${usd2(piCalc + escEst)}/mo: ${usd2(piCalc)} principal and interest + about ${usd2(escEst)} taxes and insurance.` });
       const hPay = io ? Math.round(cash * hr / 12) / 100 : pmtC(cash, hr, +d.helocPay);
       const hA = io ? { paid: hPay * m, end: cash } : amortAt(cash, hr, hPay, m);
       const helocCost = curA.paid + curA.end + hA.paid + hA.end - (owed + hNet);
       const coPay = pmtC(coLoan, cr, d.coTerm), coA = amortAt(coLoan, cr, coPay, m);
       const coCost = coA.paid + coA.end - (owed + coNet);
       const blended = tot > 0 ? (owed * cur + cash * hr) / tot : 0;
-      const coApr = has ? aprFixed(coLoan, cr, d.coTerm, +d.coFees || 0) : null;
+      // APR counts the whole closing cost (we don't split lender fees out of it), so it may read a little high
+      const coApr = has ? aprFixed(coLoan, cr, d.coTerm, coCosts) : null;
       const helocWins = helocCost <= coCost;
       const hWhat = io ? "interest-only minimum" : `paid off over ${d.helocPay} years`;
       const hEst = d.est && d.est.helocRate;
-      const hInfo = `The HELOC's ${io ? "minimum payment is interest only" : "payment pays it off"}: ${io ? `${usd.format(cash)} × ${pct(hr)} ÷ 12 = ${usd2(hPay)} a month. The balance stays ${usd.format(cash)} until you pay it down` : `${usd2(hPay)} a month for ${d.helocPay} years`}. HELOC rates are variable: the rate and payment can change, and the payment can rise when the draw period ends. For a home equity line the APR is the interest rate and doesn't include fees. ${hEst ? `${pct(hr)} is our conservative example rate for a home equity line, assuming ${(RATES && RATES.margins.heloc && RATES.margins.heloc.credit) || 780}+ credit, borrowing up to ${HELOC_MAX}% of the home's value and a single-family home you live in. Estimate only, not a quote. ` : ""}Costs to open it (${usd.format(hCosts)} here) come out of the draw.`;
+      const hInfo = `The HELOC's ${io ? "minimum payment is interest only" : "payment pays it off"}: ${io ? `${usd.format(cash)} × ${pct(hr)} ÷ 12 = ${usd2(hPay)} a month. The balance stays ${usd.format(cash)} until you pay it down` : `${usd2(hPay)} a month for ${d.helocPay} years`}. HELOC rates are variable: the rate and payment can change, and the payment can rise when the draw period ends. For a home equity line the APR is the interest rate and doesn't include fees. ${hEst ? `${pct(hr)} is our conservative example rate for a home equity line, assuming ${(RATES && RATES.margins.heloc && RATES.margins.heloc.credit) || 780}+ credit, borrowing up to ${HELOC_MAX}% of the home's value and a single-family home you live in. Estimate only, not a quote. ` : ""}Costs to open it (roughly ${usd.format(hCosts)} here, and they can be more) come out of the draw.`;
       sec.querySelector("#hcH").textContent = `Over ${d.years} years`;
       sec.querySelector("#hcHl").innerHTML =
         hlBox(helocWins ? "HELOC costs less by" : "Cash-out costs less by", usd.format(Math.abs(coCost - helocCost)), `over ${d.years} years, counting interest and costs`, "good") +
-        hlBox("Keep your loan + HELOC", usd.format(curPay + hPay) + "/mo", `${usd.format(curPay)} current loan (principal and interest) + ${usd.format(hPay)} HELOC (${hWhat}, variable) · blended rate ${pct(blended, 2)}`, helocWins ? "good" : "") +
-        hlBox("Cash-out refinance", usd.format(coPay) + "/mo", `${usd.format(coLoan)} new loan at ${pct(cr)} · APR ${aprTxt(coApr)} · principal and interest`, helocWins ? "" : "good") +
+        hlBox("Keep your loan + HELOC", usd.format(curPay + escrow + hPay) + "/mo", `${usd.format(curPay + escrow)} current payment with taxes and insurance + ${usd.format(hPay)} HELOC (${hWhat}, variable) · blended rate ${pct(blended, 2)}`, helocWins ? "good" : "") +
+        hlBox("Cash-out refinance", usd.format(coPay + escrow) + "/mo", `${usd.format(coPay)} principal and interest + ${usd.format(escrow)} taxes and insurance · ${usd.format(coLoan)} new loan at ${pct(cr)} · APR ${aprTxt(coApr)}`, helocWins ? "" : "good") +
         hlBox("HELOC rate and APR", `${pct(hr)} · APR ${pct(hr)}`, "variable: the rate and payment can change", "", hInfo);
       const row = (l, a, b, cls = "", help = "") => `<tr class="${cls}"><td>${l}${help ? infoBtn(l) + helpBox(help) : ""}</td><td>${a}</td><td>${b}</td></tr>`;
       sec.querySelector("#hcTable").innerHTML = `<thead><tr><th></th><th>Keep loan + HELOC</th><th>Cash-out refinance</th></tr></thead><tbody>
@@ -397,17 +404,18 @@ const HELOC = {
         ${row("New loan amount", `${usd.format(cash)} HELOC (your ${usd.format(owed)} loan stays as it is)`, `${usd.format(coLoan)} (your ${usd.format(owed)} balance + ${usd.format(cash)} cash out)`)}
         ${row("Current loan payment", `${usd.format(curPay)} principal and interest${typed ? "" : " (figured from your balance, rate and years left)"}`, "Paid off by the new loan")}
         ${row("New payment", `${usd.format(hPay)} HELOC ${hWhat} (variable)`, `${usd.format(coPay)} principal and interest`)}
-        ${row("Monthly payment", usd.format(curPay + hPay), usd.format(coPay), "strong", "Not counting taxes and insurance, which stay the same with either option.")}
-        ${row("Costs to get the cash", `${usd.format(hCosts)} (${pct(+d.helocOrig || 0, 2)} origination + ${usd.format(+d.helocFees || 0)} other), taken out of the draw`, `${usd.format(coCosts)} (${usd.format(+d.coFees || 0)} lender fees + ${usd.format(+d.coOther || 0)} other), taken out of the cash`)}
+        ${row("Taxes and insurance", `${usd.format(escrow)}${typed ? "" : " (estimated)"}`, `${usd.format(escrow)} (the same)`)}
+        ${row("Total monthly payment", usd.format(curPay + escrow + hPay), usd.format(coPay + escrow), "strong", "Principal, interest, taxes and insurance. Taxes and insurance stay the same with either option, so they're added to both sides.")}
+        ${row("Costs to get the cash", `roughly ${usd.format(hCosts)} (${pct(+d.helocOrig || 0, 2)} origination + ${usd.format(+d.helocFees || 0)} other; could be more), taken out of the draw`, `roughly ${usd.format(coCosts)}${+d.coFees ? ` (${usd.format(+d.coFees)} lender fees + ${usd.format(+d.coOther || 0)} other)` : ""}, taken out of the cash`)}
         ${row("Cash in your pocket", `${usd.format(hNet)}, nothing out of pocket`, `${usd.format(coNet)}, nothing out of pocket`)}
-        ${row(`Payments over ${d.years} years`, `${usd.format(curA.paid + hA.paid)}`, usd.format(coA.paid), "", `Every monthly payment added up over ${d.years} years (${m} months). For the HELOC path that's your current loan's payment plus the HELOC payment.`)}
+        ${row(`Payments over ${d.years} years`, `${usd.format(curA.paid + hA.paid)}`, usd.format(coA.paid), "", `Every principal and interest payment added up over ${d.years} years (${m} months). For the HELOC path that's your current loan's payment plus the HELOC payment. Taxes and insurance are left out here because they're the same either way.`)}
         ${row(`Still owed after ${d.years} years`, `${usd.format(curA.end + hA.end)} (${usd.format(curA.end)} current loan + ${usd.format(hA.end)} HELOC)`, usd.format(coA.end), "", `Your current loan keeps going down with its normal payments. ${io ? "An interest-only HELOC balance doesn't go down unless you pay extra." : "The HELOC goes down with its payments."}`)}
         ${row(`Cost over ${d.years} years`, usd.format(helocCost), usd.format(coCost), "strong", "Every payment made + what's still owed at the end − what you owe today − the cash you actually receive. It counts interest and closing costs, so the two paths compare fairly.")}</tbody>`;
       setExample(sec, estLines({ est: Object.fromEntries(Object.entries(d.est || {}).filter(([k]) => k !== "helocRate")) }, [
         `Your current loan: ${usd.format(owed)} at ${pct(cur)} with ${n0} years left, ${usd2(curPay)}/mo principal and interest${typed ? " (as you entered)" : " (figured from your balance, rate and years left)"}.`,
-        has ? `Cash-out refinance: ${usd.format(coLoan)} new loan (your ${usd.format(owed)} balance + ${usd.format(cash)} cash out). Closing costs of ${usd.format(coCosts)} come out of the cash, so you'd receive about ${usd.format(coNet)} with nothing out of pocket. ${d.coTerm}-year fixed at the ${pct(cr)} rate you entered, ${usd2(coPay)}/mo principal and interest for ${d.coTerm * 12} months. Estimated APR ${aprTxt(coApr)}, which counts the ${usd.format(+d.coFees || 0)} lender fees and points.` : "Type both rates to compare the two options.",
-        has ? `Home equity line: see the (i) beside "HELOC rate and APR" for its details. Its costs of ${usd.format(hCosts)} come out of the draw, so you'd receive about ${usd.format(hNet)}.` : "",
-        `Payments shown don't include taxes and insurance, which stay the same with either option. The current loan and the cash-out refinance show principal and interest; the HELOC shows ${io ? "its interest-only minimum" : "principal and interest"}.`
+        has ? `Cash-out refinance: ${usd.format(coLoan)} new loan (your ${usd.format(owed)} balance + ${usd.format(cash)} cash out). Closing costs of ${usd.format(coCosts)} come out of the cash, so you'd receive about ${usd.format(coNet)} with nothing out of pocket. ${d.coTerm}-year fixed at the ${pct(cr)} rate you entered, ${usd2(coPay)}/mo principal and interest for ${d.coTerm * 12} months. Estimated APR ${aprTxt(coApr)}, which counts all ${usd.format(coCosts)} of closing costs, so it may read a little high.` : "Type both rates to compare the two options.",
+        has ? `Home equity line: see the (i) beside "HELOC rate and APR" for its details. Its costs of roughly ${usd.format(hCosts)} come out of the draw, so you'd receive about ${usd.format(hNet)}.` : "",
+        `Monthly payments include ${usd2(escrow)} of taxes and insurance on both sides${typed ? ", the part of your total payment above principal and interest" : ", estimated at 0.80% (taxes) and 0.55% (insurance) of the home's value a year"}. The HELOC shows ${io ? "its interest-only minimum" : "principal and interest"}. Taxes and insurance are left out of the cost over time because they're the same either way.`
       ]));
     };
     wireCalc(sec, d, compute, changed);
