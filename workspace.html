@@ -128,9 +128,12 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .pts-q .seg { margin-top: 6px; display: flex; width: fit-content; max-width: 100% }
 .pts-unit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px }
 .pts-eq { font-size: 13px; color: var(--muted) }
-.hl .v .tl { display: inline-flex; align-items: center; gap: .3em }
-.hl .v .tl::before { content: ""; width: .55em; height: .55em; border-radius: 50%; background: currentColor; flex: none }
-.hl.good .v .tl-red { color: #b42318 } .hl.good .v .tl-yellow { color: #a15c07 } .hl.good .v .tl-green { color: var(--good) }
+/* Traffic-light answer (pay points): a tinted pill with a solid dot; dark text on each tint so it stays readable */
+.hl .v .tl { display: inline-flex; align-items: center; gap: .35em; padding: .12em .5em .12em .4em; border-radius: .5em }
+.hl .v .tl::before { content: ""; width: .5em; height: .5em; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(0,0,0,.08) }
+.hl.good .v .tl-red { color: #8f1d14; background: #fde8e6 } .hl.good .v .tl-red::before { background: #d92d20 }
+.hl.good .v .tl-yellow { color: #5c4a00; background: #fff6bf } .hl.good .v .tl-yellow::before { background: #fcd116 }
+.hl.good .v .tl-green { color: #145c39; background: #e3f5ea } .hl.good .v .tl-green::before { background: #22a35a }
 .hl.pts-answer .v { margin-bottom: 10px }
 .affix input[type=number] { -moz-appearance: textfield; appearance: textfield }
 .affix input[type=number]::-webkit-inner-spin-button, .affix input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0 }
@@ -2302,7 +2305,7 @@ render();
 <script src="calcs-site2.js?v=20261209a"></script>
 <script src="calcs-site3.js?v=20261209a"></script>
 <script src="compact.js?v=20261209c"></script>
-<script src="calcs-points.js?v=20261209b"></script>
+<script src="calcs-points.js?v=20261209c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */

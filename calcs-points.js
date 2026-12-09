@@ -34,7 +34,8 @@ const PTS = {
   title: () => "Should I pay points, or keep the cash?",
   intro: () => "Paying points lowers your rate, but only pays off if you keep the loan long enough. Tell us how long you'll own the home and whether you might refinance, and see what that cash does best: points, savings, a bigger down payment or an extra payment.",
   note: "Should I pay points: compares four uses of the same cash by the time you sell or refinance. Cost = points paid + interest + mortgage insurance, less what savings would earn. Principal you pay down is yours either way. Payments are principal and interest on a fixed-rate loan. Mortgage insurance is assumed to come off when you ask at 80% of the price, or on its own at 78% on the original schedule; no change in home value is assumed. Future rates are not predicted.",
-  blank: () => ({ price: "", downPct: 10, term: 30, rateNo: "", rateYes: "", cost: "", costPts: 0, ownYrs: 10, refi: 0, save: 2, mi: 0.55 }),
+  // Down payment starts empty on the website; from a client's Loan comparison in the staff workspace it carries over (David 2026-12-09)
+  blank: (b = {}) => ({ price: b.price || "", downPct: b.price && b.downPct != null ? b.downPct : "", term: [15, 20, 30].includes(+b.term) ? +b.term : 30, rateNo: b.rate || "", rateYes: "", cost: "", costPts: 0, ownYrs: 10, refi: 0, save: 2, mi: b.mi != null && b.mi > 0 ? b.mi : 0.55 }),
   ask: (d) => askCut(`I could pay ${usd.format(ptsCash(d))} in points to lower my rate from ${pct(+d.rateNo || 0)} to ${pct(+d.rateYes || 0)} on a ${usd.format(ptsLoan(d))} loan. I plan to own the home about ${d.ownYrs} years${+d.refi ? ` and might refinance in about ${d.refi} year${+d.refi === 1 ? "" : "s"}` : ""}. Should I pay the points or keep the cash?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -95,22 +96,28 @@ const PTS = {
       const b = best(H), runner = Object.keys(ahead).filter((k) => k !== b).reduce((a, k) => ahead[k](H) > ahead[a](H) ? k : a, b === "pts" ? "save" : "pts");
       const gap = ahead[b](H) - ahead[runner](H);
       // The answer: a traffic light for paying points, then the plain words
-      const pH = ahead.pts(H), other = Object.keys(ahead).filter((k) => k !== "pts").reduce((a, k) => ahead[k](H) > ahead[a](H) ? k : a, "save");
-      const light = pH < 0 ? "red" : pH - ahead[other](H) > cash * 0.15 ? "green" : "yellow";
+      const bestOther = (m) => Object.keys(ahead).filter((k) => k !== "pts").reduce((a, k) => ahead[k](m) > ahead[a](m) ? k : a, "save");
+      const lightAt = (m) => ahead.pts(m) < 0 ? "red" : ahead.pts(m) - ahead[bestOther(m)](m) > cash * 0.15 ? "green" : "yellow";
+      const pH = ahead.pts(H), other = bestOther(H), ownH = Math.min(own * 12, N);
+      // A refinance only happens if rates drop enough, so "might refinance" is uncertain (David 2026-12-09): when the answer
+      // differs between refinancing then and keeping the loan as long as they own the home, it's a judgment call, not red or green.
+      const refiPlan = refi && refi < own, split = refiPlan && lightAt(H) !== lightAt(ownH);
+      const light = split ? "yellow" : lightAt(H);
       const LIGHT = { red: "Not worth it", yellow: "Judgment call", green: "Yes, makes sense" };
       let verdict;
-      if (light === "red") verdict = `Hold onto your cash: there are better uses for it. Points don't pay off until ${be ? when(be) : "after the term"}, and ${why}. ${ING[b][0].toUpperCase() + ING[b].slice(1)} leaves you about ${usd.format(ahead[b](H) - pH)} ahead of paying points.`;
+      if (split) verdict = `It depends on whether you refinance. If rates drop enough that you refinance in about ${yTxt}, ${pH < 0 ? `points come out about ${usd.format(-pH)} behind (they take ${be ? when(be) : "longer than that"} to pay off)` : `points come out only about ${usd.format(pH)} ahead`}. If you keep this loan the ${own} years you plan to own the home, ${ahead.pts(ownH) < 0 ? `they come out about ${usd.format(-ahead.pts(ownH))} behind` : `they leave you about ${usd.format(ahead.pts(ownH))} ahead`}. A refinance makes sense only when rates drop enough to cover its costs, and the bigger the loan, the smaller the drop it takes. If you're fairly sure you'll refinance, hold onto your cash.`;
+      else if (light === "red") verdict = `Hold onto your cash: there are better uses for it. Points don't pay off until ${be ? when(be) : "after the term"}, and ${why}. ${ING[b][0].toUpperCase() + ING[b].slice(1)} leaves you about ${usd.format(ahead[b](H) - pH)} ahead of paying points.`;
       else if (light === "green") verdict = `Points pay off after ${when(be)}, and you'd keep the loan ${yTxt}. Paying them leaves you about ${usd.format(pH - ahead[other](H))} ahead of the next best choice, ${ING[other]}.`;
       else verdict = `It's close. Points pay off after ${be ? when(be) : "a while"}, and ${why}. ${b === "pts" ? `Paying them comes out only about ${usd.format(pH - ahead[other](H))} ahead of ${ING[other]}` : `${ING[b][0].toUpperCase() + ING[b].slice(1)} comes out about ${usd.format(ahead[b](H) - pH)} ahead of paying points`}, so it depends on whether you'd rather lower the payment or keep the cash.`;
       const refiLine = refi && refi < own ? ` When you refinance, this loan ends and the new loan starts over, so points paid now stop working for you then. Cash you kept could go toward the new loan's costs or points instead.` : "";
-      const verdictHelp = `<b>Not worth it:</b> the loan ends before the points pay off. <b>Judgment call:</b> points come out ahead, but not by much, or something else does about as well. <b>Yes, makes sense:</b> points clearly come out on top. We follow your cash until this loan ends (${why}). For each choice we add up the points paid, interest and mortgage insurance, take off what savings would earn, and compare with leaving the cash in checking. Principal you pay down is yours either way, so it isn't a cost.${refiLine} Rates in the future aren't predicted. Try other years with the buttons above to see where the answer changes.`;
+      const verdictHelp = `<b>Not worth it:</b> the loan ends before the points pay off. <b>Judgment call:</b> points come out ahead, but not by much, or the answer changes depending on whether you refinance. <b>Yes, makes sense:</b> points clearly come out on top. We follow your cash until this loan ends (${why}). For each choice we add up the points paid, interest and mortgage insurance, take off what savings would earn, and compare with leaving the cash in checking. Principal you pay down is yours either way, so it isn't a cost.${refiLine} Rates in the future aren't predicted. Try other years with the buttons above to see where the answer changes.`;
       const ptsHelp = `Two ways to count it. <b>Payment method:</b> ${usd.format(cash)} ÷ ${usd2(paySave)} lower payment = ${payback ? when(payback) : "never"}. That's when the lower payment has paid back the points in cash. <b>Counting everything:</b> at the lower rate more of each payment goes to principal, so you're truly ahead ${be ? `after ${when(be)}` : "only after the term"}, counting the interest saved and the faster paydown. The table below also counts what the cash could have earned in savings. The extra paydown is real, but you only get it back when you sell or refinance.`;
       const saveHelp = `Cash kept in savings earns about ${pct(+d.save || 0, 2)} a year, and it stays yours: for emergencies, repairs, or the costs of a future refinance. Many people keep this cash if they think they may refinance or move in the next few years.`;
       const pmiTxt = (r) => r.hasMI ? (r.miEnd ? `PMI ends about year ${Math.ceil(r.miEnd / 12)}` : "PMI for the whole term") : "no PMI";
       const downHelp = `<b>Bigger down payment:</b> you borrow ${usd.format(cash)} less, so the payment drops by ${usd2(base.pay - down.pay)} and you pay less interest. ${down.hasMI ? `With ${pct((price - loan + cash) / price * 100, 1)} down, ${pmiTxt(down).toLowerCase()} (${pmiTxt(base).toLowerCase()} without it).` : base.hasMI ? `With ${pct((price - loan + cash) / price * 100, 1)} down you skip mortgage insurance altogether.` : ""} <b>Extra payment right after closing:</b> the payment stays the same, but the balance drops faster and you can ask to remove PMI sooner (${pmiTxt(xtra).toLowerCase()}). Either way, the cash becomes equity: you can't spend it again without selling or borrowing.`;
       const dx = ahead.down(H) >= ahead.xtra(H) ? "down" : "xtra";
       hl.innerHTML =
-        hlBox(`Paying points, keeping the loan ${yTxt}`, `<span class="tl tl-${light}">${LIGHT[light]}</span>`, verdict, "good pts-answer", verdictHelp) +
+        hlBox(refiPlan ? `Paying points, maybe refinancing in ${yTxt}` : `Paying points, keeping the loan ${yTxt}`, `<span class="tl tl-${light}">${LIGHT[light]}</span>`, verdict, "good pts-answer", verdictHelp) +
         hlBox("Paying points", be ? `Pays off in ${when(be)}` : "Doesn't pay off", `${usd2(paySave)}/mo lower payment<br>${pct(rB)} rate · APR ${aprTxt(aprFixed(loan, rB, term, cash))}<br>by year ${yrs}: ${aheadTxt(ahead.pts(H))}`, "", ptsHelp) +
         hlBox("Keeping the cash", aheadTxt(ahead.save(H)), `earned in savings by year ${yrs}<br>and the ${usd.format(cash)} is still yours`, "", saveHelp) +
         hlBox(dx === "down" ? "Bigger down payment" : "Extra payment", aheadTxt(ahead[dx](H)), `by year ${yrs}, mostly interest${base.hasMI ? " and PMI" : ""} saved<br>${dx === "down" ? `${usd2(base.pay - down.pay)}/mo lower payment` : "same payment, paid off sooner"}<br>${pmiTxt(dx === "down" ? down : xtra)}`, "", downHelp);
@@ -135,8 +142,8 @@ const aheadTxt = (v) => Math.abs(v) < 1 ? "$0" : v > 0 ? `${usd.format(v)} ahead
 Object.assign(CALCS, { points: PTS });
 Object.assign(COMPACT, {
   points: {
-    answer: "#ptHl", chatTitle: "Explain it to me", main: ["price", "downPct", "rateNo", "rateYes", "cost", "ownYrs", "refi"], empty: ["price", "cost"], req: ["price", "rateNo", "rateYes", "cost"],
-    ph: { price: "Home price", rateNo: "From your quote", rateYes: "From your quote", cost: "From your quote" },
+    answer: "#ptHl", chatTitle: "Explain it to me", main: ["price", "downPct", "rateNo", "rateYes", "cost", "ownYrs", "refi"], empty: ["price", "downPct", "cost"], req: ["price", "downPct", "rateNo", "rateYes", "cost"],
+    ph: { price: "Home price", downPct: "What you plan to put down", rateNo: "From your quote", rateYes: "From your quote", cost: "From your quote" },
     chips: (d) => [
       ["Why this answer?", "Explain what the math says for my numbers on this calculator, and why paying points does or doesn't make sense for me."],
       ["What if I refinance later?", "If I might refinance in a couple of years, does paying points still make sense?"],
