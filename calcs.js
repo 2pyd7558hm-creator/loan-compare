@@ -22,6 +22,15 @@ const pmt = (loan, ratePct, years) => { const n = years * 12, r = ratePct / 1200
 // Lenders round the monthly payment to the cent, so balances here match a printed amortization schedule to the penny
 const pmtC = (loan, ratePct, years) => Math.round(pmt(loan, ratePct, years) * 100) / 100;
 const balAfter = (loan, ratePct, years, m) => { const r = ratePct / 1200, p = pmtC(loan, ratePct, years); return r ? Math.max(0, loan * Math.pow(1 + r, m) - p * (Math.pow(1 + r, m) - 1) / r) : Math.max(0, loan - p * m); };
+/* 40-year loans (David 2026-12-09): on our lender list they are all non-QM, and most have the first 10 years interest-only,
+   then the balance is paid off over the last 30 years. The Term box offers "40 years" and "40 years, first 10 interest-only"
+   (value "40io": d.term = 40, d.io = 10). Shown mostly to illustrate how much more a 40-year loan costs. */
+const TERM40 = [[40, "40 years"], ["40io", "40 years, first 10 interest-only"]];
+const ioYrs = (d) => +d.term === 40 ? +d.io || 0 : 0;
+const termSelVal = (d) => ioYrs(d) ? "40io" : d.term;
+// Balance after m payments when the first io years are interest-only
+const balAfterIO = (loan, ratePct, years, io, m) => !io ? balAfter(loan, ratePct, years, m) : m <= io * 12 ? loan : balAfter(loan, ratePct, years - io, m - io * 12);
+function termIn(d, opts) { return selIn("Term", "term", { term: termSelVal(d) }, opts, HELP.term); }
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /* Impossible numbers (Stephanie 2026-12-09: rate typed "3500", years left "240" made the keep-or-sell results overflow).
@@ -155,6 +164,7 @@ function wireCalc(sec, data, compute0, changed) {
       if (!data[pk]) return; data[f] = Math.round(val * data[pk]);
       const box = sec.querySelector(`input[data-k="${f}"]`); if (box) box.value = data[f];
     });
+    if (k === "term" && t.tagName === "SELECT") { data.io = val === "40io" ? 10 : 0; val = parseInt(val, 10) || 30; }
     data[k] = val;
     sync(); compute(); changed();
   };
@@ -201,6 +211,7 @@ const HELP = {
   growth: "How much home prices rise each year. We use the Federal Housing Finance Agency's figures for your state, and the 5-year average is a middle-of-the-road choice. Prices can also fall. Pick Custom to try your own number.",
   rentGrowth: "How much your rent goes up each year. 3% is a common estimate. If you've rented a while, compare this year's rent with last year's to see your own number.",
   closing: "One-time costs to get the loan and buy the home: lender and appraisal fees, title insurance and recording, plus some insurance and taxes paid ahead. They usually run 2% to 5% of the price, so 3% is a middle estimate. Sometimes the seller pays part of them.",
+  term: "How many years you take to pay the loan off. Most loans are 15 to 30 years. A longer term lowers the monthly payment but adds a lot of interest over the life of the loan. Some specialty loans (such as bank statement and investor loans, not conventional, FHA or VA) go to 40 years, often with the first 10 years interest-only. Interest-only means the payment covers just the interest, so the balance doesn't go down. In year 11 the payment goes up, because the whole balance is then paid off over the last 30 years. <b>Shown to illustrate the cost, not as an offer.</b> 40-year and interest-only loans aren't available to every borrower or property, need full approval, and their rates are usually higher than a 30-year loan's.",
   upkeep: "Owners pay for repairs that a landlord covers for renters: a furnace, water heater, roof, paint and appliances. A common rule of thumb is to set aside 1% of the home's value a year. Newer homes often need less, older homes more."
 };
 // Mortgage insurance as a yearly percent of the loan, or (miUnit "usd") a dollar amount a month: one switch on the field
@@ -643,19 +654,19 @@ const AMORT = {
   label: "Extra payments", tag: "Extra payments",
   title: () => "Paying your loan off faster",
   intro: () => "Shows how an extra amount each month, or a one-time payment, shortens the loan and cuts the interest you pay.",
-  note: "Extra payments are applied to principal in the month paid. Figures cover principal and interest only and assume the rate stays the same for the life of the loan.",
+  note: "Extra payments are applied to principal in the month paid. Figures cover principal and interest only and assume the rate stays the same for the life of the loan. 40-year and interest-only terms are shown to illustrate cost and are not an offer: they are specialty loans, aren't available to every borrower or property, and usually carry higher rates. On an interest-only loan the payment rises when the interest-only years end.",
   blank: (b) => ({ loan: b.price ? Math.round(b.price * (1 - (b.downPct ?? 10) / 100)) : 400000, rate: b.rate || 6.5, term: 30, extra: 200, lump: 0, lumpYear: 5, yearly: 0, schedule: false, opt: "auto", other: 0, roundTo: 0 }),
   // Fill from a loan option in the comparison (window.hubOptions comes from the workspace)
   useOption(d, i) {
     const os = typeof window.hubOptions === "function" ? window.hubOptions() : [], o = os[i];
     if (!o) return false;
-    d.loan = Math.round(o.loan); d.rate = o.rate; d.term = o.term; d.other = Math.max(0, Math.round((o.total - o.pi) * 100) / 100); d.opt = o.letter;
+    d.loan = Math.round(o.loan); d.rate = o.rate; d.term = o.term; d.io = 0; d.other = Math.max(0, Math.round((o.total - o.pi) * 100) / 100); d.opt = o.letter;
     return true;
   },
   mount(sec, d, changed) {
     const os = typeof window.hubOptions === "function" ? window.hubOptions() : [];
     if (d.opt === "auto") { if (!AMORT.useOption(d, 0)) d.opt = ""; }
-    const terms = [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"], [10, "10 years"]];
+    const terms = [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"], [10, "10 years"], ...TERM40];
     if (!terms.some(([v]) => v === +d.term)) terms.push([+d.term, `${d.term} years`]);
     const ro = document.body.classList.contains("readonly");
     sec.innerHTML = `
@@ -669,7 +680,7 @@ const AMORT = {
       <div class="panel fields calc-in" id="amIn">
         ${numIn("Loan amount", "loan", d, { pre: "$", step: 1000 })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125 })}
-        ${selIn("Term", "term", d, terms)}
+        ${termIn(d, terms)}
         ${numIn("Taxes, ins., MI, HOA", "other", d, { pre: "$", step: 10 })}
         ${numIn("Extra each month", "extra", d, { pre: "$", step: 25 })}
         ${numIn("Extra once a year", "yearly", d, { pre: "$", step: 100 })}
@@ -683,11 +694,13 @@ const AMORT = {
       <div class="results-head"><h2>Year by year</h2></div>
       <div class="table-wrap"><table id="amTable"></table></div>`;
     const run = (withExtra) => {
-      const r = d.rate / 1200, n = d.term * 12, p = pmt(d.loan, d.rate, d.term), bal = [d.loan], years = [];
-      let b = d.loan, int = 0, yr = { int: 0, prin: 0, extra: 0 }, months = 0;
-      for (let m = 1; m <= MONTHS; m++) {
+      // Interest-only years: the payment is just the interest; when they end, the balance left is paid off over the rest of the term
+      const io = ioYrs(d), r = d.rate / 1200, n = d.term * 12, bal = [d.loan], years = [];
+      let p = io ? d.loan * r : pmt(d.loan, d.rate, d.term), b = d.loan, int = 0, yr = { int: 0, prin: 0, extra: 0 }, months = 0;
+      for (let m = 1; m <= Math.max(MONTHS, n); m++) {
         if (m <= n && b > 0.005) {
-          const i = b * r, reg = Math.min(p - i, b); b -= reg; int += i; yr.int += i; yr.prin += reg; months = m;
+          if (io && m === io * 12 + 1) p = pmt(b, d.rate, d.term - io);
+          const i = b * r, reg = io && m <= io * 12 ? 0 : Math.min(p - i, b); b -= reg; int += i; yr.int += i; yr.prin += reg; months = m;
           if (withExtra) {
             let x = +d.extra || 0; if (m % 12 === 0) x += +d.yearly || 0; if (m === Math.max(1, d.lumpYear) * 12 - 11) x += +d.lump || 0;
             x = Math.min(x, b); b -= x; yr.extra += x;
@@ -696,23 +709,32 @@ const AMORT = {
         bal.push(b);
         if (m % 12 === 0) { years.push({ ...yr, bal: b }); yr = { int: 0, prin: 0, extra: 0 }; }
       }
-      return { p, bal, int, months, years };
+      return { p: io ? d.loan * r : p, bal, int, months, years };
     };
-    const payNow = () => pmt(+d.loan || 0, +d.rate || 0, +d.term || 30) + (+d.other || 0);
+    const payNow = () => (ioYrs(d) ? (+d.loan || 0) * (+d.rate || 0) / 1200 : pmt(+d.loan || 0, +d.rate || 0, +d.term || 30)) + (+d.other || 0);
+    // 40-year terms: what the payment becomes after the interest-only years, and the extra interest vs a 30-year loan at the same rate
+    const longNote = () => {
+      if (+d.term !== 40 || !(+d.loan > 0)) return "";
+      const io = ioYrs(d), L = +d.loan, rt = +d.rate || 0, later = pmt(L, rt, 40 - io);
+      const int40 = io ? L * rt / 1200 * io * 12 + later * (40 - io) * 12 - L : pmt(L, rt, 40) * 480 - L, int30 = pmt(L, rt, 30) * 360 - L;
+      return (io ? ` That's interest-only for the first ${io} years. From year ${io + 1} the principal and interest goes up to ${usd2(later)}.` : "") +
+        ` Over the full 40 years that's about ${usd.format(int40 - int30)} more interest than a 30-year loan at the same rate (${usd.format(int40)} vs ${usd.format(int30)}).`;
+    };
     const compute = () => {
       // Rounding up: the extra is whatever takes the monthly payment up to the round number
       const now = payNow();
       if (+d.roundTo > 0) { d.extra = Math.max(0, Math.ceil(+d.roundTo - now)); const x = sec.querySelector('[data-k="extra"]'); if (x && document.activeElement !== x) x.value = d.extra; }
       const op = os.find((o) => o.letter === d.opt), on = sec.querySelector("#amOn"); if (on) on.textContent = op ? op.name : "";
-      sec.querySelector("#amNow").textContent = `Payment now ${usd2(now)}` + (+d.other ? ` (principal and interest ${usd2(now - d.other)}, plus ${usd2(+d.other)} taxes, insurance, MI and HOA)` : " (principal and interest)") +
-        (+d.roundTo > 0 ? `. Rounded up to ${usd.format(+d.roundTo)}, that's ${usd.format(d.extra)} extra a month.` : ".");
+      sec.querySelector("#amNow").textContent = `Payment now ${usd2(now)}` + (+d.other ? ` (${ioYrs(d) ? "interest only" : "principal and interest"} ${usd2(now - d.other)}, plus ${usd2(+d.other)} taxes, insurance, MI and HOA)` : ioYrs(d) ? " (interest only)" : " (principal and interest)") +
+        (+d.roundTo > 0 ? `. Rounded up to ${usd.format(+d.roundTo)}, that's ${usd.format(d.extra)} extra a month.` : ".") + longNote();
       const a = run(false), b = run(true), saved = a.months - b.months;
       sec.querySelector("#amHl").innerHTML =
         hlBox("Paid off in", yrsMo(b.months), `instead of ${yrsMo(a.months)}`, "good") +
         hlBox("Interest saved", usd.format(a.int - b.int), `${usd.format(b.int)} total instead of ${usd.format(a.int)}`, "good") +
         hlBox("Time saved", saved > 0 ? yrsMo(saved) : "None", "") +
-        hlBox(+d.extra ? "New monthly payment" : "Monthly payment", usd.format(+d.roundTo > 0 && +d.extra ? Math.max(+d.roundTo, now) : now + (+d.extra || 0)), `${+d.extra ? `was ${usd.format(now)}, plus ${usd.format(+d.extra)} extra · ` : ""}principal and interest ${usd.format(a.p)}${+d.other ? ` + ${usd.format(+d.other)} taxes, insurance, MI` : ""}`);
-      lineChart(sec.querySelector("#amChart"), [{ color: "--s3", values: a.bal }, { color: "--s2", values: b.bal }], Math.min(b.months, MONTHS));
+        hlBox(+d.extra ? "New monthly payment" : "Monthly payment", usd.format(+d.roundTo > 0 && +d.extra ? Math.max(+d.roundTo, now) : now + (+d.extra || 0)), `${+d.extra ? `was ${usd.format(now)}, plus ${usd.format(+d.extra)} extra · ` : ""}${ioYrs(d) ? `interest only for ${ioYrs(d)} years` : "principal and interest"} ${usd.format(a.p)}${+d.other ? ` + ${usd.format(+d.other)} taxes, insurance, MI` : ""}`);
+      const span = Math.max(MONTHS, d.term * 12);
+      lineChart(sec.querySelector("#amChart"), [{ color: "--s3", values: a.bal }, { color: "--s2", values: b.bal }], Math.min(b.months, span), span);
       const ys = b.years.filter((y, i) => i < d.term && (y.prin + y.extra > 0.5 || i === 0));
       sec.querySelector("#amTable").innerHTML = `<thead><tr><th>Year</th><th>Principal</th><th>Extra</th><th>Interest</th><th>Balance</th><th>Balance without extra</th></tr></thead><tbody>` +
         ys.map((y, i) => `<tr><td>${i + 1}</td><td>${usd.format(y.prin)}</td><td>${usd.format(y.extra)}</td><td>${usd.format(y.int)}</td><td>${usd.format(y.bal)}</td><td>${usd.format(a.years[i].bal)}</td></tr>`).join("") + `</tbody>`;
@@ -900,7 +922,7 @@ const INVEST = {
   label: "Investment property", tag: "Investment property",
   title: () => "What a rental could earn",
   intro: () => "Rent in, expenses and the mortgage out: the monthly cash flow, the standard investor measures, and the total return over the years you hold it.",
-  note: "Investment property figures are estimates. Vacancy, management, repairs and capital reserves are a percent of rent; taxes, insurance and HOA grow with the home's value and rent grows at the rate shown. Total return is cash flow plus equity minus the cash you put in, before taxes and selling costs.",
+  note: "Investment property figures are estimates. Vacancy, management, repairs and capital reserves are a percent of rent; taxes, insurance and HOA grow with the home's value and rent grows at the rate shown. Total return is cash flow plus equity minus the cash you put in, before taxes and selling costs. 40-year and interest-only terms are shown to illustrate cost and are not an offer: they aren't available on every property and usually carry higher rates, and the payment rises when the interest-only years end.",
   blank: (b) => ({ st: b.st || DEFAULT_STATE, apprSrc: DEFAULT_SRC, appr: 3, price: b.price || 400000, downPct: 25, rate: +((b.rate || 6.75) + 0.625).toFixed(3), term: 30,
     closingPct: 3, rehab: 0, rent: Math.round((b.price || 400000) * 0.007 / 50) * 50, other: 0, vacancy: 5, mgmt: 8, repairs: 5, capex: 5, taxes: b.taxes ?? 3600, insurance: 1800, hoa: 0, rentGrowth: 3, years: 10 }),
   mount(sec, d, changed) {
@@ -910,7 +932,7 @@ const INVEST = {
         ${numIn("Price", "price", d, { pre: "$", step: 1000 })}
         ${numIn("Down payment", "downPct", d, { suf: "%", step: 1 })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125 })}
-        ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
+        ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"], ...TERM40])}
         ${numIn("Closing costs", "closingPct", d, { suf: "% of price", step: 0.5 })}
         ${numIn("Repairs before renting", "rehab", d, { pre: "$", step: 500 })}
       </div>
@@ -934,12 +956,12 @@ const INVEST = {
       <div class="results-head"><h2 id="ivH"></h2><div><span class="seg-label">Hold for</span>${segIn("years", d, [5, 10, 15, 30], "yrs")}</div></div>
       <div class="highlights" id="ivHold"></div>`;
     const compute = () => {
-      const g = apprOf(d) / 100, rg = d.rentGrowth / 100, dp = d.downPct / 100, loan = d.price * (1 - dp), pi = pmt(loan, d.rate, d.term);
+      const g = apprOf(d) / 100, rg = d.rentGrowth / 100, dp = d.downPct / 100, loan = d.price * (1 - dp), io = ioYrs(d), piLater = pmt(loan, d.rate, d.term - io), pi = io ? loan * d.rate / 1200 : piLater;
       const cash = d.price * dp + d.price * d.closingPct / 100 + (+d.rehab || 0);
       const yearOf = (y) => {
         const rent = (d.rent + (+d.other || 0)) * 12 * Math.pow(1 + rg, y - 1), grow = Math.pow(1 + g, y - 1);
         const vac = rent * d.vacancy / 100, ops = rent * (d.mgmt + d.repairs + d.capex) / 100, fixed = (d.taxes + d.insurance) * grow + d.hoa * 12;
-        const noi = rent - vac - ops - fixed, debt = y <= d.term ? pi * 12 : 0;
+        const noi = rent - vac - ops - fixed, debt = y <= d.term ? (io && y > io ? piLater : pi) * 12 : 0;
         return { rent, vac, ops, fixed, noi, debt, cf: noi - debt };
       };
       const y1 = yearOf(1), cap = y1.noi / d.price * 100, coc = cash ? y1.cf / cash * 100 : 0, dscr = y1.debt ? y1.noi / y1.debt : 0;
@@ -955,11 +977,11 @@ const INVEST = {
         ${row("Management, repairs, reserves", "−" + usd.format(y1.ops / 12), "−" + usd.format(y1.ops))}
         ${row("Taxes, insurance, HOA", "−" + usd.format(y1.fixed / 12), "−" + usd.format(y1.fixed))}
         ${row("Net operating income", usd.format(y1.noi / 12), usd.format(y1.noi), "strong")}
-        ${row(`Mortgage (${pct(+d.rate)}, ${usd.format(loan)})`, "−" + usd.format(pi), "−" + usd.format(pi * 12))}
+        ${row(`Mortgage (${pct(+d.rate)}, ${usd.format(loan)}${io ? `, interest only for ${io} years, then ${usd.format(piLater)}/mo` : ""})`, "−" + usd.format(pi), "−" + usd.format(pi * 12))}
         ${row("Cash flow", (y1.cf < 0 ? "−" : "") + usd.format(Math.abs(y1.cf / 12)), (y1.cf < 0 ? "−" : "") + usd.format(Math.abs(y1.cf)), "strong")}
         ${row("Cash put in", "", `${usd.format(cash)} <span class="est">down, closing, repairs</span>`)}</tbody>`;
       let cfSum = 0; for (let y = 1; y <= d.years; y++) cfSum += yearOf(y).cf;
-      const v = d.price * Math.pow(1 + g, d.years), b = balAfter(loan, d.rate, d.term, Math.min(d.years, d.term) * 12), eq = v - b, total = cfSum + eq - cash;
+      const v = d.price * Math.pow(1 + g, d.years), b = balAfterIO(loan, d.rate, d.term, io, Math.min(d.years, d.term) * 12), eq = v - b, total = cfSum + eq - cash;
       const ann = cash > 0 && cash + total > 0 ? (Math.pow((cash + total) / cash, 1 / d.years) - 1) * 100 : null;
       sec.querySelector("#ivH").textContent = `Holding ${d.years} years`;
       sec.querySelector("#ivHold").innerHTML =
