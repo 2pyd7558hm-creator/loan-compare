@@ -47,6 +47,8 @@ function rateGate(sec, ok) {
   sec.classList.toggle("need-rate", !ok);
   const a = sec.querySelector("[data-rateask]"); if (a) a.hidden = ok;
 }
+// What the DSCR ratio means, in the (i) beside it (David 2026-12-09). No lender names, no promise of approval.
+const DSCR_HELP = "DSCR is the monthly rent divided by the full monthly payment (principal, interest, taxes, insurance and HOA). At 1.00 the rent just covers the payment; at 1.25 the rent is 25% more than the payment. For an investment property loan, lenders use this ratio in place of your personal income, so it shows whether the property can carry itself. A higher ratio usually means better pricing and more choices. Below 1.00? We have programs that can go lower, often with more money down or a slightly higher rate. Use \"Let's chat about it\" below to see what fits.";
 const RATE_HELP = "Type a rate you've been quoted, or tap Estimate. Your actual rate depends on your credit, down payment and loan type.";
 
 /* ---- Estimated rates: Freddie Mac's weekly average (PMMS) + our margin per loan type, from rates.json ----
@@ -267,7 +269,7 @@ const DSCR = {
       const fc = loan * (+d.points || 0) / 100 + (+d.fees || 0), apr = has ? aprFixed(loan, rate, d.term, fc) : null;
       const pill = ratio >= 1.25 ? '<span class="pill">Strong</span>' : ratio >= 1 ? '<span class="pill">Rent covers it</span>' : '<span class="pill warn">Below 1.00</span>';
       sec.querySelector("#dsHl").innerHTML =
-        hlBox("Debt service coverage", ratio ? ratio.toFixed(2) : "–", `${pill} ${usd.format(d.rent)} rent ÷ ${usd.format(total)} payment`, ratio >= 1 ? "good" : "") +
+        hlBox("Debt service coverage", ratio ? ratio.toFixed(2) : "–", `${pill} ${usd.format(d.rent)} rent ÷ ${usd.format(total)} payment`, ratio >= 1 ? "good" : "", DSCR_HELP) +
         hlBox("Total monthly payment", usd.format(total), `${usd.format(pi)} principal and interest + ${usd.format(tia)} taxes, insurance, HOA`) +
         hlBox("Rent needed", `${usd.format(total)} / ${usd.format(total * 1.25)}`, "for a 1.00 / 1.25 ratio") +
         hlBox(d.est && d.est.rate ? "Estimated rate and APR" : "Rate and APR", has ? `${pct(rate)}${+d.points ? ` with ${d.points} pts` : ""} · APR ${aprTxt(apr)}` : "–", `${d.term}-year fixed, ${usd.format(loan)} loan, ${pct(+d.downPct, 1)} down`);
