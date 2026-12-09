@@ -660,7 +660,7 @@ function packChat(extra) {
   const clean = (t) => String(t || "").replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
   const l = log.filter((m) => m.who === "u" || m.who === "a").slice(-40).map((m) => m.who === "u" ? { w: "u", t: clean(m.raw || m.text) }
     : { w: "a", t: clean(m.text), m: m.msg ? clean(m.msg) : undefined, q: m.q ? clean(m.q) : undefined, r: m.rec || undefined, k: m.quick || undefined });
-  const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, i: clean($("in").value), u: txt(document.referrer, 300), ...extra };
+  const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, i: clean($("in").value), u: txt(document.referrer, 300), x: typeof calcCtx === "string" && calcCtx ? calcCtx : undefined, ...extra };
   const b = btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const u = new URL("chat.html", location.href); u.search = "?embed=1&full=1"; u.hash = "c=" + b;
   return u.toString();
@@ -685,6 +685,9 @@ if (SOLO_FULL) {
           quick: Array.isArray(x.k) ? x.k.slice(0, 8).map((c) => txt(c, 80)) : undefined });
     if (txt(st.i, 2000)) { $("in").value = txt(st.i, 2000); }
     if (/^https:\/\/([\w-]+\.)*thatmortgagecouple\.(com|pages\.dev)\//.test(txt(st.u, 300))) pageFrom = txt(st.u, 300);
+    // The calculator's numbers, when the chat came from inside a calculator (same clean-up as when the calculator sends them)
+    const x = txt(st.x, 2000).replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").trim();
+    if (x) setTimeout(() => { calcCtx = x; }, 0);
     if (st.lead) setTimeout(() => openLead(false), 300);
     // They tapped one of the tap answers: send it as soon as the "I'm human" check allows
     const c = txt(st.c, 200).trim();
