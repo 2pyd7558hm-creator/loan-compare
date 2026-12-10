@@ -510,12 +510,23 @@ body:not(.staff) .who-bar, body.readonly .who-bar { display: none }
 .add-tab:hover { background: var(--line) }
 .add-tab[aria-expanded=true] { transform: rotate(45deg) }
 .add-menu { background: var(--surface); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.08); padding: 8px; display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px; animation: pop .18s ease-out }
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px; animation: pop .18s ease-out }
 .add-menu[hidden] { display: none }
 .add-menu .am-h { grid-column: 1 / -1; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 6px 12px 4px }
 .add-menu button { text-align: left; font: inherit; font-size: 14px; background: none; border: 0; padding: 9px 12px; border-radius: 9px; cursor: pointer; color: var(--fg); transition: background .15s ease }
 .add-menu button:hover { background: var(--soft) }
 .add-menu button[disabled] { color: var(--muted); cursor: default }
+/* + menu = a checklist of every calculator (David 2026-12-10): checked = it's a tab for this client, uncheck to remove it */
+.add-menu .am-row { display: flex; align-items: center; gap: 4px; border-radius: 9px; transition: background .15s ease }
+.add-menu .am-row:hover { background: var(--soft) }
+.add-menu .am-row label { flex: 1; display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-size: 14px; cursor: pointer; color: var(--fg); min-width: 0 }
+.add-menu .am-row input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--brand-deep); cursor: pointer }
+.add-menu .am-row .am-more { flex: none; font-size: 12px; padding: 4px 8px; color: var(--brand-deep); text-decoration: underline; border-radius: 6px }
+.add-menu .am-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px 4px; border-top: 1px solid var(--line); margin-top: 4px }
+.add-menu .am-foot .am-msg { flex: 1; font-size: 13px; color: var(--muted); min-width: 180px }
+.add-menu .am-foot .am-undo { padding: 4px 8px; font-size: 13px; color: var(--brand-deep); text-decoration: underline; font-weight: 600 }
+.add-menu .am-foot .am-done { padding: 6px 18px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); border-radius: 99px; font-weight: 600 }
+.add-menu .am-foot .am-done:hover { filter: brightness(.95); background: var(--teal, #3CC0C1) }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98) } to { opacity: 1; transform: none } }
 @keyframes fadein { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
 section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein .22s ease-out }
@@ -2461,14 +2472,36 @@ function addCalc(kind, extra, silent) {
   if (!silent) { file.active = t.id; showCalc(); say("tabStatus", "Added. Save to keep it."); }
   return t;
 }
+// Every calculator staff can use on a client: the hub calculators plus the new-website ones (David 2026-12-10)
+const STAFF_KINDS = BUBBLES.map((b) => b[0]).concat(["offers", "close", "points", "keep", "dscr", "heloc", "buydown"]).filter((k, i, a) => a.indexOf(k) === i && (k === "compare" || CALCS[k]));
+let amUndo = null, amMsg = "";
 function drawBubbles() {
-  $("bubbles").innerHTML = `<div class="am-h">Add a calculator</div>` + BUBBLES.map(([k, l]) => {
-    const ok = k === "compare" || CALCS[k];
-    return `<button type="button" data-add="${k}"${ok ? "" : ' disabled title="Coming soon"'}>${l}${ok ? "" : " (soon)"}</button>`;
-  }).join("");
+  if (!file) return;
+  const have = (k) => file.calcs.filter((c) => c.kind === k).length;
+  $("bubbles").innerHTML = `<div class="am-h">Calculators for this client · check to add, uncheck to remove</div>` + STAFF_KINDS.map((k) => {
+    const n = have(k);
+    return `<div class="am-row"><label><input type="checkbox" data-kind="${k}"${n ? " checked" : ""}>${escH(KIND_LABEL[k])}${n > 1 ? ` (${n})` : ""}</label>${n ? `<button type="button" class="am-more" data-more="${k}" title="Add a second ${escH(KIND_LABEL[k])} tab">+ another</button>` : ""}</div>`;
+  }).join("") + `<div class="am-foot"><span class="am-msg" role="status">${escH(amMsg)}</span>${amUndo ? '<button type="button" class="am-undo" data-undo="1">Undo</button>' : ""}<button type="button" class="am-done" data-done="1">Done</button></div>`;
 }
-drawBubbles();
-$("bubbles").addEventListener("click", (e) => { const b = e.target.closest("[data-add]"); if (b && !b.disabled) { addMenu(false); addCalc(b.dataset.add); } });
+$("bubbles").addEventListener("change", (e) => {
+  const box = e.target.closest("input[data-kind]"); if (!box) return;
+  const k = box.dataset.kind;
+  if (box.checked) { addCalc(k); amUndo = null; amMsg = `Added ${KIND_LABEL[k]}.`; drawBubbles(); return; }
+  syncActive();
+  if (file.calcs.every((c) => c.kind === k)) { amMsg = "Keep at least one calculator. Check another one first, then uncheck this one."; drawBubbles(); return; }
+  amUndo = { calcs: file.calcs.slice(), active: file.active };
+  const gone = file.calcs.filter((c) => c.kind === k);
+  file.calcs = file.calcs.filter((c) => c.kind !== k);
+  if (gone.some((c) => c.id === file.active)) { const i = amUndo.calcs.findIndex((c) => c.id === file.active), left = amUndo.calcs.slice(0, i).reverse().find((c) => c.kind !== k); file.active = (left || file.calcs[0]).id; showCalc(); } else drawTabs();
+  amMsg = `Removed ${KIND_LABEL[k]}.`; say("tabStatus", `Removed “${gone.map((c) => c.title).join("”, “")}”. Save to keep the change.`);
+  drawBubbles();
+});
+$("bubbles").addEventListener("click", (e) => {
+  const more = e.target.closest("[data-more]"), undo = e.target.closest("[data-undo]"), done = e.target.closest("[data-done]");
+  if (more) { addCalc(more.dataset.more); amUndo = null; amMsg = `Added another ${KIND_LABEL[more.dataset.more]}.`; drawBubbles(); }
+  else if (undo && amUndo) { syncActive(); file.calcs = amUndo.calcs; file.active = amUndo.active; amUndo = null; amMsg = "Put it back."; showCalc(); say("tabStatus", "Put it back. Save to keep the change."); drawBubbles(); }
+  else if (done) { addMenu(false); $("addTabBtn").focus(); }
+});
 var removeAsk = null, removeTimer = null;
 function removeTab(id) {
   if (removeAsk !== id) { removeAsk = id; clearTimeout(removeTimer); removeTimer = setTimeout(() => { removeAsk = null; drawTabs(); }, 4000); drawTabs(); return; }
@@ -2487,9 +2520,9 @@ $("calcTabs").addEventListener("keydown", (e) => {
   const x = e.target.closest("[data-x]"); if (x && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); removeTab(x.dataset.x); }
 });
 // The + button opens a short menu of calculators
-function addMenu(open) { $("bubbles").hidden = !open; $("addTabBtn").setAttribute("aria-expanded", String(open)); }
+function addMenu(open) { if (open) { amUndo = null; amMsg = ""; drawBubbles(); } $("bubbles").hidden = !open; $("addTabBtn").setAttribute("aria-expanded", String(open)); }
 $("addTabBtn").addEventListener("click", (e) => { e.stopPropagation(); addMenu($("bubbles").hidden); });
-document.addEventListener("click", (e) => { if (!$("bubbles").hidden && !e.target.closest("#bubbles")) addMenu(false); });
+document.addEventListener("click", (e) => { if (!$("bubbles").hidden && !e.composedPath().includes($("bubbles"))) addMenu(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("bubbles").hidden) { addMenu(false); $("addTabBtn").focus(); } });
 $("tabShared").addEventListener("change", (e) => { activeCalc().shared = e.target.checked; drawTabs(); queueState(); say("tabStatus", (e.target.checked ? "The borrower will see this tab" : "Hidden from the borrower") + " once you save."); });
 $("tabTitle").addEventListener("input", (e) => { activeCalc().title = e.target.value || KIND_LABEL[activeCalc().kind]; drawTabs(); queueState(); });
