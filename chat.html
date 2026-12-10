@@ -203,6 +203,19 @@ html.full.info .disclosure { display: grid; position: fixed; inset: 0; z-index: 
 html.full .infoclose { display: block; justify-self: start }
 /* Opened as its own page (not inside the website): the full notes with the Equal Housing Lender logo and NMLS line */
 html.solo body.embed .disclosure .ehl { display: flex } html.solo body.embed .disclosure .firm { display: block }
+/* Opening is easy to notice (David 2026-12-09): the chat grows in with a teal glow, the X pulses twice,
+   and the first time a small tag under the X says how to get back. Calm version for people who ask for less motion. */
+html.full .chat-head { position: relative }
+html.full.opening .panel:not(.lead) { animation: fullIn .38s cubic-bezier(.2,.8,.2,1) both, fullGlow 1.6s ease-out both }
+@keyframes fullIn { from { transform: scale(.92) translateY(14px); opacity: .4; border-radius: 22px } to { transform: none; opacity: 1; border-radius: 0 } }
+@keyframes fullGlow { 0% { box-shadow: inset 0 0 0 0 rgba(60,192,193,0) } 25% { box-shadow: inset 0 0 0 5px rgba(60,192,193,.85) } 100% { box-shadow: inset 0 0 0 0 rgba(60,192,193,0) } }
+html.full.opening .fullx { animation: xPulse .9s ease-out .35s 2 }
+@keyframes xPulse { 0% { box-shadow: 0 0 0 0 rgba(60,192,193,.75); transform: scale(1) } 40% { transform: scale(1.14) } 100% { box-shadow: 0 0 0 14px rgba(60,192,193,0); transform: scale(1) } }
+.fullhint { display: none }
+html.full .fullhint { display: block; position: absolute; right: 0; top: calc(100% + 2px); z-index: 4; padding: 6px 10px; border-radius: 10px; background: #1b2a3a; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; box-shadow: 0 6px 16px -6px rgba(27,42,58,.5); pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity .3s, transform .3s }
+html.full .fullhint::before { content: ""; position: absolute; right: 16px; top: -5px; width: 10px; height: 10px; background: #1b2a3a; transform: rotate(45deg) }
+html.full.hint .fullhint { opacity: 1; transform: none }
+@media (prefers-reduced-motion: reduce) { html.full.opening .panel:not(.lead) { animation: fullGlow 1.6s ease-out both } html.full.opening .fullx { animation: none } html.full .fullhint { transition: none } }
 </style>
 </head>
 <body>
@@ -213,7 +226,7 @@ html.solo body.embed .disclosure .ehl { display: flex } html.solo body.embed .di
     <p class="note">Buying, refinancing or just curious? Ask anything about home loans. Our virtual assistant answers right away, and Stephanie can take it from there whenever you like.</p>
   </div>
   <div class="panel">
-    <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div><button type="button" class="fullx" id="fullX" aria-label="Close chat">✕</button></div>
+    <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div><button type="button" class="fullx" id="fullX" aria-label="Close chat">✕</button><span class="fullhint" id="fullHint" aria-hidden="true">Tap ✕ to go back to the website</span></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div id="ts"></div>
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
@@ -686,11 +699,20 @@ function fitViewport() {
   r.setProperty("--vvh", Math.round(v.height) + "px"); r.setProperty("--vvt", Math.round(v.offsetTop) + "px");
 }
 if (window.visualViewport) { visualViewport.addEventListener("resize", () => { fitViewport(); if (isFull) keepInView(); }); visualViewport.addEventListener("scroll", fitViewport); }
+// The grow-in, glow and X pulse each time it opens; the "Tap ✕ to go back" tag only the first time (about 3.5 seconds)
+let hintShown = false, openT = null, hintT = null;
+function showOpening() {
+  const r = document.documentElement; clearTimeout(openT); clearTimeout(hintT);
+  r.classList.remove("opening", "hint"); void r.offsetWidth; r.classList.add("opening");
+  openT = setTimeout(() => r.classList.remove("opening"), 2200);
+  if (!hintShown) { hintShown = true; setTimeout(() => r.classList.add("hint"), 450); hintT = setTimeout(() => r.classList.remove("hint"), 4000); }
+}
 function goFull() {
   if (isFull) return;
   // Report the height once more first, so a page that is still waiting for it knows the chat is alive (and doesn't reload it)
   if (FRAMED && window.tmcTellHeight) try { window.tmcTellHeight(); } catch (e) { /* keep going */ }
   isFull = true; document.documentElement.classList.add("full");
+  showOpening();
   if (FRAMED) try { window.parent.postMessage({ tmcFull: "open" }, "*"); } catch (e) { /* keep going */ }
   fitViewport(); requestAnimationFrame(() => { keepInView(); setTimeout(keepInView, 350); });
 }
@@ -702,7 +724,7 @@ function closeFull() {
     if (history.length > 1) history.back(); else location.href = "https://www.thatmortgagecouple.com/";
     return;
   }
-  isFull = false; document.documentElement.classList.remove("full"); fitViewport();
+  isFull = false; document.documentElement.classList.remove("full", "opening", "hint"); fitViewport();
   try { window.parent.postMessage({ tmcFull: "close" }, "*"); } catch (e) { /* keep going */ }
   // Back inside the website frame: size the chat for the frame again and tell the page its height
   requestAnimationFrame(() => { sizeLog(); keepInView(); if (window.tmcTellHeight) window.tmcTellHeight(); });
