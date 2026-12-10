@@ -546,7 +546,33 @@ $("f").addEventListener("submit", (e) => {
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) { say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
 });
-$("log").addEventListener("click", (e) => { const b = e.target.closest("[data-chip]"); if (!b || busy) return; $("in").value = b.dataset.chip; $("f").requestSubmit(); });
+$("log").addEventListener("click", (e) => { const b = e.target.closest("[data-chip]"); if (!b || busy) return; sendChip(b.dataset.chip); });
+// A tap answer. "Just a question" on the greeting gets a friendly prompt right away, with no wait (David 2026-12-10)
+function sendChip(t) {
+  if (busy || ended) return;
+  if (!log.length && /^just a question$/i.test(String(t).trim())) {
+    const w = "Welcome! What's your question?";
+    log.push({ who: "u", text: t, raw: t }, { who: "a", text: w, msg: "", q: w }); draw();
+    try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ }
+    return;
+  }
+  // The "I'm human" check isn't done yet: the buttons go away and the chat starts at once (their answer and the thinking dots),
+  // and the question goes to the assistant as soon as the check passes (David 2026-12-10)
+  if (TURNSTILE_SITE_KEY && !verified && !tsToken) {
+    busy = true; $("send").disabled = true;
+    log.push({ who: "u", text: t, raw: t }, { who: "t", text: "Thinking…", at: Date.now(), steps: tStepsFor(t) }); draw(); tTick();
+    const t0 = Date.now();
+    const wait = () => {
+      if (verified || tsToken) { log.splice(-2, 2); busy = false; turn(t); return; }
+      if (Date.now() - t0 < 120000) { setTimeout(wait, 300); return; }
+      log.splice(-2, 2); busy = false; $("send").disabled = false; $("in").value = t; counter();
+      say("One moment: please finish the quick \"I'm human\" check above, then press Send.");
+    };
+    setTimeout(wait, 300);
+    return;
+  }
+  $("in").value = t; $("f").requestSubmit();
+}
 $("in").dataset.ph = $("in").placeholder;
 /* ---- The empty typing box "types" example questions so it feels alive (David, 2026-12-03) ----
    Only before the first message, only while the box is empty and not being used. It stops for good once the visitor clicks
@@ -770,11 +796,7 @@ if (SOLO_FULL) {
     if (st.lead) setTimeout(() => openLead(false), 300);
     // They tapped one of the tap answers: send it as soon as the "I'm human" check allows
     const c = txt(st.c, 200).trim();
-    if (c) {
-      $("in").value = c; const t0 = Date.now();
-      const go = () => { if (busy || ended || $("in").value.trim() !== c) return; if (TURNSTILE_SITE_KEY && !verified && !tsToken) { if (Date.now() - t0 < 120000) setTimeout(go, 400); return; } $("f").requestSubmit(); };
-      setTimeout(go, 300);
-    }
+    if (c) setTimeout(() => sendChip(c), 300);
     if (log.length) setTimeout(() => { const el = $("log"); el.scrollTop = el.scrollHeight; }, 50);
   }
 }
@@ -806,9 +828,19 @@ document.querySelector(".panel").addEventListener("touchend", (e) => {
   const t = e.changedTouches[0], s = tStart; tStart = null;
   if (!s || !t || !wantFull() || !parentFull) return;
   if (Math.abs(t.clientX - s.x) > 10 || Math.abs(t.clientY - s.y) > 10 || Date.now() - s.at > 600) return; // that was a scroll
-  if (e.target.closest && e.target.closest("a")) return;
+  const el = e.target.closest ? e.target : e.target.parentElement;
+  if (el.closest("a")) return;
+  // The screen changes size as it opens, so the phone's own "click" would land somewhere else: do what they tapped right here
+  // (a tap answer, Send, the Stephanie button or the typing box), then open full screen (David 2026-12-10: tapping
+  // "Just a question" opened the window but nothing happened)
+  const chip = el.closest("[data-chip]"), send = el.closest("#send"), lead = el.closest("#leadOpen"), box = el.closest("#in");
+  if (chip || send || lead || box) e.preventDefault();
   goFull();
-}, { passive: true, capture: true });
+  if (box) { try { $("in").focus(); } catch (er) { /* keep going */ } }
+  else if (chip) sendChip(chip.dataset.chip);
+  else if (send) $("f").requestSubmit();
+  else if (lead) openLead(true);
+}, { passive: false, capture: true });
 $("in").addEventListener("focus", () => { if (Date.now() - lastTouch < 1500 && wantFull() && parentFull) goFull(); }); // a finger put the cursor there (not the page itself)
 addEventListener("pagehide", () => { leaving = true; });
 addEventListener("pageshow", (e) => { if (e.persisted && !SOLO_FULL) leaving = false; });
