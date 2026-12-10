@@ -163,7 +163,7 @@ const KEEP = {
   intro: () => "Moving up? Compare selling your current home now with keeping it as a rental: the cash you'd have today, the monthly cash flow as a landlord, and where each path could leave you after a few years.",
   note: "Keep vs sell: rent, vacancy, management and repairs are a percent of rent; taxes, insurance and HOA grow with the home's value; rent grows at the rate shown. The sell-now path assumes the net sale proceeds earn the yearly return shown. The keep path counts every year's cash flow plus the equity you'd have after selling later at the same selling cost. Income taxes, depreciation and capital gains are not included.",
   blank: () => ({ st: DEFAULT_STATE, apprSrc: DEFAULT_SRC, appr: 3, price: 500000, owed: 300000, curRate: 3.5, yrsLeft: 25, rent: 2800, vacancy: 5, mgmt: 8, repairs: 8,
-    taxes: 4000, insurance: 2750, taxPct: 0.008, insPct: 0.0055, hoa: 0, rentGrowth: 3, sellPct: 7, ret: 5, years: 10 }),
+    taxes: 4000, insurance: 2750, taxPct: 0.008, insPct: 0.0055, hoa: 0, rentGrowth: 3, sellPct: 6, ret: 5, years: 10 }),
   ask: (d) => askCut(`I used your keep-or-sell calculator. My home is worth about ${usd.format(d.price)}, I owe ${usd.format(d.owed)}, and it could rent for ${usd.format(d.rent)}/mo. Should I keep it as a rental or sell before I buy?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -181,8 +181,8 @@ const KEEP = {
         ${numIn("Vacancy", "vacancy", d, { suf: "% of rent", step: 1, help: "Time between tenants with no rent coming in. 5% is about 2½ weeks a year." })}
         ${numIn("Property management", "mgmt", d, { suf: "% of rent", step: 1, help: "A manager usually charges 8% to 10% of rent. Use 0 if you'll manage it yourself." })}
         ${numIn("Repairs and reserves", "repairs", d, { suf: "% of rent", step: 1, help: "Money for repairs between tenants and big items like a roof or furnace. 5% to 10% of rent is a common set-aside." })}
-        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, help: HELP.taxes })}
-        ${numIn("Landlord insurance / yr", "insurance", d, { pre: "$", step: 100, help: "A rental needs a landlord (dwelling) policy, which usually costs a bit more than a homeowner's policy. We start at 0.55% of the value a year. An insurance agent can quote the real cost." })}
+        ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, help: "Property taxes are set by the county and paid every year, usually as part of your monthly mortgage payment. If your taxes are paid through your mortgage (escrowed), your current mortgage statement shows what you pay. Otherwise, your county tax bill has it." })}
+        ${numIn("Homeowners insurance / yr", "insurance", d, { pre: "$", step: 100, help: "Use what you pay for homeowners insurance now. If it's paid through your mortgage (escrowed), your current mortgage statement shows it. Otherwise, your policy or your insurance agent can tell you." })}
         ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
         ${numIn("Rent increase / yr", "rentGrowth", d, { suf: "%", step: 0.5, help: HELP.rentGrowth })}
         ${stateSel(d)}${apprIn(d)}
