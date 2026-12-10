@@ -24,6 +24,16 @@
 // [{ state, county, fips, area, licensed, limits: { "1".."4" } }] (every county not listed uses the baseline). It's saved the same
 // way as approved_states (data.conforming_loan_limits); a send without it (or with a broken one) keeps the saved one. Public figures.
 //
+// Since 2026-12-10 (Ask the AEs) the same address also takes two other sends, told apart by the header X-Send-Kind (same token,
+// same X-Programs-Sha256 check; X-Programs-Count is ignored):
+//   ae_contacts: the Investor Directory's ae-contacts.json ({ updated, source_file, contacts: { "<lender>": { sheet_name, ae, email,
+//                phone, source, check } } }), keyed by the same lender names as programs.json. Saved to table ae_contacts
+//                (supabase/019_ask_the_aes.sql): file columns replaced, staff fixes (*_staff columns) never touched, lenders no longer
+//                sent are removed unless staff fixed them. Reply {"ok": true, "kind": "ae_contacts", "count", "with_email"}.
+//   ae_answers:  { answers: [{ lender, verdict: "yes"|"maybe"|"no", topic, summary, ref, date: "YYYY-MM-DD" }] }: added to table
+//                ae_answers; the same lender + ref + summary is never saved twice. Reply {"ok": true, "kind": "ae_answers", "received", "added"}.
+// Both are internal (AE names, emails, phones; what AEs said): never public, never in GitHub.
+//
 // Deploy with Verify JWT OFF (the sender has no Supabase sign-in). Secret: DIRECTORY_SYNC_TOKEN (long random string David makes).
 
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
@@ -225,6 +235,43 @@ export function cleanLoanLimits(c: any) {
   };
 }
 
+// ---- Ask the AEs sends (X-Send-Kind) ----
+const txt = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, n);
+// deno-lint-ignore no-explicit-any
+export function cleanAeContacts(d: any): { rows: any[] } | string {
+  const c = d && typeof d === "object" ? d.contacts : null;
+  if (!c || typeof c !== "object" || Array.isArray(c)) return "missing contacts object";
+  const rows = [];
+  for (const [lender, v] of Object.entries(c)) {
+    // deno-lint-ignore no-explicit-any
+    const x: any = v && typeof v === "object" ? v : {};
+    const name = txt(lender, 200);
+    if (!name) continue;
+    let email = txt(x.email, 200);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) email = "";
+    rows.push({ lender: name, sheet_name: txt(x.sheet_name, 200), ae: txt(x.ae, 200), email, phone: txt(x.phone, 60), source: txt(x.source, 300),
+      check_note: txt(x.check, 400) });
+  }
+  if (rows.length < 20) return `only ${rows.length} lenders (need at least 20)`;
+  if (rows.length > 2000) return "too many lenders";
+  return { rows };
+}
+// deno-lint-ignore no-explicit-any
+export function cleanAeAnswers(d: any): { rows: any[] } | string {
+  const a = d && typeof d === "object" ? d.answers : null;
+  if (!Array.isArray(a)) return "missing answers list";
+  if (a.length > 2000) return "too many answers";
+  const rows = [];
+  for (const x of a) {
+    const lender = txt(x?.lender, 200), summary = txt(x?.summary, 2000);
+    if (!lender || !summary) continue;
+    const verdict = ["yes", "maybe", "no"].includes(String(x?.verdict || "").toLowerCase()) ? String(x.verdict).toLowerCase() : "maybe";
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(x?.date || "")) ? String(x.date) : new Date().toISOString().slice(0, 10);
+    rows.push({ lender, verdict, topic: txt(x?.topic, 300), summary, ref: txt(x?.ref, 40), answered_on: date, source: "Investor Directory (AE reply)" });
+  }
+  return { rows };
+}
+
 // deno-lint-ignore no-explicit-any
 export function checkDirectory(d: any): string | null {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "body is not a JSON object";
@@ -241,8 +288,10 @@ export function checkDirectory(d: any): string | null {
   return null;
 }
 
+// deno-lint-ignore no-explicit-any
+type AeSave = (kind: "ae_contacts" | "ae_answers", rows: any[]) => Promise<number>;
 export async function handle(req: Request, token: string, save: (data: unknown) => Promise<void>, savedStates: () => Promise<unknown> = async () => null,
-  savedLimits: () => Promise<unknown> = async () => null) {
+  savedLimits: () => Promise<unknown> = async () => null, saveAe: AeSave = async () => { throw new Error("no ae store"); }) {
   if (req.method !== "POST") return reply(405, { ok: false, error: "POST only" });
   // Spaces or line breaks pasted around the secret by accident don't count
   token = token.trim();
@@ -264,6 +313,18 @@ export async function handle(req: Request, token: string, save: (data: unknown) 
   // deno-lint-ignore no-explicit-any
   let d: any;
   try { d = JSON.parse(new TextDecoder().decode(bytes)); } catch { return reply(400, { ok: false, error: "body is not valid JSON" }); }
+  const kind = (req.headers.get("x-send-kind") || "programs").trim().toLowerCase();
+  if (kind === "ae_contacts" || kind === "ae_answers") {
+    const c = kind === "ae_contacts" ? cleanAeContacts(d) : cleanAeAnswers(d);
+    if (typeof c === "string") return reply(422, { ok: false, kind, error: c });
+    let n = 0;
+    try { n = await saveAe(kind, c.rows); } catch (_e) { return reply(500, { ok: false, kind, error: "could not save (nothing changed)" }); }
+    console.log(`directory-sync: ${kind} received ${c.rows.length}, saved ${n}`);
+    return kind === "ae_contacts"
+      ? reply(200, { ok: true, kind, count: c.rows.length, with_email: c.rows.filter((r) => r.email).length })
+      : reply(200, { ok: true, kind, received: c.rows.length, added: n });
+  }
+  if (kind !== "programs") return reply(400, { ok: false, error: `unknown X-Send-Kind '${kind}' (programs, ae_contacts or ae_answers)` });
   const bad = checkDirectory(d);
   if (bad) return reply(422, { ok: false, error: bad });
   const countHdr = req.headers.get("x-programs-count");
@@ -316,5 +377,23 @@ if (import.meta.main) {
   }, async () => {
     const { data } = await admin().from("lender_directory").select("data").eq("id", "programs").maybeSingle();
     return data?.data?.conforming_loan_limits ?? null;
+  }, async (kind, rows) => {
+    const db = admin();
+    if (kind === "ae_answers") {
+      if (!rows.length) return 0;
+      const { data, error } = await db.from("ae_answers").upsert(rows, { onConflict: "dedupe", ignoreDuplicates: true }).select("id");
+      if (error) throw new Error("save failed");
+      return data?.length ?? 0;
+    }
+    // AE contacts: replace the file columns; staff fixes (*_staff) are left alone
+    const now = new Date().toISOString();
+    const { error } = await db.from("ae_contacts").upsert(rows.map((r) => ({ ...r, synced_at: now })), { onConflict: "lender" });
+    if (error) throw new Error("save failed");
+    // Lenders no longer on the list go, unless staff fixed their AE
+    const { data: old } = await db.from("ae_contacts").select("lender, ae_staff, email_staff, phone_staff");
+    const keep = new Set(rows.map((r) => r.lender));
+    const gone = (old || []).filter((o) => !keep.has(o.lender) && !o.ae_staff && !o.email_staff && !o.phone_staff).map((o) => o.lender);
+    if (gone.length) await db.from("ae_contacts").delete().in("lender", gone);
+    return rows.length;
   }));
 }

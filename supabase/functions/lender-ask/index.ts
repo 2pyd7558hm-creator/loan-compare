@@ -4,6 +4,12 @@
 //                  plus whether the question needs a written answer. The page then runs its own matcher on those filters.
 //   mode "answer": the question + the keys ("lender|program") of the programs the page matched -> a short answer written
 //                  only from those programs' saved details in the private lender_directory row.
+//   mode "aes":    (Ask the AEs, 2026-12-10) the conversation so far + the matched programs -> 3 to 6 lenders worth emailing, best
+//                  first, each with a short reason and what backs it (a guideline, a past AE answer, or an educated guess).
+//                  Reads past AE answers (table ae_answers) and which lenders have an AE email (ae_contacts).
+//   mode "emails": the ticked lenders + the conversation -> ONE scenario write-up (subject, bullet facts, the question) plus a line
+//                  per lender. The page builds one separate email per lender from it. Nothing is sent from here. Scenario only:
+//                  no client names or personal details (the prompt forbids them, and names passed in "avoid" are scrubbed).
 // Lender names are fine here (internal staff tool). The website chat (draft-reader) is separate and keeps its name guard.
 // No lender data is in this file or the repo: it's read at runtime with the service key. Deploy with "Verify JWT" OFF
 // (the browser's CORS preflight carries no token); the staff check below does the gatekeeping.
@@ -58,6 +64,35 @@ Rules:
 - DTI: max_dti is the highest DTI under any tier and dti_std the standard limit (above it needs the conditions in dti_notes). dti_type "not used" means the program doesn't use DTI (DSCR, asset-only, no-ratio); "no set max" means AUS and residual income decide (dti_std is the usual benchmark). No dti_type means DTI isn't in our notes for that program.
 - End with one short line reminding them to confirm on the lender's current guidelines before quoting a client.`;
 
+const AES_SCHEMA = {
+  type: "object", additionalProperties: false,
+  properties: {
+    intro: S,
+    picks: { type: "array", items: { type: "object", additionalProperties: false, properties: {
+      lender: S, reason: S, basis: { type: "string", enum: ["guideline", "past_answer", "educated_guess"] } }, required: ["lender", "reason", "basis"] } },
+  },
+  required: ["intro", "picks"],
+};
+const AES_SYSTEM = `You help That Mortgage Couple's loan officers (internal staff) decide which wholesale lenders' account executives (AEs) to email when the guidelines on file don't settle a client scenario (for example varied hours, an unusual property, a judgment call).
+Pick 3 to 6 lenders from LENDERS, best first. Use only lender names exactly as written in LENDERS. Prefer lenders whose programs fit, whose notes come closest to the issue, and lenders whose AEs said yes to something similar before (PAST AE ANSWERS). Skip a lender whose AE already said no to the same issue unless nothing else fits. Prefer lenders with an AE email on file when it's otherwise close.
+For each pick give one short reason (under 20 words, plain words, naming the program when it helps) and basis: "guideline" when a program record supports it, "past_answer" when a past AE answer supports it, "educated_guess" when the notes are silent and it's a judgment call. Be honest: when the notes are silent, it's an educated guess.
+intro: one short sentence (under 25 words) on what you're asking the AEs about. Never mention rates or pricing.`;
+const EMAIL_SCHEMA = {
+  type: "object", additionalProperties: false,
+  properties: {
+    subject: S, scenario: S, question: S,
+    per_lender: { type: "array", items: { type: "object", additionalProperties: false, properties: { lender: S, line: S }, required: ["lender", "line"] } },
+  },
+  required: ["subject", "scenario", "question", "per_lender"],
+};
+const EMAIL_SYSTEM = `You write short emails from a loan officer at That Mortgage Couple (Xpert Home Lending) to wholesale lender account executives (AEs), asking whether they can do a loan scenario. You get the loan officer's conversation with the team's lender-finder AI about one client, the client's filters, and the lenders to email with why we picked them.
+STRICT PRIVACY: describe the scenario only. Never include the client's name or initials, street address, employer or business name, phone, email, date of birth, SSN/ITIN or account numbers, or any other personal identifier, even if the conversation contains them. State (and county) only when it matters for eligibility.
+- subject: names the scenario, under 60 characters, no client details.
+- scenario: 3 to 7 lines, each starting with "- ", with the key facts that are known: purpose and occupancy, property type, loan amount, LTV/CLTV, credit score, DTI, income or doc type, and the specific issue. Leave out anything not known; never invent facts.
+- question: 1 to 3 sentences stating exactly what we need them to answer.
+- per_lender: one entry per lender given (name exactly as given): one friendly sentence naming their program we think could fit, or why we thought of them.
+Plain, friendly and professional. No rates, no promises, no jargon beyond normal mortgage terms.`;
+
 // deno-lint-ignore no-explicit-any
 type Any = any;
 const reply = (headers: Record<string, string>) => (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
@@ -88,6 +123,39 @@ export function pickPrograms(keys: string[], programs: Any[], details: Record<st
   return rows.slice(0, max);
 }
 
+// Scenario-only check for an AE email: what looks like personal details (same checks the Investor Directory's finder uses)
+export function privacyFlags(t: string) {
+  const f: string[] = [];
+  if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)) f.push("an email address");
+  if (/\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/.test(t)) f.push("a phone number");
+  if (/\b\d{3}-\d{2}-\d{4}\b|\b9\d{2}-[78]\d-\d{4}\b|\b\d{9,}\b/.test(t)) f.push("an ID or account number");
+  if (/\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+(?:\s[A-Z][a-z]+)?\s(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Blvd|Way|Pl|Place|Cir|Circle|Pkwy|Trl|Trail)\b/.test(t)) f.push("a street address");
+  return f;
+}
+// Take the client's name (and anything else passed in "avoid") out of AI text: each word of 3+ letters, whole words only
+export function scrub(t: string, avoid: string[]) {
+  let out = String(t || "");
+  const words = [...new Set(avoid.flatMap((a) => String(a || "").split(/[\s,]+/)).map((w) => w.replace(/[^\p{L}\p{N}'-]/gu, "")).filter((w) => w.length >= 3))];
+  for (const w of words) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), "the client");
+  return out.replace(/the client(?:\s+the client)+/gi, "the client");
+}
+// Lenders the AI may pick from: the matched programs' lenders (grouped, fits first), each with its programs' key facts
+export function lenderCards(keys: string[], fits: string[], programs: Any[], details: Record<string, Any>, max = 30) {
+  const byKey = new Map(programs.map((p) => [`${String(p.lender).trim().toLowerCase()}|${String(p.program).trim().toLowerCase()}`, p]));
+  const groups = new Map<string, Any[]>();
+  for (const k of keys.slice(0, 200)) {
+    const p = byKey.get(k); if (!p || p.lender === "Agency guidelines") continue;
+    const g = groups.get(p.lender) || []; if (g.length < 4) { const d = details[k] || {};
+      const r: Any = { program: p.program, fit: fits.includes(k) };
+      for (const f of ["min_fico", "max_ltv", "min_loan", "max_loan", "max_dti", "dti_type", "occupancy", "tags"]) if (p[f] != null) r[f] = p[f];
+      for (const f of ["docs", "credit_seasoning", "notes", "dti_notes"]) if (d[f]) r[f] = String(Array.isArray(d[f]) ? d[f].join(", ") : d[f]).slice(0, 400);
+      g.push(r); }
+    groups.set(p.lender, g);
+  }
+  return [...groups.entries()].slice(0, max).map(([lender, progs]) => ({ lender, programs: progs }));
+}
+const convoText = (c: unknown) => (Array.isArray(c) ? c.slice(-6) : []).map((m: Any) => `Loan officer: ${String(m?.q || "").slice(0, 1200)}${m?.a ? `\nFinder AI: ${String(m.a).slice(0, 2500)}` : ""}`).join("\n\n");
+
 async function staffOnly(req: Request) {
   const auth = req.headers.get("Authorization") || "";
   if (!/^Bearer\s+\S+/.test(auth)) return false;
@@ -101,7 +169,7 @@ async function loadRow() {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data, error } = await admin.from("lender_directory").select("data").eq("id", "programs").maybeSingle();
   if (error || !data) throw new Error("directory unavailable");
-  return { programs: Array.isArray(data.data?.programs) ? data.data.programs : [], details: data.data?.staff_details || {} };
+  return { programs: Array.isArray(data.data?.programs) ? data.data.programs : [], details: data.data?.staff_details || {}, admin };
 }
 
 if (import.meta.main) Deno.serve(async (req) => {
@@ -155,6 +223,62 @@ if (import.meta.main) Deno.serve(async (req) => {
       if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return send({ error: "no_answer" }, 502);
       const text = msg.content.map((b: Any) => b.type === "text" ? b.text : "").join("").trim();
       return send({ answer: text.slice(0, 6000), used: recs.length, matched: keys.length, usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } });
+    }
+    if (body.mode === "aes") {
+      const keys = Array.isArray(body.keys) ? body.keys.map((k: unknown) => String(k).toLowerCase()).slice(0, 200) : [];
+      const fits = Array.isArray(body.fits) ? body.fits.map((k: unknown) => String(k).toLowerCase()) : [];
+      const { programs, details, admin } = await loadRow();
+      const cards = lenderCards(keys, fits, programs, details);
+      const [{ data: answers }, { data: contacts }] = await Promise.all([
+        admin.from("ae_answers").select("lender, verdict, topic, summary, answered_on").order("answered_on", { ascending: false }).limit(150),
+        admin.from("ae_contacts").select("lender, email, email_staff"),
+      ]);
+      const hasEmail = new Set((contacts || []).filter((c: Any) => c.email_staff || c.email).map((c: Any) => c.lender));
+      // Lenders with a past AE answer can be picked too, even when the filters didn't match one of their programs
+      const known = new Set(cards.map((c) => c.lender));
+      const allLenders = new Set(programs.map((p: Any) => p.lender));
+      for (const a of answers || []) if (!known.has(a.lender) && allLenders.has(a.lender) && cards.length < 40) { cards.push({ lender: a.lender, programs: [] }); known.add(a.lender); }
+      if (!cards.length) return send({ intro: "No lenders match these filters yet. Loosen a filter, or add a lender by hand below.", picks: [] });
+      const lenderLines = cards.map((c) => JSON.stringify({ ...c, ae_email_on_file: hasEmail.has(c.lender) })).join("\n");
+      const ansLines = (answers || []).filter((a: Any) => known.has(a.lender)).slice(0, 60).map((a: Any) => `- ${a.lender} (${a.answered_on}): ${a.verdict}${a.topic ? `, ${a.topic}` : ""}: ${String(a.summary).slice(0, 300)}`).join("\n");
+      const msg = await client.beta.messages.create({
+        model: "claude-opus-5-5", max_tokens: 6000,
+        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        output_config: { effort: "medium", format: { type: "json_schema", schema: AES_SCHEMA } },
+        system: AES_SYSTEM,
+        messages: [{ role: "user", content: `CLIENT FILTERS: ${JSON.stringify(cleanFilters(body.current || {}))}\n\nCONVERSATION:\n${convoText(body.conversation) || "(none)"}\n\nQUESTION: ${question}\n\nLENDERS (${cards.length}):\n${lenderLines}\n\nPAST AE ANSWERS:\n${ansLines || "(none yet)"}` }],
+      });
+      if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return send({ error: "no_answer" }, 502);
+      const out = JSON.parse(msg.content.map((b: Any) => b.type === "text" ? b.text : "").join(""));
+      const seen = new Set<string>();
+      const picks = (Array.isArray(out.picks) ? out.picks : []).map((p: Any) => {
+        const want = String(p.lender || "").trim().toLowerCase();
+        const lender = [...known].find((l) => l.toLowerCase() === want) || [...known].find((l) => l.toLowerCase().split(" (")[0] === want.split(" (")[0]);
+        return lender && !seen.has(lender) ? (seen.add(lender), { lender, reason: String(p.reason || "").slice(0, 200), basis: ["guideline", "past_answer", "educated_guess"].includes(p.basis) ? p.basis : "educated_guess" }) : null;
+      }).filter(Boolean).slice(0, 6);
+      return send({ intro: String(out.intro || "").slice(0, 300), picks, usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } });
+    }
+    if (body.mode === "emails") {
+      const lenders = (Array.isArray(body.lenders) ? body.lenders : []).slice(0, 12).map((l: Any) => ({ lender: String(l?.lender || "").slice(0, 200), why: String(l?.why || "").slice(0, 200) })).filter((l: Any) => l.lender);
+      if (!lenders.length) return send({ error: "no_lenders" }, 400);
+      const avoid = (Array.isArray(body.avoid) ? body.avoid : []).map((a: unknown) => String(a || "").slice(0, 120)).slice(0, 6);
+      const msg = await client.beta.messages.create({
+        model: "claude-opus-5-5", max_tokens: 6000,
+        betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+        output_config: { effort: "low", format: { type: "json_schema", schema: EMAIL_SCHEMA } },
+        system: EMAIL_SYSTEM,
+        messages: [{ role: "user", content: `CLIENT FILTERS: ${JSON.stringify(cleanFilters(body.current || {}))}\n\nCONVERSATION:\n${scrub(convoText(body.conversation), avoid) || "(none)"}\n\nQUESTION: ${scrub(question, avoid)}\n\nLENDERS TO EMAIL: ${lenders.map((l: Any) => l.lender + (l.why ? ` (${l.why})` : "")).join("; ")}` }],
+      });
+      if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return send({ error: "no_answer" }, 502);
+      const out = JSON.parse(msg.content.map((b: Any) => b.type === "text" ? b.text : "").join(""));
+      const clean = (t: unknown, n: number) => scrub(String(t || ""), avoid).slice(0, n);
+      const per: Record<string, string> = {};
+      for (const x of Array.isArray(out.per_lender) ? out.per_lender : []) {
+        const l = lenders.find((y: Any) => y.lender.toLowerCase() === String(x?.lender || "").trim().toLowerCase());
+        if (l) per[l.lender] = clean(x.line, 400);
+      }
+      const r = { subject: clean(out.subject, 120), scenario: clean(out.scenario, 2000), question: clean(out.question, 800), per_lender: per };
+      return send({ ...r, flags: privacyFlags(`${r.subject}\n${r.scenario}\n${r.question}\n${Object.values(per).join("\n")}`), usage: { input: msg.usage.input_tokens, output: msg.usage.output_tokens } });
     }
     return send({ error: "bad_mode" }, 400);
   } catch (e) {
