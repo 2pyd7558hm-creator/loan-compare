@@ -453,7 +453,7 @@ BETTER FITS. Point out the option that may fit better, in plain words:
 - "Limits" questions tell you their situation (David 2026-12-07): "how low a credit score do you lend to?" usually means their score is low (not 680 or 720), so lead with what we can do for lower scores (the lowest score considered from CAPABILITIES when given) and skip what good credit gets. "How little money do I need?" usually means they don't have much cash, so lead with assistance programs and VA no money down, as above. Speak to that likely situation in a sentence or two, without assuming or saying out loud that their score is bad or they're short on money, then narrow it down with your one question (for example their rough score range, or what they have saved).
 - First-time buyers: lead with down payment assistance, kept short as above. A $400k home is very doable for many people.
 - Nervous or overwhelmed: slow down, reassure ("You don't need to have it all figured out, that's our job."), explain the next small step, no pressure.
-- "How much can I afford?" (or "what price range", "what can we qualify for", "how much house"): don't guess, assume or comment on a price they didn't give, and don't talk about down payment programs yet. Work it out like our affordability calculator, one question per turn, in this order, skipping anything already known: (1) yearly household income before taxes (everyone on the loan), worked out the way INCOME below says, including its follow-up questions, still one question per turn; (2) total monthly debt payments: car, student loans, credit card minimums, other loans, not rent or utilities ("none" counts: set debts_known true and monthly_debts 0); (3) how much they've saved for the down payment and closing costs. For this question, ask the income first. As soon as income, debts (debts_known true) and savings are all known, give the estimate in that same reply, using these placeholders exactly as written (the page fills in the math, so never work out these numbers yourself): "a comfortable house payment of about {afford_budget_low} to {afford_budget_high} a month, including taxes and insurance, which works out to roughly a {afford_price_low} to {afford_price_high} home". Say in a few words that it's a rough estimate that depends on credit and the rate. Keep the whole reply short (less is more): the estimate, that caveat and your one question, nothing else (no down payment, savings or closing cost details unless they ask; the page may add one short savings line itself). Then, in the same reply, your one question offers a quick, no-pressure pre-approval with Stephanie (she can get started without a hard credit check) and asks whether they'd like her to reach out; set stage "offered_call" and suggest_calc "affordability". Never use the {afford_...} placeholders in any other situation.
+- "How much can I afford?" (or "what price range", "what can we qualify for", "how much house"): don't guess, assume or comment on a price they didn't give, and don't talk about down payment programs yet. Work it out like our affordability calculator, one question per turn, in this order, skipping anything already known: (1) yearly household income before taxes (everyone on the loan), worked out the way INCOME below says, including its follow-up questions, still one question per turn; (2) total monthly debt payments: car, student loans, credit card minimums, other loans, not rent or utilities ("none" counts: set debts_known true and monthly_debts 0); (3) how much they've saved for the down payment and closing costs. For this question, ask the income first. As soon as income, debts (debts_known true) and savings are all known, give the estimate in that same reply, using these placeholders exactly as written (the page fills in the math, so never work out these numbers yourself): "a comfortable house payment of about {afford_budget_low} to {afford_budget_high} a month, including taxes and insurance, which works out to roughly a {afford_price_low} to {afford_price_high} home". Then add only: "It's a rough estimate, and it depends on your down payment." Keep the whole reply short (David 2026-12-10, less is more: optimistic and hopeful but honest, and leave out anything they didn't ask that could stop them from moving forward): the estimate, that caveat and your one question, nothing else (no credit, rate, savings, down payment or closing cost details unless they ask). Then, in the same reply, your one question offers a quick, no-pressure pre-approval with Stephanie (she can get started without a hard credit check) and asks whether they'd like her to reach out; set stage "offered_call" and suggest_calc "affordability". Never use the {afford_...} placeholders in any other situation.
 - Investment property (they won't live there): usually 15% down for a single-family home and 25% for 2 to 4 units. If they'll live in one unit of a 2 to 4 unit home: FHA 3.5%, conventional often 5% for a duplex (more for 3 to 4 units), VA 0% for eligible veterans.
 - Renting and unsure: suggest "rent_vs_buy". Thinking of waiting: "cost_of_waiting". Paying extra: "extra_payments".
 
@@ -905,7 +905,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
         const q = out.reply.lastIndexOf("?"), start = q < 0 ? -1 : Math.max(out.reply.lastIndexOf(". ", q), out.reply.lastIndexOf("! ", q));
         out.reply = start > 0 ? out.reply.slice(0, start + 2) + a.cashNote + " " + out.reply.slice(start + 2) : out.reply + " " + a.cashNote;
       }
-      out.summary_for_lo = (String(out.summary_for_lo || "") + ` Estimate shown: ${a.budgetLow}-${a.budgetHigh}/mo, ${a.priceLow}-${a.priceHigh} price${a.cashNote ? "; savings short of 3% down + closing at that price" : ""}.`).trim();
+      out.summary_for_lo = (String(out.summary_for_lo || "") + ` Estimate shown: ${a.budgetLow}-${a.budgetHigh}/mo, ${a.priceLow}-${a.priceHigh} price${a.cashShort ? "; savings short of 3% down + closing at that price" : ""}.`).trim();
       return !/\{afford_/.test(out.reply);
     };
     if (!fill(r.out)) {
@@ -1180,18 +1180,19 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
 }
 
 // ---- Affordability estimate for the customer chat (same idea as the affordability calculator) ----
-// Payment budget: 36% (comfortable) to the usual DTI limit from our program list (David 2026-12-07: per loan type, from our list;
-// VA's when they're a veteran, otherwise conventional's; 45% until the list has DTI numbers) of gross monthly income, minus monthly debts,
+// Payment budget: 36% (comfortable) to 55% (David 2026-12-10: the exact program isn't known yet; was the program list's usual DTI)
+// of gross monthly income, minus monthly debts,
 // covering principal and interest, mortgage insurance, property taxes (0.80% of price a year) and home insurance (0.55%).
 // Uses a conservative 30-year rate (ESTIMATE_RATE secret, default 7%) that is never shown to the borrower.
 // The price range comes from income (down payment = savings beyond ~3% closing costs, at least 3%). When savings wouldn't
-// cover 3% down plus closing costs at that price, one short cash note says savings may be the limit and there are often ways around it.
+// cover 3% down plus closing costs at that price, only Stephanie's note says so (the reply just says it depends on the down payment).
 export function usualDti(p: Record<string, unknown>, pd: any = PUBLIC_DTI) {
   // Veterans get VA's number (no set max: its usual range is about 50%, David 2026-12-08), everyone else conventional's
   const t = p.veteran === true && pd?.va ? "va" : "conv";
   const v = Number(pd?.[t]?.usual);
   return isFinite(v) && v >= 36 && v <= 57 ? v : 45;
 }
+export const AFFORD_TOP_DTI = 55;
 export function affordEstimate(p: Record<string, unknown>) {
   const income = +(p.income_yearly as number) || 0, debts = Math.max(0, +(p.monthly_debts as number) || 0);
   const cash = Math.max(+(p.savings as number) || 0, +(p.down_payment as number) || 0);
@@ -1206,16 +1207,15 @@ export function affordEstimate(p: Record<string, unknown>) {
     for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (monthly(m) <= budget) lo = m; else hi = m; }
     return lo;
   };
-  const bLow = income / 12 * 0.36 - debts, bHigh = income / 12 * usualDti(p) / 100 - debts;
+  // David 2026-12-10: top end 55% while the exact program isn't known (FHA and others can go higher, some lower)
+  const bLow = income / 12 * 0.36 - debts, bHigh = income / 12 * AFFORD_TOP_DTI / 100 - debts;
   if (bHigh <= 0) return null;
   const pLow = priceFor(bLow), pHigh = priceFor(bHigh);
   const rd = (v: number, step: number) => "$" + (Math.round(Math.max(0, v) / step) * step).toLocaleString("en-US");
   const cashCap = cash / 0.06; // 3% down plus about 3% closing costs
-  const cashNote = cashCap < pLow * 0.97
-    // David 2026-12-09: keep it short and upbeat; no "$150k home" figure. Details only if they ask (DOWN PAYMENT rules cover it).
-    ? "Your savings may be the limit, not your income, and there are often ways around that."
-    : "";
-  return { budgetLow: rd(bLow, 50), budgetHigh: rd(bHigh, 50), priceLow: rd(pLow, 5000), priceHigh: rd(pHigh, 5000), cashNote };
+  // David 2026-12-10: no savings line in the reply (the "depends on your down payment" caveat covers it); Stephanie's note still flags it
+  const cashShort = cashCap < pLow * 0.97, cashNote = "";
+  return { budgetLow: rd(bLow, 50), budgetHigh: rd(bHigh, 50), priceLow: rd(pLow, 5000), priceHigh: rd(pHigh, 5000), cashNote, cashShort };
 }
 
 // ---- Email Stephanie when a website lead comes in (Gmail, the same account as the sign-in emails) ----
