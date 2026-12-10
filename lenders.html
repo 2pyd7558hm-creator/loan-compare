@@ -241,7 +241,7 @@ const TAGS = [["bank_stmt", "Bank statements"], ["1099", "1099 income"], ["pnl",
   ["dpa", "Down payment help"], ["reno", "Renovation"], ["construction", "Construction / lot"], ["bridge", "Bridge / fix & flip"], ["reverse", "Reverse"], ["commercial", "Commercial"],
   ["cross", "Blanket loan"], ["entity", "LLC / entity"], ["cannabis", "Cannabis income"], ["agency", "Agency"]];
 const TAG_LABEL = Object.fromEntries(TAGS);
-let ALL = [], APPROVED = null, DETAILS = {}, picked = new Set(), shown = 60, LAST = [];
+let NEAR = [], ALL = [], APPROVED = null, DETAILS = {}, picked = new Set(), shown = 60, LAST = [];
 const showVal = (v) => Array.isArray(v) ? v.join(", ") : v && typeof v === "object" ? JSON.stringify(v) : String(v);
 
 function scenario() {
@@ -315,6 +315,10 @@ function draw() {
     if (any && r.kind !== lastKind) { h += `<h2 class="grp">${r.kind === "fit" ? "Fits" : "Worth a call"} <small>${r.kind === "fit" ? "every limit on file checks out" : "nothing rules it out, but some limits aren't on file: check with the lender"}</small></h2>`; lastKind = r.kind; }
     h += card(g, r);
   });
+  // Few or no matches with a situation picked: show what's close and the one limit that rules each out
+  NEAR = any && res.length < 5 ? nearMisses(ALL, sc) : [];
+  if (NEAR.length) h += `<h2 class="grp">Close, but ruled out <small>each is out on one limit only</small></h2>`
+    + NEAR.map(([g, why]) => `<div class="panel prog other" data-k="${escH(keyOf(g))}"><div class="prog-top"><h3><span class="lender">${escH(g.lender)}</span>${escH(g.program)}</h3><div class="pills"><span class="pill why">${escH(why)}</span></div></div><button type="button" class="gbtn" data-read="${escH(keyOf(g))}">Guidelines</button></div>`).join("");
   if (res.length > shown) h += `<div class="more"><button type="button" id="moreBtn">Show more (${res.length - shown} left)</button></div>`;
   $("out").innerHTML = h;
 }
@@ -445,7 +449,7 @@ async function ask() {
     if (!p.needs_answer) { CONVO.push({ q }); out.innerHTML = h + `<div class="hint">The list below is updated. Ask a follow-up any time.</div>`; $("aeAskRow").hidden = !LAST.length; return; }
     out.innerHTML = h + thinking(`Checking ${LAST.length} matching programs in our notes`);
     const keys = LAST.slice(0, 120).map(([g]) => keyOf(g)), fits = LAST.filter((x) => x[1].kind === "fit").map(([g]) => keyOf(g));
-    const a = await askFn({ mode: "answer", question: q, current: currentFilters(), keys, fits });
+    const a = await askFn({ mode: "answer", question: q, current: currentFilters(), keys, fits, near: NEAR.map(([g, why]) => `${g.lender}: ${g.program}: ${why}`) });
     CONVO.push({ q, a: a.answer }); CONVO = CONVO.slice(-6);
     out.innerHTML = h + `<div class="ans">${linkNames(a.answer)}</div>` + (a.matched > a.used ? `<div class="hint">Looked at the ${a.used} most relevant of ${a.matched} matching programs.</div>` : "");
     $("aeAskRow").hidden = !LAST.length;
