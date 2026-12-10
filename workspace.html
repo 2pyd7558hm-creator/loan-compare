@@ -1081,6 +1081,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
         <details class="quick-help"><summary>What can I type here?</summary>
             <ul>
               <li><b>A new client:</b> name, price or home value, state and county, refi or condo, and up to 4 loan options ("Jordan Smith, $450,000, Eagle County CO, conv 5% down at 6.5% vs FHA 3.5% down").</li>
+              <li><b>Lenders (staff only):</b> "which lenders allow 12 months of bank statements at 680?", "who does a non-warrantable condo?". It answers from our lender list for this client, and can open Ask the AEs.</li>
               <li><b>Changes:</b> "make B 10% down", "add a 15 yr at 6%", "compare 2", "round up A to $3,000", "$8,000 seller credit", "2-1 buydown".</li>
               <li><b>Calculators:</b> cost of waiting, rent vs buy (rent 2400), affordability (income 95k), debts, extra payments, ARM vs fixed, bid over asking, equity, investment property, paying cash. Or tap one under <b>Show your client</b>.</li>
               <li><b>Another client:</b> "open Jordan Smith", or ← All clients.</li>
@@ -3696,6 +3697,72 @@ async function asChat(v) {
     ]);
   }
 }
+/* ---- Check lenders (David 2026-12-10): the assistant answers lender questions from our private lender list, for the client
+   that's open. Same list, matching and AI as the staff Lender finder (lenders.html, lender-match.js, edge function lender-ask).
+   Lender names show here because this panel is staff only; they never go on the client's link or the Present screen.
+   "Which investors should we ask?" opens the Lender finder with this client's filters to pick lenders and write the AE emails. ---- */
+const LENDER_Q = /\b(lenders?|investors?|wholesalers?|AEs?|non-?QM|guidelines?)\b|\bwho\s+(does|do|allows?|offers?|will|would|can|takes?)\b|\bwhich\s+programs?\b|\b(check|search)\s+(the\s+)?(lender|program)/i;
+let LENDER_DIR = null, lenderConvo = [], lenderOwner = null;
+function loadLenderMatch() {
+  if (typeof window.check === "function" || typeof check === "function") return Promise.resolve();
+  return new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "lender-match.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+}
+async function lenderFn(body) {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(SUPABASE_URL + "/functions/v1/lender-ask", { method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + (data.session?.access_token || "") }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: "bad_reply" }));
+  if (!r.ok || j.error) throw new Error(j.error === "busy" ? "The AI is busy. Try again in a minute." : j.error === "not_staff" ? "Please sign in again." : "Couldn't check the lender list (" + (j.error || r.status) + ").");
+  return j;
+}
+// The open client's numbers as Lender finder filters: price, option A's loan, the property state, investment when the file says so
+function clientLenderFilters() {
+  syncActive();
+  const comp = compareTab(), d = comp ? comp.data : state, a = (d.scenarios || [])[0] || {}, price = +d.price || 0;
+  const loan = price && a.downPct != null ? Math.round(price * (1 - (+a.downPct || 0) / 100)) : 0;
+  const inv = file.calcs.some((c) => c.kind === "invest") || /\b(investment|rental|investor|non.?owner)\b/i.test($("cTitle").value);
+  return { score: 0, value: price, loan, ltv: 0, dti: 0, occupancy: inv ? "Investment" : "", state: file.st || "", tags: a.type === "jumbo" ? ["jumbo"] : [], text: "" };
+}
+function lenderMatches(f) {
+  const sc = { score: f.score || null, loan: f.loan || null, ltv: f.ltv || (f.value && f.loan ? Math.round(f.loan / f.value * 1000) / 10 : null), dti: f.dti || null,
+    occ: f.occupancy || null, state: f.state || null, tags: f.tags || [], text: String(f.text || "").toLowerCase() };
+  const res = [];
+  for (const g of LENDER_DIR) { const r = check(g, sc); if (r) res.push([g, r]); }
+  res.sort((x, y) => (x[1].kind === "fit" ? 0 : 1) - (y[1].kind === "fit" ? 0 : 1) || (y[0].top30 ? 1 : 0) - (x[0].top30 ? 1 : 0) || String(x[0].lender).localeCompare(String(y[0].lender)));
+  return res;
+}
+function lenderHandoff(filters, run) {
+  const name = $("cName").value.trim();
+  try { localStorage.setItem("tmcLenderHandoff", JSON.stringify({ t: Date.now(), filters, convo: lenderConvo, avoid: name ? [name] : [], run })); } catch (e) { /* storage blocked */ }
+  window.open("lenders.html", "_blank", "noopener");
+}
+async function asLender(v) {
+  const known = { name: $("cName").value.trim() || null, addr: null };
+  const q = stripNote(String(v), known).note;
+  if (lenderOwner !== (current || "new")) { lenderConvo = []; lenderOwner = current || "new"; }
+  $("quickBtn").disabled = true; asSay("Thinking…");
+  const done = () => { $("quickBtn").disabled = false; if (asLog.length && asLog[asLog.length - 1].text === "Thinking…") asLog.pop(); };
+  try {
+    await loadLenderMatch();
+    if (!LENDER_DIR) {
+      const { data: d, error } = await sb.rpc("staff_lender_directory");
+      if (error || !d) throw new Error("Couldn't load the lender list.");
+      LENDER_DIR = (Array.isArray(d.programs) ? d.programs : []).filter((p) => p && p.status !== "from your list");
+    }
+    const p = await lenderFn({ mode: "parse", question: q, current: clientLenderFilters() });
+    const f = p.filters, res = lenderMatches(f);
+    const keys = res.slice(0, 120).map(([g]) => keyOf(g)), fits = res.filter((x) => x[1].kind === "fit").map(([g]) => keyOf(g));
+    const a = await lenderFn({ mode: "answer", question: q, current: f, keys, fits });
+    lenderConvo.push({ q, a: a.answer }); lenderConvo = lenderConvo.slice(-6);
+    done();
+    const nFit = fits.length, nAll = res.length;
+    const text = String(a.answer || "").replace(/\*\*/g, "") + `\n\n(${nFit} program${nFit === 1 ? "" : "s"} fit, ${nAll - nFit} worth a call. Lender names are for our team only.)`;
+    asSay(text, [
+      { label: "Which investors should we ask?", fn: () => { lenderHandoff(f, "aes"); asSay("Opened the Lender finder in a new tab with this client's details. Tick the lenders there and tap Write the emails."); } },
+      { label: "Open in Lender finder", fn: () => { lenderHandoff(f, ""); asSay("Opened the Lender finder in a new tab with this client's details."); } },
+    ]);
+  } catch (e) { done(); asSay(e.message || "Couldn't check the lender list just now."); }
+}
 /* ---- AI reader: Claude reads the note (without names or street addresses) through our Supabase function ---- */
 // Take the client's name, street address and anything like an email, phone or SSN out of the note before it leaves the browser
 function stripNote(text, known) {
@@ -3776,6 +3843,8 @@ function submitNote(v) {
   asUser(v);
   if (clientByName(v)) return;
   if (asPending && (asPending.kind === "pick" || asPending.kind === "balance" || asPending.kind === "current" || (asPending.kind === "rates" && /^\s*(?:\d|keep|yes|ok|okay|sure|fine)/i.test(v)))) { const h = asPending; asPending = null; h.answer(v); return; }
+  // Lender questions ("which lenders allow 12 months of bank statements?") go to our private lender list (staff only)
+  if (clientOpen() && LENDER_Q.test(v) && !asPending) { asLender(v); return; }
   if ($("aiOn").checked && clientOpen()) {
     const b = noteBasics(v), cur = $("cName").value.trim().toLowerCase();
     // A different client only when the note names someone (capitalized, like "Mike Brown") and gives a price or loan options
