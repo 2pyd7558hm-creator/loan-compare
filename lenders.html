@@ -141,6 +141,7 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
 .prog.flash { box-shadow: 0 0 0 3px var(--teal); transition: box-shadow .3s }
 .more-d { margin-top: 8px; font-size: 14px } .more-d summary { cursor: pointer; color: var(--brand-deep); font-weight: 600 }
 .more-d dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px } .more-d dt { font-weight: 700; color: var(--teal-d) } .more-d dd { margin: 0; white-space: pre-wrap }
+[hidden] { display: none !important }
 /* ===== Ask the AEs (2026-12-10, from the Investor Directory's finder): AI picks lenders, staff tick them, one email per lender ===== */
 .aes { border-left: 5px solid var(--teal) }
 .aes h2 { font-size: 20px; margin: 0 0 4px }
@@ -224,6 +225,7 @@ button.sm, a.sm { font-size: 13.5px; padding: 4px 12px } a.btn { display: inline
 </div>
 <button type="button" class="totop" id="toTop" aria-label="Back to the top"><span aria-hidden="true">&uarr;</span> <span id="toTopTxt">Back to top</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="lender-match.js"></script>
 <script>
 // The program list is NOT in this file (the repo is public). It loads after sign-in through the staff-only function
 // staff_lender_directory (supabase/014_staff_lender_finder.sql). Matching follows the website chat's product check
@@ -239,25 +241,7 @@ const TAGS = [["bank_stmt", "Bank statements"], ["1099", "1099 income"], ["pnl",
   ["dpa", "Down payment help"], ["reno", "Renovation"], ["construction", "Construction / lot"], ["bridge", "Bridge / fix & flip"], ["reverse", "Reverse"], ["commercial", "Commercial"],
   ["cross", "Blanket loan"], ["entity", "LLC / entity"], ["cannabis", "Cannabis income"], ["agency", "Agency"]];
 const TAG_LABEL = Object.fromEntries(TAGS);
-const STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware", DC: "District of Columbia", FL: "Florida",
-  GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts",
-  MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
-  NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee",
-  TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming" };
-// Programs named for a niche only show when that niche is picked (same rule as the chat), unless you search for it by name
-const NICHE = [[/cannabis/i, "cannabis"], [/\bITIN\b/i, "itin"], [/foreign national|\bFN\b/i, "fn"], [/DSCR|investor cash ?flow/i, "dscr"], [/reverse|HECM/i, "reverse"],
-  [/construction|\blot\b/i, "construction"], [/bridge|fix.{0,5}flip/i, "bridge"], [/commercial/i, "commercial"], [/condotel/i, "nonwarr"], [/short.?term rental|airbnb/i, "str"],
-  [/manufactured|mobile/i, "manufactured"], [/renovation|rehab/i, "reno"]];
-function notInStates(states, st) {
-  const nm = STATES[st];
-  for (const m of String(states || "").matchAll(/\bnot\s+(?:(?:available|offered|allowed|eligible)\s+)?(?:in\s+)?([^.;]*)/gi)) {
-    const list = m[1].replace(/\b[A-Z][a-z]+(?: [A-Z][a-z]+)*(?: County)? [A-Z]{2}\b/g, "");
-    if (new RegExp(`\\b${st}\\b`).test(list) || new RegExp(`\\b${nm}\\b`, "i").test(list)) return true;
-  }
-  return false;
-}
 let ALL = [], APPROVED = null, DETAILS = {}, picked = new Set(), shown = 60, LAST = [];
-const keyOf = (g) => `${String(g.lender).trim().toLowerCase()}|${String(g.program).trim().toLowerCase()}`;
 const showVal = (v) => Array.isArray(v) ? v.join(", ") : v && typeof v === "object" ? JSON.stringify(v) : String(v);
 
 function scenario() {
@@ -267,60 +251,6 @@ function scenario() {
   $("ltvOut").textContent = value && loan && !num($("fLtv").value) ? `LTV ${ltv}%` : "";
   const st = $("fState").value;
   return { score: num($("fScore").value), loan, ltv, dti: num($("fDti").value), occ: $("fOcc").value || null, state: st || null, tags: [...picked], text: $("fText").value.trim().toLowerCase() };
-}
-// Returns null when the program is out, else { kind: "fit" | "call", cap, unknown: [] }
-function check(g, sc) {
-  const tags = Array.isArray(g.tags) ? g.tags : [];
-  const name = String(g.program || "");
-  const searched = sc.text && (`${g.lender} ${name}`).toLowerCase().includes(sc.text);
-  if (sc.text && !searched) return null;
-  // With nothing filled in, every program shows (browse mode). Once details are in, niche programs need their situation picked.
-  const browsing = !sc.text && sc.score == null && sc.loan == null && sc.ltv == null && sc.dti == null && !sc.occ && !sc.state && !sc.tags.length;
-  if (!searched && !browsing) {
-    if (/doctor|physician|medical pro|\bMD\b|medpro/i.test(name) && !sc.tags.length) return null;
-    if (/disaster|203\(h\)/i.test(name) && !sc.tags.length) return null;
-    const wantsSecond = sc.tags.includes("second");
-    if (tags.includes("second") && !wantsSecond) return null;
-    if (/\bHELOC\b|\bHELOAN\b/i.test(name) && !wantsSecond) return null;
-    if (NICHE.some(([re, t]) => re.test(name) && !sc.tags.includes(t) && !(t === "dscr" && sc.tags.includes("str")))) return null;
-  }
-  if (!sc.tags.every((t) => tags.includes(t) || (t === "agency" && g.status === "agency"))) return null;
-  const unknown = [];
-  if (sc.score != null) { if (g.min_fico == null) unknown.push("min score"); else if (g.min_fico > sc.score) return null; }
-  let cap = g.max_ltv ?? g.max_cltv ?? null;
-  if (cap != null) {
-    for (const t of sc.tags) if (g.caps && g.caps[t] != null) cap = Math.min(cap, g.caps[t]);
-    if (sc.occ && g.occ_caps && g.occ_caps[sc.occ] != null) cap = Math.min(cap, g.occ_caps[sc.occ]);
-  }
-  if (sc.ltv != null) { if (cap == null) unknown.push("max LTV"); else if (sc.ltv > cap) return null; }
-  if (sc.loan != null) {
-    if (g.min_loan != null && sc.loan < g.min_loan) return null;
-    if (g.max_loan != null && sc.loan > g.max_loan) return null;
-    if (g.min_loan == null && g.max_loan == null && g.status !== "agency") unknown.push("loan limits");
-  }
-  if (sc.occ && g.occupancy && !String(g.occupancy).includes(sc.occ)) return null;
-  if (sc.state) {
-    const nm = STATES[sc.state];
-    if (new RegExp(`not (available|offered|allowed|eligible) in [^.;]*\\b(${nm}|${sc.state})\\b`, "i").test(`${g.notes || ""} ${g.states || ""}`)) return null;
-    if (notInStates(g.states, sc.state)) return null;
-  }
-  if (sc.tags.includes("credit_event") && (g.status === "agency" || tags.includes("agency"))) unknown.push("waiting period");
-  // Client DTI (Investor Directory rules, 2026-12-07): only a "limit" program with a max on file is ruled out above it; above the
-  // standard limit is a warning (higher tier has conditions); "not used" (DSCR, asset-only...) and "no set max" (VA-style) are never
-  // ruled out on DTI; nothing on file = check with the lender.
-  let dtiWarn = "";
-  if (sc.dti != null) {
-    const t = g.dti_type;
-    if (t === "limit") {
-      if (g.max_dti == null) unknown.push("max DTI");
-      else if (sc.dti > g.max_dti) return null;
-      else if (g.dti_std != null && sc.dti > g.dti_std) dtiWarn = `DTI over the standard ${g.dti_std}%: the higher tier (up to ${g.max_dti}%) has conditions`;
-    } else if (t === "no set max") {
-      if (g.dti_std != null && sc.dti > g.dti_std) dtiWarn = `DTI over the usual ${g.dti_std}% benchmark: AUS and residual income decide`;
-    } else if (t !== "not used") unknown.push("max DTI");
-  }
-  const fit = (g.status === "agency" || g.status === "verified") && !unknown.length;
-  return { kind: fit ? "fit" : "call", cap, unknown, dtiWarn };
 }
 function moreDetails(d) {
   if (!d) return "";
@@ -669,6 +599,19 @@ $("anssave").addEventListener("click", async () => {
   if (error) { st.textContent = /duplicate/i.test(error.message) ? "That answer is already saved." : "Couldn't save: " + error.message; return; }
   AE.answers.unshift(data); $("anstext").value = ""; $("ansref").value = ""; $("anstopic").value = ""; st.textContent = "Saved."; aeLogRender(); aeRender();
 });
+// From the workspace assistant's "Check lenders" (same browser): the client's filters, the conversation so far, and words to keep out
+// of AE emails (the client's name). Used once, within 10 minutes, then deleted. run "aes" goes straight to Ask the AEs.
+function takeHandoff() {
+  let h = null;
+  try { h = JSON.parse(localStorage.getItem("tmcLenderHandoff") || "null"); localStorage.removeItem("tmcLenderHandoff"); } catch (e) { h = null; }
+  if (!h || !(Date.now() - (+h.t || 0) < 10 * 60 * 1000)) return;
+  if (h.filters) applyFilters(h.filters);
+  CONVO = Array.isArray(h.convo) ? h.convo.slice(-6) : [];
+  window.AE_AVOID = Array.isArray(h.avoid) ? h.avoid : [];
+  const last = CONVO[CONVO.length - 1];
+  if (last) $("askOut").innerHTML = `<div class="set">From the workspace: ${escH(last.q)}</div>` + (last.a ? `<div class="ans">${linkNames(last.a)}</div>` : "");
+  if (h.run === "aes" && LAST.length) aePick(last ? last.q : "");
+}
 try { $("aesign").value = localStorage.getItem("finder-sign") || "Stephanie"; } catch (e) { $("aesign").value = "Stephanie"; }
 $("askBtn").addEventListener("click", ask);
 $("askBox").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
@@ -684,7 +627,7 @@ $("askBox").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shi
   ALL = Array.isArray(d.programs) ? d.programs.filter((p) => p && p.status !== "from your list") : [];
   APPROVED = d.approved_states || null;
   DETAILS = d.details && typeof d.details === "object" ? d.details : {};
-  aeLoad().catch(() => {});
+  aeLoad().catch(() => {}).finally(takeHandoff);
   const when = d.updated_at ? new Date(d.updated_at).toLocaleDateString("en-US", { dateStyle: "medium" }) : "";
   $("srcLine").innerHTML = `List updated ${escH(when || d.captured || "")} from the Investor Directory (it refreshes on its own). For full program details, open <a href="https://claude.ai/artifact/8jsz4FEdTuC7sbmcnMNh1V" target="_blank" rel="noopener">David's Lender Program Finder in Claude</a> (opens only for Claude accounts it's shared with).`;
   draw();
