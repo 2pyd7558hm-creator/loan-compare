@@ -62,6 +62,7 @@ Rules:
 - Lead with the direct answer in one or two sentences, then up to 6 short bullets, best options first ("- Lender: Program: why"). Plain text only: no tables, no headings, no bold.
 - Programs marked fit=false are "worth a call": some limits aren't on file.
 - DTI: max_dti is the highest DTI under any tier and dti_std the standard limit (above it needs the conditions in dti_notes). dti_type "not used" means the program doesn't use DTI (DSCR, asset-only, no-ratio); "no set max" means AUS and residual income decide (dti_std is the usual benchmark). No dti_type means DTI isn't in our notes for that program.
+- When few or no programs match and RULED OUT BY ONE LIMIT is given, say plainly what rules the closest ones out (for example "ITIN programs top out at 80-85% LTV, so this needs about 15-20% down") and name them.
 - End with one short line reminding them to confirm on the lender's current guidelines before quoting a client.`;
 
 const AES_SCHEMA = {
@@ -203,7 +204,9 @@ if (import.meta.main) Deno.serve(async (req) => {
       const keys = Array.isArray(body.keys) ? body.keys.map((k: unknown) => String(k).toLowerCase()).slice(0, 120) : [];
       const { programs, details } = await loadRow();
       const picked = pickPrograms(keys, programs, details, question);
-      if (!picked.length) return send({ answer: "No programs match these filters, so there's nothing in our notes to answer from. Try loosening a filter and ask again.", used: 0 });
+      // Programs ruled out by one limit only (from the page), e.g. "Angel Oak: ITIN: max LTV 80% (client 90%)"
+      const near = (Array.isArray(body.near) ? body.near : []).slice(0, 10).map((x: unknown) => String(x).slice(0, 200));
+      if (!picked.length && !near.length) return send({ answer: "No programs match these filters, so there's nothing in our notes to answer from. Try loosening a filter and ask again.", used: 0 });
       const recs = picked.map(({ p, d }) => {
         const r: Any = { lender: p.lender, program: p.program, status: p.status, fit: body.fits && Array.isArray(body.fits) ? body.fits.includes(`${String(p.lender).trim().toLowerCase()}|${String(p.program).trim().toLowerCase()}`) : undefined };
         for (const k of ["min_fico", "max_ltv", "max_cltv", "ltv_at_min_fico", "min_loan", "max_loan", "caps", "occ_caps", "tags", "occupancy", "states", "max_dti", "dti_std", "dti_type"]) if (p[k] != null) r[k] = p[k];
@@ -218,7 +221,7 @@ if (import.meta.main) Deno.serve(async (req) => {
         betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
         output_config: { effort: "medium" },
         system: ANSWER_SYSTEM,
-        messages: [{ role: "user", content: `CLIENT FILTERS: ${scenario}\n\nPROGRAMS (${recs.length} of ${keys.length} matched):\n${recs.map((r: Any) => JSON.stringify(r)).join("\n")}\n\nQUESTION: ${question}` }],
+        messages: [{ role: "user", content: `CLIENT FILTERS: ${scenario}\n\nPROGRAMS (${recs.length} of ${keys.length} matched):\n${recs.map((r: Any) => JSON.stringify(r)).join("\n") || "(none)"}${near.length ? `\n\nRULED OUT BY ONE LIMIT (closest programs for this situation):\n${near.join("\n")}` : ""}\n\nQUESTION: ${question}` }],
       });
       if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") return send({ error: "no_answer" }, 502);
       const text = msg.content.map((b: Any) => b.type === "text" ? b.text : "").join("").trim();

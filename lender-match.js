@@ -23,7 +23,8 @@ const keyOf = (g) => `${String(g.lender).trim().toLowerCase()}|${String(g.progra
 function check(g, sc) {
   const tags = Array.isArray(g.tags) ? g.tags : [];
   const name = String(g.program || "");
-  const searched = sc.text && (`${g.lender} ${name}`).toLowerCase().includes(sc.text);
+  // A name search matches from the start of a word ("itin" finds "ITIN", not "underwriting")
+  const searched = sc.text && new RegExp(`(^|[^a-z0-9])${sc.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(`${g.lender} ${name}`.toLowerCase());
   if (sc.text && !searched) return null;
   // With nothing filled in, every program shows (browse mode). Once details are in, niche programs need their situation picked.
   const browsing = !sc.text && sc.score == null && sc.loan == null && sc.ltv == null && sc.dti == null && !sc.occ && !sc.state && !sc.tags.length;
@@ -72,4 +73,29 @@ function check(g, sc) {
   }
   const fit = (g.status === "agency" || g.status === "verified") && !unknown.length;
   return { kind: fit ? "fit" : "call", cap, unknown, dtiWarn };
+}
+
+// Programs ruled out by ONE limit (score, LTV, loan amount, occupancy, state or DTI), with that limit in plain words, so a search
+// that finds little shows what's close (David 2026-12-10: an ITIN search showed nothing because of the down payment).
+// Only programs that already fit the picked situation(s) count.
+function nearMiss(g, sc) {
+  if (check(g, sc)) return null;
+  const range = g.min_loan != null || g.max_loan != null ? `${g.min_loan != null ? "$" + Math.round(g.min_loan).toLocaleString("en-US") : "?"} to ${g.max_loan != null ? "$" + Math.round(g.max_loan).toLocaleString("en-US") : "?"}` : "";
+  const tries = [
+    [{ ltv: null }, () => `max LTV ${(check(g, { ...sc, ltv: null }) || {}).cap ?? g.max_ltv ?? g.max_cltv}%${sc.ltv != null ? ` (client ${sc.ltv}%)` : ""}`],
+    [{ score: null }, () => `min score ${g.min_fico}${sc.score != null ? ` (client ${sc.score})` : ""}`],
+    [{ loan: null }, () => `loan amount ${range}`],
+    [{ occ: null }, () => `occupancy ${Array.isArray(g.occupancy) ? g.occupancy.join(", ") : g.occupancy}`],
+    [{ state: null }, () => `not offered in ${sc.state}`],
+    [{ dti: null }, () => `max DTI ${g.max_dti}%`],
+  ];
+  for (const [patch, why] of tries) if (check(g, { ...sc, ...patch })) return why();
+  return null;
+}
+function nearMisses(list, sc, max = 10) {
+  if (!sc.tags || !sc.tags.length) return [];
+  const out = [];
+  for (const g of list) { const why = nearMiss(g, sc); if (why) out.push([g, why]); }
+  out.sort((a, b) => (b[0].top30 ? 1 : 0) - (a[0].top30 ? 1 : 0) || String(a[0].lender).localeCompare(String(b[0].lender)));
+  return out.slice(0, max);
 }

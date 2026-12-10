@@ -3761,7 +3761,10 @@ async function asLender(v) {
     const p = await lenderFn({ mode: "parse", question: q, current: clientLenderFilters() });
     const f = p.filters, res = lenderMatches(f);
     const keys = res.slice(0, 120).map(([g]) => keyOf(g)), fits = res.filter((x) => x[1].kind === "fit").map(([g]) => keyOf(g));
-    const a = await lenderFn({ mode: "answer", question: q, current: f, keys, fits });
+    const scn = { score: f.score || null, loan: f.loan || null, ltv: f.ltv || (f.value && f.loan ? Math.round(f.loan / f.value * 1000) / 10 : null), dti: f.dti || null,
+      occ: f.occupancy || null, state: f.state || null, tags: f.tags || [], text: String(f.text || "").toLowerCase() };
+    const near = res.length < 5 ? nearMisses(LENDER_DIR, scn).map(([g, why]) => `${g.lender}: ${g.program}: ${why}`) : [];
+    const a = await lenderFn({ mode: "answer", question: q, current: f, keys, fits, near });
     lenderConvo.push({ q, a: a.answer }); lenderConvo = lenderConvo.slice(-6);
     done();
     const nFit = fits.length, nAll = res.length;
