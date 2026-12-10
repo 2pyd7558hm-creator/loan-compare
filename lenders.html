@@ -141,6 +141,30 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
 .prog.flash { box-shadow: 0 0 0 3px var(--teal); transition: box-shadow .3s }
 .more-d { margin-top: 8px; font-size: 14px } .more-d summary { cursor: pointer; color: var(--brand-deep); font-weight: 600 }
 .more-d dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px } .more-d dt { font-weight: 700; color: var(--teal-d) } .more-d dd { margin: 0; white-space: pre-wrap }
+/* ===== Ask the AEs (2026-12-10, from the Investor Directory's finder): AI picks lenders, staff tick them, one email per lender ===== */
+.aes { border-left: 5px solid var(--teal) }
+.aes h2 { font-size: 20px; margin: 0 0 4px }
+.aerow { display: grid; grid-template-columns: 22px 1fr; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--line) }
+.aerow:first-child { border-top: 0 }
+.aerow input[type=checkbox] { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--teal-d) }
+.aerow .who { font-weight: 700; color: var(--navy); cursor: pointer }
+.aerow .why { font-size: 14.5px } .aerow .basis { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-left: 6px; background: var(--soft); color: var(--muted) }
+.aerow .basis.guideline { background: #E6F4EC; color: #1f7a4d } .aerow .basis.past_answer { background: var(--tint); color: var(--brand-deep) } .aerow .basis.educated_guess { background: #FFF4E5; color: #6b4300 }
+.aerow .ct { font-size: 14px; color: var(--muted) } .aerow .miss { color: var(--err); font-weight: 600 } .aerow .chk { color: #6b4300 }
+.linkbtn { border: 0 !important; background: none !important; padding: 0 !important; color: var(--brand-deep) !important; text-decoration: underline; font-weight: 600; font-size: 14px }
+.aefix { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px } .aefix input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1.5px solid var(--field); flex: 1 1 140px }
+.aes select, .aes .sign { font: inherit; font-size: 14.5px; padding: 6px 10px; border: 1.5px solid var(--field); background: #fff; color: var(--fg) }
+.mail { background: var(--soft); border-radius: 12px; padding: 12px 14px; margin-top: 12px }
+.mail h3 { font-size: 17px; margin: 0 0 6px } .mail .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14.5px; margin: 4px 0 } .mail .line b { min-width: 58px }
+.mail textarea { width: 100%; min-height: 220px; font: inherit; font-size: 14.5px; padding: 10px 12px; border: 1.5px solid var(--field); background: #fff; margin-top: 6px }
+.mail .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px }
+button.sm, a.sm { font-size: 13.5px; padding: 4px 12px } a.btn { display: inline-block; border: 1.5px solid var(--field); border-radius: 999px; background: #fff; color: var(--navy); font-weight: 600 }
+.flag { color: var(--err); font-weight: 600 }
+.aelog summary { cursor: pointer; font-weight: 700; color: var(--navy); font-size: 16px }
+.aelog .anslist > div { border-top: 1px solid var(--line); padding: 8px 0; font-size: 14.5px; color: var(--fg) }
+.aelog .add { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin: 10px 0 }
+.aelog .add select, .aelog .add input, .aelog textarea { font: inherit; font-size: 14.5px; padding: 6px 10px; border: 1.5px solid var(--field); background: #fff; color: var(--fg); width: 100% }
+.v-yes { color: #1f7a4d; font-weight: 700 } .v-maybe { color: #6b4300; font-weight: 700 } .v-no { color: var(--err); font-weight: 700 }
 </style>
 </head>
 <body>
@@ -159,7 +183,23 @@ h2.grp { font-size: 22px; margin: 22px 0 10px } h2.grp small { font-family: "Sou
       <textarea id="askBox" maxlength="1200" placeholder="e.g. Self-employed, 2 years of bank statements, 690 score, buying a $650k primary in Colorado with 10% down. Who allows a bankruptcy discharged 2 years ago?"></textarea>
       <div class="ask-row"><span class="hint">Staff only. No client names needed. Each question costs a few cents.</span><button type="button" class="primary" id="askBtn">Ask</button></div>
       <div class="ask-out" id="askOut" aria-live="polite"></div>
+      <div class="ask-row" id="aeAskRow" hidden><button type="button" id="aeAskBtn">Which investors should we ask?</button><span class="hint">When the guidelines don't settle it: the AI picks lenders to email and writes one email each. Nothing is sent from here.</span></div>
     </div>
+    <div class="panel aes" id="aes" hidden>
+      <h2>Ask the AEs</h2>
+      <p class="note" id="aeIntro" style="margin:0 0 8px"></p>
+      <div id="aelist"></div>
+      <div class="ask-row"><select id="aeadd" aria-label="Add another lender"></select></div>
+      <div class="ask-row"><label class="hint" style="flex:0 0 auto">Sign as <input class="sign" id="aesign" size="14"></label><button type="button" class="primary" id="aewrite">Write the emails</button><span class="hint" id="aestatus" aria-live="polite"></span></div>
+      <div id="aemails"></div>
+    </div>
+    <details class="panel aelog" id="aelog"><summary>What AEs have told us (<span id="aecount">0</span>)</summary>
+      <p class="note">The AI reads these before picking lenders. Type what an AE said back (scenario only, no client details). The Investor Directory also adds the replies forwarded to thecrammgroup@gmail.com each Monday.</p>
+      <div class="add"><select id="ansl" aria-label="Lender"></select><select id="ansv" aria-label="Answer"><option value="yes">Yes</option><option value="maybe">Maybe</option><option value="no">No</option></select><input id="ansref" placeholder="Reference (TMC-...)"><input id="anstopic" placeholder="Topic (e.g. varied hours)"></div>
+      <textarea id="anstext" rows="3" placeholder="What they said"></textarea>
+      <div class="ask-row"><button type="button" id="anssave">Save answer</button><span class="hint" id="ansstatus" aria-live="polite"></span></div>
+      <div class="anslist" id="anslist"></div>
+    </details>
     <form class="panel" id="form" autocomplete="off" onsubmit="return false">
       <div class="grid">
         <label class="f">Credit score<input id="fScore" inputmode="numeric" placeholder="e.g. 680"></label>
@@ -333,6 +373,7 @@ function draw() {
     else if (steph && !steph.codes.includes(sc.state)) warn = `Stephanie isn't licensed in ${STATES[sc.state]}: an Xpert teammate licensed there would handle this loan.`;
   }
   LAST = res;
+  $("aeAskRow").hidden = !any || !res.length;
   const fits = res.filter((x) => x[1].kind === "fit").length, calls = res.filter((x) => x[1].kind === "call").length;
   const lenders = new Set(res.map((x) => x[0].lender)).size;
   let h = warn ? `<div class="warn">${escH(warn)}</div>` : "";
@@ -354,7 +395,7 @@ function init() {
     picked.has(t) ? picked.delete(t) : picked.add(t); b.setAttribute("aria-pressed", String(picked.has(t))); shown = 60; draw(); });
   $("form").addEventListener("input", () => { shown = 60; draw(); });
   $("form").addEventListener("change", () => { shown = 60; draw(); });
-  $("clearBtn").addEventListener("click", () => { $("form").reset(); picked.clear(); $("chips").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false")); shown = 60; draw(); });
+  $("clearBtn").addEventListener("click", () => { CONVO = []; $("form").reset(); picked.clear(); $("chips").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false")); shown = 60; draw(); });
   $("out").addEventListener("click", (e) => { if (e.target.id === "moreBtn") { shown += 60; draw(); } });
 }
 // ---- AI box: plain words -> filters (and an answer from our notes when the question needs one). Edge function lender-ask, staff only.
@@ -459,21 +500,176 @@ const thinking = (t) => `<div class="thinking" role="status"><span class="tdots"
     (ask || document.body).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   });
 })();
+// The conversation so far (questions + answers), for Ask the AEs. A new client ("start over" / cleared filters) starts a new one.
+let CONVO = [];
+const AE_INTENT = /\b(which|what|who)\b.{0,30}\b(investors?|lenders?|aes?)\b.{0,30}\b(ask|email|reach out|contact)\b|\bask the aes?\b/i;
 async function ask() {
   const q = $("askBox").value.trim(); if (!q) return $("askBox").focus();
+  if (AE_INTENT.test(q) && LAST.length) { $("askBox").value = ""; return aePick(q); }
   const out = $("askOut"), btn = $("askBtn"); btn.disabled = true; out.innerHTML = thinking("Reading your question");
   try {
     const p = await askFn({ mode: "parse", question: q, current: currentFilters() });
+    if (/\bstart over\b|\bnew client\b/i.test(q)) CONVO = [];
     applyFilters(p.filters);
     let h = p.note ? `<div class="set">${escH(p.note)}</div>` : "";
-    if (!p.needs_answer) { out.innerHTML = h + `<div class="hint">The list below is updated. Ask a follow-up any time.</div>`; return; }
+    if (!p.needs_answer) { CONVO.push({ q }); out.innerHTML = h + `<div class="hint">The list below is updated. Ask a follow-up any time.</div>`; $("aeAskRow").hidden = !LAST.length; return; }
     out.innerHTML = h + thinking(`Checking ${LAST.length} matching programs in our notes`);
     const keys = LAST.slice(0, 120).map(([g]) => keyOf(g)), fits = LAST.filter((x) => x[1].kind === "fit").map(([g]) => keyOf(g));
     const a = await askFn({ mode: "answer", question: q, current: currentFilters(), keys, fits });
+    CONVO.push({ q, a: a.answer }); CONVO = CONVO.slice(-6);
     out.innerHTML = h + `<div class="ans">${linkNames(a.answer)}</div>` + (a.matched > a.used ? `<div class="hint">Looked at the ${a.used} most relevant of ${a.matched} matching programs.</div>` : "");
+    $("aeAskRow").hidden = !LAST.length;
   } catch (e) { out.innerHTML = `<div class="err">${escH(e.message)}</div>`; }
   finally { btn.disabled = false; }
 }
+// ---- Ask the AEs (2026-12-10; behaviour copied from the Investor Directory's private finder). Staff only.
+// AE contacts and past AE answers load from Supabase tables ae_contacts / ae_answers (staff sign-in; never in this repo).
+// The AI (lender-ask "aes") picks 3 to 6 lenders; staff tick them; "Write the emails" (lender-ask "emails") makes ONE separate
+// email per lender with a reference in the subject. Nothing is sent from this page. Scenario only, never client details.
+const AE = { contacts: {}, answers: [], picks: [], mails: [], intro: "", busy: false };
+const S = (v) => v == null ? "" : String(v);
+const BASIS = { guideline: "Guideline supports it", past_answer: "Past AE answer", educated_guess: "Educated guess" };
+const VERD = { yes: "Yes", maybe: "Maybe", no: "No" };
+const ymd = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+function aeFor(l) {
+  const c = AE.contacts[l] || {};
+  const staff = c.ae_staff != null || c.email_staff != null || c.phone_staff != null;
+  return { ae: c.ae_staff ?? c.ae ?? "", email: c.email_staff ?? c.email ?? "", phone: c.phone_staff ?? c.phone ?? "",
+    check: staff ? "Updated here" + (c.staff_updated_at ? " on " + new Date(c.staff_updated_at).toLocaleDateString("en-US") : "") : c.check_note || "" };
+}
+const lenderNames = () => [...new Set(ALL.map((p) => p.lender))].filter((l) => l && l !== "Agency guidelines").sort((a, b) => a.localeCompare(b));
+function privacyFlags(t) {
+  const f = [];
+  if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)) f.push("an email address");
+  if (/\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/.test(t)) f.push("a phone number");
+  if (/\b\d{3}-\d{2}-\d{4}\b|\b9\d{2}-[78]\d-\d{4}\b|\b\d{9,}\b/.test(t)) f.push("an ID or account number");
+  if (/\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+(?:\s[A-Z][a-z]+)?\s(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Blvd|Way|Pl|Place|Cir|Circle|Pkwy|Trl|Trail)\b/.test(t)) f.push("a street address");
+  return f;
+}
+async function aeLoad() {
+  const [c, a] = await Promise.all([sb.from("ae_contacts").select("*"), sb.from("ae_answers").select("*").order("answered_on", { ascending: false }).limit(300)]);
+  if (!c.error) AE.contacts = Object.fromEntries((c.data || []).map((r) => [r.lender, r]));
+  if (!a.error) AE.answers = a.data || [];
+  aeLists(); aeLogRender(); aeRender();
+}
+async function aePick(q) {
+  const out = $("askOut"), btn = $("aeAskBtn"); if (AE.busy) return;
+  AE.busy = true; btn.disabled = true; $("askBtn").disabled = true;
+  out.insertAdjacentHTML("beforeend", `<div id="aeThink">${thinking("Picking lenders to ask")}</div>`);
+  try {
+    const keys = LAST.slice(0, 200).map(([g]) => keyOf(g)), fits = LAST.filter((x) => x[1].kind === "fit").map(([g]) => keyOf(g));
+    const r = await askFn({ mode: "aes", question: q || "Which investors should we ask?", current: currentFilters(), keys, fits, conversation: CONVO });
+    AE.picks = (r.picks || []).map((p) => ({ ...p, on: true })); AE.intro = r.intro || ""; AE.mails = [];
+    $("aemails").innerHTML = ""; $("aestatus").textContent = ""; $("aes").hidden = false; aeRender();
+    $("aes").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e) { out.insertAdjacentHTML("beforeend", `<div class="err">${escH(e.message)}</div>`); }
+  finally { const t = $("aeThink"); if (t) t.remove(); AE.busy = false; btn.disabled = false; $("askBtn").disabled = false; }
+}
+function aeContactHTML(c) {
+  if (!c.email) return `<span class="miss">No AE email on file${c.ae ? " (AE: " + escH(c.ae) + ")" : ""}.</span>`;
+  return `${escH(c.ae || "AE")} · <a href="mailto:${escH(c.email)}">${escH(c.email)}</a>${c.phone ? " · " + escH(c.phone) : ""}`;
+}
+function aeRender() {
+  if ($("aes").hidden) return;
+  $("aeIntro").textContent = AE.intro ? AE.intro + " Tick the ones to email." : "Tick the lenders to email.";
+  $("aelist").innerHTML = AE.picks.map((p, i) => {
+    const c = aeFor(p.lender), n = AE.answers.filter((a) => a.lender === p.lender).length;
+    return `<div class="aerow"><input type="checkbox" id="aep${i}" data-i="${i}" ${p.on ? "checked" : ""}><div>
+      <label for="aep${i}" class="who">${escH(p.lender)}</label>${p.basis ? `<span class="basis ${escH(p.basis)}">${escH(BASIS[p.basis] || "")}</span>` : ""}
+      ${p.reason ? `<div class="why">${escH(p.reason)}</div>` : ""}
+      <div class="ct">${aeContactHTML(c)}${c.check ? ` <span class="chk">· ${escH(c.check)}</span>` : ""} · <button type="button" class="linkbtn" data-fix="${i}">${c.email ? "Change AE" : "Add AE"}</button>${n ? ` · ${n} past answer${n > 1 ? "s" : ""}` : ""}</div>
+      ${p.fix ? `<div class="aefix"><input placeholder="AE name" data-f="ae" value="${escH(c.ae)}"><input placeholder="Email" data-f="email" inputmode="email" value="${escH(c.email)}"><input placeholder="Phone" data-f="phone" value="${escH(c.phone)}"><button type="button" class="sm" data-save="${i}">Save AE</button></div>` : ""}
+    </div></div>`;
+  }).join("") || `<div class="empty">No lenders picked yet. Add one below.</div>`;
+}
+function aeLists() {
+  const opts = lenderNames().map((l) => `<option>${escH(l)}</option>`).join("");
+  $("aeadd").innerHTML = `<option value="">Add another lender…</option>` + opts;
+  $("ansl").innerHTML = `<option value="">Lender…</option>` + opts;
+}
+function aeLogRender() {
+  $("aecount").textContent = AE.answers.length;
+  $("anslist").innerHTML = AE.answers.slice(0, 60).map((a) => `<div><b>${escH(a.lender)}</b> · <span class="v-${escH(a.verdict)}">${escH(VERD[a.verdict] || a.verdict)}</span> · ${escH(a.answered_on)}${a.ref ? " · " + escH(a.ref) : ""}${a.topic ? `<br><i>${escH(a.topic)}</i>` : ""}<br>${escH(a.summary)}</div>`).join("")
+    || `<div class="note">Nothing saved yet.</div>`;
+}
+async function aeWrite() {
+  const chosen = AE.picks.filter((p) => p.on), st = $("aestatus");
+  if (!chosen.length) { st.textContent = "Tick at least one lender first."; return; }
+  if (AE.busy) return;
+  AE.busy = true; $("aewrite").disabled = true; st.innerHTML = thinking("Writing the emails");
+  const d = new Date(), ref = "TMC-" + String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-"
+    + Array.from(crypto.getRandomValues(new Uint8Array(2)), (x) => "ABCDEFGHJKLMNPQRSTUVWXYZ"[x % 24]).join("");
+  try {
+    const q = CONVO.length ? CONVO[CONVO.length - 1].q : "Can you do this scenario?";
+    const v = await askFn({ mode: "emails", question: q, current: currentFilters(), conversation: CONVO, avoid: window.AE_AVOID || [],
+      lenders: chosen.map((p) => ({ lender: p.lender, why: p.reason || "" })) });
+    const sign = ($("aesign").value || "").trim(); try { localStorage.setItem("finder-sign", sign); } catch (e) {}
+    AE.mails = chosen.map((p) => {
+      const c = aeFor(p.lender), first = S(c.ae).trim().split(/\s+/)[0];
+      const hi = first && !/^(broker|ae|pending|n\/a|tbd)$/i.test(first) ? "Hi " + first + "," : "Hi there,";
+      const line = (v.per_lender || {})[p.lender] || "";
+      const body = `${hi}\n\nI have a scenario I'd like to run by you.${line ? " " + line : ""}\n\n${S(v.scenario).trim()}\n\n${S(v.question).trim()}\n\nCould you let me know if this works on your side, and anything you'd want to see up front?\n\nThank you,${sign ? "\n" + sign : ""}`;
+      return { lender: p.lender, to: c.email, ae: c.ae, subject: S(v.subject).trim() + " (" + ref + ")", body };
+    });
+    mailRender();
+    st.textContent = AE.mails.length + " email" + (AE.mails.length > 1 ? "s" : "") + " ready. Reference " + ref + " is in each subject, so replies can be matched.";
+    const { data: u } = await sb.auth.getUser();
+    await sb.from("ae_asks").insert({ ref, subject: S(v.subject), scenario: S(v.scenario), question: S(v.question), lenders: AE.mails.map((m) => m.lender), created_by: u?.user?.email || null });
+  } catch (e) { st.textContent = e.message || "The emails didn't finish. Try again."; }
+  finally { AE.busy = false; $("aewrite").disabled = false; }
+}
+function mailRender() {
+  $("aemails").innerHTML = AE.mails.map((m, i) => {
+    const fl = privacyFlags(m.body + " " + m.subject);
+    const mailto = "mailto:" + encodeURIComponent(m.to) + "?subject=" + encodeURIComponent(m.subject) + "&body=" + encodeURIComponent(m.body);
+    return `<div class="mail"><h3>${escH(m.lender)}</h3>
+    <div class="line"><b>To</b>${m.to ? `<span>${escH(m.ae ? m.ae + " <" + m.to + ">" : m.to)}</span><button type="button" class="sm" data-copy="to" data-m="${i}">Copy address</button>` : `<span class="flag">No AE email on file. Add it above before sending.</span>`}</div>
+    <div class="line"><b>Subject</b><span>${escH(m.subject)}</span><button type="button" class="sm" data-copy="subject" data-m="${i}">Copy subject</button></div>
+    ${fl.length ? `<p class="flag">Check before sending: this looks like it may contain ${escH(fl.join(", "))}. Remove anything that identifies the client.</p>` : ""}
+    <textarea data-body="${i}" aria-label="Email to ${escH(m.lender)}">${escH(m.body)}</textarea>
+    <div class="row"><button type="button" class="primary sm" data-copy="body" data-m="${i}">Copy email text</button>${m.to ? `<a class="btn sm" href="${escH(mailto)}" style="text-decoration:none">Open in email app</a>` : ""}<span class="hint" data-ok="${i}" aria-live="polite"></span></div>
+    </div>`;
+  }).join("");
+}
+async function aeCopy(i, what) {
+  const m = AE.mails[i]; if (!m) return; const ok = document.querySelector(`[data-ok="${i}"]`);
+  const text = what === "to" ? m.to : what === "subject" ? m.subject : m.body;
+  try { await navigator.clipboard.writeText(text); ok.textContent = (what === "to" ? "Address" : what === "subject" ? "Subject" : "Email text") + " copied."; }
+  catch (e) { if (what === "body") { const ta = document.querySelector(`[data-body="${i}"]`); ta.focus(); ta.select(); } ok.textContent = "Couldn't copy automatically. Select it and press Cmd+C."; }
+}
+$("aeAskBtn").addEventListener("click", () => aePick());
+$("aewrite").addEventListener("click", aeWrite);
+$("aes").addEventListener("change", (e) => {
+  const cb = e.target.closest("input[type=checkbox][data-i]"); if (cb) { AE.picks[+cb.dataset.i].on = cb.checked; return; }
+  if (e.target.id === "aeadd" && e.target.value) { const l = e.target.value; e.target.value = "";
+    const ex = AE.picks.find((p) => p.lender === l); if (ex) ex.on = true; else AE.picks.push({ lender: l, reason: "Added by you", on: true }); aeRender(); }
+});
+$("aes").addEventListener("input", (e) => { const ta = e.target.closest("textarea[data-body]"); if (ta && AE.mails[+ta.dataset.body]) AE.mails[+ta.dataset.body].body = ta.value; });
+$("aes").addEventListener("click", async (e) => {
+  const fx = e.target.closest("[data-fix]"); if (fx) { const p = AE.picks[+fx.dataset.fix]; p.fix = !p.fix; aeRender(); return; }
+  const cp = e.target.closest("[data-copy]"); if (cp) { aeCopy(+cp.dataset.m, cp.dataset.copy); return; }
+  const sv = e.target.closest("[data-save]"); if (!sv) return;
+  const p = AE.picks[+sv.dataset.save], row = sv.closest(".aefix"), val = (k) => row.querySelector(`[data-f="${k}"]`).value.trim();
+  const rec = { ae_staff: val("ae") || null, email_staff: val("email") || null, phone_staff: val("phone") || null };
+  if (rec.email_staff && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rec.email_staff)) { $("aestatus").textContent = "That email address doesn't look right."; return; }
+  const { data: u } = await sb.auth.getUser();
+  const full = { lender: p.lender, ...rec, staff_updated_at: new Date().toISOString(), staff_updated_by: u?.user?.email || null };
+  const { error } = await sb.from("ae_contacts").upsert(full, { onConflict: "lender" });
+  if (error) { $("aestatus").textContent = "Couldn't save the AE: " + error.message; return; }
+  AE.contacts[p.lender] = { ...(AE.contacts[p.lender] || {}), ...full }; p.fix = false; aeRender();
+  $("aestatus").textContent = "AE saved for everyone on the team.";
+});
+$("anssave").addEventListener("click", async () => {
+  const st = $("ansstatus"), lender = $("ansl").value, summary = $("anstext").value.trim();
+  if (!lender || !summary) { st.textContent = "Pick the lender and type what they said."; return; }
+  const fl = privacyFlags(summary); if (fl.length) { st.textContent = "Remove " + fl.join(", ") + " first. Keep it to the scenario."; return; }
+  const { data: u } = await sb.auth.getUser();
+  const row = { lender, verdict: $("ansv").value, summary, topic: $("anstopic").value.trim(), ref: $("ansref").value.trim(), answered_on: ymd(), created_by: u?.user?.email || null };
+  const { data, error } = await sb.from("ae_answers").insert(row).select().single();
+  if (error) { st.textContent = /duplicate/i.test(error.message) ? "That answer is already saved." : "Couldn't save: " + error.message; return; }
+  AE.answers.unshift(data); $("anstext").value = ""; $("ansref").value = ""; $("anstopic").value = ""; st.textContent = "Saved."; aeLogRender(); aeRender();
+});
+try { $("aesign").value = localStorage.getItem("finder-sign") || "Stephanie"; } catch (e) { $("aesign").value = "Stephanie"; }
 $("askBtn").addEventListener("click", ask);
 $("askBox").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } });
 (async () => {
@@ -488,6 +684,7 @@ $("askBox").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shi
   ALL = Array.isArray(d.programs) ? d.programs.filter((p) => p && p.status !== "from your list") : [];
   APPROVED = d.approved_states || null;
   DETAILS = d.details && typeof d.details === "object" ? d.details : {};
+  aeLoad().catch(() => {});
   const when = d.updated_at ? new Date(d.updated_at).toLocaleDateString("en-US", { dateStyle: "medium" }) : "";
   $("srcLine").innerHTML = `List updated ${escH(when || d.captured || "")} from the Investor Directory (it refreshes on its own). For full program details, open <a href="https://claude.ai/artifact/8jsz4FEdTuC7sbmcnMNh1V" target="_blank" rel="noopener">David's Lender Program Finder in Claude</a> (opens only for Claude accounts it's shared with).`;
   draw();
