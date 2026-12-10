@@ -3766,6 +3766,7 @@ async function asLender(v) {
     const near = res.length < 5 ? nearMisses(LENDER_DIR, scn).map(([g, why]) => `${g.lender}: ${g.program}: ${why}`) : [];
     const a = await lenderFn({ mode: "answer", question: q, current: f, keys, fits, near });
     lenderConvo.push({ q, a: a.answer }); lenderConvo = lenderConvo.slice(-6);
+    logLenderSearch(sb, "workspace", q, f, res, near, a.answer);
     done();
     const nFit = fits.length, nAll = res.length;
     const text = String(a.answer || "").replace(/\*\*/g, "") + `\n\n(${nFit} program${nFit === 1 ? "" : "s"} fit, ${nAll - nFit} worth a call. Lender names are for our team only.)`;

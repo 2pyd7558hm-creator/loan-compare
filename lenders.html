@@ -446,11 +446,14 @@ async function ask() {
     if (/\bstart over\b|\bnew client\b/i.test(q)) CONVO = [];
     applyFilters(p.filters);
     let h = p.note ? `<div class="set">${escH(p.note)}</div>` : "";
-    if (!p.needs_answer) { CONVO.push({ q }); out.innerHTML = h + `<div class="hint">The list below is updated. Ask a follow-up any time.</div>`; $("aeAskRow").hidden = !LAST.length; return; }
+    const nearTxt = () => NEAR.map(([g, why]) => `${g.lender}: ${g.program}: ${why}`);
+    if (!p.needs_answer) { CONVO.push({ q }); out.innerHTML = h + `<div class="hint">The list below is updated. Ask a follow-up any time.</div>`; $("aeAskRow").hidden = !LAST.length;
+      logLenderSearch(sb, "finder", q, currentFilters(), LAST, nearTxt(), ""); return; }
     out.innerHTML = h + thinking(`Checking ${LAST.length} matching programs in our notes`);
     const keys = LAST.slice(0, 120).map(([g]) => keyOf(g)), fits = LAST.filter((x) => x[1].kind === "fit").map(([g]) => keyOf(g));
-    const a = await askFn({ mode: "answer", question: q, current: currentFilters(), keys, fits, near: NEAR.map(([g, why]) => `${g.lender}: ${g.program}: ${why}`) });
+    const a = await askFn({ mode: "answer", question: q, current: currentFilters(), keys, fits, near: nearTxt() });
     CONVO.push({ q, a: a.answer }); CONVO = CONVO.slice(-6);
+    logLenderSearch(sb, "finder", q, currentFilters(), LAST, nearTxt(), a.answer);
     out.innerHTML = h + `<div class="ans">${linkNames(a.answer)}</div>` + (a.matched > a.used ? `<div class="hint">Looked at the ${a.used} most relevant of ${a.matched} matching programs.</div>` : "");
     $("aeAskRow").hidden = !LAST.length;
   } catch (e) { out.innerHTML = `<div class="err">${escH(e.message)}</div>`; }
