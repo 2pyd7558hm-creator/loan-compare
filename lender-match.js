@@ -99,3 +99,19 @@ function nearMisses(list, sc, max = 10) {
   out.sort((a, b) => (b[0].top30 ? 1 : 0) - (a[0].top30 ? 1 : 0) || String(a[0].lender).localeCompare(String(b[0].lender)));
   return out.slice(0, max);
 }
+
+// Save a search for 90 days (supabase/020_lender_searches.sql; staff only, never in GitHub). Emails, phone and ID numbers are taken
+// out of the question here; the workspace also takes out the client's name before calling. Never blocks or breaks the search.
+function scrubSearch(t) {
+  return String(t || "").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]").replace(/\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, "[phone]")
+    .replace(/\b\d{3}-\d{2}-\d{4}\b|\b9\d{2}-[78]\d-\d{4}\b|\b\d{9,}\b/g, "[number]").slice(0, 1500);
+}
+async function logLenderSearch(sb, source, question, filters, res, near, answer) {
+  try {
+    const { data: u } = await sb.auth.getUser();
+    const fits = res.filter((x) => x[1].kind === "fit").length;
+    await sb.from("lender_searches").insert({ source, created_by: u?.user?.email || null, question: scrubSearch(question), filters: filters || {},
+      fits, calls: res.length - fits, top: res.slice(0, 10).map(([g, r]) => `${g.lender}: ${g.program}${r.kind === "fit" ? "" : " (worth a call)"}`),
+      near: (near || []).slice(0, 10), answer: String(answer || "").slice(0, 6000) });
+  } catch (e) { /* saving is best effort */ }
+}
