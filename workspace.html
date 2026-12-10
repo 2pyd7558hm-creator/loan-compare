@@ -335,6 +335,7 @@ body.presenting #table td, body.presenting #table th { cursor: cell }
 .quick input { flex: 1 1 320px }
 .quick textarea { flex: 1 1 100%; font: inherit; font-size: 15px; line-height: 1.45; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; min-height: 70px; resize: vertical; width: 100% }
 .quick textarea:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px }
+#vStaff[data-pane="list"] #lenderBtn { display: none }
 .quick-help { font-size: 13px; color: var(--muted); margin: -6px 0 10px }
 .quick-help summary { cursor: pointer; color: var(--brand); font-weight: 600 }
 .quick-help ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.5 }
@@ -1077,6 +1078,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
         <form class="quick" id="quickForm">
           <textarea id="quickIn" rows="3" autocomplete="off" aria-label="Message the assistant" placeholder="Tell me what to change, e.g. make B 10% down, add a 15 yr at 5.875, round up A to $3,000"></textarea>
           <button class="btn primary" type="submit" id="quickBtn">Send</button>
+          <button class="btn" type="button" id="lenderBtn" title="Staff only: which lender programs fit this client, from our lender list; then pick lenders and write the AE emails">Ask Lenders</button>
         </form>
         <details class="quick-help"><summary>What can I type here?</summary>
             <ul>
@@ -3736,6 +3738,13 @@ function lenderHandoff(filters, run) {
   try { localStorage.setItem("tmcLenderHandoff", JSON.stringify({ t: Date.now(), filters, convo: lenderConvo, avoid: name ? [name] : [], run })); } catch (e) { /* storage blocked */ }
   window.open("lenders.html", "_blank", "noopener");
 }
+// "Ask Lenders" button (David 2026-12-10): the same check without typing, from the client's numbers alone
+$("lenderBtn").addEventListener("click", () => {
+  if ($("quickBtn").disabled) return;
+  const extra = $("quickIn").value.trim(); $("quickIn").value = "";
+  asUser(extra ? "Ask Lenders: " + extra : "Ask Lenders for this client");
+  asLender(extra ? `Which lender programs fit this client? ${extra}` : "Which lender programs fit this client? Best options first, and say what's missing that would narrow it down.");
+});
 async function asLender(v) {
   const known = { name: $("cName").value.trim() || null, addr: null };
   const q = stripNote(String(v), known).note;
