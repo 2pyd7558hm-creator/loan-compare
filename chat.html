@@ -494,13 +494,18 @@ const LIMIT_MSG = {
   offtopic: "I'm only able to help with home loan questions here. If a mortgage question comes up, call or text Stephanie at (303) 931-6776.",
   month: "Our assistant is taking a break for now. Stephanie is happy to help: use the form below, or call or text (303) 931-6776.",
 };
-async function turn(text) {
-  const note = scrub(text);
+// opts.note: what the AI gets instead of what's shown (the quick questions' answers, gathered into one message); with text null,
+// their answer is already on screen
+async function turn(text, opts) {
+  const o = opts || {}, note = o.note || scrub(text);
   // Contact details typed into the chat stay here and fill in the form instead
-  const ph = String(text).replace(SSN, "").match(PHONE), em = String(text).match(EMAIL);
+  const ph = String(text || "").replace(SSN, "").match(PHONE), em = String(text || "").match(EMAIL);
   if (ph) contact.phone = ph[0]; if (em) contact.email = em[0];
-  const history = log.filter((m) => m.who !== "t").map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : histText(m) }));
-  log.push({ who: "u", text, raw: text }, { who: "t", text: "Thinking…", at: Date.now(), steps: tStepsFor(text) }); draw(); tTick();
+  // The quick questions and answers (scr) aren't sent one by one: the AI sees their answers gathered into one message (hist)
+  const history = log.filter((m) => m.who !== "t" && !m.scr).map((m) => ({ who: m.who, text: m.who === "u" ? (m.hist || scrub(m.raw)) : histText(m) }));
+  if (text !== null && text !== undefined) log.push({ who: "u", text, raw: text });
+  if (o.note) { const u = [...log].reverse().find((m) => m.who === "u"); if (u) { u.scr = false; u.hist = o.note; } }
+  log.push({ who: "t", text: "Thinking…", at: Date.now(), steps: tStepsFor(o.note || text) }); draw(); tTick();
   busy = true; $("send").disabled = true;
   const r = await call({ mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, ...(calcCtx ? { calc: calcCtx } : {}), turnstile: verified ? "" : tsToken });
   log.pop(); busy = false; $("send").disabled = false;
@@ -519,8 +524,9 @@ async function turn(text) {
   // Didn't get an answer: take the message back off the screen only when it should be sent again
   if (d.error === "human_check") {
     // The check didn't pass: show a real checkbox and send the message again by itself once it passes (one automatic try)
-    log.pop(); draw(); verified = false;
-    if (!tsRetried) { tsRetried = true; tsRetry = text; resetTs(true); say("One quick check: if a box appears above, tap it and I'll send your message."); return null; }
+    // (Gathered quick answers stay on screen and are sent again by themselves once the check passes)
+    if (!o.note) { log.pop(); draw(); } verified = false;
+    if (!tsRetried || o.note) { tsRetried = true; tsRetry = { text: o.note ? null : text, o: o.note ? o : null }; resetTs(true); say("One quick check: if a box appears above, tap it and I'll send your message."); return null; }
     $("in").value = text; resetTs(true); say("Please finish the quick \"I'm human\" check above, then press Send again."); return null;
   }
   if (d.error === "too_long") { log.pop(); draw(); $("in").value = text; say(`That message is a bit long for me. Could you keep it under ${MAX_CHARS} characters?`); return null; }
@@ -543,44 +549,184 @@ function end() { ended = true; $("in").disabled = true; $("send").disabled = tru
 $("f").addEventListener("submit", (e) => {
   e.preventDefault(); const v = $("in").value.trim();
   if (!v || busy || ended || v.length > MAX_CHARS) return;
+  // An answer to a quick question needs no AI (and no "I'm human" check yet)
+  if (intake) { $("in").value = ""; counter(); intakeAnswer(v); return; }
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) { say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
 });
 $("log").addEventListener("click", (e) => { const b = e.target.closest("[data-chip]"); if (!b || busy) return; sendChip(b.dataset.chip); });
-// A tap answer. "Just a question" on the greeting gets a friendly prompt right away, with no wait (David 2026-12-10)
-const QUICK_START = {
-  "buy a home": { msg: "Exciting! We can help with that.", q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"] },
-  "refinance": { msg: "We can help with that.", q: "What would you like a refinance to do for you?", chips: ["Lower my payment", "Take cash out", "Pay it off sooner", "Not sure yet"] },
-  "tap my home's equity": { msg: "We can help with that.", q: "What would you like to use the money for?", chips: ["Home projects", "Pay off debt", "Something else"] },
-  "pay off debt": { msg: "We can help with that.", q: "Do you own your home right now?", chips: ["Yes, I own my home", "No, I rent"] },
-  "just a question": { msg: "", q: "Welcome! What's your question?" },
+/* ---- Quick questions (David 2026-12-10) ----
+   The simple questions (state, price, savings, credit, home value, what they owe...) come up instantly from a script, with tap
+   answers and no AI wait. Their answers are collected, and once the basics are in, the AI gets them all together in ONE message
+   ("I'm buying my first home. The home is in Colorado. Price...") and reasons over them as a whole (does the down payment fit the
+   price and score, which option fits), then carries on the chat as usual. Typing a question, or an answer the script can't read,
+   hands it to the AI right away with everything gathered so far. Each path mirrors the order the AI asks in. */
+const ST_CODES = "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
+const ST_NAMES = T_STATES.split("|");
+function stateOf(t) {
+  const s = String(t).trim().replace(/[.!]+$/, "");
+  if (/^[A-Z]{2}$/.test(s) && (ST_CODES.includes(s) || s === "DC")) return { code: s, name: s === "DC" ? "Washington, DC" : ST_NAMES[ST_CODES.indexOf(s)] };
+  const m = s.match(new RegExp("\\b(" + T_STATES + ")\\b", "i"));
+  if (!m) return null;
+  const i = ST_NAMES.findIndex((n) => n.toLowerCase() === m[1].toLowerCase());
+  return { code: ST_CODES[i], name: ST_NAMES[i] };
+}
+const fmtUsd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+// "450k", "$450,000", "450" (thousands, for prices and balances), "1.2m", "none" / "paid off" = 0
+function moneyOf(t, raw) {
+  const s = String(t).toLowerCase().replace(/,/g, "");
+  if (/\b(none|nothing|zero|paid off|paid it off|own it outright|free and clear|no mortgage|don'?t owe)\b/.test(s)) return 0;
+  const m = s.match(/\$?\s*(\d+(?:\.\d+)?)\s*(k|m|mil|million|thousand|grand)?\b/); if (!m) return null;
+  let n = Number(m[1]); const u = m[2] || "";
+  if (/^(k|thousand|grand)$/.test(u)) n *= 1000; else if (/^m/.test(u)) n *= 1e6; else if (!raw && n < 1000) n *= 1000;
+  return n > 0 && n < 1e8 ? Math.round(n) : n === 0 ? 0 : null;
+}
+function creditOf(t) {
+  const m = String(t).match(/\b([3-8]\d{2})\b/); if (!m) return "";
+  const n = Number(m[1]); if (n < 300 || n > 850) return "";
+  return n >= 740 ? "740_plus" : n >= 680 ? "680_739" : n >= 620 ? "620_679" : n >= 580 ? "580_619" : "under_580";
+}
+// Tap answers with a fixed meaning: [what it adds to their message, profile fields]
+const pick = (map) => (t) => { const k = Object.keys(map).find((x) => x.toLowerCase() === String(t).trim().toLowerCase()); return k ? { say: map[k][0], set: map[k][1] || {} } : null; };
+// Any other short answer is kept in their own words (the AI reads it); a question or a long message goes to the AI
+const plain = (label) => (t) => ({ say: label + " " + String(t).trim().replace(/[.!]+$/, "") + "." });
+const Q_STATE = { q: "Which state is the home in?", chips: ["Colorado", "Another state"],
+  take: (t) => {
+    if (/^another state$/i.test(String(t).trim())) return { again: "Which state is it in?" };
+    const s = stateOf(t); return s ? { say: `The home is in ${s.name}.`, set: { state: s.code } } : null;
+  } };
+const Q_CREDIT = { q: "Roughly where's your credit score?", chips: ["740+", "680 to 739", "620 to 679", "580 to 619", "Under 580", "Not sure"],
+  take: (t) => {
+    const p = pick({ "740+": ["My credit score is about 740 or higher.", { credit: "740_plus" }], "680 to 739": ["My credit score is about 680 to 739.", { credit: "680_739" }],
+      "620 to 679": ["My credit score is about 620 to 679.", { credit: "620_679" }], "580 to 619": ["My credit score is about 580 to 619.", { credit: "580_619" }],
+      "Under 580": ["My credit score is under 580.", { credit: "under_580" }], "Not sure": ["I'm not sure of my credit score.", { credit: "not_sure" }] })(t);
+    if (p) return p;
+    const c = creditOf(t); return c ? { say: `My credit score is about ${String(t).match(/\b[3-8]\d{2}\b/)[0]}.`, set: { credit: c } } : plain("My credit:")(t);
+  } };
+const money = (field, sayIt, opts) => (t) => {
+  const o = opts || {}, chip = o.chips && pick(o.chips)(t); if (chip) return chip;
+  const n = moneyOf(t, o.raw); if (n === null) return plain(o.label || "About that:")(t);
+  return { say: sayIt(n), set: { [field]: n } };
 };
-function sendChip(t) {
-  if (busy || ended) return;
-  // Every greeting button gets an instant first reply written ahead of time, with no wait for the AI (David 2026-12-10).
-  // What they type or tap next goes to the AI as usual, with this exchange in the conversation.
-  const quick = !log.length && QUICK_START[String(t).trim().toLowerCase()];
-  if (quick) {
-    log.push({ who: "u", text: t, raw: t }, { who: "a", text: (quick.msg ? quick.msg + " " : "") + quick.q, msg: quick.msg, q: quick.q, quick: quick.chips }); draw();
-    if (!quick.chips) try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ }
-    return;
-  }
-  // The "I'm human" check isn't done yet: the buttons go away and the chat starts at once (their answer and the thinking dots),
-  // and the question goes to the assistant as soon as the check passes (David 2026-12-10)
+const Q_VALUE = { q: "Roughly what's your home worth? A ballpark is fine.", take: money("home_value", (n) => `My home is worth about ${fmtUsd(n)}.`, { label: "My home's value:" }) };
+const Q_OWE = { q: "About how much do you still owe on your mortgage?", chips: ["It's paid off"],
+  take: money("current_balance", (n) => n ? `I owe about ${fmtUsd(n)} on my mortgage.` : "My home is paid off.", { label: "What I owe:", chips: { "It's paid off": ["My home is paid off, no mortgage.", { current_balance: 0 }] } }) };
+const Q_RATE = { q: "What's the interest rate on your current mortgage?", chips: ["Under 4%", "4% to 6%", "Over 6%", "Not sure"],
+  skip: (a) => a.current_balance === 0,
+  take: (t) => {
+    const p = pick({ "Under 4%": ["My current rate is under 4%."], "4% to 6%": ["My current rate is between 4% and 6%."], "Over 6%": ["My current rate is over 6%."], "Not sure": ["I'm not sure of my current rate."] })(t);
+    if (p) return p;
+    const m = String(t).match(/(\d{1,2}(?:\.\d{1,3})?)\s*%?/), n = m ? Number(m[1]) : 0;
+    return n >= 1 && n <= 15 ? { say: `My current rate is ${n}%.`, set: { current_rate: n } } : plain("My current rate:")(t);
+  } };
+const Q_SINCE = { q: "About how long have you had your current loan?", chips: ["Under 2 years", "2 to 5 years", "Over 5 years"],
+  skip: (a) => a.current_balance === 0, take: (t) => ({ say: `I've had my current loan ${/^under|^over/i.test(t.trim()) ? t.trim().toLowerCase() : "about " + t.trim().replace(/[.!]+$/, "")}.` }) };
+const Q_PAYMENT = { q: "About what's your monthly mortgage payment now?", skip: (a) => a.current_balance === 0, take: money("payment_now", (n) => `My mortgage payment is about ${fmtUsd(n)} a month.`, { raw: true, label: "My payment now:" }) };
+const Q_CASH = { q: "Roughly how much would you like to take out?", take: money("cash_out", (n) => `I'd like to take out about ${fmtUsd(n)}.`, { label: "Cash I'd like:" }) };
+const Q_DEBT = { q: "About how much debt would you like to pay off?", take: money("cash_out", (n) => `I'd like to pay off about ${fmtUsd(n)} of debt.`, { label: "Debt to pay off:" }) };
+const INTAKE = {
+  "buy a home": { msg: "Exciting! We can help with that.", steps: [
+    { q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
+      take: pick({ "My first home": ["I'm buying my first home.", { goal: "buy_first_home", first_time_buyer: 1 }], "I've bought before": ["I'm buying a home, and I've bought before.", { goal: "buy_home", first_time_buyer: 0 }] }) },
+    Q_STATE,
+    { q: "About what price range are you thinking?", chips: ["Under $300k", "$300k to $500k", "$500k to $750k", "Over $750k", "Not sure yet"],
+      take: money("price", (n) => `I'm thinking about a ${fmtUsd(n)} home.`, { label: "Price range:", chips: { "Under $300k": ["Price range: under $300k."], "$300k to $500k": ["Price range: $300k to $500k."],
+        "$500k to $750k": ["Price range: $500k to $750k."], "Over $750k": ["Price range: over $750k."], "Not sure yet": ["I'm not sure about the price yet."] } }) },
+    { q: "About how much do you have saved for the down payment and closing costs?", chips: ["Under $10k", "$10k to $25k", "$25k to $50k", "Over $50k", "Not sure"],
+      take: money("savings", (n) => `I have about ${fmtUsd(n)} saved for the down payment and closing costs.`, { label: "Saved:", chips: { "Under $10k": ["I have under $10k saved for the down payment and closing costs."],
+        "$10k to $25k": ["I have about $10k to $25k saved for the down payment and closing costs."], "$25k to $50k": ["I have about $25k to $50k saved for the down payment and closing costs."],
+        "Over $50k": ["I have over $50k saved for the down payment and closing costs."], "Not sure": ["I'm not sure yet how much I'll have for the down payment."] } }) },
+    Q_CREDIT] },
+  "refinance": { msg: "We can help with that.", steps: [
+    { q: "What would you like a refinance to do for you?", chips: ["Lower my payment", "Take cash out", "Pay it off sooner", "Not sure yet"],
+      take: pick({ "Lower my payment": ["I want to refinance to lower my payment.", { goal: "refi_lower_payment" }], "Take cash out": ["I want to refinance and take cash out.", { goal: "cash_out" }],
+        "Pay it off sooner": ["I want to refinance to pay my home off sooner."], "Not sure yet": ["I'm thinking about refinancing but not sure what I want it to do yet."] }) },
+    Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_SINCE,
+    { ...Q_PAYMENT, skip: (a) => a.goal !== "refi_lower_payment" || a.current_balance === 0 },
+    { ...Q_CASH, skip: (a) => a.goal !== "cash_out" },
+    Q_CREDIT] },
+  "tap my home's equity": { msg: "We can help with that.", steps: [
+    { q: "What would you like to use the money for?", chips: ["Home projects", "Pay off debt", "Something else"],
+      take: pick({ "Home projects": ["I'd like to use my home's equity for home projects."], "Pay off debt": ["I'd like to use my home's equity to pay off debt."], "Something else": ["I'd like to use my home's equity for something else."] }) },
+    Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_SINCE, Q_CASH, Q_CREDIT] },
+  "pay off debt": { msg: "We can help with that.", steps: [
+    // Renters go straight to the AI (paying off debt without a home to borrow against is its own conversation)
+    { q: "Do you own your home right now?", chips: ["Yes, I own my home", "No, I rent"],
+      take: pick({ "Yes, I own my home": ["I want to pay off debt, and I own my home."], "No, I rent": ["I want to pay off debt. I rent, I don't own a home.", { _ai: true }] }) },
+    Q_DEBT, Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_SINCE, Q_CREDIT] },
+  "just a question": { msg: "", q: "Welcome! What's your question?", steps: [] },
+};
+// The script in progress: which path, which step, what they've said (for the AI) and the profile fields gathered
+let intake = null;
+function intakeAsk(qtext) {
+  const st = INTAKE[intake.path].steps[intake.i];
+  const first = intake.i === 0 && !intake.said.length && !qtext, msg = first ? INTAKE[intake.path].msg : "";
+  const q = qtext || st.q, chips = qtext ? undefined : st.chips;
+  log.push({ who: "a", text: (msg ? msg + " " : "") + q, msg, q, quick: chips, scr: true }); draw();
+  if (!chips) try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ }
+}
+// The AI takes over with everything gathered, as one message from them (plus whatever they just typed that the script couldn't use)
+function intakeToAI(shown, extra) {
+  const note = [...intake.said, extra || ""].filter(Boolean).join(" ").slice(0, MAX_CHARS);
+  profile = { ...profile, ...intake.set };
+  intake = null;
+  aiTurn(shown, note);
+}
+// Their answer to the current scripted question. true = handled here (instantly, or handed to the AI)
+function intakeAnswer(t) {
+  if (!intake) return false;
+  const text = String(t).trim(); if (!text) return true;
+  const st = INTAKE[intake.path].steps[intake.i];
+  // A question, or a long message, is for the AI
+  const asking = /\?/.test(text) || text.split(/\s+/).length > 12 || /^(what|how|can|could|do|does|is|are|should|would|will|why|when|which|who|tell|explain)\b/i.test(text);
+  const got = asking ? null : st.take(text);
+  if (!got) { log.push({ who: "u", text, raw: text, scr: true }); intakeToAI(null, scrub(text)); return true; }
+  log.push({ who: "u", text, raw: text, scr: true });
+  if (got.again) { intakeAsk(got.again); return true; }
+  const set = { ...(got.set || {}) }, toAI = set._ai; delete set._ai;
+  intake.said.push(scrub(got.say)); Object.assign(intake.set, set);
+  if (toAI) { intakeToAI(null); return true; }
+  // Next question that applies (skips ones that don't fit, like the rate when the home is paid off)
+  const steps = INTAKE[intake.path].steps;
+  do intake.i++; while (intake.i < steps.length && steps[intake.i].skip && steps[intake.i].skip(intake.set));
+  if (intake.i >= steps.length) { intakeToAI(null); return true; }
+  intakeAsk();
+  return true;
+}
+// An AI turn, once the "I'm human" check allows. shown = text to show as their message (null when it's already on screen)
+function aiTurn(shown, note) {
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) {
+    // The "I'm human" check isn't done yet: the chat starts at once (their answer and the thinking dots),
+    // and the question goes to the assistant as soon as the check passes (David 2026-12-10)
     busy = true; $("send").disabled = true;
-    log.push({ who: "u", text: t, raw: t }, { who: "t", text: "Thinking…", at: Date.now(), steps: tStepsFor(t) }); draw(); tTick();
-    const t0 = Date.now();
+    if (shown) log.push({ who: "u", text: shown, raw: shown });
+    log.push({ who: "t", text: "Thinking…", at: Date.now(), steps: tStepsFor(note || shown) }); draw(); tTick();
+    const t0 = Date.now(), n = shown ? 2 : 1;
     const wait = () => {
-      if (verified || tsToken) { log.splice(-2, 2); busy = false; turn(t); return; }
+      if (verified || tsToken) { log.splice(-n, n); busy = false; turn(shown, { note }); return; }
       if (Date.now() - t0 < 120000) { setTimeout(wait, 300); return; }
-      log.splice(-2, 2); busy = false; $("send").disabled = false; $("in").value = t; counter();
+      log.splice(-n, n); busy = false; $("send").disabled = false; draw();
       say("One moment: please finish the quick \"I'm human\" check above, then press Send.");
     };
     setTimeout(wait, 300);
     return;
   }
-  $("in").value = t; $("f").requestSubmit();
+  turn(shown, { note });
+}
+function sendChip(t) {
+  if (busy || ended) return;
+  const key = String(t).trim().toLowerCase();
+  // Every greeting button starts its quick questions right away, with no wait for the AI (David 2026-12-10)
+  if (!log.length && INTAKE[key]) {
+    const path = INTAKE[key];
+    log.push({ who: "u", text: t, raw: t, scr: !!path.steps.length });
+    if (!path.steps.length) { log.push({ who: "a", text: path.q, msg: "", q: path.q }); draw(); try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } return; }
+    intake = { path: key, i: 0, said: [], set: {} };
+    intakeAsk();
+    return;
+  }
+  if (intakeAnswer(t)) return;
+  aiTurn(t, null);
 }
 $("in").dataset.ph = $("in").placeholder;
 /* ---- The empty typing box "types" example questions so it feels alive (David, 2026-12-03) ----
@@ -690,10 +836,10 @@ $("lead").addEventListener("submit", async (e) => {
 
 /* ---- "I'm human" check (Cloudflare Turnstile), once per conversation ---- */
 // always = true shows a visible checkbox (used after a failed check, so iPhones never get stuck with nothing to tap)
-let tsAlways = false, tsRetry = "", tsRetried = false;
+let tsAlways = false, tsRetry = null, tsRetried = false;
 function tsRender() {
   tsWidget = window.turnstile.render("#ts", { sitekey: TURNSTILE_SITE_KEY, appearance: tsAlways ? "always" : "interaction-only", action: "chat",
-    callback: (t) => { tsToken = t; if (tsRetry && !busy && !ended) { const v = tsRetry; tsRetry = ""; turn(v); } },
+    callback: (t) => { tsToken = t; if (tsRetry && !busy && !ended) { const v = tsRetry; tsRetry = null; turn(v.text, v.o); } },
     "expired-callback": () => { tsToken = ""; },
     "error-callback": () => { tsToken = ""; if (!tsAlways) { tsAlways = true; setTimeout(() => resetTs(true), 50); } return true; } });
 }
@@ -772,9 +918,9 @@ addEventListener("message", (e) => { if (FRAMED && e.source === window.parent &&
 // The conversation so far, packed into the address of the full-screen page (contact details taken out)
 function packChat(extra) {
   const clean = (t) => String(t || "").replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
-  const l = log.filter((m) => m.who === "u" || m.who === "a").slice(-40).map((m) => m.who === "u" ? { w: "u", t: clean(m.raw || m.text) }
-    : { w: "a", t: clean(m.text), m: m.msg ? clean(m.msg) : undefined, q: m.q ? clean(m.q) : undefined, r: m.rec || undefined, k: m.quick || undefined });
-  const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, i: clean($("in").value), u: txt(document.referrer, 300), x: typeof calcCtx === "string" && calcCtx ? calcCtx : undefined, ...extra };
+  const l = log.filter((m) => m.who === "u" || m.who === "a").slice(-40).map((m) => ({ ...(m.who === "u" ? { w: "u", t: clean(m.raw || m.text), h: m.hist ? clean(m.hist) : undefined }
+    : { w: "a", t: clean(m.text), m: m.msg ? clean(m.msg) : undefined, q: m.q ? clean(m.q) : undefined, r: m.rec || undefined, k: m.quick || undefined }), s: m.scr ? 1 : undefined }));
+  const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, ik: intake || undefined, i: clean($("in").value), u: txt(document.referrer, 300), x: typeof calcCtx === "string" && calcCtx ? calcCtx : undefined, ...extra };
   const b = btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const u = new URL("chat.html", location.href); u.search = "?embed=1&full=1"; u.hash = "c=" + b;
   return u.toString();
@@ -797,6 +943,11 @@ if (SOLO_FULL) {
       : { who: "a", text: txt(x.t, 4000), msg: x.m === undefined ? undefined : txt(x.m, 4000), q: x.q === undefined ? undefined : txt(x.q, 600),
           rec: x.r && typeof x.r === "object" ? { headline: txt(x.r.headline, 300), details: txt(x.r.details, 1500) } : undefined,
           quick: Array.isArray(x.k) ? x.k.slice(0, 8).map((c) => txt(c, 80)) : undefined });
+    // Quick questions in progress carry on where they were (scr: asked by the script; hist: their gathered answers)
+    if (Array.isArray(st.l)) st.l.slice(-40).filter((x) => x && (x.w === "u" || x.w === "a")).forEach((x, i) => { if (!log[i]) return; if (x.s) log[i].scr = true; if (x.w === "u" && x.h) log[i].hist = txt(x.h, MAX_CHARS); });
+    const ik = st.ik;
+    if (ik && typeof ik === "object" && INTAKE[ik.path] && ik.path !== "just a question" && Number.isInteger(ik.i) && ik.i >= 0 && ik.i < INTAKE[ik.path].steps.length && Array.isArray(ik.said))
+      intake = { path: ik.path, i: ik.i, said: ik.said.slice(0, 12).map((x) => txt(x, 200)), set: ik.set && typeof ik.set === "object" ? Object.fromEntries(Object.entries(ik.set).filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && ["string", "number"].includes(typeof v)).map(([k, v]) => [k, typeof v === "string" ? txt(v, 40) : v])) : {} };
     if (txt(st.i, 2000)) { $("in").value = txt(st.i, 2000); }
     if (/^https:\/\/([\w-]+\.)*thatmortgagecouple\.(com|pages\.dev)\//.test(txt(st.u, 300))) pageFrom = txt(st.u, 300);
     // The calculator's numbers, when the chat came from inside a calculator (same clean-up as when the calculator sends them)
