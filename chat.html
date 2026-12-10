@@ -548,12 +548,21 @@ $("f").addEventListener("submit", (e) => {
 });
 $("log").addEventListener("click", (e) => { const b = e.target.closest("[data-chip]"); if (!b || busy) return; sendChip(b.dataset.chip); });
 // A tap answer. "Just a question" on the greeting gets a friendly prompt right away, with no wait (David 2026-12-10)
+const QUICK_START = {
+  "buy a home": { msg: "Exciting! We can help with that.", q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"] },
+  "refinance": { msg: "We can help with that.", q: "What would you like a refinance to do for you?", chips: ["Lower my payment", "Take cash out", "Pay it off sooner", "Not sure yet"] },
+  "tap my home's equity": { msg: "We can help with that.", q: "What would you like to use the money for?", chips: ["Home projects", "Pay off debt", "Something else"] },
+  "pay off debt": { msg: "We can help with that.", q: "Do you own your home right now?", chips: ["Yes, I own my home", "No, I rent"] },
+  "just a question": { msg: "", q: "Welcome! What's your question?" },
+};
 function sendChip(t) {
   if (busy || ended) return;
-  if (!log.length && /^just a question$/i.test(String(t).trim())) {
-    const w = "Welcome! What's your question?";
-    log.push({ who: "u", text: t, raw: t }, { who: "a", text: w, msg: "", q: w }); draw();
-    try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ }
+  // Every greeting button gets an instant first reply written ahead of time, with no wait for the AI (David 2026-12-10).
+  // What they type or tap next goes to the AI as usual, with this exchange in the conversation.
+  const quick = !log.length && QUICK_START[String(t).trim().toLowerCase()];
+  if (quick) {
+    log.push({ who: "u", text: t, raw: t }, { who: "a", text: (quick.msg ? quick.msg + " " : "") + quick.q, msg: quick.msg, q: quick.q, quick: quick.chips }); draw();
+    if (!quick.chips) try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ }
     return;
   }
   // The "I'm human" check isn't done yet: the buttons go away and the chat starts at once (their answer and the thinking dots),
