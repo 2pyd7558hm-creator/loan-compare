@@ -676,6 +676,8 @@ body:not(.embed) .intro::after { content: ""; position: absolute; left: 0; right
 body:not(.embed) .intro.drawn::after { display: none }
 .range-art { position: absolute; left: 0; bottom: 0; width: 100%; height: var(--art-h, 110px); pointer-events: none; display: block }
 body.embed .range-art { display: none }
+/* Inside the website, the page shows its own H1 and intro: hide the repeated title and intro on screen; keep the tag + Print button, and keep the title when printed (Website note, 2026-12-10) */
+@media screen { body.embed .intro h1, body.embed .intro > p { display: none } }
 @media print { .range-art { display: none !important } }
 .next-steps { border-top: 4px solid var(--teal) }
 .ns-head h2 { font-size: 24px }
