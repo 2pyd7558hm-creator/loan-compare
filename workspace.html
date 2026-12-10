@@ -4489,6 +4489,8 @@ addEventListener("message", (e) => {
   if (d.tmcEmbedReady) tellChatFull();
   if (d.tmcFull === "open" || d.tmcFull === "close") {
     const on = d.tmcFull === "open";
+    // Phones only: on a computer or tablet the chat stays in the calculator (David 2026-12-10)
+    if (on && !((matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) && Math.min(screen.width || 9999, screen.height || 9999) < 600)) return;
     document.documentElement.classList.toggle("chat-full", on);
     if (window.parent !== window) try { window.parent.postMessage({ tmcFull: d.tmcFull }, "*"); } catch (er) {}
     if (!on && window.tmcTellHeight) window.tmcTellHeight();

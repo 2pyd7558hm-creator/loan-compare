@@ -708,7 +708,7 @@ function showOpening() {
   if (!hintShown) { hintShown = true; setTimeout(() => r.classList.add("hint"), 450); hintT = setTimeout(() => r.classList.remove("hint"), 4000); }
 }
 function goFull() {
-  if (isFull) return;
+  if (isFull || !phoneSized()) return; // phones only: computers and tablets never open full screen (David 2026-12-10)
   // Report the height once more first, so a page that is still waiting for it knows the chat is alive (and doesn't reload it)
   if (FRAMED && window.tmcTellHeight) try { window.tmcTellHeight(); } catch (e) { /* keep going */ }
   isFull = true; document.documentElement.classList.add("full");
@@ -751,7 +751,7 @@ function unpackChat() {
 }
 if (SOLO_FULL) {
   document.documentElement.classList.add("solo");
-  goFull();
+  goFull(); // on a computer this page simply shows the normal chat
   const st = unpackChat();
   if (st && typeof st === "object") {
     if (typeof st.s === "string" && /^[\w-]{8,64}$/.test(st.s)) session = st.s;

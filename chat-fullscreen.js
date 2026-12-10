@@ -30,8 +30,10 @@
     set(open, "top", (v ? v.offsetTop : 0) + "px");
     set(open, "height", (v ? v.height : window.innerHeight) + "px");
   }
+  // Phones only: a computer or tablet never stretches the chat over the page
+  function phone() { try { return (window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) && Math.min(screen.width || 9999, screen.height || 9999) < 600; } catch (e) { return false; } }
   function openFull(f) {
-    if (open) return;
+    if (open || !phone()) return;
     open = f; frameStyle = f.getAttribute("style") || ""; bodyStyle = document.body.getAttribute("style") || ""; y = window.pageYOffset || 0;
     var props = { position: "fixed", left: "0", right: "auto", bottom: "auto", width: "100%", "max-width": "none", "max-height": "none", "min-height": "0",
       margin: "0", border: "0", "border-radius": "0", transform: "none", "z-index": "2147483647", background: "#f5f5f7" };
