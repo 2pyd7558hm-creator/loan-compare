@@ -10,6 +10,11 @@ const STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA:
 const NICHE = [[/cannabis/i, "cannabis"], [/\bITIN\b/i, "itin"], [/foreign national|\bFN\b/i, "fn"], [/DSCR|investor cash ?flow/i, "dscr"], [/reverse|HECM/i, "reverse"],
   [/construction|\blot\b/i, "construction"], [/bridge|fix.{0,5}flip/i, "bridge"], [/commercial/i, "commercial"], [/condotel/i, "nonwarr"], [/short.?term rental|airbnb/i, "str"],
   [/manufactured|mobile/i, "manufactured"], [/renovation|rehab/i, "reno"]];
+// Everyday words staff might type for each situation tag (lowercase)
+const TEXT_TAGS = { itin: ["itin", "no ssn", "no social", "tax id", "taxpayer id", "undocumented"], fn: ["foreign national", "foreign"], bank_stmt: ["bank statement"],
+  dscr: ["dscr", "debt service"], str: ["short term rental", "short-term rental", "airbnb", "vrbo"], credit_event: ["bankruptcy", "foreclosure", "short sale"],
+  nonwarr: ["non-warrantable", "nonwarrantable", "condotel"], asset: ["asset depletion", "asset based", "asset-based"], pnl: ["p&l", "profit and loss"],
+  cross: ["blanket", "cross collateral", "cross-collateral"], entity: ["llc"], reverse: ["reverse", "hecm"], cannabis: ["cannabis"], manufactured: ["manufactured", "mobile home"] };
 function notInStates(states, st) {
   const nm = STATES[st];
   for (const m of String(states || "").matchAll(/\bnot\s+(?:(?:available|offered|allowed|eligible)\s+)?(?:in\s+)?([^.;]*)/gi)) {
@@ -24,7 +29,10 @@ function check(g, sc) {
   const tags = Array.isArray(g.tags) ? g.tags : [];
   const name = String(g.program || "");
   // A name search matches from the start of a word ("itin" finds "ITIN", not "underwriting")
-  const searched = sc.text && new RegExp(`(^|[^a-z0-9])${sc.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(`${g.lender} ${name}`.toLowerCase());
+  // It also matches the program's situation tags, with everyday words for them ("ITIN", "no SSN", "tax ID" find every ITIN-tagged
+  // program, even when ITIN isn't in its name; Investor Directory note 2026-12-10)
+  const searched = sc.text && (new RegExp(`(^|[^a-z0-9])${sc.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(`${g.lender} ${name}`.toLowerCase())
+    || tags.some((t) => (TEXT_TAGS[t] || [t]).some((w) => w.length > 2 && sc.text.length > 2 && (w.startsWith(sc.text) || sc.text.includes(w)))));
   if (sc.text && !searched) return null;
   // With nothing filled in, every program shows (browse mode). Once details are in, niche programs need their situation picked.
   const browsing = !sc.text && sc.score == null && sc.loan == null && sc.ltv == null && sc.dti == null && !sc.occ && !sc.state && !sc.tags.length;
