@@ -1543,10 +1543,12 @@ export function capabilitiesText(programs: any[], captured = "") {
   const home = stat(programs.filter((p) => !tagsOf(p).includes("commercial")));
   const lines = [`CAPABILITIES (our full current program list: ${programs.length} programs${captured ? `, updated ${captured}` : ""}. For general "what can you do" questions only.)`,
     `- Home loans overall: loan amounts up to ${money(home.maxLoan)}; some programs consider credit scores as low as ${home.minScore}.`];
+  // Commercial lending is not marketed and gets no figures (David 2026-12-11, Investor Directory stop-marketing note): case by case with David
   const com = stat(programs.filter((p) => tagsOf(p).includes("commercial")));
-  if (com.n && com.maxLoan) lines.push(`- Commercial property: up to ${money(com.maxLoan)}.`);
+  if (com.n) lines.push(`- Commercial property: no amounts, limits or program details. Say it's case by case and offer to have David reach out (use the Stephanie form; she'll pass it to David).`);
   lines.push("- Program types we offer (largest loan, lowest score considered):");
   for (const [t, label] of Object.entries(PROGRAM_TYPES)) {
+    if (t === "commercial") continue; // no commercial figures (see above)
     // Commercial programs (SBA, farm) only count toward the commercial line, not home-loan types like rural or construction
     const st = stat(programs.filter((p) => hasType(p, t) && (t === "commercial" || !tagsOf(p).includes("commercial"))));
     if (!st.n) continue;
