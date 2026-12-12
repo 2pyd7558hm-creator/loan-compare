@@ -610,10 +610,10 @@ const money = (field, sayIt, opts) => (t) => {
   const n = moneyOf(t, o.raw); if (n === null) return plain(o.label || "About that:")(t);
   return { say: sayIt(n), set: { [field]: n } };
 };
-const Q_VALUE = { q: "Roughly what's your home worth? A ballpark is fine.", take: money("home_value", (n) => `My home is worth about ${fmtUsd(n)}.`, { label: "My home's value:" }) };
-const Q_OWE = { q: "About how much do you still owe on your mortgage?", chips: ["It's paid off"],
+const Q_VALUE = { field: "home_value", q: "Roughly what's your home worth? A ballpark is fine.", take: money("home_value", (n) => `My home is worth about ${fmtUsd(n)}.`, { label: "My home's value:" }) };
+const Q_OWE = { field: "current_balance", q: "About how much do you still owe on your mortgage?", chips: ["It's paid off"],
   take: money("current_balance", (n) => n ? `I owe about ${fmtUsd(n)} on my mortgage.` : "My home is paid off.", { label: "What I owe:", chips: { "It's paid off": ["My home is paid off, no mortgage.", { current_balance: 0 }] } }) };
-const Q_RATE = { q: "What's the interest rate on your current mortgage?", chips: ["Under 4%", "4% to 6%", "Over 6%", "Not sure"],
+const Q_RATE = { field: "current_rate", q: "What's the interest rate on your current mortgage?", chips: ["Under 4%", "4% to 6%", "Over 6%", "Not sure"],
   skip: (a) => a.current_balance === 0,
   take: (t) => {
     const p = pick({ "Under 4%": ["My current rate is under 4%."], "4% to 6%": ["My current rate is between 4% and 6%."], "Over 6%": ["My current rate is over 6%."], "Not sure": ["I'm not sure of my current rate."] })(t);
@@ -623,18 +623,50 @@ const Q_RATE = { q: "What's the interest rate on your current mortgage?", chips:
   } };
 const Q_SINCE = { q: "About how long have you had your current loan?", chips: ["Under 2 years", "2 to 5 years", "Over 5 years"],
   skip: (a) => a.current_balance === 0, take: (t) => ({ say: `I've had my current loan ${/^under|^over/i.test(t.trim()) ? t.trim().toLowerCase() : "about " + t.trim().replace(/[.!]+$/, "")}.` }) };
-const Q_PAYMENT = { q: "About what's your monthly mortgage payment now?", skip: (a) => a.current_balance === 0, take: money("payment_now", (n) => `My mortgage payment is about ${fmtUsd(n)} a month.`, { raw: true, label: "My payment now:" }) };
-const Q_CASH = { q: "Roughly how much would you like to take out?", take: money("cash_out", (n) => `I'd like to take out about ${fmtUsd(n)}.`, { label: "Cash I'd like:" }) };
+const Q_PAYMENT = { field: "payment_now", q: "About what's your monthly mortgage payment now?", skip: (a) => a.current_balance === 0, take: money("payment_now", (n) => `My mortgage payment is about ${fmtUsd(n)} a month.`, { raw: true, label: "My payment now:" }) };
+const Q_CASH = { field: "cash_out", q: "Roughly how much would you like to take out?", take: money("cash_out", (n) => `I'd like to take out about ${fmtUsd(n)}.`, { label: "Cash I'd like:" }) };
 const Q_DEBT = { q: "About how much debt would you like to pay off?", take: money("cash_out", (n) => `I'd like to pay off about ${fmtUsd(n)} of debt.`, { label: "Debt to pay off:" }) };
+/* ---- Numbers the calculator around this chat already has (David 2026-12-12: the HELOC calculator passed the home's value,
+   then the quick questions asked for it anyway). Read from the calculator's "What they entered" lines; blank boxes don't count.
+   A quick question whose answer is here is skipped, and the number goes along with their answers. */
+const CALC_FIELDS = [
+  [/^(current value|home value|price or value|home'?s value|value)$/i, "home_value"],
+  [/^(home price( today)?|purchase price|price|price or value)$/i, "price"],
+  [/^(current )?mortgage balance$|^what you owe$/i, "current_balance"],
+  [/^(your )?current (mortgage )?rate$|^your current mortgage rate$/i, "current_rate"],
+  [/^current (total )?monthly payment$/i, "payment_now"],
+  [/^cash to take out$/i, "cash_out"],
+  [/^(cash for down payment|savings and checking)$/i, "savings"],
+];
+function calcFacts() {
+  const out = {}, t = typeof calcCtx === "string" ? calcCtx : "", i = t.indexOf("What they entered:");
+  if (i < 0) return out;
+  for (const line of t.slice(i).split("\n").slice(1)) {
+    if (!line.trim()) break;
+    const m = line.match(/^\s*([^:]{2,60}):\s*(.+)$/); if (!m || /blank|optional/i.test(m[2])) continue;
+    const n = Number(m[2].replace(/\(.*\)/g, "").replace(/[^0-9.]/g, ""));
+    if (!isFinite(n) || m[2].replace(/[^0-9]/g, "") === "") continue;
+    for (const [re, f] of CALC_FIELDS) if (re.test(m[1].trim()) && !(f in out)) {
+      if (f === "current_rate" ? n > 0 && n < 20 : n >= 0) out[f] = n;
+    }
+  }
+  return out;
+}
+// Fill in what the calculator already knows (never over what they told the chat), then move to the first question still worth asking
+function intakeSkip() {
+  const facts = calcFacts(), steps = INTAKE[intake.path].steps;
+  for (const [k, v] of Object.entries(facts)) if (!(k in intake.set)) intake.set[k] = v;
+  while (intake.i < steps.length && ((steps[intake.i].field && steps[intake.i].field in intake.set) || (steps[intake.i].skip && steps[intake.i].skip(intake.set)))) intake.i++;
+}
 const INTAKE = {
   "buy a home": { msg: "Exciting! We can help with that.", steps: [
     { q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
       take: pick({ "My first home": ["I'm buying my first home.", { goal: "buy_first_home", first_time_buyer: 1 }], "I've bought before": ["I'm buying a home, and I've bought before.", { goal: "buy_home", first_time_buyer: 0 }] }) },
     Q_STATE,
-    { q: "About what price range are you thinking?", chips: ["Under $300k", "$300k to $500k", "$500k to $750k", "Over $750k", "Not sure yet"],
+    { field: "price", q: "About what price range are you thinking?", chips: ["Under $300k", "$300k to $500k", "$500k to $750k", "Over $750k", "Not sure yet"],
       take: money("price", (n) => `I'm thinking about a ${fmtUsd(n)} home.`, { label: "Price range:", chips: { "Under $300k": ["Price range: under $300k."], "$300k to $500k": ["Price range: $300k to $500k."],
         "$500k to $750k": ["Price range: $500k to $750k."], "Over $750k": ["Price range: over $750k."], "Not sure yet": ["I'm not sure about the price yet."] } }) },
-    { q: "About how much do you have saved for the down payment and closing costs?", chips: ["Under $10k", "$10k to $25k", "$25k to $50k", "Over $50k", "Not sure"],
+    { field: "savings", q: "About how much do you have saved for the down payment and closing costs?", chips: ["Under $10k", "$10k to $25k", "$25k to $50k", "Over $50k", "Not sure"],
       take: money("savings", (n) => `I have about ${fmtUsd(n)} saved for the down payment and closing costs.`, { label: "Saved:", chips: { "Under $10k": ["I have under $10k saved for the down payment and closing costs."],
         "$10k to $25k": ["I have about $10k to $25k saved for the down payment and closing costs."], "$25k to $50k": ["I have about $25k to $50k saved for the down payment and closing costs."],
         "Over $50k": ["I have over $50k saved for the down payment and closing costs."], "Not sure": ["I'm not sure yet how much I'll have for the down payment."] } }) },
@@ -690,7 +722,7 @@ function intakeAnswer(t) {
   if (toAI) { intakeToAI(null); return true; }
   // Next question that applies (skips ones that don't fit, like the rate when the home is paid off)
   const steps = INTAKE[intake.path].steps;
-  do intake.i++; while (intake.i < steps.length && steps[intake.i].skip && steps[intake.i].skip(intake.set));
+  intake.i++; intakeSkip();
   if (intake.i >= steps.length) { intakeToAI(null); return true; }
   intakeAsk();
   return true;
@@ -724,6 +756,7 @@ function sendChip(t) {
     log.push({ who: "u", text: t, raw: t, scr: !!path.steps.length });
     if (!path.steps.length) { log.push({ who: "a", text: path.q, msg: "", q: path.q }); draw(); try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } return; }
     intake = { path: key, i: 0, said: [], set: {} };
+    intakeSkip(); if (intake.i >= path.steps.length) { intakeToAI(null); return; }
     intakeAsk();
     return;
   }
@@ -750,6 +783,7 @@ function cardChip(t) {
     // What they asked rides along with their answers, so the AI's first reply knows why they're here
     const asked = [...log].reverse().find((m) => m.who === "u" && !m.scr);
     intake = { path: g.path, i: 0, said: asked ? [scrub(asked.raw || asked.text)] : [], set: {} };
+    intakeSkip(); if (intake.i >= INTAKE[g.path].steps.length) { intakeToAI(null); return true; }
     intakeAsk(undefined, "Great, a few quick questions.");
     return true;
   }
