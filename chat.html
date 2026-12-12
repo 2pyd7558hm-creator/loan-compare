@@ -947,7 +947,13 @@ $("fullX").addEventListener("click", (e) => { e.stopPropagation(); closeFull(); 
 $("infoOpen").addEventListener("click", (e) => { e.stopPropagation(); document.documentElement.classList.add("info"); $("infoClose").focus({ preventScroll: true }); });
 $("infoClose").addEventListener("click", () => { document.documentElement.classList.remove("info"); });
 // The page around us says it can show the chat full screen
-addEventListener("message", (e) => { if (FRAMED && e.source === window.parent && e.data && e.data.tmcFull === "ok") parentFull = true; });
+// Opened by our calculator on a phone (&go=full, David 2026-12-11): fill the screen as soon as the page around us can stretch us
+const GO_FULL = FRAMED && new URLSearchParams(location.search).get("go") === "full";
+addEventListener("message", (e) => {
+  if (!(FRAMED && e.source === window.parent && e.data && e.data.tmcFull === "ok")) return;
+  const first = !parentFull; parentFull = true;
+  if (first && GO_FULL && embedded && !isFull && !noFull && phoneSized()) goFull();
+});
 // The conversation so far, packed into the address of the full-screen page (contact details taken out)
 function packChat(extra) {
   const clean = (t) => String(t || "").replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
@@ -1126,6 +1132,8 @@ if (window.parent !== window) addEventListener("message", (e) => {
     .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim();
   if (q.length > STARTER_MAX) q = q.slice(0, STARTER_MAX).replace(/\s+\S*$/, "");
   if (!/[a-z0-9]/i.test(q) || ended) return;
+  // From a phone, the question opens the chat full screen first so they can see the answer (David 2026-12-11)
+  if (e.data.full && parentFull && !isFull && phoneSized()) goFull();
   const c = cardFor(q);
   if (c && !busy) { showCard(q, c); return; }
   $("in").value = q; counter();

@@ -166,6 +166,9 @@ function chatLink(q) {
   return o ? { href: o + "/ask/" + qs, target: "_top" } : { href: "chat.html" + qs, target: "_blank" };
 }
 
+// Show a spot in the calculator: inside the website, the website page scrolls to it (see tmcScrollTo in workspace.html)
+const showSpot = (el) => typeof window.tmcScrollTo === "function" ? window.tmcScrollTo(el) : (el.scrollIntoView({ block: "start" }), false);
+
 function compactCalc(sec, kind, d) {
   const cfg = COMPACT[kind];
   if (!cfg || !document.body.classList.contains("newsite") || sec.querySelector(".c-in")) return;
@@ -243,7 +246,7 @@ function compactCalc(sec, kind, d) {
     }
     msg.textContent = ""; compactShown.add(d); state();
     const target = [...sec.children].find((el) => el !== box && el.offsetParent !== null);
-    if (target) setTimeout(() => target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 30);
+    if (target) setTimeout(() => showSpot(target), 30);
   };
   box.querySelector(".c-see").addEventListener("click", reveal);
   // Switch between the simple and detailed views: draw the same calculator again with the same numbers
@@ -254,7 +257,7 @@ function compactCalc(sec, kind, d) {
     if (toFull) compactFull.add(d); else compactFull.delete(d);
     if (typeof showCalc === "function") showCalc();
     const nb = sec.querySelector(toFull ? ".c-full-bar" : ".c-in");
-    if (nb) nb.scrollIntoView({ behavior: "auto", block: "start" });
+    if (nb) showSpot(nb);
     (sec.querySelector(toFull ? ".c-full-bar .c-simple" : ".c-go .c-more"))?.focus({ preventScroll: true });
   }, sig);
   // Chat questions open our chat inside the calculator ("Let's chat about it" box), not a new tab (David 2026-12-08)
@@ -262,7 +265,17 @@ function compactCalc(sec, kind, d) {
     const a = e.target.closest(".c-chip[data-q]"); if (!a || typeof window.tmcOpenChat !== "function" || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault(); window.tmcOpenChat(a.dataset.q);
   }, sig);
-  sec.addEventListener("click", (e) => { if (!e.target.closest(".c-back") || e.target.closest(".c-more, .c-simple")) return; e.preventDefault(); box.scrollIntoView({ behavior: "smooth", block: "start" }); main.querySelector("input")?.focus({ preventScroll: true }); }, sig);
+  // "Change my answers": back up to the questions, with the first box ready to type in (David 2026-12-11: on a computer it
+  // stopped short of the boxes, on a phone nothing happened). Inside the website the website page does the scrolling;
+  // if it can't, a phone moves to the box it puts the cursor in.
+  sec.addEventListener("click", (e) => {
+    if (!e.target.closest(".c-back") || e.target.closest(".c-more, .c-simple")) return;
+    e.preventDefault();
+    const handled = showSpot(box), first = main.querySelector("input, select");
+    if (!first) return;
+    if (handled || !window.matchMedia("(pointer: coarse)").matches) first.focus({ preventScroll: true });
+    else first.focus(); // a phone scrolls to the box it puts the cursor in
+  }, sig);
   // Enter in a main box works like the button
   box.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); reveal(); } });
   // After the calculator's own handlers: keep the gate and chat questions current
