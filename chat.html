@@ -113,6 +113,11 @@ body.embed .disclosure .ehl, body.embed .disclosure .firm { display: none }
 .rec .k { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--brand-deep) }
 .rec b { display: block; font-size: 17px; line-height: 1.3; margin: 2px 0 6px }
 .rec.done { opacity: .75 }
+/* "Run the numbers" button: opens the matching calculator with the numbers they've given (David 2026-12-12) */
+a.calcgo { justify-self: start; max-width: 92%; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: #1b2a3a; color: #fff; font-weight: 600; font-size: 15px; line-height: 1.3; text-decoration: none; box-shadow: 0 2px 8px -3px rgba(27,42,58,.4) }
+a.calcgo:hover { background: #24384d } a.calcgo:focus-visible { outline: 3px solid var(--brand-2); outline-offset: 2px }
+a.calcgo .ar { color: #3cc0c1; font-size: 17px }
+a.calcgo.done { opacity: .75 }
 
 /* Conversation colors (David 2026-12-05): visitor's messages soft teal, our replies strong navy, older lines stay readable */
 .msg.u { background: #e6f7f7; color: #1b2a3a; border: 1px solid #a9dede }
@@ -418,12 +423,13 @@ function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
     if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tlab" aria-hidden="true">${tLabel(m)}</span><span class="sr">Thinking about your question</span></div>`;
-    if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>`;
+    if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>` + (m.who === "a" ? calcGoHtml(m, i < lastU ? " done" : "") : "");
     const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU, rec = m.rec && m.rec.headline;
     // The follow-up question comes a beat after the answer (dots first), joined to it by a teal line so it reads as "and next..."
     const join = p.body || rec ? " join" : "", wait = live && m.hold && p.q && join;
     return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")
       + (rec ? `<div class="rec${done}"><span class="k">${escH(m.rec.k || "Our take")}</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
+      + calcGoHtml(m, done)
       + (wait ? `<div class="msg a q join wait" aria-hidden="true"><span class="tdots"><i></i><i></i><i></i></span></div>`
         : p.q ? `<div class="msg a q${join}${done}${live ? " live" : ""}">${join ? `<span class="qk">Question for you</span>` : ""}<span class="qt">${escH(live && m.typing ? p.q.slice(0, m.typed || 0) : p.q)}</span>${live && m.typing ? `<span class="caret" aria-hidden="true"></span>` : ""}${live && !m.typing && m.quick && m.quick.length ? `<div class="chips${m.chipsIn ? " pop" : ""}">${m.quick.map((c, k) => `<button type="button" data-chip="${escH(c)}" style="--k:${k}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
   }).join("");
@@ -503,6 +509,83 @@ const LIMIT_MSG = {
   offtopic: "I'm only able to help with home loan questions here. If a mortgage question comes up, call or text Stephanie at (303) 931-6776.",
   month: "Our assistant is taking a break for now. Stephanie is happy to help: use the form below, or call or text (303) 931-6776.",
 };
+/* ---- "Run the numbers" (David 2026-12-12, Website project note): when a calculator fits what they're asking, the reply gets a
+   button that opens it on our website with the numbers they already gave (only numbers they typed or tapped: never a name,
+   phone, email or anything else personal). Each calculator is offered once per chat. Not inside a calculator (they're in one).
+   Phones open it in the same tab; computers in a new tab so the chat stays open. */
+const CALC_PAGES = {
+  aff: ["how-much-can-i-afford", "How much home can I afford?"], cow: ["cost-of-waiting", "What waiting to buy could cost"],
+  rvb: ["rent-vs-buy", "Renting vs buying"], buydown: ["temporary-buydown", "Is a temporary buydown worth it?"],
+  arm: ["arm-vs-fixed", "Adjustable rate or fixed rate?"], cash: ["cash-vs-financing", "Paying cash vs financing"],
+  heloc: ["heloc-vs-cash-out", "HELOC or cash-out refinance?"], debt: ["debt-consolidation", "Rolling your debts into your mortgage"],
+  amort: ["pay-off-faster", "Paying your loan off faster"], equity: ["home-equity-growth", "The wealth a home can build"],
+  keep: ["keep-or-sell", "Keep your home and rent it out, or sell?"], invest: ["rental-income", "What a rental could earn"],
+  dscr: ["dscr", "Will the rent cover the payment?"] };
+// What they asked, in their own words, picks first (in this order); otherwise the AI's pick
+const CALC_WORDS = [
+  [/rent(al)? (income )?(cover|pay for|pays? for) (the |my |our )?(mortgage|payment|loan)|\bdscr\b|debt service coverage/i, "dscr"],
+  [/keep (it|my|our|the)\b.{0,30}\b(rent|lease)|rent (it|my (home|house|condo|place)|our (home|house)) out|keep or sell|sell or (keep|rent)|rent (it )?or sell/i, "keep"],
+  [/rent(ing)? (vs\.?|or|versus) (buy|own)|buy(ing)? (vs\.?|or|versus) rent|(keep|stop|tired of) renting|cheaper to rent|should (i|we) (buy|rent)\b/i, "rvb"],
+  [/rental (property|properties|income)|investment property|(rental|investment) .{0,20}(earn|make|return|cash flow)|cap rate|cash[- ]on[- ]cash/i, "invest"],
+  [/buy ?-?down|\b[23]-1\b|3-2-1|1-0 buy/i, "buydown"],
+  [/\bARMs?\b|\b[Aa]rms? (loan|mortgage|rate)|[Aa]djustable[- ]rate|\b(5|7|10)\/(1|6)\b/, "arm"],
+  [/pay(ing)? (all )?cash|cash (vs\.?|or|versus) (financ|a mortgage|a loan)|buy (it )?with cash|cash buyer/i, "cash"],
+  [/\bheloc\b|home equity (line|loan)|cash[- ]?out|tap (my|our|the|into) (home'?s? )?equity|borrow against (my|our) home|(use|using|access|tap) (my|our) home'?s? equity/i, "heloc"],
+  [/consolidat|pay off .{0,25}\bdebts?\b|pay off (my |our |all |the )?(debts?|credit cards?|car loan|student loans?)|roll .{0,25}debts?/i, "debt"],
+  [/pay (it|my (loan|mortgage|house|home)|our (loan|mortgage|house|home)|the (loan|mortgage)) off (faster|sooner|early|quicker)|extra (principal |mortgage )?payments?|bi-?weekly|pay(ing)? off (my |our |the )?(mortgage|home|house) (faster|sooner|early)/i, "amort"],
+  [/wait(ing)? (to buy|for (rates|lower rates|rates to)|until rates)|rates? (to )?(drop|come down|go down|fall)|should (i|we) wait|cost of waiting/i, "cow"],
+  [/(build|grow)(ing|s)? (wealth|equity)|home (equity )?grow|how much equity|\bappreciation\b/i, "equity"],
+  [/afford|how much (house|home|can (i|we) (buy|borrow|get))|price range|what (can|could) (i|we) (afford|qualify for)\b|what (price|size) (home|house)/i, "aff"],
+];
+// The numbers each calculator reads from the link (same names as plainFromLink in workspace.html)
+const BUY_NUMS = ["price", "down", "state"];
+const CALC_USES = { aff: ["income", "debts", "down", "savings"], cow: BUY_NUMS, equity: BUY_NUMS, rvb: BUY_NUMS, invest: BUY_NUMS, dscr: ["price", "down"],
+  cash: ["price", "down", "savings"], buydown: ["price", "down"], arm: ["price", "down"], amort: ["balance", "currate"],
+  heloc: ["value", "balance", "currate", "payment", "cash"], debt: ["value", "balance", "currate", "income"], keep: ["value", "balance", "currate", "state"] };
+const CALC_AI = { affordability: "aff", payment: "aff", va: "aff", rent_vs_buy: "rvb", cost_of_waiting: "cow", heloc_vs_cash_out: "heloc", debt_consolidation: "debt", extra_payments: "amort" };
+const calcOffered = new Set();
+const SITE_NEW = new URLSearchParams(location.search).get("site") === "new";
+// Our website's calculator pages: the page around the chat (the new site), else the calculator itself on compare.thatmortgagecouple.com
+function calcHref(kind, params) {
+  const q = new URLSearchParams(params).toString();
+  let from = ""; try { from = new URL(pageFrom || document.referrer || "").origin; } catch (e) { /* none */ }
+  const preview = /^https:\/\/([\w-]+\.)*thatmortgagecouple\.pages\.dev$/.test(from);
+  const www = /^https:\/\/(www\.)?thatmortgagecouple\.com$/.test(from) || !FRAMED;
+  // The new website (with these pages) goes live Dec 15, 2026; until then www still has the old pages
+  const live = SITE_NEW || Date.now() >= Date.UTC(2026, 11, 15, 7);
+  if (preview) return from + "/calculators/" + CALC_PAGES[kind][0] + "/" + (q ? "?" + q : "");
+  if (www && live) return "https://www.thatmortgagecouple.com/calculators/" + CALC_PAGES[kind][0] + "/" + (q ? "?" + q : "");
+  return "https://compare.thatmortgagecouple.com/workspace.html?tool=" + kind + "&site=new" + (q ? "&" + q : "");
+}
+// Only numbers they gave (the AI fills these from their own words; 0 means not known)
+function calcParams(p) {
+  const out = {}, n = (v) => (typeof v === "number" ? v : Number(v)), ok = (v) => isFinite(n(v)) && n(v) > 0;
+  const put = (k, v) => { if (ok(v)) out[k] = String(Math.round(n(v) * 1000) / 1000); };
+  put("price", p.price); put("down", p.down_payment); put("income", p.income_yearly);
+  if (ok(p.monthly_debts) || (p.debts_known === true && n(p.monthly_debts) === 0)) out.debts = String(Math.round(n(p.monthly_debts) || 0));
+  put("savings", p.savings); put("value", p.home_value); put("balance", p.current_balance);
+  if (ok(p.current_rate) && n(p.current_rate) < 25) put("currate", p.current_rate);
+  put("payment", p.payment_now); put("cash", p.cash_out);
+  if (typeof p.state === "string" && /^[A-Z]{2}$/.test(p.state)) out.state = p.state;
+  return out;
+}
+function calcPick(text, ai) {
+  if (calcCtx || inCalcPage) return null; // already inside a calculator
+  const t = String(text || "");
+  let k = null;
+  for (const [re, kind] of CALC_WORDS) if (re.test(t)) { k = kind; break; }
+  if (!k && ai && CALC_AI[ai]) k = CALC_AI[ai];
+  if (!k || calcOffered.has(k) || !CALC_PAGES[k]) return null;
+  calcOffered.add(k);
+  const all = calcParams(profile || {}), use = CALC_USES[k] || [];
+  return { kind: k, href: calcHref(k, Object.fromEntries(Object.entries(all).filter(([n]) => use.includes(n)))), label: CALC_PAGES[k][1] };
+}
+let inCalcPage = false; try { inCalcPage = window.parent !== window && new URL(document.referrer).origin === location.origin; } catch (e) { /* not in our calculator */ }
+function calcGoHtml(m, done) {
+  if (!m.calc || m.hold) return "";
+  const solo = phoneSized() ? (FRAMED ? "_top" : "_self") : "_blank";
+  return `<a class="calcgo${done}" href="${escH(m.calc.href).replace(/"/g, "&quot;")}" target="${solo}"${solo === "_blank" ? ' rel="noopener"' : ""}>Run the numbers: ${escH(m.calc.label)} <span class="ar" aria-hidden="true">→</span></a>`;
+}
 // opts.note: what the AI gets instead of what's shown (the quick questions' answers, gathered into one message); with text null,
 // their answer is already on screen
 async function turn(text, opts) {
@@ -525,7 +608,8 @@ async function turn(text, opts) {
     if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
     profile = { ...p, first_name: name ? "(known)" : "" };
     lastRes = d;
-    log.push({ who: "a", text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies }); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
+    const calc = d.ended || d.scope === "small_talk" ? null : calcPick(o.note || text, d.suggest_calc);
+    log.push({ who: "a", text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies, ...(calc ? { calc } : {}) }); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
     // The form opens only after the borrower says yes (or shares contact details), a moment after the reply, so it reads as the next step
     if (d.ended) closeChat();
     return d;
@@ -778,7 +862,7 @@ function showCard(q, c) {
   intake = null;
   log.push({ who: "u", text: q, raw: q });
   if (c.id === "ask-numbers") { log.push({ who: "a", text: "Sure! What would you like to know about your numbers?", msg: "", q: "Sure! What would you like to know about your numbers?", scr: true }); draw(); try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } return; }
-  const m = cardMessage(c); log.push(m); holdQ(m); draw();
+  const m = cardMessage(c); if (!c.calc) { const k = calcPick(q, null); if (k) m.calc = k; } log.push(m); holdQ(m); draw();
 }
 // The buttons under a card: start that path's quick questions, open Stephanie's form, or invite a typed question. true = handled
 function cardChip(t) {
