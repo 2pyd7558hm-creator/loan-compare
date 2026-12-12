@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<script>
+/* Frame guard (security check-up, 2026-12-03). GitHub Pages can't send a frame-ancestors header, so the page does it itself:
+   inside a frame it only shows when every site around it is one of ours; framed by any other site it stops loading and stays blank. */
+(function () {
+  if (window.top === window.self) return;
+  var ok = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev", "https://compare.thatmortgagecouple.com"];
+  var a = location.ancestorOrigins, allowed = false, i, r = "";
+  if (a && a.length) { allowed = true; for (i = 0; i < a.length; i++) if (ok.indexOf(a[i]) < 0) allowed = false; }
+  else { try { r = new URL(document.referrer).origin; } catch (e) {} allowed = ok.indexOf(r) >= 0; }
+  if (!allowed) { document.documentElement.style.display = "none"; if (window.stop) window.stop(); throw new Error("framing blocked"); }
+})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<meta name="robots" content="noindex">
+<style>body{margin:0}</style>
+<title>Birthdays from Arive</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: a loan-desk worksheet. Request on the left, underwriting-style checks on the right, approved files and letter log below. */
+:root {
+  --bg: #f3f6f6;
+  --panel: #ffffff;
+  --ink: #15292c;
+  --muted: #5b6f72;
+  --line: #d6e0e0;
+  --accent: #0f7f86;        /* teal from the That Mortgage Couple mark */
+  --accent-ink: #ffffff;
+  --accent-soft: #e2f2f2;
+  --ok: #1f7a3f; --ok-soft: #e4f4ea;
+  --bad: #b3261e; --bad-soft: #fbe9e7;
+  --warn: #8a5a00; --warn-soft: #fbf1dc;
+  --display: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1a1c; --panel: #172628; --ink: #e3eeee; --muted: #94a8aa; --line: #2b3f42;
+  --accent: #3fb6bc; --accent-ink: #062022; --accent-soft: #173a3c;
+  --ok: #6fd394; --ok-soft: #173326; --bad: #ff8a80; --bad-soft: #3a1c1a; --warn: #f0c060; --warn-soft: #3a2f14;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1a1c; --panel: #172628; --ink: #e3eeee; --muted: #94a8aa; --line: #2b3f42;
+  --accent: #3fb6bc; --accent-ink: #062022; --accent-soft: #173a3c;
+  --ok: #6fd394; --ok-soft: #173326; --bad: #ff8a80; --bad-soft: #3a1c1a; --warn: #f0c060; --warn-soft: #3a2f14;
+  color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+@media (max-width: 480px) { .fig b { font-size: .88rem; overflow-wrap: normal; word-break: break-word } .fig { padding: 8px } }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5 }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 20px }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px }
+h1 { font-family: var(--display); font-weight: 800; font-size: 1.6rem; margin: 0; letter-spacing: -0.01em }
+h2 { font-family: var(--display); font-weight: 700; font-size: 1.05rem; margin: 0 }
+.sub { color: var(--muted); margin: 0 }
+.grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px }
+@media (max-width: 760px) { .grid { grid-template-columns: minmax(0,1fr) } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0; align-content: start }
+label { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); display: grid; gap: 4px }
+input, select, textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 9px 10px; width: 100%; text-transform: none; letter-spacing: 0 }
+input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px }
+@media (max-width: 480px) { .row3 { grid-template-columns: minmax(0,1fr) minmax(0,1fr) } }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden }
+.seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 10px; font: inherit; font-size: .85rem; cursor: pointer }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink) }
+.downwrap { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: end }
+button.primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 12px 16px; font: inherit; font-weight: 600; cursor: pointer }
+button.primary:disabled { opacity: .45; cursor: not-allowed }
+button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; font-size: .9rem; cursor: pointer }
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px }
+.fig { background: var(--bg); border-radius: 8px; padding: 10px }
+.fig b { display: block; font-family: var(--mono); font-size: 1.05rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.fig span { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
+ul.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+ul.checks li { display: grid; grid-template-columns: 22px minmax(0,1fr); gap: 6px; padding: 7px 9px; border-radius: 7px; font-size: .9rem }
+li.ok { background: var(--ok-soft); color: var(--ok) } li.bad { background: var(--bad-soft); color: var(--bad) } li.warn { background: var(--warn-soft); color: var(--warn) }
+.confirm { display: grid; grid-template-columns: 20px minmax(0,1fr); gap: 8px; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: .9rem; color: var(--ink) }
+.confirm input { width: 18px; height: 18px; margin-top: 2px }
+.msg { font-size: .9rem; color: var(--muted) }
+.msg.err { color: var(--bad) }
+textarea { min-height: 120px; font-size: .9rem; resize: vertical }
+.tablebox { overflow-x: auto }
+table { width: 100%; border-collapse: collapse; font-size: .88rem }
+th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line) }
+td { padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums }
+td.num { font-family: var(--mono) }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .75rem; font-weight: 600 }
+.pill.ok { background: var(--ok-soft); color: var(--ok) } .pill.warn { background: var(--warn-soft); color: var(--warn) } .pill.bad { background: var(--bad-soft); color: var(--bad) }
+.empty { color: var(--muted); font-size: .9rem; padding: 8px 0 }
+details summary { cursor: pointer; font-family: var(--display); font-weight: 700 }
+.tbtn { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: .85rem; padding: 0 }
+tr.removed td { color: var(--muted) }
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px }
+.map label select { font-size: .85rem; padding: 6px 8px }
+td.why { color: var(--muted); white-space: normal; font-size: .82rem }
+.drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px; text-align: center; color: var(--muted) }
+.drop.on { border-color: var(--accent); background: var(--accent-soft) }
+.steps { margin: 0; padding-left: 20px; color: var(--muted); font-size: .9rem; display: grid; gap: 4px }
+</style>
+</head><body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Birthdays from Arive</h1>
+      <p class="sub">Arive's Zaps only send month and day, so Surefire shows a 1999 stand-in year. Upload an Arive report to put the real birth dates into Surefire.</p>
+    </div>
+    <span class="sub" id="who"></span>
+  </header>
+  <div class="panel" id="vLogin" style="max-width:420px">
+    <h2>Sign in</h2>
+    <p class="sub" style="font-size:.9rem">Use the same email and password as the loan comparison workspace.</p>
+    <form id="loginForm" style="display:grid; gap:12px">
+      <label>Email <input id="loginEmail" type="email" autocomplete="username" required></label>
+      <label>Password <input id="loginPw" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Sign in</button>
+      <p class="msg" id="loginStatus" aria-live="polite"></p>
+    </form>
+  </div>
+  <div id="app" hidden style="display:grid; gap:20px">
+    <section class="panel" aria-labelledby="upH">
+      <h2 id="upH">1. Upload the Arive report</h2>
+      <ol class="steps">
+        <li>In Arive, open Reports and run the birthday report (columns: Loan ID, Primary Borrower First Name, Last Name, Email, Primary Borrower Birthday, Co-Borrower First Name, Last Name, Email, Co-Borrower Birthday).</li>
+        <li>Export it as CSV and drop the file below. The file stays on this computer: only the people you tick are sent to Surefire.</li>
+      </ol>
+      <label class="drop" id="drop">Drop the CSV here or click to choose it
+        <input id="file" type="file" accept=".csv,text/csv" style="display:none"></label>
+      <p class="msg" id="fileMsg" aria-live="polite"></p>
+    </section>
+    <section class="panel" id="mapPanel" hidden aria-labelledby="mapH">
+      <h2 id="mapH">2. Check the columns</h2>
+      <p class="sub" style="font-size:.9rem">These were matched from the report's headings. Change one only if it picked the wrong column.</p>
+      <div class="map" id="map"></div>
+    </section>
+    <section class="panel" id="rowsPanel" hidden aria-labelledby="rowsH">
+      <h2 id="rowsH">3. Check the people</h2>
+      <p class="sub" style="font-size:.9rem">Each ticked person's Surefire contact with the same email gets this birthday. Surefire makes a new contact if no contact has that email, so untick anyone who shouldn't be in Surefire.</p>
+      <div class="tablebox"><table><thead><tr><th><input type="checkbox" id="all" aria-label="Tick everyone who can be updated" checked></th><th>Loan</th><th>Who</th><th>Name</th><th>Email</th><th>Birthday</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap">
+        <button class="primary" id="send" disabled>Update Surefire</button>
+        <span class="msg" id="sendMsg" aria-live="polite"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="birthdays.js"></script>
+</body></html>
