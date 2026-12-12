@@ -28,6 +28,17 @@
         }
       }
     }
+    // A sticky header that hasn't reached the top yet (the page is still scrolled up, a bar sits above it) will cover
+    // the top once the page scrolls: count it at its sticky "top" plus its height (David 2026-12-12)
+    var all = document.body ? document.body.getElementsByTagName("*") : [];
+    for (var k = 0; k < all.length; k++) {
+      var cs = getComputedStyle(all[k]);
+      if (cs.position !== "sticky" && cs.position !== "fixed") continue;
+      var rr = all[k].getBoundingClientRect(), t = parseFloat(cs.top);
+      if (isNaN(t) || t > 40 || rr.width < w * 0.5 || rr.height <= 0 || rr.height > window.innerHeight / 3 || cs.visibility === "hidden" || cs.display === "none") continue;
+      if (cs.position === "fixed" && rr.top > 40) continue;
+      bottom = Math.max(bottom, t + rr.height);
+    }
     return bottom;
   }
   window.addEventListener("message", function (e) {
