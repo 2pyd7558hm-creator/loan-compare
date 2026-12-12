@@ -471,7 +471,7 @@ const RVB = {
         ${numIn("Upkeep / yr", "maint", d, { suf: "% of value", step: 0.25, hint: 1, help: HELP.upkeep })}
         ${stateSel(d)}${apprIn(d)}
       </div>
-      <div class="results-head"><h2 id="rvbH">How they compare</h2></div>
+      <div class="results-head"><h2 id="rvbH">How they compare</h2><div><span class="seg-label">Stay in the home for<span class="yr-ph"> (years)</span></span><div class="seg rvb-seg" data-seg="years" role="group">${[1, 3, 5, 7, 10, 15, 30].map((v) => `<button type="button" data-v="${v}" aria-pressed="${+d.years === v}" aria-label="${v} ${v === 1 ? "year" : "years"}">${v}<span class="yr-u"> ${v === 1 ? "yr" : "yrs"}</span></button>`).join("")}</div></div></div>
       <div class="highlights" id="rvbHl"></div>
       <div class="table-wrap"><table id="rvbTable"></table></div>
       <div class="charts one"><div class="chart"><h3>Your real cost over time</h3><p id="rvbChartP"></p><div id="rvbChart"></div>
@@ -501,23 +501,15 @@ const RVB = {
         taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`, insurance: perMo(d.insurance), mi: miHint(loan, dp, d),
         closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` }); miLoan.set(d, loan); miNone(sec, dp >= 0.2);
       sec.querySelector("#rvbH").textContent = `After ${Y}`;
-      // Results (David 2026-12-12): lead with the equity, show spent vs. back as bars, and color each length of stay from sand
-      // (renting cheaper) to deep teal (buying well ahead). "Ahead" already nets out equity: real cost = all paid − (value − loan).
+      // Results (David 2026-12-12): lead with the equity gain, show spent vs. back as bars.
+      // "Ahead" already nets out equity: real cost = all paid − (value − loan).
       const down = d.price * dp, paidDown = loan - bal[h], growth = value[h] - d.price, gain = eq - down, extra = ownPaid - rentCum[h];
-      const kUsd = (v) => (v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e5 ? "$" + Math.round(v / 1000) + "K" : "$" + (v / 1000).toFixed(1) + "K");
-      // David 2026-12-12 (2nd round): frame each box as what owning builds (equity gain), never "renting is cheaper".
-      // Honest second line: when owning pulls ahead of renting (after all costs), or how far ahead it is.
-      const leadAt = (y) => rentCum[y * 12] - ownNet[y * 12], gainAt = (y) => value[y * 12] - bal[y * 12] - down;
-      const beYr = be === null ? null : Math.ceil(be / 12);
-      const yrsTiles = [1, 2, 3, 5, 7, 10, 15, 30].map((y) => {
-        const dd = leadAt(y), gy = gainAt(y), share = rentCum[y * 12] ? dd / rentCum[y * 12] : 0;
-        const t = dd < 0 ? "0" : share < 0.06 ? "1" : share < 0.15 ? "2" : "3", lbl = y === 1 ? "1 year" : y + " years";
-        const second = dd >= 0 ? `+${kUsd(dd)} vs renting` : beYr ? `pulls ahead in year ${beYr}` : "behind renting";
-        return `<button type="button" data-v="${y}" class="t-${t}" aria-pressed="${+d.years === y}" aria-label="${lbl}: equity gain ${usd.format(gy)}, ${dd >= 0 ? usd.format(dd) + " ahead of renting" : beYr ? "pulls ahead of renting in year " + beYr : usd.format(-dd) + " behind renting"}"><span>${lbl}</span><b>${gy < 0 ? "−" : "+"}${kUsd(Math.abs(gy))}</b><small>equity gain</small><small class="t2">${second}</small></button>`;
-      }).join("");
+      // David 2026-12-12 (2nd/3rd round): simple year bubbles; the answer below says what owning builds (equity gain)
+      // and when it pulls ahead of renting, never just "renting is cheaper".
+      const leadAt = (y) => rentCum[y * 12] - ownNet[y * 12];
       const ownSeg = { cost: Math.max(ownNet[h], 0), dp: Math.max(Math.min(down, eq), 0), gain: Math.max(gain, 0) };
       const scale = Math.max(rentCum[h], ownSeg.cost + ownSeg.dp + ownSeg.gain, 1), w = (v) => (v / scale * 100).toFixed(1) + "%";
-      const segTxt = (v, txt) => (v / scale >= 0.16 ? txt : "");
+      const segTxt = (v, txt, min = 0.16) => (v / scale >= min ? txt : "");
       const rentIn = (y) => d.rent * Math.pow(1 + d.rentGrowth / 100, y - 1), rent10 = rentIn(10);
       const rentWins = diff < 0, lead10 = leadAt(10);
       const head = gain > 0
@@ -533,17 +525,14 @@ const RVB = {
       const miniVals = [d.rent, rentIn(3), rentIn(7), rent10, first.pi], miniMax = Math.max(...miniVals, 1);
       const firstPrin = io ? 0 : Math.round((first.pi - Math.round(loan * r * 100) / 100) * 100) / 100;
       sec.querySelector("#rvbHl").innerHTML =
-        `<div class="rvb-yrs-label">How long would you stay? <span>Tap a year to update everything below.</span></div>
-        <div class="rvb-yrs" data-seg="years" role="group" aria-label="Stay in the home for">${yrsTiles}</div>
-        <p class="rvb-yrs-note">Each bubble shows the equity you'd gain by then. The deeper the teal, the further owning is ahead of renting.</p>
-        <div class="hl rvb-hero ${rentWins ? "build" : "own"}"><div class="k">After ${Y}${infoBtn("After " + Y)}</div><div class="v">${head}</div>${sub ? `<div class="s">${sub}</div>` : ""}
+        `<div class="hl rvb-hero ${rentWins ? "build" : "own"}"><div class="k">After ${Y}${infoBtn("After " + Y)}</div><div class="v">${head}</div>${sub ? `<div class="s">${sub}</div>` : ""}
           <div class="rvb-why"><div><span>Equity gain</span><b>+${usd.format(Math.max(gain, 0))}</b><small>loan paid down + value growth</small></div><div><span>Rent keeps rising</span><b>${usd.format(+d.rent)} → ${usd.format(rentIn(d.years + 1))}</b><small>rent after ${Y}</small></div><div><span>Your principal &amp; interest</span><b>${usd.format(io ? piAm : first.pi)}</b><small>${io ? `after ${io} interest-only years, then` : ""} stays the same${io ? "" : ` for ${d.term} years`}</small></div></div>
           ${helpBox(`Over ${Y}, renting costs ${usd.format(rentCum[h])} (all the rent you'd pay). Owning costs ${usd.format(ownPaid)} in total, but you'd keep ${usd.format(eq)} of home equity, so its real cost is ${usd.format(ownPaid)} − ${usd.format(eq)} = ${usd.format(ownNet[h])}. The difference is ${usd.format(Math.abs(diff))} in favor of ${diff >= 0 ? "buying" : "renting"}. The table below shows each piece.`)}
           <div class="rvb-bars">
             <div class="rvb-bar"><div class="lab"><span>Renting</span><b>${usd.format(rentCum[h])} spent · $0 back</b></div>
               <div class="rvb-track"><span class="rv-rent" style="width:${w(rentCum[h])}">${segTxt(rentCum[h], "Rent paid " + usd.format(rentCum[h]))}</span></div></div>
             <div class="rvb-bar"><div class="lab"><span>Owning</span><b>${usd.format(ownPaid)} spent · ${usd.format(Math.max(eq, 0))} back as equity</b></div>
-              <div class="rvb-track"><span class="rv-cost" style="width:${w(ownSeg.cost)}">${segTxt(ownSeg.cost, "Real cost " + usd.format(ownNet[h]))}</span><span class="rv-dp" style="width:${w(ownSeg.dp)}"></span><span class="rv-gain" style="width:${w(ownSeg.gain)}">${segTxt(ownSeg.gain, `<span class="rvb-long">Gain in equity&nbsp;</span><span class="rvb-short">Gain&nbsp;</span>${usd.format(gain)}`)}</span></div>
+              <div class="rvb-track"><span class="rv-cost" style="width:${w(ownSeg.cost)}">${segTxt(ownSeg.cost, "Real cost " + usd.format(ownNet[h]))}</span><span class="rv-dp" style="width:${w(ownSeg.dp)}"></span><span class="rv-gain" style="width:${w(ownSeg.gain)}">${segTxt(ownSeg.gain, `<span class="rvb-long">Gain in equity&nbsp;</span><span class="rvb-short">Gain&nbsp;</span>${usd.format(gain)}`, 0.25)}</span></div>
               <div class="rvb-key"><span><i class="rv-cost"></i>Real cost ${usd.format(ownNet[h])}</span><span><i class="rv-dp"></i>Your down payment back ${usd.format(ownSeg.dp)}</span><span><i class="rv-gain"></i>Gain in equity ${usd.format(gain)}</span></div></div>
           </div>
           <div class="rvb-net">${net}</div></div>` +
