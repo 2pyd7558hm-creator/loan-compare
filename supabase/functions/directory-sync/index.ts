@@ -115,11 +115,20 @@ const DTI_TYPE_RE: Record<string, RegExp> = {
   conv: /conventional|fannie|freddie|homeready|home possible|conforming|agency high balance/i,
 };
 const DTI_SKIP = /invest|second home|cash.?out|renovation|homestyle|rehab|manufactured|\bMH\b|\bDPA\b|assistance|score|blended|\b5\d\d\b|ITIN|jumbo|non.?QM|DSCR|HELOC|reverse|HECM|203\(h\)|disaster|doctor|physician/i;
+const JUMBO_SKIP = /invest|second home|cash.?out|renovation|non.?QM|DSCR|bank|1099|asset|P\s*&\s*L|profit|ITIN|foreign|interest.?only|HELOC|second lien|closed.?end|doctor|physician|manufactured|\b5\d\d\b/i;
+const JUMBO_SKIP_TAG = /non.?qm|dscr|bank|1099|asset|itin|foreign|invest|second|heloc|doctor|physician/i;
 // deno-lint-ignore no-explicit-any
 export function publicDti(programs: any[], captured = "") {
-  const vals: Record<string, number[]> = { conv: [], fha: [], va: [] }, noMax: Record<string, number> = { conv: 0, fha: 0, va: 0 };
+  const vals: Record<string, number[]> = { conv: [], fha: [], va: [], jumbo: [] }, noMax: Record<string, number> = { conv: 0, fha: 0, va: 0, jumbo: 0 };
   for (const p of programs) {
     const tags = Array.isArray(p.tags) ? p.tags : [];
+    // Jumbo (David 2026-12-12, public affordability calculator): prime jumbo primary-purchase programs (not agency), their TOP limit
+    const pname = String(p.program || "");
+    if (/jumbo/i.test(pname) && !JUMBO_SKIP.test(pname) && !tags.some((t: unknown) => JUMBO_SKIP_TAG.test(String(t)))) {
+      const v = p.dti_type === "limit" ? (p.max_dti ?? p.dti_std) : p.dti_type === "no set max" ? p.dti_std : null;
+      if (typeof v === "number" && v >= 30 && v <= 65) { vals.jumbo.push(v); if (p.dti_type === "no set max") noMax.jumbo++; }
+      continue;
+    }
     if (!(p.status === "agency" || tags.includes("agency"))) continue;
     const name = String(p.program || "");
     if (DTI_SKIP.test(name)) continue;
@@ -360,7 +369,7 @@ export async function handle(req: Request, token: string, save: (data: unknown) 
   // deno-lint-ignore no-explicit-any
   const dtiCount = (t: string) => trimmed.programs.filter((p: any) => p.dti_type === t).length;
   const pd = out.public_dti, usual = (t: string) => pd[t] ? `${pd[t].usual}% (${pd[t].programs})` : "none";
-  const dtiNote = `limit ${dtiCount("limit")}, not used ${dtiCount("not used")}, no set max ${dtiCount("no set max")}; usual for public: conventional ${usual("conv")}, FHA ${usual("fha")}, VA ${usual("va")}`;
+  const dtiNote = `limit ${dtiCount("limit")}, not used ${dtiCount("not used")}, no set max ${dtiCount("no set max")}; usual for public: conventional ${usual("conv")}, FHA ${usual("fha")}, VA ${usual("va")}, jumbo ${usual("jumbo")}`;
   console.log(`directory-sync: stored ${trimmed.programs.length} of ${d.programs.length} programs, exported ${captured}, approved states: ${statesNote}, loan limits: ${limitsNote}, dti: ${dtiNote}`);
   // conforming_loan_limits: the number of high-cost counties saved from this send, or what happened instead
   return reply(200, { ok: true, count: d.programs.length, kept: trimmed.programs.length, approved_states: statesNote, conforming_loan_limits: limitsNote, dti: dtiNote });

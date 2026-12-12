@@ -37,9 +37,16 @@ Deno.test("public DTI summary: usual limit per loan type, agency primary purchas
     P("Blended Credit Score (FHA)", { dti_type: "limit", max_dti: 40 }),
     P("VA purchase", { dti_type: "no set max", dti_std: 41 }),
     { lender: "Y", program: "Bank statement", status: "verified", tags: ["bank_stmt"], dti_type: "limit", max_dti: 55 },
+    { lender: "Z", program: "Prime Jumbo", status: "verified", tags: [], dti_type: "limit", max_dti: 45, dti_std: 43 },
+    { lender: "Z", program: "Jumbo Select", status: "verified", tags: [], dti_type: "limit", max_dti: 49.99 },
+    { lender: "Z", program: "Jumbo Elite", status: "verified", tags: [], dti_type: "limit", max_dti: 43 },
+    { lender: "Q", program: "Non-QM Jumbo bank statement", status: "verified", tags: ["non_qm"], dti_type: "limit", max_dti: 55 },
+    { lender: "Q", program: "Jumbo", status: "verified", tags: ["dscr"], dti_type: "not used" },
   ], "2026-12-07");
+  assertEquals(out.jumbo, { usual: 45, programs: 3 });
   assertEquals(out.conv, { usual: 45, programs: 3 });
   assertEquals(out.fha, { usual: 57, programs: 1 });
   assertEquals(out.va, { usual: 50, programs: 1, no_max: true, benchmark: 41 });
   assertEquals(JSON.stringify(out).includes("X"), false);
+  assertEquals(JSON.stringify(out).includes("Prime"), false);
 });

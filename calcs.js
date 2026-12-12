@@ -247,6 +247,7 @@ function wireCalc(sec, data, compute0, changed) {
     // Taxes and insurance start as a share of the price and keep following it until someone types their own amount
     if (k === "taxes") data.taxPct = null;
     if (k === "insurance") data.insPct = null;
+    if (k === "dti") data.dtiAuto = false; // Affordability: their own DTI stops it following the loan program's maximum
     if (k === "price" && val > 0) [["taxes", "taxPct"], ["insurance", "insPct"]].forEach(([f, pk]) => {
       if (!data[pk]) return; data[f] = Math.round(val * data[pk]);
       const box = sec.querySelector(`input[data-k="${f}"]`); if (box) box.value = data[f];
@@ -540,7 +541,9 @@ const RVB = {
 /* ---------- Affordability (math from the website calculator) with a rate ladder ---------- */
 // Program rules: minimum down and how mortgage insurance applies (conventional MI drops at 80% LTV; FHA adds 1.75% upfront MIP and
 // annual MIP from HUD's table; VA adds the funding fee for the down payment). fhaMip and vaFee live in workspace.html.
-const AFF_PROGRAMS = { conv: { minDown: 0.03, miUntilLtv: 0.80, upfront: 0 }, fha: { minDown: 0.035, miUntilLtv: 0, upfront: 0.0175 }, va: { minDown: 0, miUntilLtv: -1, upfront: 0 } };
+// Jumbo (David 2026-12-12): loans over the county's conforming limit, 10% down minimum (same as Cash to close), no mortgage insurance.
+const AFF_PROGRAMS = { conv: { minDown: 0.03, miUntilLtv: 0.80, upfront: 0 }, fha: { minDown: 0.035, miUntilLtv: 0, upfront: 0.0175 }, va: { minDown: 0, miUntilLtv: -1, upfront: 0 },
+  jumbo: { minDown: 0.10, miUntilLtv: -1, upfront: 0 } };
 function affSolve(d, rateOverride) {
   // FHA's MIP and VA's fee depend on the down payment share, which depends on the price: solve, then re-solve with the rate the price lands on
   if (d.program === "fha" || d.program === "va") {
@@ -578,11 +581,14 @@ function affLimitNote(d, s) {
   if (typeof CLL_BASE === "undefined") return "";
   const base = Math.max(0, s.price - s.down);
   if (d.program === "conv" && base > CLL_BASE) return `<br>Over the ${usd.format(CLL_BASE)} conforming limit in most counties: high balance or jumbo, depending on the county`;
+  if (d.program === "jumbo" && base > 0 && base <= CLL_BASE) return `<br>Loans up to ${usd.format(CLL_BASE)} are usually conventional, not jumbo (higher in high-cost counties)`;
   if (d.program === "fha" && base > FHA_FLOOR) return `<br>Over ${usd.format(FHA_FLOOR)}, FHA depends on the county's limit (up to ${usd.format(FHA_CEIL)})`;
   return "";
 }
-// Public view (David 2026-12-07): the usual DTI limit per loan type comes from our program list (no names), through the public
-// database function public_dti_limits(). Until it answers, or if a loan type has no number yet, 45% is used. Staff labels unchanged.
+// The usual DTI limit per loan type comes from our program list (no names), through the public database function public_dti_limits()
+// (David 2026-12-07). David 2026-12-12: "Homes up to" STARTS at that loan-policy maximum (what home shoppers want to see), not a
+// comfortable 36%; it follows the loan program until someone types their own DTI (d.dtiAuto). Until the list answers, or if a loan
+// type has no number yet, DTI_FALLBACK is used (jumbo: most prime jumbo guidelines top out around 45%).
 let DTI_USUAL = null, dtiUsualP = null;
 function loadDtiUsual() {
   if (!dtiUsualP) dtiUsualP = fetch("https://qrtyewmkarwtphcoqlko.supabase.co/rest/v1/rpc/public_dti_limits", { method: "POST",
@@ -591,17 +597,18 @@ function loadDtiUsual() {
   return dtiUsualP;
 }
 const dtiNoMax = (program) => !!(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[program].no_max);
+const DTI_FALLBACK = { conv: 50, fha: 57, va: 50, jumbo: 45 };
 function usualDti(program) {
   const v = Number(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[program].usual);
-  return isFinite(v) && v >= 36 && v <= 57 ? v : 45;
+  return isFinite(v) && v >= 36 && v <= 57 ? v : DTI_FALLBACK[program] || 45;
 }
 const AFF = {
   label: "Affordability", tag: "Affordability",
   title: () => "How much home you can afford",
   intro: () => "Starts from income, monthly debts and the cash you have for a down payment, and works out the price that keeps your total debt payments at the target share of income.",
-  note: "Affordability uses the debt-to-income target shown. Conventional mortgage insurance is an estimate and applies above 80% loan-to-value; FHA adds a 1.75% upfront premium to the loan and annual MIP from HUD's current table; VA adds the funding fee for first use (2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) to the loan. Closing costs and prepaids are estimated as a percent of price.",
+  note: "Affordability starts at the most debt-to-income the loan type usually allows under loan guidelines (you can type a lower target). Conventional mortgage insurance is an estimate and applies above 80% loan-to-value; FHA adds a 1.75% upfront premium to the loan and annual MIP from HUD's current table; VA adds the funding fee for first use (2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) to the loan. Jumbo assumes at least 10% down and no mortgage insurance. Closing costs and prepaids are estimated as a percent of price.",
   blank: (b) => ({ income: 95000, debts: 500, down: b.price ? Math.round(b.price * (b.downPct ?? 5) / 100) : 25000, program: "conv", rate: b.rate || 6.5, term: 30,
-    dti: 36, taxRate: b.price && b.taxes ? +(b.taxes / b.price * 100).toFixed(2) : 0.8, ins: b.insurance ? Math.round(b.insurance / 12) : 205, hoa: b.hoa || 0, mi: b.mi ?? 0.55, cc: 3, pp: 1.5, realtor: "" }),
+    dti: usualDti("conv"), dtiAuto: true, taxRate: b.price && b.taxes ? +(b.taxes / b.price * 100).toFixed(2) : 0.8, ins: b.insurance ? Math.round(b.insurance / 12) : 205, hoa: b.hoa || 0, mi: b.mi ?? 0.55, cc: 3, pp: 1.5, realtor: "" }),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Income and savings</h2></div>
@@ -609,10 +616,10 @@ const AFF = {
         ${numIn("Annual income (before taxes)", "income", d, { pre: "$", step: 1000 })}
         ${numIn("Monthly debt payments", "debts", d, { pre: "$", step: 25 })}
         ${numIn("Cash for down payment", "down", d, { pre: "$", step: 1000 })}
-        ${selIn("Loan program", "program", d, [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"]])}
+        ${selIn("Loan program", "program", d, [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"], ["jumbo", "Jumbo"]], "If you're not sure, choose Conventional. Jumbo is for loans above the usual loan limit for the county.")}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
-        ${numIn("Target debt-to-income", "dti", d, { suf: "%", step: 1, help: "Debt-to-income is your monthly debt payments, including the new house payment, as a share of your monthly income before taxes. 36% is comfortable. Some loans allow up to about 45% or more, but the budget gets tighter." })}
+        ${numIn("Target debt-to-income", "dti", d, { suf: "%", step: 1, help: "Debt-to-income is your monthly debt payments, including the new house payment, as a share of your monthly income before taxes. We start at the most this loan type usually allows, so you see the full price range you could shop in. Type a lower number to see a smaller monthly budget." })}
         ${numIn("Property tax rate", "taxRate", d, { suf: "% / yr", step: 0.05, help: "Property taxes are set by the county and paid every year, usually as part of your monthly mortgage payment. We start at 0.80% of the price a year." })}
         ${numIn("Home insurance / mo", "ins", d, { pre: "$", step: 10, help: "Homeowners insurance pays to repair or rebuild after damage like fire, hail or wind, and lenders require it. An insurance agent can quote the real cost." })}
         ${numIn("HOA dues / mo", "hoa", d, { pre: "$", step: 10, help: HELP.hoa })}
@@ -630,16 +637,19 @@ const AFF = {
       <div class="table-wrap ladder-ph"><table id="affLadderPh"></table></div>
       <div class="cobrand-row" id="affCo"></div>`;
     const compute = () => {
-      const pub = document.body.classList.contains("public"), lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA" }[d.program] || "conventional";
+      const lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA", jumbo: "jumbo" }[d.program] || "conventional", noMax = dtiNoMax(d.program);
+      // Starts at the loan type's usual maximum and follows the program until someone types their own DTI
+      if (d.dtiAuto && +d.dti !== lim) { d.dti = lim; const box = sec.querySelector('input[data-k="dti"]'); if (box) box.value = lim; }
       const s = affSolve(d); miLoan.set(d, Math.max(0, s.price - s.down));
-      miNone(sec, d.program === "conv" && s.price > 0 && s.down / s.price >= 0.2 - 1e-9 && !s.mi); const dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual range" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
+      miNone(sec, d.program === "conv" && s.price > 0 && s.down / s.price >= 0.2 - 1e-9 && !s.mi);
+      const over = +d.dti > lim + 1e-9, dtiTxt = over ? (noMax ? "Above the usual range" : "Above the usual limit") : Math.abs(+d.dti - lim) < 1e-9 ? `Max for most ${progName} loans` : `Within ${progName} limits`;
       sec.querySelector("#affHl").innerHTML =
-        hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income${pub && d.dti > 36 ? (dtiNoMax(d.program) ? `<br>${progName} has no set maximum: approval depends on the whole application, and up to about ${lim}% is common` : `<br>Most ${progName} loans allow up to about ${lim}%`) : ""}`, "good") +
+        hlBox("Homes up to", usd.format(s.price), `<span class="pill ${over ? "warn" : ""}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income${noMax ? `<br>${progName} has no set maximum: approval depends on the whole application, and up to about ${lim}% is common` : over ? `<br>Most ${progName} loans allow up to about ${lim}%` : ""}`, "good") +
         hlBox("Total monthly payment", usd.format(s.total), `at ${pct(+d.rate)}`) +
         hlBox("Estimated cash to close", usd.format(s.down + s.cc + s.pp), "down payment, closing costs, prepaids") +
         hlBox("Loan amount", usd.format(s.loan), (s.price ? pct(s.down / s.price * 100, 1) + " down" : "") + (s.upfront ? `, includes ${usd.format(s.loan - Math.max(0, s.price - s.down))} ${d.program === "va" ? "VA funding fee" : "FHA upfront MIP"}` : "") + affLimitNote(d, s));
       const rows = (list) => `<div class="rows">${list.map(([k, v, cls]) => `<div class="row ${cls || ""}"><span>${k}</span><span>${v}</span></div>`).join("")}</div>`;
-      sec.querySelector("#affPay").innerHTML = rows([["Principal &amp; interest", usd.format(s.pi)], ["Property taxes", usd.format(s.tx)], ["Home insurance", usd.format(s.ins)], [d.program === "fha" ? `FHA MIP (${pct(s.miRate, 2)} / yr)` : "Mortgage insurance", d.program === "va" ? "None (VA)" : usd.format(s.mi)], ["HOA dues", usd.format(s.hoa)], ["Total", usd.format(s.total), "total"], ["Debt-to-income with this home", pct(s.dtiOut * 100, 1)]]);
+      sec.querySelector("#affPay").innerHTML = rows([["Principal &amp; interest", usd.format(s.pi)], ["Property taxes", usd.format(s.tx)], ["Home insurance", usd.format(s.ins)], [d.program === "fha" ? `FHA MIP (${pct(s.miRate, 2)} / yr)` : "Mortgage insurance", d.program === "va" ? "None (VA)" : d.program === "jumbo" ? "None (jumbo)" : usd.format(s.mi)], ["HOA dues", usd.format(s.hoa)], ["Total", usd.format(s.total), "total"], ["Debt-to-income with this home", pct(s.dtiOut * 100, 1)]]);
       sec.querySelector("#affCash").innerHTML = rows([["Down payment", usd.format(s.down)], ["Closing costs", usd.format(s.cc)], ["Prepaids &amp; escrows", usd.format(s.pp)], ["Estimated cash to close", usd.format(s.down + s.cc + s.pp), "total"]]);
       const base = +d.rate, steps = [-1, -0.5, 0, 0.5, 1].map((x) => +(base + x).toFixed(3)).filter((x) => x > 0);
       const lad = steps.map((r) => ({ r, s: affSolve(d, r) })), sameLoanPay = (r) => s.loan * (r > 0 ? (r / 1200) / (1 - Math.pow(1 + r / 1200, -d.term * 12)) : 1 / (d.term * 12));
@@ -653,7 +663,7 @@ const AFF = {
       sec.querySelector("#affCo").innerHTML = d.realtor ? `<span class="sample">Prepared with</span> <b>${esc(d.realtor)}</b>` : "";
     };
     wireCalc(sec, d, compute, changed);
-    if (document.body.classList.contains("public") && !DTI_USUAL) loadDtiUsual().then(() => { if (sec.isConnected) compute(); });
+    if (!DTI_USUAL) loadDtiUsual().then(() => { if (sec.isConnected) compute(); });
   }
 };
 
