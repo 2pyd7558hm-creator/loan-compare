@@ -9,7 +9,8 @@
    Each card: id, m (patterns the button's question matches, lowercase), h (the short answer, bold), d (2 to 4 points),
    go (what the "next step" button starts: buy | refi | equity | debt; none = Stephanie and a question only),
    calc (true: the button sits under a calculator, so "Ask about my numbers" is offered).
-   Rules: no rates, no payment amounts, no down payment percents or dollar figures, no lender or investor names,
+   Rules: no rates, no payment amounts, no down payment percents or dollar figures (except a card marked figures: true, which
+   states a named public assistance program's published terms), no lender or investor names,
    "for buyers who qualify" where it applies, and every card can hand off to Stephanie. Edit wording here; keep it short. */
 const CARDS = [
   // ---- Loan programs page (thatmortgagecouple.com/loan-programs/, one per program) ----
@@ -25,6 +26,14 @@ const CARDS = [
   { id: "usda", m: [/usda loan work/], go: "buy",
     h: "USDA can work if the home is in an eligible rural area.",
     d: ["No down payment for buyers who qualify.", "Eligibility depends on the address and your household income.", "Plenty of towns outside the big cities count, so it's worth checking the address."] },
+  // Named Colorado programs get their key points (David 2026-12-12: lead with what each program offers). Public program terms
+  // from chfainfo.com/dpa and the metroDPA administrator guide (2026); they change, so the last point hands off to Stephanie.
+  { id: "chfa-metro", figures: true, m: [/\bchfa\b/, /\bmma\b/, /metro ?dpa/, /metro mortgage assistance/], go: "buy",
+    h: "Yes, both can help, and they work a little differently.",
+    d: ["CHFA (statewide): a grant of up to 3% of your loan (max $25,000) that you don't pay back, or a second loan of up to 4% (max $25,000) repaid when you sell, refinance or pay off.",
+      "Metro DPA (Denver area, the program people call MMA): 3% or 4% of your loan as a 0% interest second loan, repaid when you sell, refinance or pay off.",
+      "Both: income and price limits that depend on the county, a homebuyer class, credit scores from about 620, and you don't have to be a first-time buyer.",
+      "Terms change often, so Stephanie checks which one gives you the most for your situation."] },
   { id: "dpa", m: [/down payment assistance/, /down payment help/, /first-time home buyer programs/], go: "buy",
     h: "Down payment help is often bigger than people think.",
     d: ["Programs can cover some or even all of the down payment, and sometimes closing costs, depending on the area and your qualifications.", "Options include state programs like CHFA in Colorado, FHA and conventional assistance, and gift money from family.", "Income limits, price limits and terms vary by program and can change."] },
@@ -211,7 +220,7 @@ const CARD_GO = {
   keep: { q: "Want a quick look at keeping it versus selling? It's just a few taps.", chip: "Compare keep vs sell", path: "keep or sell my home" },
 };
 const CARD_STEPH = "Talk to Stephanie", CARD_ASK = "Ask a question", CARD_ASK_CALC = "Ask about my numbers";
-const CARD_NO_GO_Q = "Would you like Stephanie to look at your situation, or do you have a question?";
+const CARD_NO_GO_Q = "Want Stephanie to look at your situation? Or type your question below.";
 
 const cardNorm = (q) => String(q || "").toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
 // The card for a button's question, or null (then the AI answers as before)
@@ -225,7 +234,8 @@ function cardFor(q) {
 function cardMessage(c) {
   const g = c.go && CARD_GO[c.go];
   const q = g ? g.q : CARD_NO_GO_Q;
-  const chips = [...(g ? [g.chip] : []), CARD_STEPH, c.calc ? CARD_ASK_CALC : CARD_ASK];
+  // No "Ask a question" chip: the typing box is right there (David 2026-12-12: "doesn't make sense"). Calculator cards keep "Ask about my numbers".
+  const chips = [...(g ? [g.chip] : []), CARD_STEPH, ...(c.calc ? [CARD_ASK_CALC] : [])];
   return { who: "a", text: q, msg: "", q, rec: { k: "Quick answer", headline: c.h, details: c.d.map((x) => "• " + x).join("\n") }, quick: chips, card: c.id };
 }
 if (typeof module !== "undefined") module.exports = { CARDS, CARD_GO, CARD_STEPH, CARD_ASK, CARD_ASK_CALC, cardFor, cardMessage };

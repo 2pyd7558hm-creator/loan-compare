@@ -56,6 +56,8 @@ const want = {
   "I'm buying a $400,000 home with $20,000 down. How much cash will I need to close, and how could I lower it?": "lower-cash-to-close",
   "I'm buying a $400,000 home. Can the seller pay some of my closing costs, and how much?": "seller-costs",
   "Is there down payment help I could use where I'm buying?": "dpa",
+  "Can I get CHFA or MMA down payment help?": "chfa-metro",
+  "Do I qualify for metroDPA in Denver?": "chfa-metro",
   "I looked at a 2-1 temporary buydown on a $400,000 loan paid by the seller. Is it worth it compared with a permanent buydown?": "buydown-worth",
   "Can the seller or builder pay for a temporary buydown, and how much can they pay?": "seller-buydown",
   "On a $400,000 loan, is a temporary buydown or a permanently lower rate better if I keep the loan 7 years?": "temp-or-perm",
@@ -75,8 +77,8 @@ const used = new Set(Object.values(want));
 for (const c of CARDS) {
   if (!used.has(c.id)) { bad++; console.log("UNTESTED CARD:", c.id); }
   const all = [c.h, ...c.d].join(" ");
-  if (/[$%]|\d+(\.\d+)?\s*(percent|points?\b)/i.test(all)) { bad++; console.log("FIGURE IN CARD:", c.id); }
-  const m = cardMessage(c); assert(m.quick.length >= 2 && m.quick.includes("Talk to Stephanie") && m.rec.headline && m.q, c.id);
+  if (!c.figures && /[$%]|\d+(\.\d+)?\s*(percent|points?\b)/i.test(all)) { bad++; console.log("FIGURE IN CARD:", c.id); }
+  const m = cardMessage(c); assert(m.quick.length >= 1 && !m.quick.includes("Ask a question") && m.quick.includes("Talk to Stephanie") && m.rec.headline && m.q, c.id);
 }
 assert.strictEqual(bad, 0, bad + " problem(s)");
 console.log("ok:", Object.keys(want).length, "button questions,", CARDS.length, "cards");
