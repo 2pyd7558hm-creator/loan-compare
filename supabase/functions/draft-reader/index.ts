@@ -1549,6 +1549,8 @@ export function capabilitiesText(programs: any[], captured = "") {
   lines.push("- Program types we offer (largest loan, lowest score considered):");
   for (const [t, label] of Object.entries(PROGRAM_TYPES)) {
     if (t === "commercial") continue; // no commercial figures (see above)
+    // 5+ units / mixed use: say we have options, no amounts or scores (David 2026-12-11: no mixed-use or larger-building figures)
+    if (t === "multi5") { if (programs.some((p) => hasType(p, t))) lines.push(`  • ${label}: options available, no amounts or limits (case by case)`); continue; }
     // Commercial programs (SBA, farm) only count toward the commercial line, not home-loan types like rural or construction
     const st = stat(programs.filter((p) => hasType(p, t) && (t === "commercial" || !tagsOf(p).includes("commercial"))));
     if (!st.n) continue;
