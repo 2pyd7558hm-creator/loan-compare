@@ -245,7 +245,9 @@ function compactCalc(sec, kind, d) {
       return;
     }
     msg.textContent = ""; compactShown.add(d); state();
-    const target = [...sec.children].find((el) => el !== box && el.offsetParent !== null);
+    // David 2026-12-12: land with the See my results / Adjust loan details buttons at the top, so the year bubbles
+    // and the answer right under them stay in view (scrolling to the results heading went a bit too far)
+    const target = sec.querySelector(".c-go") || [...sec.children].find((el) => el !== box && el.offsetParent !== null);
     if (target) setTimeout(() => showSpot(target), 30);
   };
   box.querySelector(".c-see").addEventListener("click", reveal);
