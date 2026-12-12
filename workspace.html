@@ -4832,6 +4832,53 @@ function numbersFromLink(kind, base) {
   return base;
 }
 
+/* ---- Plain numbers in the link (David 2026-12-12, Website project): the chat's "Run the numbers" button and the website's
+   calculator pages can open a calculator with the visitor's own numbers, e.g. ?tool=aff&site=new&income=120000&down=40000.
+   One set of names for every calculator; each calculator takes the ones it uses and ignores the rest. Numbers only (a $ , or %
+   is fine), each kept to a sensible range; anything else is ignored. Names:
+   price (home price), down (down payment $), downpct (down payment %), income (yearly, before taxes), debts (monthly payments),
+   savings (cash saved), value (current home value), balance (mortgage owed), currate (current mortgage rate), yearsleft,
+   payment (current monthly payment), cash (cash to take out), loan (loan amount), rate (new loan rate), term (years),
+   rent (monthly), hoa (monthly), state (two letters). */
+const LINK_NUMS = { price: [10000, 1e8], down: [0, 1e8], downpct: [0, 100], income: [1000, 1e8], debts: [0, 1e6], savings: [0, 1e8],
+  value: [10000, 1e8], balance: [0, 1e8], currate: [0.5, 25], yearsleft: [1, 40], payment: [50, 1e6], cash: [1000, 1e8],
+  loan: [10000, 1e8], rate: [0.5, 25], term: [1, 40], rent: [100, 1e6], hoa: [0, 1e5] };
+function plainFromLink(kind, d) {
+  const p = new URLSearchParams(location.search), v = {};
+  Object.entries(LINK_NUMS).forEach(([k, [lo, hi]]) => {
+    const raw = p.get(k); if (raw === null || raw.length > 40) return;
+    const t = raw.replace(/[$,\s%]/g, ""); if (!/^\d+(\.\d+)?$/.test(t)) return;
+    const n = Number(t); if (isFinite(n) && n >= lo && n <= hi) v[k] = n;
+  });
+  const st = String(p.get("state") || "").trim().toUpperCase();
+  if (!Object.keys(v).length && !st) return d;
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const set = (key, n) => { if (key in d && typeof n === "number" && isFinite(n)) d[key] = r2(n); };
+  const price = v.price, downUsd = v.down !== undefined ? v.down : v.downpct !== undefined && price ? price * v.downpct / 100 : undefined;
+  const dp = v.downpct !== undefined ? v.downpct : v.down !== undefined && price ? Math.round(v.down / price * 1000) / 10 : undefined;
+  const loan = v.loan !== undefined ? v.loan : price && downUsd !== undefined && price > downUsd ? price - downUsd : undefined;
+  const home = (pr) => { // a price also moves taxes and insurance that follow the price
+    if (pr === undefined) return;
+    if (typeof d.taxPct === "number" && d.taxPct > 0 && "taxes" in d) d.taxes = Math.round(pr * d.taxPct);
+    if (typeof d.insPct === "number" && d.insPct > 0 && "insurance" in d) d.insurance = Math.round(pr * d.insPct);
+  };
+  const buy = () => { set("price", price); home(price); if (dp !== undefined && dp <= 100) set("downPct", dp); set("rate", v.rate); set("term", v.term); set("hoa", v.hoa); };
+  switch (kind) {
+    case "aff": set("income", v.income); set("debts", v.debts); set("down", downUsd !== undefined ? downUsd : v.savings); set("rate", v.rate); set("term", v.term); set("hoa", v.hoa); break;
+    case "cow": case "equity": buy(); break;
+    case "rvb": case "invest": case "dscr": buy(); set("rent", v.rent); break;
+    case "cash": buy(); set("liquid", v.savings); break;
+    case "buydown": set("loan", loan); set("rate", v.rate); set("term", v.term); break;
+    case "arm": set("loan", loan); set("fixedRate", v.rate); set("term", v.term); break;
+    case "amort": set("loan", loan !== undefined ? loan : v.balance); set("rate", v.rate !== undefined ? v.rate : v.currate); set("term", v.term !== undefined ? v.term : v.yearsleft); break;
+    case "heloc": set("value", v.value); set("owed", v.balance); set("curRate", v.currate); set("yrsLeft", v.yearsleft); set("curPI", v.payment); set("cash", v.cash); break;
+    case "debt": set("value", v.value); set("mBal", v.balance); set("mRate", v.currate); set("mYears", v.yearsleft); set("rate", v.rate); set("term", v.term); if (v.income) set("income", v.income / 12); break;
+    case "keep": { const pr = v.value !== undefined ? v.value : price; set("price", pr); home(pr); set("owed", v.balance); set("curRate", v.currate); set("yrsLeft", v.yearsleft); set("rent", v.rent); set("hoa", v.hoa); break; }
+  }
+  if (/^[A-Z]{2}$/.test(st) && "st" in d && typeof FHFA === "object" && FHFA[st]) d.st = st;
+  return d;
+}
+
 /* ---- Public calculators (no sign-in, nothing saved) ---- */
 function publicView() {
   document.body.classList.add("public");
@@ -4842,7 +4889,7 @@ function publicView() {
   // Short tab names for the 4 new-website calculators on the all-in-one page
   const SHORT = { keep: "Keep or sell", dscr: "Rent covers payment?", heloc: "HELOC vs cash-out", buydown: "Temporary buydown", offers: "Compare loan offers", close: "Cash to close", points: "Pay points?" };
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
-  const calcs = kinds.map((k) => ({ id: k, kind: k, title: (publicTool === "all" && SHORT[k]) || KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? numbersFromLink(k, CALCS[k].blank({})) : CALCS[k].blank({}) }));
+  const calcs = kinds.map((k) => ({ id: k, kind: k, title: (publicTool === "all" && SHORT[k]) || KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? plainFromLink(k, numbersFromLink(k, CALCS[k].blank({}))) : CALCS[k].blank({}) }));
   file = { v: 2, active: first, calcs };
   $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", kinds.length < 2);
   lock(false);
