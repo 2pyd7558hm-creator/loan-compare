@@ -471,7 +471,7 @@ const RVB = {
         ${numIn("Upkeep / yr", "maint", d, { suf: "% of value", step: 0.25, hint: 1, help: HELP.upkeep })}
         ${stateSel(d)}${apprIn(d)}
       </div>
-      <div class="results-head"><h2 id="rvbH">How they compare</h2></div>
+      <div class="results-head"><h2 id="rvbH">How they compare</h2><div><span class="seg-label">Stay in the home for<span class="yr-ph"> (years)</span></span><div class="seg rvb-seg" data-seg="years" role="group">${[1, 3, 5, 7, 10, 15, 30].map((v) => `<button type="button" data-v="${v}" aria-pressed="${+d.years === v}" aria-label="${v} ${v === 1 ? "year" : "years"}">${v}<span class="yr-u"> ${v === 1 ? "yr" : "yrs"}</span></button>`).join("")}</div></div></div>
       <div class="highlights" id="rvbHl"></div>
       <div class="table-wrap"><table id="rvbTable"></table></div>
       <div class="charts one"><div class="chart"><h3>Your real cost over time</h3><p id="rvbChartP"></p><div id="rvbChart"></div>
@@ -495,53 +495,50 @@ const RVB = {
       const h = d.years * 12, diff = rentCum[h] - ownNet[h];
       let be = null; for (let m = 1; m <= MONTHS; m++) if (ownNet[m] < rentCum[m]) { be = m; break; }
       const beTxt = be === null ? "Not within 30 yrs" : (be >= 12 ? Math.floor(be / 12) + " yr " : "") + (be % 12 ? (be % 12) + " mo" : "");
-      const Y = `${d.years} years`, eq = value[h] - bal[h], ownPaid = ownNet[h] + eq, monthly = ownPaid - cash0;
+      const Y = +d.years === 1 ? "1 year" : `${d.years} years`, eq = value[h] - bal[h], ownPaid = ownNet[h] + eq, monthly = ownPaid - cash0;
       const rentTxt = `${usd.format(+d.rent)} a month${+d.rentGrowth ? `, going up ${pct(+d.rentGrowth, 2)} a year` : ""}`;
       setHints(sec, { rentGrowth: `Next year: ${usd.format(d.rent * (1 + d.rentGrowth / 100))}/mo`, downPct: usd.format(d.price * dp) + " on this price",
         taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`, insurance: perMo(d.insurance), mi: miHint(loan, dp, d),
         closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` }); miLoan.set(d, loan); miNone(sec, dp >= 0.2);
       sec.querySelector("#rvbH").textContent = `After ${Y}`;
-      // Results (David 2026-12-12): lead with the equity, show spent vs. back as bars, and color each length of stay from sand
-      // (renting cheaper) to deep teal (buying well ahead). "Ahead" already nets out equity: real cost = all paid − (value − loan).
+      // Results (David 2026-12-12): lead with the equity gain, show spent vs. back as bars.
+      // "Ahead" already nets out equity: real cost = all paid − (value − loan).
       const down = d.price * dp, paidDown = loan - bal[h], growth = value[h] - d.price, gain = eq - down, extra = ownPaid - rentCum[h];
-      const kUsd = (v) => (v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e5 ? "$" + Math.round(v / 1000) + "K" : "$" + (v / 1000).toFixed(1) + "K");
-      const yrsTiles = [1, 2, 3, 5, 7, 10, 15, 30].map((y) => {
-        const hh = y * 12, dd = rentCum[hh] - ownNet[hh], share = rentCum[hh] ? dd / rentCum[hh] : 0;
-        const t = dd < 0 ? "r" : share < 0.06 ? "1" : share < 0.15 ? "2" : "3", lbl = y === 1 ? "1 year" : y + " years";
-        return `<button type="button" data-v="${y}" class="t-${t}" aria-pressed="${+d.years === y}" aria-label="${lbl}: ${dd < 0 ? "renting costs " + usd.format(-dd) + " less" : "buying " + usd.format(dd) + " ahead"}"><span>${lbl}</span><b>${dd < 0 ? "Rent" : "Own"} +${kUsd(Math.abs(dd))}</b><small>${dd < 0 ? "renting cheaper" : "buying ahead"}</small></button>`;
-      }).join("");
+      // David 2026-12-12 (2nd/3rd round): simple year bubbles; the answer below says what owning builds (equity gain)
+      // and when it pulls ahead of renting, never just "renting is cheaper".
+      const leadAt = (y) => rentCum[y * 12] - ownNet[y * 12];
       const ownSeg = { cost: Math.max(ownNet[h], 0), dp: Math.max(Math.min(down, eq), 0), gain: Math.max(gain, 0) };
       const scale = Math.max(rentCum[h], ownSeg.cost + ownSeg.dp + ownSeg.gain, 1), w = (v) => (v / scale * 100).toFixed(1) + "%";
-      const segTxt = (v, txt) => (v / scale >= 0.16 ? txt : "");
-      const rentWins = diff < 0;
-      const head = rentWins
-        ? (gain > 0 ? `Owning builds <em>${usd.format(gain)}</em> in equity gain.<br>It costs ${usd.format(-diff)} more than renting, after counting your equity.` : `Renting comes out <em>${usd.format(-diff)}</em> ahead, after counting your equity.`)
-        : `Buying comes out <em>${usd.format(diff)} ahead</em>,<br>with ${gain > 0 ? `a ${usd.format(gain)} gain in equity` : `${usd.format(eq)} of equity`}.`;
-      const sub = rentWins
-        ? (be === null ? "With these numbers, renting stays cheaper for all 30 years." : be <= h ? `Owning pulled ahead at about ${beTxt}, but renting is cheaper at this point.` : `Renting is cheaper this early. Buying pulls ahead at about ${beTxt}.`)
-        : (be !== null ? `Owning pulled ahead at about ${beTxt}.` : "");
-      const net = extra > 0
-        ? `Owning takes ${usd.format(extra)} more out of pocket than renting over ${Y}. <b>${usd.format(Math.max(eq, 0))} of it comes back to you as equity</b>, so ${rentWins ? `the true difference is ${usd.format(-diff)}` : `owning ends up ${usd.format(diff)} ahead`}.`
-        : `Owning costs ${usd.format(-extra)} less out of pocket than renting over ${Y}, and you'd keep ${usd.format(Math.max(eq, 0))} of equity on top.`;
+      const segTxt = (v, txt, min = 0.16) => (v / scale >= min ? txt : "");
       const rentIn = (y) => d.rent * Math.pow(1 + d.rentGrowth / 100, y - 1), rent10 = rentIn(10);
+      const rentWins = diff < 0, lead10 = leadAt(10);
+      const head = gain > 0
+        ? `Owning builds <em>${usd.format(gain)}</em> in equity gain over ${Y}.<br>` + (!rentWins ? `That puts you ${usd.format(diff)} ahead of renting, after every cost.`
+          : be !== null && be > h ? `It pulls ahead of renting at about ${beTxt}${h < 120 && lead10 > 0 ? `, and is ${usd.format(lead10)} ahead by 10 years` : ""}.`
+          : `With these numbers, renting still costs ${usd.format(-diff)} less, even counting that equity.`)
+        : (rentWins ? `Renting comes out <em>${usd.format(-diff)}</em> ahead, after counting your equity.` : `Buying comes out <em>${usd.format(diff)} ahead</em>.`);
+      const sub = "";
+      const net = extra > 0
+        ? (rentWins ? `Early on, closing costs and interest make owning cost more. Over ${Y}, owning takes ${usd.format(extra)} more out of pocket than renting and <b>${usd.format(Math.max(eq, 0))} comes back to you as equity</b>, so owning is ${usd.format(-diff)} behind for now. After that, your equity keeps growing while your principal &amp; interest stays the same.`
+          : `Owning takes ${usd.format(extra)} more out of pocket than renting over ${Y}. <b>${usd.format(Math.max(eq, 0))} comes back to you as equity</b>, so owning ends up ${usd.format(diff)} ahead.`)
+        : `Owning costs ${usd.format(-extra)} less out of pocket than renting over ${Y}, and you'd keep ${usd.format(Math.max(eq, 0))} of equity on top.`;
       const miniVals = [d.rent, rentIn(3), rentIn(7), rent10, first.pi], miniMax = Math.max(...miniVals, 1);
       const firstPrin = io ? 0 : Math.round((first.pi - Math.round(loan * r * 100) / 100) * 100) / 100;
       sec.querySelector("#rvbHl").innerHTML =
-        `<div class="rvb-yrs" data-seg="years" role="group" aria-label="Stay in the home for">${yrsTiles}</div>
-        <p class="rvb-yrs-note">Tap how long you'd stay. Sand means renting costs less; the deeper the teal, the further ahead buying is.</p>
-        <div class="hl rvb-hero ${rentWins ? "rent" : "own"}"><div class="k">After ${Y}${infoBtn("After " + Y)}</div><div class="v">${head}</div><div class="s">${sub}</div>
+        `<div class="hl rvb-hero ${rentWins ? "build" : "own"}"><div class="k">After ${Y}${infoBtn("After " + Y)}</div><div class="v">${head}</div>${sub ? `<div class="s">${sub}</div>` : ""}
+          <div class="rvb-why"><div><span>Equity gain</span><b>+${usd.format(Math.max(gain, 0))}</b><small>loan paid down + value growth</small></div><div><span>Rent keeps rising</span><b>${usd.format(+d.rent)} → ${usd.format(rentIn(d.years + 1))}</b><small>rent after ${Y}</small></div><div><span>Your principal &amp; interest</span><b>${usd.format(io ? piAm : first.pi)}</b><small>${io ? `after ${io} interest-only years, then` : ""} stays the same${io ? "" : ` for ${d.term} years`}</small></div></div>
           ${helpBox(`Over ${Y}, renting costs ${usd.format(rentCum[h])} (all the rent you'd pay). Owning costs ${usd.format(ownPaid)} in total, but you'd keep ${usd.format(eq)} of home equity, so its real cost is ${usd.format(ownPaid)} − ${usd.format(eq)} = ${usd.format(ownNet[h])}. The difference is ${usd.format(Math.abs(diff))} in favor of ${diff >= 0 ? "buying" : "renting"}. The table below shows each piece.`)}
           <div class="rvb-bars">
             <div class="rvb-bar"><div class="lab"><span>Renting</span><b>${usd.format(rentCum[h])} spent · $0 back</b></div>
               <div class="rvb-track"><span class="rv-rent" style="width:${w(rentCum[h])}">${segTxt(rentCum[h], "Rent paid " + usd.format(rentCum[h]))}</span></div></div>
             <div class="rvb-bar"><div class="lab"><span>Owning</span><b>${usd.format(ownPaid)} spent · ${usd.format(Math.max(eq, 0))} back as equity</b></div>
-              <div class="rvb-track"><span class="rv-cost" style="width:${w(ownSeg.cost)}">${segTxt(ownSeg.cost, "Real cost " + usd.format(ownNet[h]))}</span><span class="rv-dp" style="width:${w(ownSeg.dp)}"></span><span class="rv-gain" style="width:${w(ownSeg.gain)}">${segTxt(ownSeg.gain, `<span class="rvb-long">Gain in equity&nbsp;</span><span class="rvb-short">Gain&nbsp;</span>${usd.format(gain)}`)}</span></div>
+              <div class="rvb-track"><span class="rv-cost" style="width:${w(ownSeg.cost)}">${segTxt(ownSeg.cost, "Real cost " + usd.format(ownNet[h]))}</span><span class="rv-dp" style="width:${w(ownSeg.dp)}"></span><span class="rv-gain" style="width:${w(ownSeg.gain)}">${segTxt(ownSeg.gain, `<span class="rvb-long">Gain in equity&nbsp;</span><span class="rvb-short">Gain&nbsp;</span>${usd.format(gain)}`, 0.25)}</span></div>
               <div class="rvb-key"><span><i class="rv-cost"></i>Real cost ${usd.format(ownNet[h])}</span><span><i class="rv-dp"></i>Your down payment back ${usd.format(ownSeg.dp)}</span><span><i class="rv-gain"></i>Gain in equity ${usd.format(gain)}</span></div></div>
           </div>
           <div class="rvb-net">${net}</div></div>` +
         hlBox("Where your equity comes from", usd.format(eq), `<ul class="rvb-eq"><li><span>Your down payment</span><span>${usd.format(down)}</span></li><li><span>Loan paid down</span><span>${usd.format(paidDown)}</span></li><li><span>Value ${growth >= 0 ? "growth" : "change"} (${pct(apprOf(d), 2)}/yr)</span><span>${growth < 0 ? "−" : ""}${usd.format(Math.abs(growth))}</span></li><li><b>Gain in equity</b><b>${gain < 0 ? "−" : ""}${usd.format(Math.abs(gain))}</b></li></ul>`, "",
           `Equity is what you'd own outright: the home's value minus what you still owe. The loan starts at ${usd.format(loan)} (the ${usd.format(+d.price)} price minus your ${pct(+d.downPct, 2)} down payment). After ${Y} of payments you'd still owe ${usd.format(bal[h])}. If the home's value grows ${pct(apprOf(d), 2)} a year, it would be worth about ${usd.format(value[h])}. The gain is your equity minus the down payment you put in. If you sold, selling costs would come out of this.`) +
-        hlBox(+d.rentGrowth > 0 ? "Rent keeps rising" : "Rent vs your payment", `${usd.format(+d.rent)} → ${usd.format(rent10)}`,
+        hlBox("Rent vs your payment, 10 years", `${usd.format(+d.rent)} → ${usd.format(rent10)}`,
           `Rent in year 10${+d.rentGrowth ? ` at ${pct(+d.rentGrowth, 2)} a year` : ""}. ${io ? `Your principal &amp; interest is ${usd.format(first.pi)} for the first ${io} years, then ${usd.format(piAm)}, and doesn't follow rent.` : `Your principal &amp; interest stays ${usd.format(first.pi)} for all ${d.term} years.`} Taxes and insurance can still rise.
           <span class="rvb-mini" aria-hidden="true">${miniVals.map((v, i) => `<i${i === 4 ? ' class="p"' : ""} style="height:${Math.max(8, v / miniMax * 100).toFixed(0)}%"></i>`).join("")}</span><span class="rvb-mini-key">Rent today, year 3, 7, 10 · <span class="p">P&amp;I</span></span>`, "",
           `Rent usually goes up every year. With a fixed-rate loan, the principal and interest part of your payment never changes. You can change the yearly rent increase in the questions above.`) +
