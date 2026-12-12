@@ -111,7 +111,8 @@ textarea:focus-visible, button:focus-visible { outline: 2px solid var(--brand-de
 @keyframes chipIn { from { opacity: 0; transform: translateY(5px) scale(.96) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .chips.pop button { animation: none } .msg.a.q .caret { display: none } }
 
-.qpill { position: sticky; bottom: 8px; justify-self: center; z-index: 2; margin-top: -40px; padding: 7px 14px; border-radius: 999px; border: 2px solid #3cc0c1; background: #fff; color: #1b2a3a; font-weight: 700; font-size: 14px; box-shadow: 0 6px 16px -6px rgba(27,42,58,.45); animation: chipIn .3s ease-out }
+/* A small round arrow in the bottom-right corner, beside the answer bubbles, so it never sits on reply text (David 2026-12-12) */
+.qpill { position: sticky; bottom: 6px; justify-self: end; z-index: 2; margin-top: -44px; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 2px solid #3cc0c1; background: #fff; color: #1b2a3a; font-weight: 700; font-size: 20px; line-height: 1; box-shadow: 0 6px 16px -6px rgba(27,42,58,.45); animation: chipIn .3s ease-out; cursor: pointer }
 .qpill[hidden] { display: none }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -337,7 +338,7 @@ function draw() {
   keepInView(); requestAnimationFrame(keepInView);
 }
 // When a long answer pushes the question below the box, a small "Question for you" button at the bottom takes them to it when they're ready
-const QPILL = `<button type="button" class="qpill" id="qPill" hidden>Question for you <span aria-hidden="true">↓</span></button>`;
+const QPILL = `<button type="button" class="qpill" id="qPill" hidden aria-label="Go to the question for you" title="Question for you"><span aria-hidden="true">↓</span></button>`;
 function pillCheck() {
   const el = $("log"), q = el.querySelector(".msg.q.live"), b = $("qPill"); if (!b) return;
   b.hidden = !q || q.getBoundingClientRect().top < el.getBoundingClientRect().bottom - 6;
