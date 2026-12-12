@@ -4,15 +4,46 @@
    Then embed each calculator with an iframe whose src is on compare.thatmortgagecouple.com, for example:
      <iframe src="https://compare.thatmortgagecouple.com/workspace.html?tool=dscr&embed=1" title="Rent coverage calculator"
        style="width:100%;border:0;height:1900px" loading="lazy" allow="clipboard-write"></iframe>
-   The calculator posts {tmcHeight: <px>} whenever its height changes; this sets that frame's height. Nothing else is read or sent. */
+   The calculator posts {tmcHeight: <px>} whenever its height changes; this sets that frame's height and answers {tmcEmbed: 2}.
+   It may also post {tmcScroll: <px>} to show a spot inside the calculator ("Change my answers", the chat, the Stephanie form):
+   this page then scrolls to that spot, just below any sticky header (David 2026-12-11). Nothing else is read or sent. */
 (function () {
   var FROM = "https://compare.thatmortgagecouple.com";
-  window.addEventListener("message", function (e) {
-    if (e.origin !== FROM || !e.data || typeof e.data.tmcHeight !== "number") return;
-    var h = Math.max(300, Math.min(20000, Math.round(e.data.tmcHeight)));
+  function frameOf(win) {
     var frames = document.getElementsByTagName("iframe");
-    for (var i = 0; i < frames.length; i++) {
-      if (frames[i].contentWindow === e.source) { frames[i].style.height = h + "px"; break; }
+    for (var i = 0; i < frames.length; i++) if (frames[i].contentWindow === win) return frames[i];
+    return null;
+  }
+  // How much of the top of the screen a fixed or sticky header covers, so a scroll stops just below it
+  function headerBottom() {
+    var bottom = 0, w = window.innerWidth || document.documentElement.clientWidth, xs = [w * 0.2, w * 0.5, w * 0.8];
+    for (var j = 0; j < xs.length; j++) {
+      var el = document.elementFromPoint ? document.elementFromPoint(xs[j], 2) : null;
+      for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        var pos = getComputedStyle(el).position;
+        if (pos === "fixed" || pos === "sticky") {
+          var r = el.getBoundingClientRect();
+          if (r.top <= 2 && r.bottom < window.innerHeight / 2) bottom = Math.max(bottom, r.bottom);
+          break;
+        }
+      }
+    }
+    return bottom;
+  }
+  window.addEventListener("message", function (e) {
+    if (e.origin !== FROM || !e.data) return;
+    var f = frameOf(e.source); if (!f) return;
+    if (typeof e.data.tmcHeight === "number") {
+      var h = Math.max(300, Math.min(20000, Math.round(e.data.tmcHeight)));
+      f.style.height = h + "px";
+      // Tell the calculator this page can scroll to a spot inside it
+      try { e.source.postMessage({ tmcEmbed: 2 }, FROM); } catch (er) {}
+    }
+    // The calculator asks to show a spot inside it (pixels from the top of the calculator)
+    if (typeof e.data.tmcScroll === "number" && isFinite(e.data.tmcScroll)) {
+      var top = f.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop) + Math.max(0, e.data.tmcScroll) - headerBottom() - 8;
+      try { window.scrollTo({ top: Math.max(0, top), behavior: e.data.smooth === false ? "auto" : "smooth" }); }
+      catch (er) { window.scrollTo(0, Math.max(0, top)); }
     }
   });
 })();

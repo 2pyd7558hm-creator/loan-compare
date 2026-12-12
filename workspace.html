@@ -420,6 +420,31 @@ button.info:focus-visible { outline: 2px solid var(--brand-deep); outline-offset
 @media (max-width: 520px) { .fields label.f:has(> .help:not([hidden])) { grid-column: 1 / -1 } }
 @media (min-width: 521px) { .fields label.f:has(> .help[data-short]:not([hidden])) { grid-column: auto } }
 .hl .help { margin-top: 8px }
+/* Computers (David 2026-12-11): an opened (i) explanation floats over the page in a small card with an X, so the boxes around it
+   don't move. Phones and tablets keep it under the box (they scroll anyway). body.help-pop is set in calcs.js. */
+body.help-pop label.f, body.help-pop .hl { position: relative }
+body.help-pop label.f > .help, body.help-pop .hl > .help { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; right: auto; grid-row: auto !important; grid-column: auto !important;
+  width: max(100%, 320px); max-width: min(380px, calc(100vw - 24px)); margin: 0; padding: 12px 38px 12px 14px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--brand-2, #3CC0C1);
+  box-shadow: 0 10px 28px rgba(27, 42, 58, .18); cursor: auto }
+body.help-pop label.f > .help.pop-right, body.help-pop .hl > .help.pop-right { left: auto; right: 0 }
+body.help-pop .fields label.f:has(> .help:not([hidden])) { grid-column: auto !important }
+body.help-pop label.f:has(> .help:not([hidden])), body.help-pop .hl:has(> .help:not([hidden])) { z-index: 41 }
+.help-x { display: none }
+.ladder-ph { display: none }
+@media (max-width: 560px) { .ladder-wide { display: none } .ladder-ph { display: block } }
+@media print { .ladder-wide { display: block !important } .ladder-ph { display: none !important } }
+#affLadderPh td .est { display: block; font-size: 13px; color: var(--muted) }
+#affLadderPh tr.best td { font-weight: 700; background: var(--tint, #E6F7F7) }
+#affLadderPh td .est { font-weight: 400 }
+#affLadderPh { min-width: 0 !important; width: 100% } #affLadderPh th, #affLadderPh td { white-space: normal; padding-left: 10px; padding-right: 10px }
+label.f.mi-none input:disabled { background: var(--soft); color: var(--muted); cursor: not-allowed; opacity: 1 }
+label.f.mi-none input::placeholder { color: var(--muted); opacity: 1 }
+label.f.mi-none .mi-unit { visibility: hidden }
+body.help-pop label.f > .help > .help-x, body.help-pop .hl > .help > .help-x { display: grid; place-items: center; position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--soft); color: var(--navy, #1B2A3A); font: 600 18px/1 system-ui, sans-serif; cursor: pointer }
+body.help-pop .help > .help-x:hover { background: var(--line) }
+body.help-pop .help > .help-x:focus-visible { outline: 2px solid var(--brand-deep); outline-offset: 1px }
+@media print { .help-x { display: none !important } }
 .hint { font-size: 12px; font-weight: 400; color: var(--muted); min-height: 1em }
 .chips { display: flex; gap: 4px; flex-wrap: wrap }
 .chips button { font: inherit; font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 980px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer }
@@ -2320,11 +2345,11 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261209n"></script>
+<script src="calcs.js?v=20261212a"></script>
 <script src="calcs-site.js?v=20261209e"></script>
 <script src="calcs-site2.js?v=20261209a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261209d"></script>
+<script src="compact.js?v=20261212a"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
@@ -4544,18 +4569,47 @@ function calcQuestion() {
   const c = activeCalc(), m = CALCS[c.kind];
   return m && m.ask ? m.ask(c.data) : `I used your ${KIND_LABEL[c.kind] || "mortgage"} calculator and have a question about my numbers.`;
 }
+/* ---- Scrolling to something inside a framed calculator (David 2026-12-11) ----
+   Inside the website, this page is a frame as tall as the calculator, so only the website page scrolls. The website's
+   embed.js (loaded from compare.thatmortgagecouple.com) answers {tmcEmbed: 2} when it can scroll for us; then we ask it
+   ({tmcScroll: y}) and it scrolls its own page to that spot, below its sticky header. Without it, the browser's own
+   scrollIntoView is used (it can stop short under a sticky header, and on iPhones it may not move the page at all). */
+let parentScrolls = false;
+addEventListener("message", (e) => { if (window.parent !== window && e.source === window.parent && e.data && e.data.tmcEmbed >= 2) parentScrolls = true; });
+const isPhone = () => (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) && Math.min(screen.width || 9999, screen.height || 9999) < 600;
+function tmcScrollTo(el, gap) {
+  if (!el) return false;
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (window.parent !== window && parentScrolls) {
+    const y = Math.max(0, Math.round(el.getBoundingClientRect().top + scrollY - (gap ?? 12)));
+    try { window.parent.postMessage({ tmcScroll: y, smooth }, "*"); return true; } catch (e) {}
+  }
+  el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  return false;
+}
+window.tmcScrollTo = tmcScrollTo;
 let chatLoaded = false;
 function openChat(q) {
   const box = $("chatBox"), fr = $("chatFrame"), text = String(q || calcQuestion()).slice(0, 200);
+  /* Phones (David 2026-12-11: "Anytime we're interacting with the AI, we should open a new box on mobile so you can see it"):
+     inside the website, the chat opens straight away as its own full-screen page with this question and the calculator's
+     numbers; its X comes back here. (The website's calculator pages don't stretch our frame, by David's choice 2026-12-10.) */
+  if (isPhone() && window.parent !== window && !calcFullOk && !chatLoaded) {
+    const st = { x: calcContext() || undefined, u: String(document.referrer || "").slice(0, 300) };
+    const b = btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const url = new URL("chat.html", location.href); url.search = "?embed=1&full=1&q=" + encodeURIComponent(text) + "&send=1"; url.hash = "c=" + b;
+    try { window.top.location.href = url.toString(); return; } catch (e) { /* the website doesn't allow it: open it here as before */ }
+  }
   box.hidden = false; $("askBtn").setAttribute("aria-expanded", "true");
+  const full = isPhone() ? "&go=full" : ""; // on a phone, the chat fills the screen as soon as it can
   if (!chatLoaded) {
     chatLoaded = true;
-    fr.src = "chat.html?embed=1&q=" + encodeURIComponent(text) + "&send=1";
+    fr.src = "chat.html?embed=1&q=" + encodeURIComponent(text) + "&send=1" + full;
   } else if (q) {
     sendCalc();
-    try { fr.contentWindow.postMessage({ tmcAsk: text }, location.origin); } catch (e) {}
+    try { fr.contentWindow.postMessage({ tmcAsk: text, full: !!full }, location.origin); } catch (e) {}
   }
-  setTimeout(() => box.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }), 30);
+  setTimeout(() => tmcScrollTo(box), 30);
 }
 window.tmcOpenChat = openChat;
 /* The calculator's numbers go to the chat too (Stephanie 2026-12-09: the chat asked for a home price she had already typed).
@@ -4582,7 +4636,7 @@ document.addEventListener("input", (e) => { if (!e.target.closest("#chatBox")) c
 document.addEventListener("change", (e) => { if (!e.target.closest("#chatBox")) chatCalcChanged(); });
 document.addEventListener("click", (e) => { if (!e.target.closest("#chatBox")) chatCalcChanged(); });
 $("askBtn").addEventListener("click", () => {
-  if (!$("chatBox").hidden) { $("chatBox").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (!$("chatBox").hidden) { tmcScrollTo($("chatBox")); return; }
   openChat(chatLoaded ? "" : calcQuestion());
 });
 $("chatClose").addEventListener("click", () => { $("chatBox").hidden = true; $("askBtn").setAttribute("aria-expanded", "false"); $("askBtn").focus({ preventScroll: true }); });
@@ -4636,6 +4690,7 @@ function calcSummary() {
   const ins = [...sec.querySelectorAll(c.kind === "compare" ? "#homeSec label.f, .card label.f" : ".calc-in label.f, .calc-in div.f")].filter((l) => !l.closest("[hidden]") && l.offsetParent !== null).map((l) => {
     const name = clean((l.querySelector(".lab") || l).childNodes[0].textContent), el = l.querySelector("input, select"); if (!el || !name) return "";
     const tap = l.querySelector(".calc-in > div.f [aria-pressed=true], div.f > .seg [aria-pressed=true]"); if (tap) return `  ${name} ${clean(tap.textContent)}`;
+    if (l.classList.contains("mi-none")) return `  ${name}: none (20% or more down)`;
     if (el.dataset.opt && el.value === "") return `  ${name}: (optional, left blank; the calculator figures it)`;
     const v = el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value, aff = l.querySelector(".affix span");
     const eq = clean((l.querySelector(".amt-eq") || {}).textContent); // what a dollars-or-percent box understood
@@ -4656,8 +4711,10 @@ $("talkBtn").addEventListener("click", () => {
   f.hidden = false; talkReady();
   if (was && !talkSent) {
     if (!talkVerified && !window.turnstile) { const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=tmcTalkTs&render=explicit"; sc.async = true; document.head.appendChild(sc); }
-    f.scrollIntoView({ behavior: "smooth", block: "nearest" }); setTimeout(() => $("tName").focus({ preventScroll: true }), 250);
+    setTimeout(() => $("tName").focus({ preventScroll: true }), 250);
   }
+  // Show the form (David 2026-12-11: inside the website it opened below, out of sight, so it looked like nothing happened)
+  setTimeout(() => tmcScrollTo(f), 30);
 });
 window.tmcTalkTs = () => { talkTsWidget = window.turnstile.render("#tTs", { sitekey: TS_KEY, appearance: "interaction-only", action: "calculator",
   callback: (t) => { talkTs = t; }, "expired-callback": () => { talkTs = ""; }, "error-callback": () => { talkTs = ""; } }); };

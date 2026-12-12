@@ -176,16 +176,55 @@ function segIn(k, d, vals, unit) {
 }
 const hlBox = (k, v, s, cls = "", help = "") => `<div class="hl ${cls}"><div class="k">${k}${help ? infoBtn(k) : ""}</div><div class="v">${v}</div><div class="s">${s || ""}</div>${help ? helpBox(help) : ""}</div>`;
 
+/* (i) on computers (David 2026-12-11): the explanation floats in a small card with an X instead of pushing the boxes around.
+   Phones and tablets (no mouse, or narrow) keep it under the box. CSS in workspace.html (body.help-pop). */
+const HELP_POP = matchMedia("(min-width: 700px) and (hover: hover) and (pointer: fine)");
+(function helpPopMode() {
+  const set = () => { if (document.body) document.body.classList.toggle("help-pop", HELP_POP.matches); };
+  if (document.body) set(); else addEventListener("DOMContentLoaded", set);
+  if (HELP_POP.addEventListener) HELP_POP.addEventListener("change", set);
+})();
+const popHelp = (h) => h && document.body.classList.contains("help-pop") && h.matches("label.f > .help, .hl > .help");
+// Put the X in a floating card and keep the card on screen
+function placeHelp(h) {
+  if (!popHelp(h) || h.hidden) return;
+  if (!h.querySelector(":scope > .help-x")) h.insertAdjacentHTML("afterbegin", '<button type="button" class="help-x" aria-label="Close">×</button>');
+  h.classList.remove("pop-right");
+  const r = h.getBoundingClientRect(), w = document.documentElement.clientWidth;
+  if (r.right > w - 8) h.classList.add("pop-right");
+}
+function closeHelp(h) {
+  if (!h || h.hidden) return;
+  h.hidden = true;
+  const box = h.parentElement, i = box && box.querySelector("button.info");
+  if (i) i.setAttribute("aria-expanded", "false");
+  const root = h.closest(".help-root"); if (root && root._helpOpen && i) root._helpOpen.delete(i.getAttribute("aria-label"));
+  return i;
+}
+// A click anywhere else, or Escape, closes a floating card
+document.addEventListener("click", (e) => {
+  if (!document.body.classList.contains("help-pop") || e.target.closest("label.f > .help, .hl > .help, button.info")) return;
+  document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden])").forEach(closeHelp);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !document.body.classList.contains("help-pop")) return;
+  const open = [...document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden])")];
+  const inside = open.find((h) => h.parentElement.contains(document.activeElement));
+  open.forEach(closeHelp);
+  if (inside) inside.parentElement.querySelector("button.info")?.focus({ preventScroll: true });
+});
+
 // Wire a calculator section: inputs live in .calc-in, results in .calc-out
 function wireCalc(sec, data, compute0, changed) {
   // Results boxes are redrawn on every edit: keep any (i) explanation the person opened open
   const open = new Set();
+  sec.classList.add("help-root"); sec._helpOpen = open;
   const compute = () => {
     compute0(); guardResults(sec);
     sec.querySelectorAll("button.info").forEach((i) => {
       if (!open.has(i.getAttribute("aria-label"))) return;
       const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help");
-      if (h) { h.hidden = false; i.setAttribute("aria-expanded", "true"); }
+      if (h) { h.hidden = false; i.setAttribute("aria-expanded", "true"); placeHelp(h); }
     });
   };
   const sync = () => {
@@ -216,13 +255,18 @@ function wireCalc(sec, data, compute0, changed) {
     sync(); compute(); changed();
   };
   sec.onclick = (e) => {
+    const x = e.target.closest(".help-x");
+    if (x) { e.preventDefault(); const i = closeHelp(x.parentElement); if (i) i.focus({ preventScroll: true }); return; }
     if (e.target.closest(".help, .hint")) { e.preventDefault(); return; } // reading help text shouldn't open the keyboard
     const i = e.target.closest("button.info");
     if (i) {
       e.preventDefault();
       const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help"); if (!h) return;
+      // One floating card at a time on a computer
+      if (h.hidden && popHelp(h)) document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden])").forEach((o) => { if (o !== h) closeHelp(o); });
       h.hidden = !h.hidden; i.setAttribute("aria-expanded", String(!h.hidden));
       open[h.hidden ? "delete" : "add"](i.getAttribute("aria-label"));
+      placeHelp(h);
       return;
     }
     const chip = e.target.closest("[data-chip]");
@@ -241,7 +285,9 @@ function wireCalc(sec, data, compute0, changed) {
       sync(); compute(); changed(); return;
     }
     const b = e.target.closest("[data-seg] button"); if (!b || document.body.classList.contains("readonly")) return;
-    data[b.closest("[data-seg]").dataset.seg] = +b.dataset.v; sync(); compute(); changed();
+    const sk = b.closest("[data-seg]").dataset.seg; data[sk] = +b.dataset.v;
+    const sb = sec.querySelector(`input[data-k="${sk}"]:not([data-list])`); if (sb) { sb.value = data[sk]; sb.classList.remove("guard-bad"); }
+    sync(); compute(); changed();
   };
   sync(); guardAll(sec); compute();
 }
@@ -269,6 +315,16 @@ function miIn(d, o = {}) {
   const show = (c) => `<label class="f" data-show="${o.show ? o.show + "&" : ""}${c}"`;
   return numIn("Mortgage insurance (PMI)", "mi", d, { suf: "% / yr", step: "any", hint: o.hint, help: HELP.mi, after: miSeg }).replace('<label class="f"', show("miUnit!=usd")) +
     numIn("Mortgage insurance (PMI) / mo", "miUsd", d, { pre: "$", step: "any", hint: o.hint, help: HELP.mi, after: miSeg }).replace('<label class="f"', show("miUnit=usd")).replace('data-hint="miUsd"', 'data-hint="mi"');
+}
+/* With 20% or more down there's no mortgage insurance: its box says "None" instead of showing a rate that isn't used
+   (David 2026-12-11: at 20% down the PMI box still showed 0.55%). The typed rate comes back if the down payment drops below 20%. */
+function miNone(sec, none) {
+  sec.querySelectorAll('input[data-k="mi"], input[data-k="miUsd"]').forEach((inp) => {
+    const lab = inp.closest("label.f"); if (!lab) return;
+    lab.classList.toggle("mi-none", !!none);
+    if (none && !inp.dataset.miNone) { inp.dataset.miNone = "1"; inp.dataset.keep = inp.value; inp.value = ""; inp.placeholder = "None"; inp.disabled = true; }
+    else if (!none && inp.dataset.miNone) { delete inp.dataset.miNone; inp.disabled = false; inp.value = inp.dataset.keep ?? inp.value; inp.placeholder = ""; }
+  });
 }
 const perMo = (yr) => usd.format((+yr || 0) / 12) + "/mo";
 const miHint = (loan, dp, d) => dp >= 0.2 ? "None with 20% or more down" : d.miUnit === "usd" ? `About ${pct(loan > 0 ? (+d.miUsd || 0) * 1200 / loan : 0, 2)} of the loan a year` : `About ${usd.format(loan * (+d.mi || 0) / 1200)}/mo on this loan`;
@@ -317,7 +373,7 @@ const COW = {
         ${numIn("Months you'd wait for it", "wait", d, { step: 1 })}`}
       </div>
       <div class="results-head"><h2>${purchase ? `Waiting ${d.months} months` : `Waiting ${d.wait} months for ${pct(+d.rateHope || 0)}`}</h2>
-        ${purchase ? `<div><span class="seg-label">Compare payments over</span>${segIn("years", d, [3, 5, 7, 10], "yrs")}</div>` : ""}</div>
+        ${purchase ? `<div><span class="seg-label">Try waiting</span>${segIn("months", d, [6, 12, 24, 36], "mo")}</div>` : ""}</div>
       <div class="highlights" id="cowHl"></div>
       <div class="table-wrap"><table id="cowTable"></table></div>`;
     sec.querySelector("#cowMode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.dataset.m === d.mode) return; d.mode = b.dataset.m; COW.mount(sec, d, changed); changed(); };
@@ -354,14 +410,19 @@ const COW = {
       const paid = a.loan - balAfterIO(a.loan, d.rate, d.term, ioYrs(d), m), rise = pLater - d.price;
       const extra = b.total - a.total, gTxt = pct(apprOf(d), 2), mTxt = `${m} month${m === 1 ? "" : "s"}`, dpTxt = pct(+d.downPct, 2);
       setHints(sec, { downPct: usd.format(a.down) + " on this price", taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`,
-        insurance: perMo(d.insurance), mi: miHint(a.loan, dp, d) }); miLoan.set(d, a.loan);
+        insurance: perMo(d.insurance), mi: miHint(a.loan, dp, d) }); miLoan.set(d, a.loan); miNone(sec, dp >= 0.2);
       sec.querySelector("#cowHl").innerHTML =
         hlBox("Equity you'd give up", usd.format(rise + paid), `${usd.format(rise)} price growth + ${usd.format(paid)} loan paid down, by buying now`, "",
           `Equity is the part of the home you own: its value minus what you still owe. Buying now, you'd build it two ways during the ${mTxt} you'd otherwise wait. The home's value would rise about ${usd.format(rise)} (${usd.format(+d.price)} → ${usd.format(pLater)} at ${gTxt} a year), and your payments would pay ${usd.format(paid)} off the loan. Wait, and you miss both.`) +
         hlBox("Payment change", (extra >= 0 ? "+" : "−") + usd.format(Math.abs(extra)) + "/mo", `${usd.format(a.total)} now vs ${usd.format(b.total)} later`, "",
           `Your whole monthly payment (principal, interest, mortgage insurance, taxes, insurance and HOA) if you buy now, compared with buying in ${mTxt}. It changes because the home would cost ${usd.format(rise)} more${+d.rateLater !== +d.rate ? ` and the rate would be ${pct(+d.rateLater)} instead of ${pct(+d.rate)}` : ""}.`) +
-        hlBox(`Extra paid over ${d.years} yrs`, usd.format(Math.max(0, extra) * 12 * d.years), "from the higher monthly payment", "",
-          `The monthly difference of ${usd.format(Math.max(0, extra))} × 12 months × ${d.years} years. Use the buttons above to try other lengths of time.`) +
+        // David 2026-12-11: "Extra paid over 3/5/7 yrs" next to "Waiting 12 months" was confusing; the buttons now pick how long
+        // you'd wait, and this box is always the payment change over 5 years of owning (nothing to type in)
+        (extra >= 0
+          ? hlBox("Higher payments over 5 years", usd.format(extra * 60), `${usd.format(extra)}/mo more × 60 payments`, "",
+              `Waiting ${mTxt}, each monthly payment would be about ${usd.format(extra)} higher than buying now${+d.rateLater !== +d.rate ? ", from the higher price and the rate you'd get then" : ", because the home would cost more"}. Over your first 5 years of payments, that adds up to ${usd.format(extra * 60)}. It comes from the Payment change box, so there's nothing to type in.`)
+          : hlBox("Lower payments over 5 years", usd.format(-extra * 60), `${usd.format(-extra)}/mo less × 60 payments`, "",
+              `With the lower rate you entered for later, each monthly payment would be about ${usd.format(-extra)} less than buying now, even at the higher price. Over your first 5 years of payments that's ${usd.format(-extra * 60)}. Weigh it against the equity you'd give up by waiting, and remember no one knows where rates will go.`)) +
         hlBox("More cash for the down payment", "+" + usd.format(Math.max(0, b.down - a.down)), `${usd.format(b.down)} later vs ${usd.format(a.down)} now`, "",
           `Your down payment is a share of the price (${dpTxt}). If prices rise ${gTxt} a year, a ${usd.format(+d.price)} home would cost about ${usd.format(pLater)} in ${mTxt}. ${dpTxt} of ${usd.format(pLater)} is ${usd.format(b.down)}, vs ${dpTxt} of ${usd.format(+d.price)} = ${usd.format(a.down)} today. That's ${usd.format(Math.max(0, b.down - a.down))} more to save.`);
       const row = (l, f, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
@@ -435,7 +496,7 @@ const RVB = {
       const rentTxt = `${usd.format(+d.rent)} a month${+d.rentGrowth ? `, going up ${pct(+d.rentGrowth, 2)} a year` : ""}`;
       setHints(sec, { rentGrowth: `Next year: ${usd.format(d.rent * (1 + d.rentGrowth / 100))}/mo`, downPct: usd.format(d.price * dp) + " on this price",
         taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`, insurance: perMo(d.insurance), mi: miHint(loan, dp, d),
-        closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` }); miLoan.set(d, loan);
+        closingPct: `About ${usd.format(d.price * d.closingPct / 100)}`, maint: `About ${usd.format(d.price * d.maint / 1200)}/mo to start` }); miLoan.set(d, loan); miNone(sec, dp >= 0.2);
       sec.querySelector("#rvbH").textContent = `After ${Y}`;
       sec.querySelector("#rvbHl").innerHTML =
         hlBox(diff >= 0 ? "Buying comes out ahead" : "Renting comes out ahead", usd.format(Math.abs(diff)), `renting costs ${usd.format(rentCum[h])}, owning ${usd.format(ownNet[h])} after equity`, diff >= 0 ? "good" : "",
@@ -563,11 +624,13 @@ const AFF = {
       <div class="charts"><div class="chart"><h3>Monthly payment</h3><div id="affPay"></div></div>
         <div class="chart"><h3>Cash to close</h3><div id="affCash"></div></div></div>
       <div class="results-head"><h2>How the rate changes your price range</h2></div>
-      <div class="table-wrap"><table id="affLadder"></table></div>
+      <div class="table-wrap ladder-wide"><table id="affLadder"></table></div>
+      <div class="table-wrap ladder-ph"><table id="affLadderPh"></table></div>
       <div class="cobrand-row" id="affCo"></div>`;
     const compute = () => {
       const pub = document.body.classList.contains("public"), lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA" }[d.program] || "conventional";
-      const s = affSolve(d); miLoan.set(d, Math.max(0, s.price - s.down)); const dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual range" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
+      const s = affSolve(d); miLoan.set(d, Math.max(0, s.price - s.down));
+      miNone(sec, d.program === "conv" && s.price > 0 && s.down / s.price >= 0.2 - 1e-9 && !s.mi); const dtiTxt = d.dti <= 36 ? "Comfortable" : pub ? (d.dti <= lim ? "Stretch" : dtiNoMax(d.program) ? "Above the usual range" : "Above the usual limit") : d.dti <= 43 ? "Stretch" : "Aggressive";
       sec.querySelector("#affHl").innerHTML =
         hlBox("Homes up to", usd.format(s.price), `<span class="pill ${d.dti <= 36 ? "" : "warn"}">${dtiTxt}</span> at ${pct(+d.dti, 1)} debt-to-income${pub && d.dti > 36 ? (dtiNoMax(d.program) ? `<br>${progName} has no set maximum: approval depends on the whole application, and up to about ${lim}% is common` : `<br>Most ${progName} loans allow up to about ${lim}%`) : ""}`, "good") +
         hlBox("Total monthly payment", usd.format(s.total), `at ${pct(+d.rate)}`) +
@@ -582,6 +645,9 @@ const AFF = {
         <tr><td>Homes up to</td>${lad.map((x) => `<td class="${x.r === base ? "best" : ""}">${usd.format(x.s.price)}</td>`).join("")}</tr>
         <tr><td>Change vs ${pct(base)}</td>${lad.map((x) => `<td>${x.r === base ? "–" : (x.s.price >= s.price ? "+" : "−") + usd.format(Math.abs(x.s.price - s.price))}</td>`).join("")}</tr>
         <tr><td>P&amp;I on a ${usd.format(s.loan)} loan</td>${lad.map((x) => `<td>${usd.format(sameLoanPay(x.r))}</td>`).join("")}</tr></tbody>`;
+      // Phones (David 2026-12-11: five rate columns were cut off): the same figures with one row per rate
+      sec.querySelector("#affLadderPh").innerHTML = `<thead><tr><th>Rate</th><th>Homes up to</th><th>P&amp;I on a ${usd.format(s.loan)} loan</th></tr></thead><tbody>
+        ${lad.map((x) => `<tr class="${x.r === base ? "best" : ""}"><td>${pct(x.r)}</td><td>${usd.format(x.s.price)}<span class="est">${x.r === base ? "your rate" : (x.s.price >= s.price ? "+" : "−") + usd.format(Math.abs(x.s.price - s.price))}</span></td><td>${usd.format(sameLoanPay(x.r))}</td></tr>`).join("")}</tbody>`;
       sec.querySelector("#affCo").innerHTML = d.realtor ? `<span class="sample">Prepared with</span> <b>${esc(d.realtor)}</b>` : "";
     };
     wireCalc(sec, d, compute, changed);
