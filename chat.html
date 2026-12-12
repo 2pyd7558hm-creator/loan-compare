@@ -75,6 +75,12 @@ textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px }
 .row .muted { color: var(--muted); font-size: 13px }
 #ts { margin-top: 10px }
+#ts:empty { margin-top: 0 }
+/* The line over the "I'm human" box while a question waits for it (David 2026-12-12) */
+#tsMsg { margin-top: 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--fg); background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px }
+#tsMsg[hidden] { display: none }
+#tsMsg button { padding: 6px 14px; font-size: 14px }
+html.full #tsMsg, html.full #ts { flex: none }
 .lead { margin-top: 14px }
 .lead.reveal { animation: leadIn .45s ease-out }
 @keyframes leadIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
@@ -229,6 +235,7 @@ html.full.hint .fullhint { opacity: 1; transform: none }
   <div class="panel">
     <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div><button type="button" class="fullx" id="fullX" aria-label="Close chat">✕</button><span class="fullhint" id="fullHint" aria-hidden="true">Tap ✕ to go back to the website</span></div>
     <div class="log" id="log" aria-live="polite"></div>
+    <div id="tsMsg" role="status" hidden></div>
     <div id="ts"></div>
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
     <div class="count" id="count"></div>
@@ -513,7 +520,7 @@ async function turn(text, opts) {
   log.pop(); busy = false; $("send").disabled = false;
   const d = r.data;
   if (d.kind === "customer") {
-    verified = true; $("ts").hidden = true; tSetInvestors(d);
+    verified = true; $("ts").hidden = true; tsDone(); tSetInvestors(d);
     const p = d.profile || {};
     if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
     profile = { ...p, first_name: name ? "(known)" : "" };
@@ -553,7 +560,7 @@ $("f").addEventListener("submit", (e) => {
   if (!v || busy || ended || v.length > MAX_CHARS) return;
   // An answer to a quick question needs no AI (and no "I'm human" check yet)
   if (intake) { $("in").value = ""; counter(); intakeAnswer(v); return; }
-  if (TURNSTILE_SITE_KEY && !verified && !tsToken) { say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
+  if (TURNSTILE_SITE_KEY && !verified && !tsToken) { tsWaitSince = 0; tsWait(); tsShowBox(); say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
 });
 $("log").addEventListener("click", (e) => { const b = e.target.closest("[data-chip]"); if (!b || busy) return; sendChip(b.dataset.chip); });
@@ -909,8 +916,44 @@ function tsRender() {
   tsWidget = window.turnstile.render("#ts", { sitekey: TURNSTILE_SITE_KEY, appearance: tsAlways ? "always" : "interaction-only", action: "chat",
     callback: (t) => { tsToken = t; if (tsRetry && !busy && !ended) { const v = tsRetry; tsRetry = null; turn(v.text, v.o); } },
     "expired-callback": () => { tsToken = ""; },
-    "error-callback": () => { tsToken = ""; if (!tsAlways) { tsAlways = true; setTimeout(() => resetTs(true), 50); } return true; } });
+    "error-callback": () => { tsToken = ""; if (!tsAlways) { tsAlways = true; setTimeout(() => resetTs(true), 50); } else tsTrouble(); return true; },
+    // Cloudflare wants a tap: show the box right above the typing area with a short line, and keep the question waiting
+    "before-interactive-callback": () => { tsInteractive = true; tsSay("One quick check, then we'll answer."); tsShowBox(); },
+    "after-interactive-callback": () => { tsInteractive = false; if (tsWaiting()) tsSay("Thanks! Getting your answer…"); else tsSay(""); },
+    "timeout-callback": () => { tsToken = ""; tsInteractive = false; tsTrouble(); },
+    "unsupported-callback": () => { tsTrouble(); } });
 }
+/* ---- While a question waits for the check (David 2026-12-12): a plain line above the box, the box kept in view, and a
+   "Try again" button if the check fails or takes too long. The question stays in the typing box the whole time. */
+let tsInteractive = false, tsWaitSince = 0;
+const tsWaiting = () => !!tsWaitSince && !verified && !tsToken && !ended;
+function tsSay(text, retry) {
+  const el = $("tsMsg");
+  if (!text) { el.hidden = true; el.textContent = ""; }
+  else {
+    el.textContent = text; el.hidden = false;
+    if (retry) { const b = document.createElement("button"); b.type = "button"; b.textContent = "Try again"; b.addEventListener("click", tsTryAgain); el.appendChild(b); }
+  }
+  tsResized();
+}
+function tsShowBox() { $("ts").hidden = false; tsResized(); requestAnimationFrame(() => { try { $("tsMsg").scrollIntoView({ block: "nearest" }); } catch (_) { /* old browser */ } if (isFull) keepInView(); }); }
+// The box or the line appeared or went away: fit the chat again and tell the website frame the new height
+function tsResized() { try { sizeLog(); if (window.tmcTellHeight) window.tmcTellHeight(); } catch (_) { /* keep going */ } }
+function tsTrouble() {
+  if (verified) return;
+  const q = tsWaitSince || $("in").value.trim();
+  tsSay(q ? "The quick check didn't go through. Your question is saved." : "The quick check didn't go through.", true); tsShowBox();
+}
+function tsTryAgain() { tsWaitSince = Date.now(); tsSay(tsWaiting() ? "Trying again…" : ""); resetTs(true); }
+// A question is waiting to be sent once the check passes
+function tsWait() {
+  if (!tsWaitSince) tsWaitSince = Date.now();
+  if (tsInteractive) return;
+  const t = Date.now() - tsWaitSince;
+  if (t > 30000) { if ($("tsMsg").querySelector("button") === null) tsTrouble(); }
+  else if (t > 1500 && $("tsMsg").hidden) tsSay("Getting your answer…");
+}
+function tsDone() { tsWaitSince = 0; tsInteractive = false; tsSay(""); }
 function resetTs(always) {
   tsToken = ""; $("ts").hidden = false;
   if (!window.turnstile || tsWidget === null) return;
@@ -983,7 +1026,9 @@ $("infoOpen").addEventListener("click", (e) => { e.stopPropagation(); document.d
 $("infoClose").addEventListener("click", () => { document.documentElement.classList.remove("info"); });
 // The page around us says it can show the chat full screen
 // Opened by our calculator on a phone (&go=full, David 2026-12-11): fill the screen as soon as the page around us can stretch us
-const GO_FULL = FRAMED && new URLSearchParams(location.search).get("go") === "full";
+// The website's Ask page (David 2026-12-12): every arrival loads chat.html?embed=1&full=1 (plus &send=1&q=… when a button carried
+// a question). On a phone those open full screen right away too, before the "I'm human" check, so the answer shows in full view.
+const GO_FULL = FRAMED && (() => { const p = new URLSearchParams(location.search); return p.get("go") === "full" || p.get("full") === "1" || (p.get("send") === "1" && !!(p.get("q") || "").trim()); })();
 addEventListener("message", (e) => {
   if (!(FRAMED && e.source === window.parent && e.data && e.data.tmcFull === "ok")) return;
   const first = !parentFull; parentFull = true;
@@ -1147,12 +1192,15 @@ if (window.parent !== window) addEventListener("message", (e) => {
     return;
   }
   const started = Date.now();
+  let inCalc = false; try { inCalc = new URL(document.referrer).origin === location.origin; } catch (e) { /* not in our calculator */ }
   const tryIt = () => {
-    if (log.length || busy || ended || $("in").value.trim() !== q) return;       // already chatting, or they edited it
+    if (log.length || busy || ended || $("in").value.trim() !== q) { if (!busy) tsDone(); return; } // already chatting, or they edited it
     // Inside our calculator: give its numbers a moment to arrive so the first answer can use them
-    if (window.parent !== window && !calcCtx && Date.now() - started < 1500) { setTimeout(tryIt, 200); return; }
-    if (TURNSTILE_SITE_KEY && !verified && !tsToken) { if (Date.now() - started < 120000) setTimeout(tryIt, 400); return; }
+    if (window.parent !== window && inCalc && !calcCtx && Date.now() - started < 1500) { setTimeout(tryIt, 200); return; }
+    // Waits for the check as long as it takes (with "Try again" after 30 seconds); the question never leaves the box until it's sent
+    if (TURNSTILE_SITE_KEY && !verified && !tsToken) { tsWait(); setTimeout(tryIt, 400); return; }
     try { sessionStorage.setItem(key, "1"); } catch (e) { /* keep going */ }
+    tsSay("");
     $("f").requestSubmit();
   };
   setTimeout(tryIt, 300);
