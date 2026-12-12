@@ -26,13 +26,13 @@ function siteify(kind, spec) {
   const blank0 = m.blank;
   m.blank = (b) => {
     const x = blank0(b);
-    if (isNewSite()) { spec.rateKeys.forEach((k) => { x[k] = ""; }); x[feeKey] = 1495; if (spec.blank) spec.blank(x); }
+    if (isNewSite()) { spec.rateKeys.forEach((k) => { x[k] = ""; }); x[feeKey] = FEE_EST; if (spec.blank) spec.blank(x); }
     return x;
   };
   const mount0 = m.mount;
   m.mount = function (sec, d, changed) {
     if (!isNewSite()) return mount0.call(this, sec, d, changed);
-    if (d[feeKey] === undefined || d[feeKey] === null) d[feeKey] = 1495;
+    if (d[feeKey] === undefined || d[feeKey] === null) d[feeKey] = FEE_EST;
     let after = () => {};
     mount0.call(this, sec, d, () => { after(); changed(); });
     // Rate boxes: our short help text; a lender fees box next to them; the rate prompt; the Example only box
@@ -44,10 +44,11 @@ function siteify(kind, spec) {
       else { const t = lab.firstChild; if (t && t.nodeType === 3) { const sp = document.createElement("span"); sp.className = "lab"; lab.insertBefore(sp, t); sp.appendChild(t); sp.insertAdjacentHTML("beforeend", infoBtn(sp.textContent.trim())); lab.insertAdjacentHTML("beforeend", helpBox(help)); } }
     });
     const firstRate = sec.querySelector(`.calc-in input[data-k="${spec.rateKeys[0]}"]:not([data-list])`)?.closest(".calc-in");
-    if (firstRate && !firstRate.querySelector(`[data-k="${feeKey}"]`)) firstRate.insertAdjacentHTML("beforeend", numIn("Lender fees", feeKey, d, { pre: "$", step: 100, help: FEES_HELP }));
+    if (firstRate && !firstRate.querySelector(`[data-k="${feeKey}"]`)) firstRate.insertAdjacentHTML("beforeend", feeIn(feeKey, d));
     const rh = sec.querySelector(".results-head"); if (rh) rh.insertAdjacentHTML("beforebegin", RATE_ASK(spec.what));
     sec.insertAdjacentHTML("beforeend", EX_BOX);
     after = () => {
+      feeHint(sec, d);
       const need = spec.need ? spec.need(d) : spec.rateKeys;
       const has = need.every((k) => rateIs(d[k]));
       rateGate(sec, has);

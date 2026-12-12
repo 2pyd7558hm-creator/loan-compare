@@ -959,6 +959,36 @@ details.good-know { margin: 14px 0; padding: 12px 16px; background: var(--surfac
 details.good-know summary { cursor: pointer; font-weight: 600; color: var(--navy) }
 details.good-know ul { margin: 8px 0 0; padding-left: 20px } details.good-know li { margin: 4px 0 }
 @media print { .rate-ask, .preview-strip { display: none !important } }
+/* Result tables on phones (Stephanie 2026-12-12: tables were cut off on the right, the other columns hidden off screen).
+   New-site calculators: a table fits the width, and one too wide to fit is shown as a stack of cards, one per row, each
+   number with its column name (fitTables in compact.js). Printouts keep the normal table. */
+body.newsite .calc-pane .table-wrap > table { min-width: 0 }
+body.newsite .calc-pane .table-wrap > table td:first-child { white-space: normal }
+@media screen {
+  body.newsite .calc-pane table.stack, body.newsite .calc-pane table.stack tbody, body.newsite .calc-pane table.stack tr { display: block; width: auto }
+  body.newsite .calc-pane table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  body.newsite .calc-pane table.stack tr { padding: 10px 14px 8px; border-bottom: 1px solid var(--line) }
+  body.newsite .calc-pane table.stack tbody tr:last-child { border-bottom: 0 }
+  body.newsite .calc-pane table.stack td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; border: 0; white-space: normal; text-align: right; color: var(--fg) }
+  body.newsite .calc-pane table.stack td::before { content: attr(data-label); text-align: left; color: var(--muted); font-weight: 400 }
+  body.newsite .calc-pane table.stack td:first-child { display: block; text-align: left; padding-bottom: 4px; color: var(--fg); font-weight: 600 }
+  body.newsite .calc-pane table.stack td:first-child::before { content: attr(data-label) " "; color: inherit; font-weight: inherit }
+  body.newsite .calc-pane table.stack td:first-child:empty, body.newsite .calc-pane table.stack td[data-label=""]:not(:first-child):empty { display: none }
+  body.newsite .calc-pane table.stack tr.group { background: var(--soft); padding: 6px 14px }
+  body.newsite .calc-pane table.stack tr.group td { background: none; padding: 0 }
+  body.newsite .calc-pane table.stack td { flex-wrap: wrap } body.newsite .calc-pane table.stack td small { flex: 1 0 100%; text-align: right; margin-top: -2px }
+  body.newsite .calc-pane table.stack td > div, body.newsite .calc-pane table.stack td > select, body.newsite .calc-pane table.stack td > input:not([type=checkbox]) { flex: 0 1 58%; min-width: 0 }
+  body.newsite .calc-pane table.stack td input:not([type=checkbox]), body.newsite .calc-pane table.stack td select { width: 100% }
+  body.newsite .calc-pane table.stack td:has(input, select):first-child { display: flex; padding-bottom: 3px }
+}
+/* A box with a switch under it (PMI % / $, lender fees $ / %): its note, switch and help stack under the box instead of sharing one spot */
+body.newsite .calc-in label.f:has(> .mi-unit) { display: flex; flex-direction: column; justify-content: flex-start; gap: 6px }
+body.newsite .calc-in label.f:has(> .mi-unit) > .lab { align-self: flex-start }
+body.newsite .calc-in label.f:has(> .mi-unit) > .mi-unit { order: 4; align-self: flex-start }
+body.newsite .calc-in label.f:has(> .mi-unit) > .help { order: 5 }
+body.newsite .calc-in label.f[hidden] { display: none !important }
+body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
+.fee-est { font: inherit; font-size: inherit; color: var(--brand-deep, #1B2A3A); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer }
 /* Compact layout for the new-website calculators (compact.js) */
 .compact .c-in { margin-bottom: 8px }
 .compact .c-main { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 6px }
@@ -2345,11 +2375,11 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261212a"></script>
-<script src="calcs-site.js?v=20261209e"></script>
-<script src="calcs-site2.js?v=20261209a"></script>
+<script src="calcs.js?v=20261212s"></script>
+<script src="calcs-site.js?v=20261212s"></script>
+<script src="calcs-site2.js?v=20261212s"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261212a"></script>
+<script src="compact.js?v=20261212s"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
