@@ -789,6 +789,7 @@ function intakeSkip() {
   for (const [k, v] of Object.entries(facts)) if (!(k in intake.set)) intake.set[k] = v;
   while (intake.i < steps.length && ((steps[intake.i].field && steps[intake.i].field in intake.set) || (steps[intake.i].skip && steps[intake.i].skip(intake.set)))) intake.i++;
 }
+const DPA_ASK = /down payment (help|assistance)|\bchfa\b|\bmma\b|metro ?dpa|metro mortgage assistance|first-time home ?buyer program/i;
 const INTAKE = {
   "buy a home": { msg: "Exciting! We can help with that.", steps: [
     { field: "first_time_buyer", q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
@@ -801,6 +802,12 @@ const INTAKE = {
       take: money("savings", (n) => `I have about ${fmtUsd(n)} saved for the down payment and closing costs.`, { label: "Saved:", chips: { "Under $10k": ["I have under $10k saved for the down payment and closing costs."],
         "$10k to $25k": ["I have about $10k to $25k saved for the down payment and closing costs."], "$25k to $50k": ["I have about $25k to $50k saved for the down payment and closing costs."],
         "Over $50k": ["I have over $50k saved for the down payment and closing costs."], "Not sure": ["I'm not sure yet how much I'll have for the down payment."] } }) },
+    // Down payment help (CHFA, metro DPA...) has household income limits, so a buyer who asked about it also gets the income question (David 2026-12-12)
+    { field: "income_yearly", q: "Assistance programs have income limits. About what's your household's yearly income before taxes?", chips: ["Under $75k", "$75k to $100k", "$100k to $150k", "Over $150k", "Not sure"],
+      skip: () => !(intake && DPA_ASK.test(intake.said.join(" "))),
+      take: money("income_yearly", (n) => `Our household income is about ${fmtUsd(n)} a year before taxes.`, { label: "Household income:", chips: { "Under $75k": ["Our household income is under $75k a year."],
+        "$75k to $100k": ["Our household income is about $75k to $100k a year."], "$100k to $150k": ["Our household income is about $100k to $150k a year."],
+        "Over $150k": ["Our household income is over $150k a year."], "Not sure": ["I'm not sure of our household income."] } }) },
     Q_CREDIT] },
   "refinance": { msg: "We can help with that.", steps: [
     { q: "What would you like a refinance to do for you?", chips: ["Lower my payment", "Take cash out", "Pay it off sooner", "Not sure yet"],
