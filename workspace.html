@@ -148,15 +148,21 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .rvb-yrs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px }
 .rvb-yrs button { font: inherit; text-align: left; border: 2px solid transparent; border-radius: 12px; padding: 9px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; font-size: 13px; line-height: 1.25; min-height: 44px }
 .rvb-yrs button b { font-family: var(--font-display); font-size: 17px; font-weight: 600 }
-.rvb-yrs button small { font-size: 12px; opacity: .9 }
+.rvb-yrs button small { font-size: 12px; opacity: .9 } .rvb-yrs button small.t2 { font-weight: 600; opacity: 1; margin-top: 2px }
 .rvb-yrs button[aria-pressed=true] { border-color: #1B2A3A; box-shadow: 0 2px 8px rgba(27,42,58,.2) }
 .rvb-yrs button:focus-visible { outline: 3px solid #1B2A3A; outline-offset: 2px }
-.rvb-yrs .t-r { background: #FBF0DE; color: #6b4a14 } .rvb-yrs .t-1 { background: #E6F7F7; color: #1B2A3A }
+.rvb-yrs .t-0 { background: #F2FAFA; color: #1B2A3A; border-color: #CFEBEB } .rvb-yrs .t-1 { background: #E6F7F7; color: #1B2A3A }
 .rvb-yrs .t-2 { background: #A9E3E3; color: #1B2A3A } .rvb-yrs .t-3 { background: #2E8F90; color: #fff }
 .rvb-yrs-note { grid-column: 1 / -1; margin: -6px 0 0; font-size: 13px; color: var(--muted) }
-@media (max-width: 760px) { .rvb-yrs { grid-template-columns: repeat(4, 1fr) } .rvb-yrs button { padding: 8px } .rvb-yrs button b { font-size: 15px } .rvb-yrs button small { display: none } }
+@media (max-width: 760px) { .rvb-yrs { grid-template-columns: repeat(4, 1fr) } .rvb-yrs button { padding: 8px } .rvb-yrs button b { font-size: 15px } .rvb-yrs button small { font-size: 11px } }
 .hl.rvb-hero { grid-column: 1 / -1; padding: 18px 20px; color: #1B2A3A }
-.hl.rvb-hero.rent { background: linear-gradient(90deg, #FBF0DE, #fff 70%); border-color: #EBD3A8 }
+.hl.rvb-hero.build { background: linear-gradient(90deg, #E6F7F7, #fff 70%); border-color: #BFE6E6 }
+.rvb-why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px }
+.rvb-why > div { background: #fff; border: 1px solid #D5ECEC; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column }
+.rvb-why span { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #2E8F90 }
+.rvb-why b { font-family: var(--font-display); font-size: 19px; font-weight: 600; margin: 2px 0 }
+.rvb-why small { font-size: 12.5px; color: #55606A }
+@media (max-width: 640px) { .rvb-why { grid-template-columns: 1fr; gap: 6px } .rvb-why > div { padding: 7px 10px } .rvb-why b { font-size: 17px } }
 .hl.rvb-hero.own { background: linear-gradient(90deg, #CDEFEF, #fff 75%); border-color: #9FDADA }
 .hl.rvb-hero .k { color: #55606A }
 .hl.rvb-hero .v { display: block; font-size: clamp(21px, 3.2vw, 27px); line-height: 1.25; color: #1B2A3A }
@@ -2408,7 +2414,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261212t"></script>
+<script src="calcs.js?v=20261212u"></script>
 <script src="calcs-site.js?v=20261212s"></script>
 <script src="calcs-site2.js?v=20261212s"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
