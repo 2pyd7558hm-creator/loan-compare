@@ -533,8 +533,9 @@ const RVB = {
       const miniVals = [d.rent, rentIn(3), rentIn(7), rent10, first.pi], miniMax = Math.max(...miniVals, 1);
       const firstPrin = io ? 0 : Math.round((first.pi - Math.round(loan * r * 100) / 100) * 100) / 100;
       sec.querySelector("#rvbHl").innerHTML =
-        `<div class="rvb-yrs" data-seg="years" role="group" aria-label="Stay in the home for">${yrsTiles}</div>
-        <p class="rvb-yrs-note">Tap how long you'd stay. Each box shows the equity you'd gain; the deeper the teal, the further owning is ahead of renting.</p>
+        `<div class="rvb-yrs-label">How long would you stay? <span>Tap a year to update everything below.</span></div>
+        <div class="rvb-yrs" data-seg="years" role="group" aria-label="Stay in the home for">${yrsTiles}</div>
+        <p class="rvb-yrs-note">Each bubble shows the equity you'd gain by then. The deeper the teal, the further owning is ahead of renting.</p>
         <div class="hl rvb-hero ${rentWins ? "build" : "own"}"><div class="k">After ${Y}${infoBtn("After " + Y)}</div><div class="v">${head}</div>${sub ? `<div class="s">${sub}</div>` : ""}
           <div class="rvb-why"><div><span>Equity gain</span><b>+${usd.format(Math.max(gain, 0))}</b><small>loan paid down + value growth</small></div><div><span>Rent keeps rising</span><b>${usd.format(+d.rent)} → ${usd.format(rentIn(d.years + 1))}</b><small>rent after ${Y}</small></div><div><span>Your principal &amp; interest</span><b>${usd.format(io ? piAm : first.pi)}</b><small>${io ? `after ${io} interest-only years, then` : ""} stays the same${io ? "" : ` for ${d.term} years`}</small></div></div>
           ${helpBox(`Over ${Y}, renting costs ${usd.format(rentCum[h])} (all the rent you'd pay). Owning costs ${usd.format(ownPaid)} in total, but you'd keep ${usd.format(eq)} of home equity, so its real cost is ${usd.format(ownPaid)} − ${usd.format(eq)} = ${usd.format(ownNet[h])}. The difference is ${usd.format(Math.abs(diff))} in favor of ${diff >= 0 ? "buying" : "renting"}. The table below shows each piece.`)}

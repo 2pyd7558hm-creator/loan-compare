@@ -149,8 +149,15 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .rvb-yrs button { font: inherit; text-align: left; border: 2px solid transparent; border-radius: 12px; padding: 9px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; font-size: 13px; line-height: 1.25; min-height: 44px }
 .rvb-yrs button b { font-family: var(--font-display); font-size: 17px; font-weight: 600 }
 .rvb-yrs button small { font-size: 12px; opacity: .9 } .rvb-yrs button small.t2 { font-weight: 600; opacity: 1; margin-top: 2px }
-.rvb-yrs button[aria-pressed=true] { border-color: #1B2A3A; box-shadow: 0 2px 8px rgba(27,42,58,.2) }
 .rvb-yrs button:focus-visible { outline: 3px solid #1B2A3A; outline-offset: 2px }
+.rvb-yrs-label { grid-column: 1 / -1; font-weight: 700; font-size: 16px; color: var(--fg); margin-bottom: -6px }
+.rvb-yrs-label span { font-weight: 400; font-size: 14px; color: var(--muted); margin-left: 6px }
+.rvb-yrs button { position: relative; border: 1.5px solid rgba(27,42,58,.2); box-shadow: 0 1px 3px rgba(27,42,58,.1); transition: transform .12s ease, box-shadow .12s ease }
+.rvb-yrs button::after { content: ""; position: absolute; top: 9px; right: 9px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; opacity: .55; box-sizing: border-box }
+.rvb-yrs button:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(27,42,58,.18) }
+.rvb-yrs button[aria-pressed=true] { background: #1B2A3A; color: #fff; border-color: #1B2A3A; box-shadow: 0 4px 12px rgba(27,42,58,.3) }
+.rvb-yrs button[aria-pressed=true]::after { background: #3CC0C1; border-color: #3CC0C1; opacity: 1; box-shadow: inset 0 0 0 2px #1B2A3A }
+@media (prefers-reduced-motion: reduce) { .rvb-yrs button { transition: none } .rvb-yrs button:hover { transform: none } }
 .rvb-yrs .t-0 { background: #F2FAFA; color: #1B2A3A; border-color: #CFEBEB } .rvb-yrs .t-1 { background: #E6F7F7; color: #1B2A3A }
 .rvb-yrs .t-2 { background: #A9E3E3; color: #1B2A3A } .rvb-yrs .t-3 { background: #2E8F90; color: #fff }
 .rvb-yrs-note { grid-column: 1 / -1; margin: -6px 0 0; font-size: 13px; color: var(--muted) }
@@ -2414,7 +2421,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261212u"></script>
+<script src="calcs.js?v=20261212v"></script>
 <script src="calcs-site.js?v=20261212s"></script>
 <script src="calcs-site2.js?v=20261212s"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
