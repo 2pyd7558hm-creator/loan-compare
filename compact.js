@@ -52,7 +52,7 @@ const COMPACT = {
     ]
   },
   rvb: {
-    main: ["rent", "price", "downPct", "rate"], empty: ["rent", "price"], req: ["rent", "price"],
+    main: ["rent", "rentGrowth", "price", "downPct", "rate"], empty: ["rent", "price"], req: ["rent", "price"],
     ph: { rent: "What you pay now", price: "A price you're looking at" },
     chips: (d) => [
       ["Is buying right for me?", `I pay ${usd.format(+d.rent || 0)}/mo in rent and I'm looking at ${usd.format(+d.price || 0)} homes. Is buying a good move for me?`],
