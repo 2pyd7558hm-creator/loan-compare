@@ -290,3 +290,33 @@ function compactCalc(sec, kind, d) {
   if (!missing().length && cfg.empty.some((k) => !isBlankVal(d[k]) && +d[k] !== 0)) compactShown.add(d);
   state();
 }
+
+/* Result tables on phones (Stephanie 2026-12-12: "a lot of the pictures are cut off"): the tables were wider than the phone,
+   so the right-hand columns sat off screen with no sign you could swipe. Every new-site calculator table now fits the width;
+   one that still doesn't fit (or has 4+ columns on a narrow screen) turns into cards, one per row, each number labeled with
+   its column (CSS: table.stack). Runs whenever a calculator redraws a table or the frame changes width. */
+function fitTables() {
+  if (!document.body.classList.contains("newsite")) return;
+  document.querySelectorAll(".calc-pane .table-wrap > table").forEach((t) => {
+    const wrap = t.parentElement; if (!wrap.offsetParent) return;
+    const head = t.tHead && t.tHead.rows[0];
+    const labels = head ? [...head.cells].map((c) => c.textContent.replace(/\s+/g, " ").trim()) : [];
+    [...t.tBodies].forEach((tb) => [...tb.rows].forEach((r) => { let col = 0; [...r.cells].forEach((c) => { const l = labels[col] || ""; if (c.getAttribute("data-label") !== l) c.setAttribute("data-label", l); col += c.colSpan || 1; }); }));
+    t.classList.remove("stack");
+    const cols = labels.length || (t.rows[0] ? t.rows[0].cells.length : 0);
+    if (wrap.scrollWidth > wrap.clientWidth + 1 || (cols >= 4 && wrap.clientWidth / cols < 95)) t.classList.add("stack");
+  });
+}
+(function () {
+  let queued = false;
+  const queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; fitTables(); }); };
+  const start = () => {
+    if (!document.body.classList.contains("newsite")) return;
+    // Redraws add rows; "See my results" and the view switches only change classes or hidden. A table's own labels and class are ours: skip them.
+    new MutationObserver((recs) => { if (recs.some((r) => r.type === "childList" || !/^(TABLE|TD|TH)$/.test(r.target.tagName))) queue(); })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+    window.addEventListener("resize", queue);
+    queue();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();

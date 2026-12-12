@@ -150,7 +150,55 @@ function estLines(d, items) {
   const fix = (t) => est.reduce((s, e) => s.replace(new RegExp(`the ${pct(e.rate).replace(/[.%]/g, "\\$&")} (variable |note )?rate you entered`, "g"), `the estimated ${pct(e.rate)} $1rate`), t);
   return [...est.map(estNote), ...items.map((t) => t ? fix(t) : t)];
 }
-const FEES_HELP = "Lender fees and any points you pay to get the loan (underwriting, processing and similar). They don't change the payment, but they're part of the APR. Title, appraisal and escrow costs aren't. Change it to match your quote.";
+const FEES_HELP = "Lender fees and any points you pay to get the loan (underwriting, processing and similar). They vary from loan to loan, so we start at a $3,000 estimate. Type your quote in dollars, or tap % to enter them as a percent of the loan. They don't change the payment, but they're part of the APR. Title, appraisal and escrow costs aren't.";
+/* Lender fees: an estimate, not a hard number (Stephanie 2026-12-12: "$1,495 is not correct ... it varies depending on the scenario").
+   Dollars or a percent of the loan (one switch, like the PMI box), starting at a $3,000 estimate. The calculators keep reading
+   d.fees (or d.lenderFees) in dollars: with the % switch on, that value is worked out from the loan each time it's read. */
+const FEE_EST = 3000;
+const feeSeg = `<span class="mi-unit fee-unit" role="group" aria-label="Lender fees in dollars or as a percent of the loan"><button type="button" data-feeunit="usd">$</button><button type="button" data-feeunit="pct">% of loan</button></span>`;
+function feeIn(k, d) {
+  const pctOn = d.feeUnit === "pct";
+  return numIn("Lender fees", k, d, { pre: "$", step: 100, help: FEES_HELP, hint: true, after: feeSeg }).replace('<label class="f"', `<label class="f" data-show="feeUnit!=pct"${pctOn ? " hidden" : ""}`) +
+    numIn("Lender fees", "feePct", d, { suf: "% of loan", step: 0.125, help: FEES_HELP, hint: true, after: feeSeg }).replace('<label class="f"', `<label class="f" data-show="feeUnit=pct"${pctOn ? "" : " hidden"}`).replace('data-hint="feePct"', `data-hint="${k}"`);
+}
+const loanDown = (d) => (+d.price || 0) * (1 - (+d.downPct || 0) / 100);
+const FEE_LOAN = {
+  cow: ["fees", loanDown], rvb: ["fees", loanDown], equity: ["fees", loanDown], invest: ["fees", loanDown], dscr: ["fees", loanDown], cash: ["lenderFees", loanDown],
+  amort: ["fees", (d) => +d.loan || 0], arm: ["fees", (d) => +d.loan || 0], buydown: ["fees", (d) => +d.loan || 0],
+  debt: ["fees", (d) => (+d.mBal || 0) + (d.debts || []).filter((x) => x.payoff).reduce((a, x) => a + (+x.bal || 0), 0) + (+d.cc || 0)],
+  aff: ["fees", (d) => { try { return affSolve(d).loan || 0; } catch (e) { return 0; } }]
+};
+const feeKind = (sec) => (sec.id || "").replace(/Sec$/, "");
+// Called by wireCalc before the first compute: the fee key reads in dollars whichever way the person typed it
+function feeProp(sec, d) {
+  const f = FEE_LOAN[feeKind(sec)]; if (!f) return;
+  const [k, loanOf] = f, cur = Object.getOwnPropertyDescriptor(d, k);
+  if (cur && cur.get) return;
+  if (!cur && !isNewSite()) return; // staff versions without a fees box
+  let dollars = cur ? cur.value : FEE_EST;
+  Object.defineProperty(d, k, { configurable: true, enumerable: true,
+    get() { return d.feeUnit === "pct" ? Math.round(Math.max(0, loanOf(d)) * (+d.feePct || 0) / 100) : dollars; },
+    set(v) { dollars = v; } });
+}
+// The $ / % switch and the "use our estimate" link
+function feeClick(sec, d, e) {
+  const f = FEE_LOAN[feeKind(sec)]; if (!f) return false;
+  const [k, loanOf] = f;
+  const u = e.target.closest("[data-feeunit]"), est = e.target.closest("[data-feeest]");
+  if (!u && !est) return false;
+  e.preventDefault();
+  if (est || u.dataset.feeunit === "usd") { const v = est ? FEE_EST : (+d[k] || 0); d.feeUnit = "usd"; d[k] = v; const b = sec.querySelector(`input[data-k="${k}"]`); if (b) b.value = v; }
+  else if (d.feeUnit !== "pct") { const L = loanOf(d); d.feePct = L > 0 ? Math.round((+d[k] || 0) / L * 100 * 100) / 100 : 1; d.feeUnit = "pct"; const b = sec.querySelector('input[data-k="feePct"]'); if (b) b.value = d.feePct; }
+  return true;
+}
+// The grey line under the box: what the percent comes to, or that $3,000 is our estimate
+function feeHint(sec, d) {
+  const f = FEE_LOAN[feeKind(sec)]; if (!f || !sec.querySelector("[data-feeunit]")) return;
+  const [k, loanOf] = f;
+  sec.querySelectorAll("[data-feeunit]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.feeunit === "pct") === (d.feeUnit === "pct"))));
+  setHints(sec, { [k]: d.feeUnit === "pct" ? `About ${usd.format(+d[k] || 0)} on a ${usd.format(Math.max(0, loanOf(d)))} loan`
+    : +d[k] === FEE_EST ? "Not sure? This is our estimate." : `Not sure? <button type="button" class="fee-est" data-feeest>Use our ${usd.format(FEE_EST)} estimate</button>` });
+}
 const sgn = (v) => (v < 0 ? "−" : "") + usd.format(Math.abs(v));
 
 // One short question for the website assistant (the chat's starter question allows 200 characters)
@@ -244,7 +292,7 @@ const DSCR = {
   title: () => "Will the rent cover the payment?",
   intro: () => "Investor loans called DSCR loans qualify the property on its rent instead of your income. Lenders divide the rent by the full monthly payment (principal, interest, taxes, insurance and HOA). This shows that ratio and the rent you'd need.",
   note: "DSCR = monthly rent ÷ monthly principal, interest, taxes, insurance and HOA. Lenders usually use the lower of the lease and the appraiser's market rent. Minimum ratios, down payments and pricing vary by program.",
-  blank: () => ({ price: 400000, downPct: 25, rate: "", term: 30, points: 0, fees: 1495, rent: 2900, taxes: 3200, insurance: 2200, taxPct: 0.008, insPct: 0.0055, hoa: 0 }),
+  blank: () => ({ price: 400000, downPct: 25, rate: "", term: 30, points: 0, fees: FEE_EST, rent: 2900, taxes: 3200, insurance: 2200, taxPct: 0.008, insPct: 0.0055, hoa: 0 }),
   ask: (d) => askCut(`I ran your DSCR rent check: ${usd.format(d.price)} rental, ${pct(+d.downPct, 1)} down, rent ${usd.format(d.rent)}/mo${rateIs(d.rate) ? `, at a ${pct(+d.rate)} test rate` : ""}. Would this qualify for a DSCR loan?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -255,7 +303,7 @@ const DSCR = {
         ${numIn("Your interest rate", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP })}
         ${termIn(d, [[30, "30 years"], [15, "15 years"], ...TERM40])}
         ${numIn("Points", "points", d, { suf: "% of loan", step: 0.125, help: "Points are an upfront fee to lower the rate. Investor loans often have some. They count in the APR." })}
-        ${numIn("Lender fees", "fees", d, { pre: "$", step: 100, help: FEES_HELP })}
+        ${feeIn("fees", d)}
       </div>
       <div class="calc-head"><h2>Rent and costs</h2></div>
       <div class="panel fields calc-in">
@@ -429,7 +477,7 @@ const BUYDOWN = {
   title: () => "Is a temporary buydown worth it?",
   intro: () => "A temporary buydown lowers your rate for the first one to three years, paid for up front, often by the seller or builder. See what it saves each year, what it costs, and how it compares with paying the same money for a permanently lower rate.",
   note: "Temporary buydown: the payment is lowered by 1 to 3 points of rate in the first years and then returns to the full note rate. Its cost equals the total of those payment reductions and is paid at closing into an account that covers the difference. You qualify at the full note rate.",
-  blank: () => ({ loan: 400000, rate: "", term: 30, kind: "21", fees: 1495, payer: "seller", permRate: "", years: 7 }),
+  blank: () => ({ loan: 400000, rate: "", term: 30, kind: "21", fees: FEE_EST, payer: "seller", permRate: "", years: 7 }),
   ask: (d) => askCut(`I looked at a ${d.kind === "321" ? "3-2-1" : d.kind === "21" ? "2-1" : "1-0"} temporary buydown on a ${usd.format(d.loan)} loan${d.payer === "seller" ? " paid by the seller" : ""}. Is it worth it compared with a permanent buydown?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -440,7 +488,7 @@ const BUYDOWN = {
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
         ${selIn("Buydown", "kind", d, [["10", "1-0 (1% lower in year 1)"], ["21", "2-1 (2% lower year 1, 1% year 2)"], ["321", "3-2-1 (3%, 2%, 1% lower)"]])}
         ${selIn("Who pays for it", "payer", d, [["seller", "Seller or builder"], ["you", "You"]])}
-        ${numIn("Lender fees", "fees", d, { pre: "$", step: 100, help: FEES_HELP })}
+        ${feeIn("fees", d)}
         ${numIn("Optional: permanent rate", "permRate", d, { suf: "%", step: 0.125, wide: true, help: "If your loan officer quotes a permanently lower rate for paying the same amount as points, type it here to see which saves more and when the permanent rate pulls ahead." })}
       </div>
       ${RATE_ASK("the savings and the APR")}
@@ -460,7 +508,9 @@ const BUYDOWN = {
       const apr = has ? aprFixed(d.loan, r, d.term, +d.fees || 0) : null;
       sec.querySelector("#bdHl").innerHTML =
         hlBox("Year 1 savings", usd.format(yrs[0].save) + "/mo", `${usd.format(yrs[0].p)} instead of ${usd.format(full)} at ${pct(yrs[0].rr)}`, "good") +
-        hlBox("Total saved", usd.format(cost), `over ${steps.length} year${steps.length > 1 ? "s" : ""}: this is also what the buydown costs`) +
+        // Stephanie 2026-12-12: show where the total comes from (each year's monthly savings × 12, added up)
+        hlBox("Total saved", usd.format(cost), `${yrs.map((x) => `${usd.format(x.save * 12)} in year ${x.y}`).join(" + ")}. This is also what the buydown costs.`, "",
+          `Each year of the buydown, your payment is lower than the full payment of ${usd.format(full)}/mo. ${yrs.map((x) => `Year ${x.y}: ${usd.format(x.save)}/mo less × 12 months = ${usd.format(x.save * 12)}`).join(". ")}. Added up, that's ${usd.format(cost)}. The buydown costs the same amount, because that money is set aside at closing to cover the lower payments.`) +
         hlBox("Who pays the cost", d.payer === "seller" ? "Seller or builder" : "You, at closing", d.payer === "seller" ? "you keep the savings without paying for them" : "you get the money back as lower payments") +
         hlBox("Full payment from year " + (steps.length + 1), usd.format(full) + "/mo", `${pct(r)} note rate · APR ${aprTxt(apr)}`);
       sec.querySelector("#bdTable").innerHTML = `<thead><tr><th>Year</th><th>Rate you pay</th><th>Principal &amp; interest</th><th>Savings / mo</th><th>Savings / yr</th></tr></thead><tbody>
@@ -500,15 +550,16 @@ AFF.ask = (d) => askCut(`I used your affordability calculator: ${usd.format(d.in
   const mount0 = AFF.mount;
   AFF.mount = function (sec, d, changed) {
     if (!isNewSite()) return mount0.call(this, sec, d, changed);
-    if (d.fees === undefined) d.fees = 1495;
+    if (d.fees === undefined) d.fees = FEE_EST;
     // Draw the usual calculator, then add the lender fees box, the rate prompt and the Example only box, and an APR line under each result
     mount0.call(this, sec, d, () => { after(); changed(); });
     const ins = sec.querySelector("#affIn");
-    ins.insertAdjacentHTML("beforeend", numIn("Lender fees", "fees", d, { pre: "$", step: 100, help: FEES_HELP }));
+    ins.insertAdjacentHTML("beforeend", feeIn("fees", d));
     const rateBox = ins.querySelector('input[data-k="rate"]'); if (rateBox) { rateBox.closest("label").querySelector(".help").textContent = RATE_HELP; }
     sec.querySelector(".results-head").insertAdjacentHTML("beforebegin", RATE_ASK("your price range"));
     sec.insertAdjacentHTML("beforeend", EX_BOX);
     const after = () => {
+      feeHint(sec, d);
       const has = rateIs(d.rate); rateGate(sec, has); if (!has) { setExample(sec, ["Type a rate to see your price range."]); return; }
       const s = affSolve(d), base = Math.max(0, s.price - s.down), up = s.loan - base, dp = s.price > 0 ? s.down / s.price : 0;
       const miMonths = d.program === "conv" ? (() => { let t = 0; while (t < d.term * 12 && balAfter(s.loan, +d.rate, d.term, t) > s.price * 0.78) t++; return s.mi ? t : 0; })() : d.program === "fha" ? (dp >= 0.1 ? 132 : d.term * 12) : 0;
@@ -532,5 +583,5 @@ AFF.ask = (d) => askCut(`I used your affordability calculator: ${usd.format(d.in
     wireEstimates(sec, d, EST_KIND.aff);
   };
   const blank0 = AFF.blank;
-  AFF.blank = (b) => { const x = blank0(b); if (isNewSite()) { x.rate = ""; x.fees = 1495; } return x; };
+  AFF.blank = (b) => { const x = blank0(b); if (isNewSite()) { x.rate = ""; x.fees = FEE_EST; } return x; };
 })();

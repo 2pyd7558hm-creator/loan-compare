@@ -219,8 +219,9 @@ function wireCalc(sec, data, compute0, changed) {
   // Results boxes are redrawn on every edit: keep any (i) explanation the person opened open
   const open = new Set();
   sec.classList.add("help-root"); sec._helpOpen = open;
+  if (typeof feeProp === "function") feeProp(sec, data); // lender fees typed as a percent still read in dollars
   const compute = () => {
-    compute0(); guardResults(sec);
+    compute0(); guardResults(sec); if (typeof feeHint === "function") feeHint(sec, data);
     sec.querySelectorAll("button.info").forEach((i) => {
       if (!open.has(i.getAttribute("aria-label"))) return;
       const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help");
@@ -257,6 +258,7 @@ function wireCalc(sec, data, compute0, changed) {
   sec.onclick = (e) => {
     const x = e.target.closest(".help-x");
     if (x) { e.preventDefault(); const i = closeHelp(x.parentElement); if (i) i.focus({ preventScroll: true }); return; }
+    if (!document.body.classList.contains("readonly") && typeof feeClick === "function" && feeClick(sec, data, e)) { sync(); compute(); changed(); return; }
     if (e.target.closest(".help, .hint")) { e.preventDefault(); return; } // reading help text shouldn't open the keyboard
     const i = e.target.closest("button.info");
     if (i) {
@@ -423,7 +425,7 @@ const COW = {
               `Waiting ${mTxt}, each monthly payment would be about ${usd.format(extra)} higher than buying now${+d.rateLater !== +d.rate ? ", from the higher price and the rate you'd get then" : ", because the home would cost more"}. Over your first 5 years of payments, that adds up to ${usd.format(extra * 60)}. It comes from the Payment change box, so there's nothing to type in.`)
           : hlBox("Lower payments over 5 years", usd.format(-extra * 60), `${usd.format(-extra)}/mo less × 60 payments`, "",
               `With the lower rate you entered for later, each monthly payment would be about ${usd.format(-extra)} less than buying now, even at the higher price. Over your first 5 years of payments that's ${usd.format(-extra * 60)}. Weigh it against the equity you'd give up by waiting, and remember no one knows where rates will go.`)) +
-        hlBox("More cash for the down payment", "+" + usd.format(Math.max(0, b.down - a.down)), `${usd.format(b.down)} later vs ${usd.format(a.down)} now`, "",
+        hlBox("More cash for the down payment", "+" + usd.format(Math.max(0, b.down - a.down)), `${dpTxt} of a ${usd.format(pLater)} price later = ${usd.format(b.down)}, vs ${usd.format(a.down)} now. Same ${dpTxt}, higher price.`, "",
           `Your down payment is a share of the price (${dpTxt}). If prices rise ${gTxt} a year, a ${usd.format(+d.price)} home would cost about ${usd.format(pLater)} in ${mTxt}. ${dpTxt} of ${usd.format(pLater)} is ${usd.format(b.down)}, vs ${dpTxt} of ${usd.format(+d.price)} = ${usd.format(a.down)} today. That's ${usd.format(Math.max(0, b.down - a.down))} more to save.`);
       const row = (l, f, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
       sec.querySelector("#cowTable").innerHTML = `<thead><tr><th></th><th>Buy now</th><th>Buy in ${m} months</th></tr></thead><tbody>
@@ -1230,7 +1232,9 @@ const CASH = {
       sec.querySelector("#cashHl").innerHTML =
         hlBox("Cost of paying cash", neg(costC), `${usd.format(c.gross - P)} closing costs, taxes and fees + ${usd.format(c.gross * (x.grow - 1))} growth given up`, diff > 0 ? "" : "good") +
         hlBox("Cost of financing", neg(costF), `interest, closing costs and growth given up`, diff > 0 ? "good" : "") +
-        hlBox(diff > 0 ? "Financing saves" : "Paying cash saves", usd.format(Math.abs(diff)), `over ${d.years} years`) +
+        // Stephanie 2026-12-12 asked how this number is found: it's the gap between the two costs above
+        hlBox(diff > 0 ? "Financing saves" : "Paying cash saves", usd.format(Math.abs(diff)), `${neg(diff > 0 ? costC : costF)} − ${neg(diff > 0 ? costF : costC)}, over ${d.years} years`, "",
+          `The difference between the two costs above. Each cost counts what you pay plus what the money could have earned at ${pct(+d.ret_r || 0, 2)} a year if it stayed invested. Paying cash: closing costs, taxes and fees to move the money, plus the growth the whole ${usd.format(c.gross)} gives up. Financing: interest, closing costs, and the growth given up on the down payment, closing costs and monthly payments, net of what you'd still owe. ${neg(diff > 0 ? costC : costF)} − ${neg(diff > 0 ? costF : costC)} = ${usd.format(Math.abs(diff))}, so ${diff > 0 ? "financing" : "paying cash"} costs that much less over ${d.years} years.`) +
         hlBox("Stays invested by financing", usd.format(Math.max(0, c.gross - f.gross)), `and keeps growing at ${pct(+d.ret_r || 0, 2)} a year`);
       const pctS = (v) => pct(v, 2);
       sec.querySelector("#cashSay").innerHTML = Math.abs(diff) < 1000
