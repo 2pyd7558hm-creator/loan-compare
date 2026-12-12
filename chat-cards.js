@@ -90,10 +90,10 @@ const CARDS = [
   { id: "lower-payment", calc: true, m: [/lower the monthly payment/], go: "buy",
     h: "There are several ways to lower the payment.",
     d: ["A bigger down payment, or down payment help, means a smaller loan.", "A seller-paid rate buydown can lower the rate for the first years or for good.", "Mortgage insurance costs differ between loan types, so comparing them matters.", "Property taxes and HOA dues vary by area and add up."] },
-  { id: "keep-or-sell", calc: true, m: [/keep it as a rental or sell/], go: "buy",
+  { id: "keep-or-sell", calc: true, m: [/keep it as a rental or sell/], go: "keep",
     h: "Keep or sell comes down to cash flow, equity and your next home.",
     d: ["Keeping it can build wealth if the rent covers the payment and upkeep.", "Selling frees up equity for your next down payment.", "Taxes matter, so ask your CPA about capital gains before deciding."] },
-  { id: "rent-counted", calc: true, m: [/how do lenders count (that|the) rent/], go: "buy",
+  { id: "rent-counted", calc: true, m: [/how do lenders count (that|the) rent/], go: "keep",
     h: "Lenders usually count most of the expected rent, not all of it.",
     d: ["A share is held back for vacancy and upkeep.", "A signed lease and the appraiser's rent estimate are the usual proof.", "Landlord experience can help, but it isn't always required."] },
   { id: "dscr-qualify", calc: true, m: [/would this qualify for a dscr/],
@@ -147,7 +147,7 @@ const CARDS = [
   { id: "arm-refi", calc: true, m: [/refinance an arm before/],
     h: "Yes, many people refinance an ARM before it adjusts.",
     d: ["It works like any refinance, with similar closing costs.", "You'll need to qualify again at that time, so it isn't guaranteed.", "Plan for the payment it could adjust to, just in case."] },
-  { id: "equity-later", calc: true, m: [/once i build equity/], go: "equity",
+  { id: "equity-later", calc: true, m: [/once i build equity/], go: "buy",
     h: "Equity gives you options down the road.",
     d: ["A HELOC or home equity loan lets you borrow against it and keep your mortgage.", "A cash-out refi replaces your loan with a larger one.", "Enough equity can also remove mortgage insurance."] },
   { id: "how-much-down", calc: true, m: [/how much should i put down/], go: "buy",
@@ -208,6 +208,7 @@ const CARD_GO = {
   refi: { q: "Want to see if a refinance makes sense for you? It's just a few taps.", chip: "See if it makes sense", path: "refinance" },
   equity: { q: "Want a quick look at your equity options? It's just a few taps.", chip: "Check my equity", path: "tap my home's equity" },
   debt: { q: "Want a quick look at your options? It's just a few taps.", chip: "Check my options", path: "pay off debt" },
+  keep: { q: "Want a quick look at keeping it versus selling? It's just a few taps.", chip: "Compare keep vs sell", path: "keep or sell my home" },
 };
 const CARD_STEPH = "Talk to Stephanie", CARD_ASK = "Ask a question", CARD_ASK_CALC = "Ask about my numbers";
 const CARD_NO_GO_Q = "Would you like Stephanie to look at your situation, or do you have a question?";

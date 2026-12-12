@@ -277,7 +277,7 @@ html.full.hint .fullhint { opacity: 1; transform: none }
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
   </footer>
 </div>
-<script src="chat-cards.js"></script>
+<script src="chat-cards.js?v=20261212k"></script>
 <script>
 /* ===== Settings ===== */
 const FN_URL = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
@@ -716,6 +716,7 @@ const Q_SINCE = { q: "About how long have you had your current loan?", chips: ["
   skip: (a) => a.current_balance === 0, take: (t) => ({ say: `I've had my current loan ${/^under|^over/i.test(t.trim()) ? t.trim().toLowerCase() : "about " + t.trim().replace(/[.!]+$/, "")}.` }) };
 const Q_PAYMENT = { field: "payment_now", q: "About what's your monthly mortgage payment now?", skip: (a) => a.current_balance === 0, take: money("payment_now", (n) => `My mortgage payment is about ${fmtUsd(n)} a month.`, { raw: true, label: "My payment now:" }) };
 const Q_CASH = { field: "cash_out", q: "Roughly how much would you like to take out?", take: money("cash_out", (n) => `I'd like to take out about ${fmtUsd(n)}.`, { label: "Cash I'd like:" }) };
+const Q_RENT = { field: "rent", q: "About what could it rent for each month?", take: money("rent", (n) => `It could rent for about ${fmtUsd(n)} a month.`, { raw: true, label: "Rent it could get:" }) };
 const Q_DEBT = { q: "About how much debt would you like to pay off?", take: money("cash_out", (n) => `I'd like to pay off about ${fmtUsd(n)} of debt.`, { label: "Debt to pay off:" }) };
 /* ---- Numbers the calculator around this chat already has (David 2026-12-12: the HELOC calculator passed the home's value,
    then the quick questions asked for it anyway). Read from the calculator's "What they entered" lines; blank boxes don't count.
@@ -728,7 +729,45 @@ const CALC_FIELDS = [
   [/^current (total )?monthly payment$/i, "payment_now"],
   [/^cash to take out$/i, "cash_out"],
   [/^(cash for down payment|savings and checking)$/i, "savings"],
+  [/^(rent \/ mo|monthly rent|rent)$/i, "rent"],
 ];
+/* ---- Numbers and facts in their own words (David 2026-12-12: "My home is worth about $650,000, I owe $350,000 ...", then
+   the quick questions asked "Is this your first home?"). Read from what they typed or the button asked for them; a quick
+   question already answered there is skipped too. Only clear phrasings count; anything unsure is still asked. */
+const AMT = "(?:about|around|roughly|approximately|close to|~)?\\s*\\$?\\s*(\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|m|mil|million|thousand)?)";
+const TEXT_FIELDS = [
+  [new RegExp("\\b(?:home|house|place|property|condo)(?:'s)?\\s+(?:is\\s+)?(?:worth|valued at|value(?: is)?|appraised at)\\s+" + AMT, "i"), "home_value"],
+  [new RegExp("\\bworth\\s+" + AMT, "i"), "home_value"],
+  [new RegExp("\\bhome\\s+\\$\\s*(\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|m)?)", "i"), "home_value"],
+  [new RegExp("\\b(?:i\\s+)?(?:still\\s+)?owe(?:s|d)?\\s+" + AMT, "i"), "current_balance"],
+  [new RegExp("\\b(?:mortgage|loan)\\s+balance(?:\\s+is|\\s+of)?\\s+" + AMT, "i"), "current_balance"],
+  [new RegExp("\\brent(?:s)?\\s+(?:for|at|of)?\\s*" + AMT, "i"), "rent"],
+  [new RegExp("\\brent(?:\\s+it)?\\s+out\\b[^$.?!]{0,30}?\\bfor\\s+" + AMT, "i"), "rent"],
+  [new RegExp("\\$\\s*(\\d[\\d,]*(?:\\.\\d+)?\\s*(?:k|m)?)\\s+(?:home|house|condo|townhome|property|rental|purchase)\\b", "i"), "price"],
+  [new RegExp("\\b(?:price|priced at|asking)\\s+(?:is\\s+|of\\s+)?" + AMT, "i"), "price"],
+  [new RegExp("\\b(?:need|take out|pull out|borrow|cash out)\\s+" + AMT, "i"), "cash_out"],
+  [new RegExp("\\b(?:have|saved)\\s+" + AMT + "\\s+(?:saved|in savings|for (?:the |a )?down)", "i"), "savings"],
+];
+function textFacts() {
+  const out = {}, said = log.filter((m) => m.who === "u" && !m.scr).map((m) => String(m.raw || m.text || "")).concat(intake ? intake.said.slice(0, 1) : []).join(" \n ");
+  if (!said.trim()) return out;
+  for (const [re, f] of TEXT_FIELDS) {
+    if (f in out) continue;
+    const m = said.match(re); if (!m) continue;
+    const n = moneyOf(m[1], f === "rent"); if (n === null || (f === "rent" && n < 100)) continue;
+    if (f !== "current_balance" && n === 0) continue;
+    out[f] = n;
+  }
+  // Their current rate, only when it's clearly the rate on what they owe now
+  const r = said.match(/\b(?:owe[^.?!]{0,40}?\bat|(?:my |current |existing )(?:mortgage |interest )?rate(?: is| of)?)\s+(\d{1,2}(?:\.\d{1,3})?)\s*%/i);
+  if (r && +r[1] > 0 && +r[1] < 20) out.current_rate = +r[1];
+  // Bought before: they own a home now (a home to sell, keep, rent out, a next or second home)
+  if (/\b(next home|second home|my (current )?(home|house)|i own|sell (my|it|before|the house|the home)|keep it|move up|upsize|downsize)\b/i.test(said)) out.first_time_buyer = 0;
+  if (/\b(before i buy|buy(ing)? (my |the |a )?next (home|house|place)|my next home|move up|upsize|downsize)\b/i.test(said)) { out.buying_next = 1; out.first_time_buyer = 0; out.goal = "buy_home"; }
+  else if (/\b(first[- ]time (home ?)?buyer|my first home|first house)\b/i.test(said)) { out.first_time_buyer = 1; out.goal = "buy_first_home"; }
+  if (out.current_balance !== undefined || out.home_value !== undefined || out.first_time_buyer === 0) out.owns = 1;
+  return out;
+}
 function calcFacts() {
   const out = {}, t = typeof calcCtx === "string" ? calcCtx : "", i = t.indexOf("What they entered:");
   if (i < 0) return out;
@@ -741,17 +780,18 @@ function calcFacts() {
       if (f === "current_rate" ? n > 0 && n < 20 : n >= 0) out[f] = n;
     }
   }
+  if (out.current_balance !== undefined && !/^Calculator: [^\n]*(DSCR|rent cover)/i.test(t)) out.owns = 1;
   return out;
 }
 // Fill in what the calculator already knows (never over what they told the chat), then move to the first question still worth asking
 function intakeSkip() {
-  const facts = calcFacts(), steps = INTAKE[intake.path].steps;
+  const facts = { ...textFacts(), ...calcFacts() }, steps = INTAKE[intake.path].steps;
   for (const [k, v] of Object.entries(facts)) if (!(k in intake.set)) intake.set[k] = v;
   while (intake.i < steps.length && ((steps[intake.i].field && steps[intake.i].field in intake.set) || (steps[intake.i].skip && steps[intake.i].skip(intake.set)))) intake.i++;
 }
 const INTAKE = {
   "buy a home": { msg: "Exciting! We can help with that.", steps: [
-    { q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
+    { field: "first_time_buyer", q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
       take: pick({ "My first home": ["I'm buying my first home.", { goal: "buy_first_home", first_time_buyer: 1 }], "I've bought before": ["I'm buying a home, and I've bought before.", { goal: "buy_home", first_time_buyer: 0 }] }) },
     Q_STATE,
     { field: "price", q: "About what price range are you thinking?", chips: ["Under $300k", "$300k to $500k", "$500k to $750k", "Over $750k", "Not sure yet"],
@@ -776,9 +816,15 @@ const INTAKE = {
     Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_SINCE, Q_CASH, Q_CREDIT] },
   "pay off debt": { msg: "We can help with that.", steps: [
     // Renters go straight to the AI (paying off debt without a home to borrow against is its own conversation)
-    { q: "Do you own your home right now?", chips: ["Yes, I own my home", "No, I rent"],
+    { field: "owns", q: "Do you own your home right now?", chips: ["Yes, I own my home", "No, I rent"],
       take: pick({ "Yes, I own my home": ["I want to pay off debt, and I own my home."], "No, I rent": ["I want to pay off debt. I rent, I don't own a home.", { _ai: true }] }) },
     Q_DEBT, Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_SINCE, Q_CREDIT] },
+  // Not a greeting button: started from the keep-or-sell card (David 2026-12-12: it started the buyer questions, "Is this your first home?")
+  "keep or sell my home": { msg: "We can help you weigh it.", steps: [
+    { field: "buying_next", q: "Are you also buying your next home?", chips: ["Yes, buying my next home", "Not right now"],
+      take: pick({ "Yes, buying my next home": ["I'm deciding whether to keep my home as a rental or sell it, and I'm buying my next home.", { buying_next: 1, goal: "buy_home", first_time_buyer: 0 }],
+        "Not right now": ["I'm deciding whether to keep my home as a rental or sell it. I'm not buying another home right now.", { buying_next: 0 }] }) },
+    Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_RENT, Q_CREDIT] },
   "just a question": { msg: "", q: "Welcome! What's your question?", steps: [] },
 };
 // The script in progress: which path, which step, what they've said (for the AI) and the profile fields gathered
