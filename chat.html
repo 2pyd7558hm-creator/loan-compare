@@ -264,6 +264,7 @@ html.full.hint .fullhint { opacity: 1; transform: none }
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
   </footer>
 </div>
+<script src="chat-cards.js"></script>
 <script>
 /* ===== Settings ===== */
 const FN_URL = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
@@ -414,7 +415,7 @@ function drawMsgs(list) {
     // The follow-up question comes a beat after the answer (dots first), joined to it by a teal line so it reads as "and next..."
     const join = p.body || rec ? " join" : "", wait = live && m.hold && p.q && join;
     return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")
-      + (rec ? `<div class="rec${done}"><span class="k">Our take</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
+      + (rec ? `<div class="rec${done}"><span class="k">${escH(m.rec.k || "Our take")}</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
       + (wait ? `<div class="msg a q join wait" aria-hidden="true"><span class="tdots"><i></i><i></i><i></i></span></div>`
         : p.q ? `<div class="msg a q${join}${done}${live ? " live" : ""}">${join ? `<span class="qk">Question for you</span>` : ""}<span class="qt">${escH(live && m.typing ? p.q.slice(0, m.typed || 0) : p.q)}</span>${live && m.typing ? `<span class="caret" aria-hidden="true"></span>` : ""}${live && !m.typing && m.quick && m.quick.length ? `<div class="chips${m.chipsIn ? " pop" : ""}">${m.quick.map((c, k) => `<button type="button" data-chip="${escH(c)}" style="--k:${k}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
   }).join("");
@@ -658,9 +659,9 @@ const INTAKE = {
 };
 // The script in progress: which path, which step, what they've said (for the AI) and the profile fields gathered
 let intake = null;
-function intakeAsk(qtext) {
+function intakeAsk(qtext, intro) {
   const st = INTAKE[intake.path].steps[intake.i];
-  const first = intake.i === 0 && !intake.said.length && !qtext, msg = first ? INTAKE[intake.path].msg : "";
+  const first = intake.i === 0 && !intake.said.length && !qtext, msg = intro || (first ? INTAKE[intake.path].msg : "");
   const q = qtext || st.q, chips = qtext ? undefined : st.chips;
   log.push({ who: "a", text: (msg ? msg + " " : "") + q, msg, q, quick: chips, scr: true }); draw();
   if (!chips) try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ }
@@ -726,7 +727,39 @@ function sendChip(t) {
     return;
   }
   if (intakeAnswer(t)) return;
+  if (cardChip(t)) return;
   aiTurn(t, null);
+}
+/* ---- Ready-made answers (chat-cards.js, David 2026-12-11): a question that comes from a button (a website link with
+   send=1, or our calculator's buttons) gets its card at once, with no AI call and no "I'm human" wait. The card stays in
+   the conversation, so anything they type afterward goes to the AI knowing what the card said. */
+function showCard(q, c) {
+  intake = null;
+  log.push({ who: "u", text: q, raw: q });
+  if (c.id === "ask-numbers") { log.push({ who: "a", text: "Sure! What would you like to know about your numbers?", msg: "", q: "Sure! What would you like to know about your numbers?", scr: true }); draw(); try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } return; }
+  const m = cardMessage(c); log.push(m); holdQ(m); draw();
+}
+// The buttons under a card: start that path's quick questions, open Stephanie's form, or invite a typed question. true = handled
+function cardChip(t) {
+  const last = [...log].reverse().find((m) => m.who === "a"), label = String(t).trim();
+  if (!last || !last.rec || last.rec.k !== "Quick answer" || !(last.quick || []).includes(label)) return false;
+  const g = Object.values(CARD_GO).find((x) => x.chip === label);
+  log.push({ who: "u", text: label, raw: label, scr: true });
+  if (g) {
+    // What they asked rides along with their answers, so the AI's first reply knows why they're here
+    const asked = [...log].reverse().find((m) => m.who === "u" && !m.scr);
+    intake = { path: g.path, i: 0, said: asked ? [scrub(asked.raw || asked.text)] : [], set: {} };
+    intakeAsk(undefined, "Great, a few quick questions.");
+    return true;
+  }
+  if (label === CARD_STEPH) {
+    const s = "Great! Fill in the short form below and Stephanie will reach out. Or call or text her at (303) 931-6776.";
+    log.push({ who: "a", text: s, scr: true }); draw(); openLead(true); return true;
+  }
+  const s = label === CARD_ASK_CALC ? "Sure! What would you like to know about your numbers?" : "Sure! What's your question?";
+  log.push({ who: "a", text: s, msg: "", q: s, scr: true }); draw();
+  try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ }
+  return true;
 }
 $("in").dataset.ph = $("in").placeholder;
 /* ---- The empty typing box "types" example questions so it feels alive (David, 2026-12-03) ----
@@ -947,7 +980,7 @@ if (SOLO_FULL) {
     if (st.p && typeof st.p === "object" && !Array.isArray(st.p)) profile = st.p;
     if (Array.isArray(st.l)) log = st.l.slice(-40).filter((x) => x && (x.w === "u" || x.w === "a")).map((x) => x.w === "u" ? { who: "u", text: txt(x.t, 2000), raw: txt(x.t, 2000) }
       : { who: "a", text: txt(x.t, 4000), msg: x.m === undefined ? undefined : txt(x.m, 4000), q: x.q === undefined ? undefined : txt(x.q, 600),
-          rec: x.r && typeof x.r === "object" ? { headline: txt(x.r.headline, 300), details: txt(x.r.details, 1500) } : undefined,
+          rec: x.r && typeof x.r === "object" ? { headline: txt(x.r.headline, 300), details: txt(x.r.details, 1500), ...(x.r.k ? { k: txt(x.r.k, 40) } : {}) } : undefined,
           quick: Array.isArray(x.k) ? x.k.slice(0, 8).map((c) => txt(c, 80)) : undefined });
     // Quick questions in progress carry on where they were (scr: asked by the script; hist: their gathered answers)
     if (Array.isArray(st.l)) st.l.slice(-40).filter((x) => x && (x.w === "u" || x.w === "a")).forEach((x, i) => { if (!log[i]) return; if (x.s) log[i].scr = true; if (x.w === "u" && x.h) log[i].hist = txt(x.h, MAX_CHARS); });
@@ -1071,6 +1104,13 @@ if (window.parent !== window) addEventListener("message", (e) => {
   // Send it once, by itself, when the human check is done (gives up quietly after 2 minutes and leaves it in the box)
   const key = "tmcStarterSent:" + q;
   try { if (sessionStorage.getItem(key)) return; } catch (e) { /* storage blocked: the address change still stops reload resends */ }
+  // A button's question with a ready-made answer: shown at once, no AI and no human check (David 2026-12-11)
+  const c = cardFor(q);
+  if (c) {
+    try { sessionStorage.setItem(key, "1"); } catch (e) { /* keep going */ }
+    setTimeout(() => { if (log.length || busy || ended || $("in").value.trim() !== q) return; $("in").value = ""; counter(); showCard(q, c); }, 300);
+    return;
+  }
   const started = Date.now();
   const tryIt = () => {
     if (log.length || busy || ended || $("in").value.trim() !== q) return;       // already chatting, or they edited it
@@ -1094,6 +1134,8 @@ if (window.parent !== window) addEventListener("message", (e) => {
   if (!/[a-z0-9]/i.test(q) || ended) return;
   // From a phone, the question opens the chat full screen first so they can see the answer (David 2026-12-11)
   if (e.data.full && parentFull && !isFull && phoneSized()) goFull();
+  const c = cardFor(q);
+  if (c && !busy) { showCard(q, c); return; }
   $("in").value = q; counter();
   if (!busy && (!TURNSTILE_SITE_KEY || verified || tsToken)) $("f").requestSubmit();
   else { try { $("in").focus({ preventScroll: true }); } catch (er) { /* keep going */ } }

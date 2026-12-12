@@ -1,0 +1,82 @@
+// Run: node tests/chat-cards.test.js
+// Every button question (website loan programs page + calculator buttons) gets its ready-made card; typed-style questions don't.
+const assert = require("assert");
+const { cardFor, cardMessage, CARDS } = require("../chat-cards.js");
+const want = {
+  // thatmortgagecouple.com/loan-programs/ "Is this right for you? Ask us" links (2026-12-11)
+  "Is a conventional loan right for me?": "conventional", "Should I look at an FHA loan?": "fha", "Can I use my VA loan benefit?": "va",
+  "Could a USDA loan work for me?": "usda", "Can I get down payment assistance?": "dpa", "I need a jumbo loan. What are my options?": "jumbo",
+  "Can I buy my next home before I sell this one?": "buy-before-sell", "The condo I want isn't approved by my lender. What can I do?": "condo",
+  "Can I get a loan on a manufactured home?": "manufactured", "I'm self-employed. How can I qualify?": "self-employed",
+  "I'm a medical professional. What are my home loan options?": "doctor", "I'm an attorney or airline pilot. Could the attorney and pilot loan work for me?": "attorney-pilot",
+  "Can I still qualify after a credit problem?": "credit", "Can I get a mortgage with an ITIN?": "itin", "Is a reverse mortgage right for me?": "reverse",
+  "Can you help me build a home or buy land?": "construction", "How do investor loans work?": "investor",
+  "We're thinking about a 1031 exchange. How does the loan side work?": "1031", "We're thinking about a second home. What should we know?": "second-home",
+  "How do fix and flip loans work?": "fix-flip", "Should I refinance?": "refinance", "HELOC or cash-out refi?": "heloc-vs-cashout",
+  "Can I finance repairs with my mortgage?": "renovation",
+  // calculator buttons (compact.js chips, calcs-*.js ask())
+  "I used your affordability calculator: $95,000 a year income, $500/mo in debts, $25,000 saved. What price range fits me?": "aff-fit",
+  "I have $25,000 saved to buy a home. Is there down payment help I could use?": "dpa",
+  "I'm looking at homes around $410,000. How could I lower the monthly payment?": "lower-payment",
+  "I used your keep-or-sell calculator. My home is worth about $500,000, I owe $300,000, and it could rent for $2,800/mo. Should I keep it as a rental or sell before I buy?": "keep-or-sell",
+  "I own a home worth about $500,000 and owe $300,000. Can I buy my next home before I sell or rent this one?": "buy-before-sell",
+  "If I rent out my current home for $2,800/mo, how do lenders count that rent when I buy my next home?": "rent-counted",
+  "I ran your DSCR rent check: $520,000 rental, 25% down, rent $3,400/mo, at a 7.5% test rate. Would this qualify for a DSCR loan?": "dscr-qualify",
+  "What credit score and reserves do DSCR loans usually need?": "dscr-credit",
+  "I'm looking at a $520,000 rental. Can I put less than 25% down with a DSCR loan?": "dscr-less-down",
+  "I compared a HELOC with a cash-out refi: home $600,000, owe $300,000 at 3%, need $50,000. Which makes more sense for me?": "heloc-vs-cashout",
+  "My home is worth about $600,000 and I owe $300,000 at 3%. How much equity could I borrow?": "equity-amount",
+  "How long does a HELOC take compared with a cash-out refinance?": "heloc-speed",
+  "I'm looking at a $450,000 home and wondering whether to buy now or wait 12 months. What would you weigh?": "buy-or-wait",
+  "If I buy now and rates drop later, how does refinancing work and what does it cost?": "refi-later",
+  "What would I need to get pre-approved to buy now?": "preapproval", "What would I need to get pre-approved?": "preapproval",
+  "I pay $2,000/mo in rent and I'm looking at $400,000 homes. Is buying a good move for me?": "rent-or-buy",
+  "How much cash would I need to buy a $400,000 home?": "cash-needed",
+  "Are there first-time home buyer programs or down payment help I could use?": "dpa",
+  "My home is worth about $500,000 and I owe $250,000 at 6%. Does rolling my debts into a refinance make sense?": "consolidate",
+  "Would a HELOC be better than a cash-out refinance to pay off my debts?": "heloc-vs-cashout",
+  "How much cash could I take out of a $500,000 home that has a $250,000 mortgage?": "equity-amount",
+  "On a $300,000 mortgage, should I pay extra each month or invest the money instead?": "extra-or-invest",
+  "Would a 15-year loan save me more than paying extra on a 30-year $300,000 loan?": "15-year",
+  "If I pay extra, can my lender recast the loan to lower my monthly payment?": "recast",
+  "I'm comparing a 5-year ARM with a 30-year fixed on a $400,000 loan. Which fits me better?": "arm-fit",
+  "How do ARM rate changes and caps work after the fixed period?": "arm-adjust",
+  "Could I refinance an ARM before the rate adjusts, and what would that cost?": "arm-refi",
+  "Once I build equity, what are my options to use it?": "equity-later",
+  "On a $400,000 home, how much should I put down?": "how-much-down",
+  "I'm looking at a $400,000 rental that would rent for $2,500/mo. What loan options would fit?": "investor",
+  "Should I use a DSCR loan or a conventional investment property loan?": "dscr-or-conv",
+  "How much do I need down on an investment property?": "investor-down",
+  "I could pay cash for a $400,000 home. Is it better to pay cash or take a mortgage?": "cash-or-finance",
+  "If I buy with cash, can I take a mortgage out afterward to get my cash back?": "cash-then-finance",
+  "What would my payment be on a $400,000 home if I finance it?": "payment-if-financed",
+  "I'm comparing two loan offers on a $400,000 loan: 6.5% with $2,000 in points and fees, or 6.25% with $6,000. Which is better if I keep it 7 years?": "which-offer",
+  "On a $400,000 loan, how do I decide whether paying points for a lower rate is worth it?": "pay-points",
+  "I have two loan offers. Could you look at them and tell me what you could do?": "look-at-offers",
+  "I'm buying a $400,000 home with $20,000 down. How much cash will I need to close, and how could I lower it?": "lower-cash-to-close",
+  "I'm buying a $400,000 home. Can the seller pay some of my closing costs, and how much?": "seller-costs",
+  "Is there down payment help I could use where I'm buying?": "dpa",
+  "I looked at a 2-1 temporary buydown on a $400,000 loan paid by the seller. Is it worth it compared with a permanent buydown?": "buydown-worth",
+  "Can the seller or builder pay for a temporary buydown, and how much can they pay?": "seller-buydown",
+  "On a $400,000 loan, is a temporary buydown or a permanently lower rate better if I keep the loan 7 years?": "temp-or-perm",
+  "I could pay $8,000 in points to lower my rate from 6.5% to 6.125% on a $400,000 loan. I plan to own the home about 7 years. Should I pay the points or keep the cash?": "pay-points",
+  "Explain what the math says for my numbers on this calculator, and why paying points does or doesn't make sense for me.": "pay-points",
+  "Explain what the math says for my numbers and why points do or don't make sense. I'm under 20% down, so also cover my mortgage insurance options.": "pay-points",
+  "If I might refinance in a couple of years, does paying points still make sense?": "points-refi-later",
+  "Is it better to use $8,000 for points or for a bigger down payment?": "points-or-down",
+  "I used your Amortization calculator and have a question about my numbers.": "ask-numbers",
+};
+let bad = 0;
+for (const [q, id] of Object.entries(want)) { const c = cardFor(q); if (!c || c.id !== id) { bad++; console.log("WRONG:", q, "->", c && c.id, "want", id); } }
+// Typed-style or unknown questions get no card
+for (const q of ["Hi", "What's my rate?", "Can I afford a home in Castle Rock?", "I'm a veteran with a 640 score in Texas", ""]) if (cardFor(q)) { bad++; console.log("SHOULD BE AI:", q, cardFor(q).id); }
+// Every card is used, and no card text has rates, dollar amounts or percents (Reg Z trigger terms) or lender names
+const used = new Set(Object.values(want));
+for (const c of CARDS) {
+  if (!used.has(c.id)) { bad++; console.log("UNTESTED CARD:", c.id); }
+  const all = [c.h, ...c.d].join(" ");
+  if (/[$%]|\d+(\.\d+)?\s*(percent|points?\b)/i.test(all)) { bad++; console.log("FIGURE IN CARD:", c.id); }
+  const m = cardMessage(c); assert(m.quick.length >= 2 && m.quick.includes("Talk to Stephanie") && m.rec.headline && m.q, c.id);
+}
+assert.strictEqual(bad, 0, bad + " problem(s)");
+console.log("ok:", Object.keys(want).length, "button questions,", CARDS.length, "cards");
