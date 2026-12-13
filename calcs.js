@@ -247,7 +247,8 @@ function wireCalc(sec, data, compute0, changed) {
     // Taxes and insurance start as a share of the price and keep following it until someone types their own amount
     if (k === "taxes") data.taxPct = null;
     if (k === "insurance") data.insPct = null;
-    if (k === "dti") data.dtiAuto = false; // Affordability: their own DTI stops it following the loan program's maximum
+    if (k === "dti") data.dtiAuto = false;
+    if (k === "program") data.progAuto = false; // Affordability: their own loan type stays put // Affordability: their own DTI stops it following the loan program's maximum
     if (k === "price" && val > 0) [["taxes", "taxPct"], ["insurance", "insPct"]].forEach(([f, pk]) => {
       if (!data[pk]) return; data[f] = Math.round(val * data[pk]);
       const box = sec.querySelector(`input[data-k="${f}"]`); if (box) box.value = data[f];
@@ -640,6 +641,28 @@ function affJumboOpt(sec, d) {
   if (show && !opt) sel.insertAdjacentHTML("beforeend", '<option value="jumbo">Jumbo</option>');
   else if (!show && opt) opt.remove();
 }
+// David 2026-12-13: while the loan type is still our FHA starting choice (d.progAuto), a price FHA can't lend on switches to the
+// program that fits the loan size: Conventional up to the conforming baseline, Jumbo above it. "Can't lend" = loan over the highest
+// Colorado FHA county limit (Boulder $885,500; Denver metro $862,500): we don't know the county, so we stay hopeful.
+const FHA_TOP_CO = typeof FHA_CO === "object" ? Math.max(...Object.values(FHA_CO)) : 885500;
+function affAutoProgram(sec, d) {
+  if (!d.progAuto) return;
+  const at = (program) => affSolve({ ...d, program, miUnit: "pct", dti: d.dtiAuto ? usualDti(program) : d.dti });
+  let want = "fha";
+  const f = at("fha");
+  if (f.price - f.down > FHA_TOP_CO) {
+    const c = at("conv"), base = typeof CLL_BASE === "number" ? CLL_BASE : 855400;
+    want = c.price - c.down > base ? "jumbo" : "conv";
+  }
+  if (d.program === want) return;
+  d.program = want;
+  if (want === "jumbo") affJumboOpt(sec, d);
+  const sel = sec.querySelector('select[data-k="program"]'); if (sel) sel.value = want;
+  sec.querySelectorAll("[data-show]").forEach((el) => { // same rule as wireCalc's sync
+    el.hidden = !el.dataset.show.split("&").every((c) => { if (!c.includes("=")) return String(d.apprSrc) === c;
+      const not = c.includes("!="), [k, v] = c.split(not ? "!=" : "="); return not ? String(d[k]) !== v : String(d[k]) === v; });
+  });
+}
 const DTI_FALLBACK = { conv: 50, fha: 57, va: 50, jumbo: 45 };
 function usualDti(program) {
   const v = Number(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[program].usual);
@@ -651,7 +674,7 @@ const AFF = {
   intro: () => "Starts from income, monthly debts and the cash you have for a down payment, and works out the price that keeps your total debt payments at the target share of income.",
   note: "Affordability starts with FHA at the most debt-to-income the loan type usually allows under loan guidelines (you can choose another loan type or type a lower target). Conventional mortgage insurance is an estimate and applies above 80% loan-to-value; FHA adds a 1.75% upfront premium to the loan and annual MIP from HUD's current table; VA adds the funding fee for first use (2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) to the loan. Jumbo assumes at least 10% down and no mortgage insurance. Closing costs and prepaids are estimated as a percent of price.",
   blank: (b) => ({ income: 95000, debts: 500, down: b.price ? Math.round(b.price * (b.downPct ?? 5) / 100) : 25000, program: "fha", rate: b.rate || 6.5, term: 30,
-    dti: usualDti("fha"), dtiAuto: true, taxRate: b.price && b.taxes ? +(b.taxes / b.price * 100).toFixed(2) : 0.8, ins: b.insurance ? Math.round(b.insurance / 12) : 205, hoa: b.hoa || 0, mi: b.mi ?? 0.55, cc: 3, pp: 1.5, realtor: "" }),
+    dti: usualDti("fha"), dtiAuto: true, progAuto: true, taxRate: b.price && b.taxes ? +(b.taxes / b.price * 100).toFixed(2) : 0.8, ins: b.insurance ? Math.round(b.insurance / 12) : 205, hoa: b.hoa || 0, mi: b.mi ?? 0.55, cc: 3, pp: 1.5, realtor: "" }),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Income and savings</h2></div>
@@ -680,6 +703,7 @@ const AFF = {
       <div class="table-wrap ladder-ph"><table id="affLadderPh"></table></div>
       <div class="cobrand-row" id="affCo"></div>`;
     const compute = () => {
+      affAutoProgram(sec, d);
       const lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA", jumbo: "jumbo" }[d.program] || "conventional", noMax = dtiNoMax(d.program);
       // Starts at the loan type's usual maximum and follows the program until someone types their own DTI
       if (d.dtiAuto && +d.dti !== lim) { d.dti = lim; const box = sec.querySelector('input[data-k="dti"]'); if (box) box.value = lim; }
