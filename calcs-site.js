@@ -77,7 +77,7 @@ function rateEst(kind) {
 }
 // Which estimate fits each calculator's rate box
 const EST_KIND = {
-  aff: (d) => d.program === "fha" ? "fha" : d.program === "va" ? "va" : d.program === "jumbo" ? (+d.term === 15 ? "none" : "jumbo") : +d.term === 15 ? "conv15" : "conv30",
+  aff: (d) => d.program === "fha" ? "fha" : d.program === "va" ? "va" : d.program === "pro" ? "none" : d.program === "jumbo" ? (+d.term === 15 ? "none" : "jumbo") : +d.term === 15 ? "conv15" : "conv30",
   dscr: (d) => +d.term === 40 ? "none" : "dscr", // no estimate for 40-year loans: their rates run higher
   buydown: (d) => +d.term === 15 ? "conv15" : "conv30",
   heloc: (d, k) => k === "helocRate" ? "heloc" : "cashout",
@@ -571,7 +571,7 @@ AFF.ask = (d) => askCut(`I used your affordability calculator: ${usd.format(d.in
         const rates = [...sec.querySelectorAll("#affLadder thead th")].slice(1).map((th) => parseFloat(th.textContent));
         lad.insertAdjacentHTML("beforeend", `<tr><td>APR (estimated)</td>${rates.map((r) => `<td>${aprTxt(aprAt(r, affSolve(d, r)))}</td>`).join("")}</tr>`);
       }
-      const prog = d.program === "fha" ? "FHA" : d.program === "va" ? "VA" : d.program === "jumbo" ? "Jumbo" : "Conventional";
+      const prog = d.program === "fha" ? "FHA" : d.program === "va" ? "VA" : d.program === "jumbo" ? "Jumbo" : d.program === "pro" ? "Professional (doctor, pilot)" : "Conventional";
       setExample(sec, estLines(d, [
         `${prog} ${d.term}-year fixed at the ${pct(+d.rate)} rate you entered: ${usd.format(s.loan)} loan on a ${usd.format(s.price)} home with ${usd.format(s.down)} down (${pct(dp * 100, 1)}). Principal and interest ${usd2(s.pi)}/mo for ${d.term * 12} months.`,
         `Estimated APR ${aprTxt(apr)}, counting ${usd.format(+d.fees || 0)} in lender fees${up > 0 ? `, the ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront premium"}` : ""}${s.mi ? " and mortgage insurance" : ""} as finance charges.`,
