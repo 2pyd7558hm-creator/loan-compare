@@ -630,6 +630,16 @@ function loadDtiUsual() {
   return dtiUsualP;
 }
 const dtiNoMax = (program) => !!(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[program].no_max);
+// Jumbo is offered only when it could apply (David 2026-12-12): the conventional loan at its max DTI comes within 10% of the
+// conforming baseline, or Jumbo is already chosen. The option is added/removed (Safari ignores hidden options).
+function affJumboOpt(sec, d) {
+  const sel = sec.querySelector('select[data-k="program"]'); if (!sel) return;
+  const base = typeof CLL_BASE === "number" ? CLL_BASE : 855400;
+  const c = affSolve({ ...d, program: "conv", miUnit: "pct", dti: usualDti("conv") }), convLoan = Math.max(0, c.price - c.down);
+  const show = d.program === "jumbo" || convLoan >= base * 0.9, opt = sel.querySelector('option[value="jumbo"]');
+  if (show && !opt) sel.insertAdjacentHTML("beforeend", '<option value="jumbo">Jumbo</option>');
+  else if (!show && opt) opt.remove();
+}
 const DTI_FALLBACK = { conv: 50, fha: 57, va: 50, jumbo: 45 };
 function usualDti(program) {
   const v = Number(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[program].usual);
@@ -639,9 +649,9 @@ const AFF = {
   label: "Affordability", tag: "Affordability",
   title: () => "How much home you can afford",
   intro: () => "Starts from income, monthly debts and the cash you have for a down payment, and works out the price that keeps your total debt payments at the target share of income.",
-  note: "Affordability starts at the most debt-to-income the loan type usually allows under loan guidelines (you can type a lower target). Conventional mortgage insurance is an estimate and applies above 80% loan-to-value; FHA adds a 1.75% upfront premium to the loan and annual MIP from HUD's current table; VA adds the funding fee for first use (2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) to the loan. Jumbo assumes at least 10% down and no mortgage insurance. Closing costs and prepaids are estimated as a percent of price.",
-  blank: (b) => ({ income: 95000, debts: 500, down: b.price ? Math.round(b.price * (b.downPct ?? 5) / 100) : 25000, program: "conv", rate: b.rate || 6.5, term: 30,
-    dti: usualDti("conv"), dtiAuto: true, taxRate: b.price && b.taxes ? +(b.taxes / b.price * 100).toFixed(2) : 0.8, ins: b.insurance ? Math.round(b.insurance / 12) : 205, hoa: b.hoa || 0, mi: b.mi ?? 0.55, cc: 3, pp: 1.5, realtor: "" }),
+  note: "Affordability starts with FHA at the most debt-to-income the loan type usually allows under loan guidelines (you can choose another loan type or type a lower target). Conventional mortgage insurance is an estimate and applies above 80% loan-to-value; FHA adds a 1.75% upfront premium to the loan and annual MIP from HUD's current table; VA adds the funding fee for first use (2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) to the loan. Jumbo assumes at least 10% down and no mortgage insurance. Closing costs and prepaids are estimated as a percent of price.",
+  blank: (b) => ({ income: 95000, debts: 500, down: b.price ? Math.round(b.price * (b.downPct ?? 5) / 100) : 25000, program: "fha", rate: b.rate || 6.5, term: 30,
+    dti: usualDti("fha"), dtiAuto: true, taxRate: b.price && b.taxes ? +(b.taxes / b.price * 100).toFixed(2) : 0.8, ins: b.insurance ? Math.round(b.insurance / 12) : 205, hoa: b.hoa || 0, mi: b.mi ?? 0.55, cc: 3, pp: 1.5, realtor: "" }),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Income and savings</h2></div>
@@ -649,7 +659,7 @@ const AFF = {
         ${numIn("Annual income (before taxes)", "income", d, { pre: "$", step: 1000 })}
         ${numIn("Monthly debt payments", "debts", d, { pre: "$", step: 25 })}
         ${numIn("Cash for down payment", "down", d, { pre: "$", step: 1000 })}
-        ${selIn("Loan program", "program", d, [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"], ["jumbo", "Jumbo"]], "If you're not sure, choose Conventional. Jumbo is for loans above the usual loan limit for the county.")}
+        ${selIn("Loan program", "program", d, [["fha", "FHA"], ["conv", "Conventional"], ["va", "VA"], ["jumbo", "Jumbo"]], "We start with FHA because it usually shows the highest price you could shop for. Conventional can cost less each month with strong credit or more down. VA is for veterans and service members. Jumbo appears when the loan gets close to or above the usual county loan limit.")}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: HELP.rate })}
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
         ${numIn("Target debt-to-income", "dti", d, { suf: "%", step: 1, help: "Debt-to-income is your monthly debt payments, including the new house payment, as a share of your monthly income before taxes. We start at the most this loan type usually allows, so you see the full price range you could shop in. Type a lower number to see a smaller monthly budget." })}
@@ -674,6 +684,7 @@ const AFF = {
       // Starts at the loan type's usual maximum and follows the program until someone types their own DTI
       if (d.dtiAuto && +d.dti !== lim) { d.dti = lim; const box = sec.querySelector('input[data-k="dti"]'); if (box) box.value = lim; }
       const s = affSolve(d); miLoan.set(d, Math.max(0, s.price - s.down));
+      affJumboOpt(sec, d);
       miNone(sec, d.program === "conv" && s.price > 0 && s.down / s.price >= 0.2 - 1e-9 && !s.mi);
       const over = +d.dti > lim + 1e-9, dtiTxt = over ? (noMax ? "Above the usual range" : "Above the usual limit") : Math.abs(+d.dti - lim) < 1e-9 ? `Max for most ${progName} loans` : `Within ${progName} limits`;
       sec.querySelector("#affHl").innerHTML =
