@@ -131,3 +131,20 @@ for (const c of CARDS) {
 }
 assert.strictEqual(bad, 0, bad + " problem(s)");
 console.log("ok:", Object.keys(want).length, "button questions,", CARDS.length, "cards");
+
+// Colorado page region cards (Website, David 2026-12-13): a short "what are you looking to do?" card with choices
+{
+  const { REGION_CHOICES } = require("../chat-cards.js");
+  const areas = { "the Denver metro": "the Denver metro", "Douglas County": "Douglas County", "Northern Colorado": "Northern Colorado",
+    "Colorado Springs and Pueblo": "Colorado Springs and Pueblo", "the mountains": "the mountains", "the Western Slope": "the Western Slope", "the Eastern Plains": "the Eastern Plains" };
+  for (const [a, want] of Object.entries(areas)) {
+    const prep = /Slope|Plains/.test(a) ? "on" : "in";
+    const c = cardFor(`We're looking at homes ${prep} ${a}. What loan options fit?`);
+    assert.ok(c && c.id === "region", a);
+    const m = cardMessage(c);
+    assert.strictEqual(m.rec.headline, `Buying or refinancing in ${want}?`);
+    assert.ok(m.quick.includes("Buy my first home") && m.quick.includes("Talk to Stephanie"));
+  }
+  assert.strictEqual(REGION_CHOICES.length, 5);
+  console.log("ok: region cards");
+}

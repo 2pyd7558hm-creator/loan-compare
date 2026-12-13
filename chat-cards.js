@@ -83,15 +83,15 @@ const CARDS = [
     d: ["No down payment for buyers who qualify.", "Household income limits apply, and the address decides eligibility.", "Plenty of towns outside the big cities count, so send us the address."] },
   // Named Colorado programs get their key points (David 2026-12-12: lead with what each program offers). Public program terms
   // from chfainfo.com/dpa and the metroDPA administrator guide (2026); they change, so the last point hands off to Stephanie.
-  { id: "chfa-metro", figures: true, m: [/\bchfa\b/, /\bmma\b/, /metro ?dpa/, /metro mortgage assistance/], go: "buy",
+  { id: "chfa-metro", figures: true, m: [/\bchfa\b/, /\bmma\b/, /metro ?dpa/, /metro down payment assistance/, /metro mortgage assistance/], go: "buy",
     h: "Yes, both can help, and they work a little differently.",
     d: ["CHFA (statewide): a grant of up to 3% of your loan (max $25,000) that you don't pay back, or a second loan of up to 4% (max $25,000) repaid when you sell, refinance or pay off.",
-      "Metro Mortgage Assistance (MMA), sponsored by the City and County of Denver, for many Front Range areas: 3% or 4% of your loan as a 0% interest second loan, repaid when you sell, refinance or pay off.",
+      "metroDPA (Metro Down Payment Assistance, formerly called Metro Mortgage Assistance or MMA), sponsored by the City and County of Denver, for many Front Range areas: 3% or 4% of your loan as a 0% interest second loan, repaid when you sell, refinance or pay off.",
       "Both: income and price limits that depend on the county, a homebuyer class, credit scores from about 620, and you don't have to be a first-time buyer.",
       "Program terms and limits are set by each program and can change, so Stephanie checks which one gives you the most for your situation."] },
   { id: "dpa", m: [/down payment assistance/, /down payment help/, /first-time home buyer programs/], go: "buy",
     h: "Down payment help is often bigger than people think.",
-    d: ["Programs can cover some or even all of the down payment, and sometimes closing costs, depending on the area and your qualifications.", "Options include CHFA and Metro Mortgage Assistance (MMA) in Colorado, FHA and conventional assistance, and gift money from family.", "Income limits, price limits and terms vary by program and can change."] },
+    d: ["Programs can cover some or even all of the down payment, and sometimes closing costs, depending on the area and your qualifications.", "Options include CHFA and metroDPA in Colorado, FHA and conventional assistance, and gift money from family.", "Income limits, price limits and terms vary by program and can change."] },
   { id: "jumbo", m: [/jumbo loan/], go: "buy",
     h: "For homes above standard loan limits, shopping really pays off.",
     d: ["Jumbo terms vary a lot from lender to lender.", "Lenders look closely at credit, income and the savings you'll have left after closing.", "We compare options across many lenders to find the best fit."] },
@@ -277,20 +277,42 @@ const CARD_GO = {
 const CARD_STEPH = "Talk to Stephanie", CARD_ASK = "Ask a question", CARD_ASK_CALC = "Ask about my numbers";
 const CARD_NO_GO_Q = "Want Stephanie to look at your situation? Or type your question below.";
 
+// Region cards on the Colorado page (Website, David 2026-12-13): "We're looking at homes in Douglas County. What loan options fit?"
+// gets a short card that asks what they want to do, then the quick questions for that choice (no program rundown, no AI call)
+const REGION_Q = /^we're looking at homes (?:in|on) (?:the )?(.{2,40}?)\. what loan options fit\??$/;
+const REGION_CHOICES = [
+  { chip: "Buy my first home", path: "buy a home", say: "I'm buying my first home.", set: { first_time_buyer: 1, goal: "buy_first_home" } },
+  { chip: "Move up or buy my next home", path: "buy a home", say: "I'm buying my next home.", set: { first_time_buyer: 0, buying_next: 1, goal: "buy_home" } },
+  { chip: "Buy a second home or rental", path: "buy a home", say: "I'm buying a second home or a rental property.", set: { first_time_buyer: 0, goal: "buy_home" } },
+  { chip: "Refinance or use my equity", path: "refinance", say: "I want to refinance or use my home's equity." },
+  { chip: "Something else (type it)" },
+];
+const REGION_NAME = { "denver metro": "the Denver metro", "mountains": "the mountains", "western slope": "the Western Slope", "eastern plains": "the Eastern Plains" };
+function regionCard(t) {
+  const m = t.match(REGION_Q); if (!m) return null;
+  const raw = m[1].trim(), key = raw.toLowerCase();
+  const area = REGION_NAME[key] || raw.replace(/\b([a-z])([a-z]*)/g, (x, a, b) => /^(and|of|the)$/.test(x) ? x : a.toUpperCase() + b);
+  return { id: "region", region: true, h: `Buying or refinancing in ${area}?`, d: ["Tell us a little about what you're looking to do, and we'll point you to the programs that fit."] };
+}
 const cardNorm = (q) => String(q || "").toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
 // The card for a button's question, or null (then the AI answers as before)
 function cardFor(q) {
   const t = cardNorm(q);
   if (!t) return null;
   if (CARD_ASK_NUMBERS.test(t)) return { id: "ask-numbers" };
+  const rc = regionCard(t); if (rc) return rc;
   return CARDS.find((c) => c.m.some((r) => r.test(t))) || null;
 }
 // The chat message for a card: the answer box, then the next-step question with its buttons
 function cardMessage(c) {
+  if (c.region) {
+    const q = "What are you looking to do?";
+    return { who: "a", text: q, msg: "", q, rec: { k: "Quick answer", headline: c.h, details: c.d.join("\n") }, quick: [...REGION_CHOICES.map((x) => x.chip), CARD_STEPH], card: c.id };
+  }
   const g = c.go && CARD_GO[c.go];
   const q = g ? g.q : CARD_NO_GO_Q;
   // No "Ask a question" chip: the typing box is right there (David 2026-12-12: "doesn't make sense"). Calculator cards keep "Ask about my numbers".
   const chips = [...(g ? [g.chip] : []), CARD_STEPH, ...(c.calc ? [CARD_ASK_CALC] : [])];
   return { who: "a", text: q, msg: "", q, rec: { k: "Quick answer", headline: c.h, details: c.d.map((x) => "• " + x).join("\n") }, quick: chips, card: c.id };
 }
-if (typeof module !== "undefined") module.exports = { CARDS, CARD_GO, CARD_STEPH, CARD_ASK, CARD_ASK_CALC, cardFor, cardMessage };
+if (typeof module !== "undefined") module.exports = { REGION_CHOICES, CARDS, CARD_GO, CARD_STEPH, CARD_ASK, CARD_ASK_CALC, cardFor, cardMessage };
