@@ -711,6 +711,12 @@ function bestProgram(d) {
   // New website: VA and the professional loan join when they answered yes
   if (+d.mil === 1) opts.push(["va", affAt(d, "va").price]);
   if (+d.pro === 1 && affOk(d, "pro")) opts.push(["pro", affAt(d, "pro").price]);
+  // With good credit a loan officer puts a buyer in conventional, not FHA (David 2026-12-13): 740+ with any down payment
+  // conventional allows, or 680-739 with at least 5% down. FHA still shows beside it as the option that can reach higher.
+  if (+d.credit >= 680 && affOk(d, "conv") && opts.some((o) => o[0] === "conv")) {
+    const top = opts.reduce((a, b) => (b[1] > a[1] + 1 ? b : a))[0];
+    if (top === "fha" && (+d.credit >= 740 || (c.price > 0 && c.down / c.price >= 0.05 - 1e-9))) return "conv";
+  }
   return opts.reduce((a, b) => (b[1] > a[1] + 1 ? b : a))[0];
 }
 function affSetProgram(sec, d, want) {
