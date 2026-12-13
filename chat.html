@@ -644,6 +644,9 @@ $("f").addEventListener("submit", (e) => {
   if (!v || busy || ended || v.length > MAX_CHARS) return;
   // An answer to a quick question needs no AI (and no "I'm human" check yet)
   if (intake) { $("in").value = ""; counter(); intakeAnswer(v); return; }
+  // A button's question that was only filled in (sent once already this visit, or a link without send=1) and is sent unchanged
+  // still gets its ready-made card, with no AI (David 2026-12-13: "should have been quick and not run through AI")
+  if (starterCardQ && v === starterCardQ && !log.length) { const c = cardFor(v); starterCardQ = ""; if (c) { $("in").value = ""; counter(); showCard(v, c); return; } }
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) { tsWaitSince = 0; tsWait(); tsShowBox(); say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
 });
@@ -1307,6 +1310,7 @@ if (window.parent !== window) addEventListener("message", (e) => {
   calcCtx = e.data.tmcCalc.replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
     .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").slice(0, 2000).trim();
 });
+let starterCardQ = "";
 (() => {
   let q = "", autoSend = false;
   try { const p = new URLSearchParams(location.search); q = p.get("q") || ""; autoSend = p.get("send") === "1"; } catch (e) { return; }
@@ -1317,17 +1321,18 @@ if (window.parent !== window) addEventListener("message", (e) => {
   try { const u = new URL(location.href); u.searchParams.delete("q"); u.searchParams.delete("send"); history.replaceState(null, "", u); } catch (e) { /* keep going */ }
   $("in").value = q; counter();
   try { $("in").focus({ preventScroll: true }); $("in").setSelectionRange(q.length, q.length); } catch (e) { /* keep going */ }
+  const c = cardFor(q); if (c) starterCardQ = q;
   if (!autoSend) return;                                                         // fill in only
+  // A button's question with a ready-made answer: shown at once, no AI and no human check (David 2026-12-11), even when the
+  // same button was tapped earlier in this visit (cards cost nothing to show again; David 2026-12-13)
+  if (c) {
+    try { sessionStorage.setItem("tmcStarterSent:" + q, "1"); } catch (e) { /* keep going */ }
+    setTimeout(() => { if (log.length || busy || ended || $("in").value.trim() !== q) return; $("in").value = ""; counter(); starterCardQ = ""; showCard(q, c); }, 300);
+    return;
+  }
   // Send it once, by itself, when the human check is done (gives up quietly after 2 minutes and leaves it in the box)
   const key = "tmcStarterSent:" + q;
   try { if (sessionStorage.getItem(key)) return; } catch (e) { /* storage blocked: the address change still stops reload resends */ }
-  // A button's question with a ready-made answer: shown at once, no AI and no human check (David 2026-12-11)
-  const c = cardFor(q);
-  if (c) {
-    try { sessionStorage.setItem(key, "1"); } catch (e) { /* keep going */ }
-    setTimeout(() => { if (log.length || busy || ended || $("in").value.trim() !== q) return; $("in").value = ""; counter(); showCard(q, c); }, 300);
-    return;
-  }
   const started = Date.now();
   let inCalc = false; try { inCalc = new URL(document.referrer).origin === location.origin; } catch (e) { /* not in our calculator */ }
   const tryIt = () => {
