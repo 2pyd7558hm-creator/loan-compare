@@ -551,7 +551,18 @@ Object.assign(CALCS, { keep: KEEP, dscr: DSCR, heloc: HELOC, buydown: BUYDOWN })
    (income, cash or the loan limit). "See other options" lists every loan type; tapping one shows it instead.
    The rate starts as our estimate (rates.json), each loan type at its own; typing a rate uses that rate for all of them.
    Home insurance is 0.55% of the price a year, like the staff workspace. The staff workspace keeps its own Affordability tab. */
-const CO_COUNTIES = ["Adams", "Alamosa", "Arapahoe", "Archuleta", "Baca", "Bent", "Boulder", "Broomfield", "Chaffee", "Cheyenne", "Clear Creek", "Conejos", "Costilla", "Crowley", "Custer", "Delta", "Denver", "Dolores", "Douglas", "Eagle", "El Paso", "Elbert", "Fremont", "Garfield", "Gilpin", "Grand", "Gunnison", "Hinsdale", "Huerfano", "Jackson", "Jefferson", "Kiowa", "Kit Carson", "La Plata", "Lake", "Larimer", "Las Animas", "Lincoln", "Logan", "Mesa", "Mineral", "Moffat", "Montezuma", "Montrose", "Morgan", "Otero", "Ouray", "Park", "Phillips", "Pitkin", "Prowers", "Pueblo", "Rio Blanco", "Rio Grande", "Routt", "Saguache", "San Juan", "San Miguel", "Sedgwick", "Summit", "Teller", "Washington", "Weld", "Yuma"];
+// Every US county for the county box (counties.json, loaded once), shown as "Douglas County, CO" (David 2026-12-13: not only Colorado)
+let countiesP = null;
+function loadCounties() {
+  if (!countiesP) countiesP = fetch("counties.json?v=20261213").then((r) => r.ok ? r.json() : null).then((j) => { AFF_COUNTIES = j && j.states ? j.states : null; return AFF_COUNTIES; }).catch(() => null);
+  return countiesP;
+}
+function countyList() {
+  let dl = document.getElementById("affCounties"); if (dl) return;
+  dl = document.createElement("datalist"); dl.id = "affCounties"; document.body.appendChild(dl);
+  loadCounties().then((c) => { if (!c) return; dl.innerHTML = Object.keys(c).sort().flatMap((st) => c[st].map((n) => `<option value="${esc(n + ", " + st)}"></option>`)).join(""); });
+}
+const countyIn = (d) => `<label class="f"><span class="lab">County (optional)${infoBtn("County")}</span><div class="affix"><input type="text" data-k="county" list="affCounties" autocomplete="off" spellcheck="false" placeholder="Start typing your county" value="${esc(d.county)}"></div><span class="hint" data-hint="county"></span>${helpBox("Loan limits depend on the county. Start typing and pick yours from the list, like \"Douglas County, CO\". Not sure? We use the highest Denver-area limits.")}</label>`;
 const AFF_NAME = { fha: "FHA", conv: "Conventional", va: "VA", pro: "Doctor / professional", jumbo: "Jumbo" };
 const AFF_ORDER = ["fha", "conv", "va", "pro", "jumbo"];
 // Which rates.json estimate each loan type uses (the professional loan prices near conventional; no 15-year jumbo estimate)
@@ -560,13 +571,24 @@ EST_KIND.aff = (d) => affKind(d.program, d.term);
 affRate = (d, program) => { if (!isNewSite() || !(d.est && d.est.rate)) return undefined; const e = rateEst(affKind(program, d.term)); return e ? e.rate : undefined; };
 // A yes / no question: the buttons set d[k] to 1 or 0 (wireCalc's [data-seg]); the hidden box lets the compact layout and the
 // "Talk this over with Stephanie" summary find it
-const ynIn = (label, k, d, hint) => `<div class="f yn-f"><span class="lab">${label}</span><input type="hidden" data-k="${k}" value="${esc(d[k])}"><div class="seg yn" data-seg="${k}" role="group" aria-label="${esc(label)}"><button type="button" data-v="1" aria-pressed="${+d[k] === 1}">Yes</button><button type="button" data-v="0" aria-pressed="${+d[k] !== 1}">No</button></div>${hint ? `<span class="c-hint">${hint}</span>` : ""}</div>`;
-const AFF_NOTE_SITE = "We compare FHA, conventional and jumbo loans, plus VA and doctor / professional loans when you say they apply, each at the most debt-to-income it usually allows under loan guidelines and at this week's estimated rate for that loan type (or the rate you type), and show the highest price. Conventional mortgage insurance is estimated for good credit and none at 20% down; FHA adds a 1.75% upfront premium to the loan and annual MIP from HUD's current table; VA adds the funding fee for first use (2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) to the loan, with no monthly mortgage insurance. Jumbo assumes at least 10% down and no mortgage insurance. Doctor / professional assumes up to 100% financing, no monthly mortgage insurance and loans up to $2 million. Loan limits are the county's you pick (2027), or the highest Front Range limits if you don't. Property taxes and home insurance are estimated as a percent of the price (0.80% and 0.55% a year), closing costs and prepaids as a percent of price.";
+const ynIn = (label, k, d, hint, help) => `<div class="f yn-f"><span class="lab">${label}${help ? infoBtn(label) : ""}</span><input type="hidden" data-k="${k}" value="${esc(d[k])}"><div class="seg yn" data-seg="${k}" role="group" aria-label="${esc(label)}"><button type="button" data-v="1" aria-pressed="${+d[k] === 1}">Yes</button><button type="button" data-v="0" aria-pressed="${+d[k] !== 1}">No</button></div><span class="yn-under">${hint ? `<span class="c-hint">${hint}</span>` : ""}${help ? helpBox(help) : ""}</span></div>`;
+// A tap choice with several answers (wireCalc's [data-seg] sets d[k] to the number on the button)
+const pickIn = (label, k, d, opts, hint, help) => `<div class="f yn-f pick-f"><span class="lab">${label}${help ? infoBtn(label) : ""}</span><input type="hidden" data-k="${k}" value="${esc(d[k])}"><div class="seg yn" data-seg="${k}" role="group" aria-label="${esc(label)}">${opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${String(+d[k] || 0) === String(v)}">${t}</button>`).join("")}</div><span class="yn-under">${hint ? `<span class="c-hint">${hint}</span>` : ""}${help ? helpBox(help) : ""}</span></div>`;
+const CREDIT_OPTS = [[0, "Not sure"], [580, "580 to 619"], [620, "620 to 679"], [680, "680 to 739"], [740, "740+"]];
+const creditTxt = (v) => (CREDIT_OPTS.find(([x]) => x === +v) || [0, ""])[1];
+// Who qualifies for a professional loan (David 2026-12-13): every profession any of our professional programs accepts, from the
+// lender list (Investor Directory, Dec 2026). No lender names. Some professions are taken by only some lenders, so Stephanie confirms.
+const PRO_HELP = `<b>Professional loans can offer up to 100% financing with no monthly mortgage insurance.</b> Professions our lenders accept:
+  <span class="pro-list"><b>Medical:</b> physicians (MD or DO), dentists (DDS or DMD) and oral surgeons, pharmacists (PharmD), veterinarians (DVM), podiatrists, optometrists, nurse anesthetists (CRNA), nurse practitioners, physician assistants and nurse midwives. Residents, fellows and interns count too, and a signed job contract can work before you start.</span>
+  <span class="pro-list"><b>Legal:</b> attorneys with active state bar membership.</span>
+  <span class="pro-list"><b>Aviation:</b> airline pilots with an ATP certificate.</span>
+  Some professions qualify with only some of our lenders, so Stephanie will confirm which loan fits you.`;
+const AFF_NOTE_SITE = "We compare FHA, conventional and jumbo loans, plus VA and doctor / professional loans when you say they apply, each at the most debt-to-income it usually allows under loan guidelines and at this week's estimated rate for that loan type (or the rate you type), and show the highest price. Conventional mortgage insurance is estimated for good credit and none at 20% down; FHA adds a 1.75% upfront premium to the loan and annual MIP from HUD's current table; VA adds the funding fee for first use (2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) to the loan, with no monthly mortgage insurance. Jumbo assumes at least 10% down and no mortgage insurance. Doctor / professional assumes up to 100% financing, no monthly mortgage insurance and loans up to $2 million. Loan limits are the 2027 limits for the county you pick, or the highest Denver-area limits if you don't. FHA limits use our Colorado county table; in other high-cost counties FHA is taken to match the conforming limit, and elsewhere FHA's national floor. Property taxes and home insurance are estimated as a percent of the price (0.80% and 0.55% a year), closing costs and prepaids as a percent of price.";
 AFF.rateKeys = ["rate"];
 AFF.ask = (d) => {
   let best = "", price = 0;
   try { const s = affAt(d, d.program); price = s.price; best = AFF_NAME[d.program] || ""; } catch (e) { /* no numbers yet */ }
-  return askCut(`I used your affordability calculator: ${usd.format(+d.income || 0)} a year income, ${usd.format(+d.debts || 0)}/mo in debts, ${usd.format(+d.down || 0)} saved${+d.mil === 1 ? ", I've served in the military" : ""}${+d.pro === 1 ? ", I'm a doctor, pilot or other professional" : ""}.${price ? ` It showed homes up to ${usd.format(price)} with ${best}.` : ""} What price range fits me?`);
+  return askCut(`I used your affordability calculator: ${usd.format(+d.income || 0)} a year income, ${usd.format(+d.debts || 0)}/mo in debts, ${usd.format(+d.down || 0)} saved${+d.mil === 1 ? ", I've served in the military" : ""}${+d.pro === 1 ? ", I'm a doctor, pilot or other professional" : ""}${+d.credit > 0 ? `, credit score about ${creditTxt(d.credit)}` : ""}.${price ? ` It showed homes up to ${usd.format(price)} with ${best}.` : ""} What price range fits me?`);
 };
 (function affNewSite() {
   const mount0 = AFF.mount, note0 = AFF.note;
@@ -576,7 +598,7 @@ AFF.ask = (d) => {
   AFF.mount = function (sec, d, changed) {
     if (!isNewSite()) return mount0.call(this, sec, d, changed);
     // Older links and saved numbers: fill in what this version needs
-    const def = { fees: FEE_EST, mil: 0, pro: 0, county: "", insRate: 0.55, miAuto: true, capConf: true, progAuto: true, dtiAuto: true };
+    const def = { fees: FEE_EST, mil: 0, pro: 0, county: "", credit: 0, insRate: 0.55, miAuto: true, capConf: true, progAuto: true, dtiAuto: true };
     Object.entries(def).forEach(([k, v]) => { if (d[k] === undefined) d[k] = v; });
     if (!AFF_NAME[d.program]) d.program = "fha";
     sec.innerHTML = `
@@ -586,8 +608,9 @@ AFF.ask = (d) => {
         ${numIn("Monthly debt payments", "debts", d, { pre: "$", step: 25 })}
         ${numIn("Cash for down payment", "down", d, { pre: "$", step: 1000 })}
         ${ynIn("Served in the military?", "mil", d, "Veterans, service members and some surviving spouses")}
-        ${ynIn("Doctor, pilot or other professional?", "pro", d, "Doctors, dentists, pilots, CPAs, attorneys and more")}
-        ${selIn("County (optional)", "county", d, [["", "Not sure"], ...CO_COUNTIES.map((c) => [c, c])], "Loan limits depend on the county. Pick yours to use its limits. Not sure? We use the highest Front Range limits.")}
+        ${ynIn("Doctor, pilot or other professional?", "pro", d, "Doctors, dentists, pharmacists, vets, nurse practitioners, attorneys, airline pilots and more", PRO_HELP)}
+        ${countyIn(d)}
+        ${pickIn("Rough credit score? (optional)", "credit", d, CREDIT_OPTS, "", "A rough range is fine; we don't check your credit. It sharpens the estimate: conventional mortgage insurance is priced to your score, and loan types that usually need a higher score drop out. Not sure? We assume good credit.")}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP })}
         ${selIn("Term", "term", d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
         ${numIn("Target debt-to-income", "dti", d, { suf: "%", step: 1, help: "Debt-to-income is your monthly debt payments, including the new house payment, as a share of your monthly income before taxes. We start at the most each loan type usually allows, so you see the full price range you could shop in. Type a lower number to see a smaller monthly budget." })}
@@ -616,7 +639,7 @@ AFF.ask = (d) => {
     const rateOf = (program) => affRate(d, program) ?? +d.rate;
     const compute = () => {
       // A loan type they picked that no longer applies (answered No, or Jumbo out of reach): back to the best fit
-      if ((d.program === "va" && +d.mil !== 1) || (d.program === "pro" && +d.pro !== 1)) d.progAuto = true;
+      if ((d.program === "va" && +d.mil !== 1) || (d.program === "pro" && +d.pro !== 1) || !affOk(d, d.program)) d.progAuto = true;
       // The rate starts as our estimate (each loan type at its own) until they type one
       if (!rateIs(d.rate) && RATES) { const e = rateEst(affKind(d.program, d.term)); if (e) setRate(e); }
       affProgram(sec, d);
@@ -629,19 +652,22 @@ AFF.ask = (d) => {
       const s = affAt(d, d.program), all = {}; miLoan.set(d, Math.max(0, s.price - s.down));
       miNone(sec, d.program === "conv" && s.price > 0 && s.down / s.price >= 0.2 - 1e-9 && !s.mi);
       AFF_ORDER.forEach((k) => {
-        if ((k === "va" && +d.mil !== 1) || (k === "pro" && +d.pro !== 1) || (k === "jumbo" && !jumboWorks(d))) return;
+        if ((k === "va" && +d.mil !== 1) || (k === "pro" && +d.pro !== 1) || !affOk(d, k) || (k === "jumbo" && !jumboWorks(d))) return;
         all[k] = k === d.program ? s : affAt(d, k);
       });
       all[d.program] = s;
       const best = bestProgram(d), name = AFF_NAME[d.program], rate = +d.rate, dp = s.price > 0 ? s.down / s.price : 0;
-      const confL = affConfLim(d), fhaL = affFhaLim(d), where = d.county ? ` in ${d.county} County` : " in the Denver area";
+      const cty = affCounty(d), confL = affConfLim(d), fhaL = affFhaLim(d), where = cty ? ` in ${String(d.county).trim()}` : " in the Denver area";
+      setHints(sec, { county: cty ? `Loan limits here: ${usd.format(confL)} conforming, ${usd.format(fhaL)} FHA` : String(d.county || "").trim() ? "Pick your county from the list to use its loan limits." : "" });
       const fit = { fha: "lets you shop the highest with a small down payment", conv: s.mi ? "gives you the most room, and the mortgage insurance comes off later" : "no mortgage insurance with 20% down", va: "no down payment needed and no monthly mortgage insurance", pro: "up to 100% financing with no monthly mortgage insurance", jumbo: `for loans above the ${usd.format(confL)} conforming limit` }[d.program];
       const over = +d.dti > lim + 1e-9;
       let why = "";
       if (s.by === "cash") why = `<b>What limits you right now: your cash.</b> Your income could carry about ${usd.format(s.incomePrice)}, but ${name} needs at least ${+(AFF_PROGRAMS[d.program].minDown * 100).toFixed(1)}% down.`;
-      else if (s.by === "limit") why = `<b>What limits you right now: the loan limit.</b> ${d.program === "pro" ? `Professional loans go up to about ${usd.format(AFF_PROGRAMS.pro.maxLoan)}.` : `${name} loans top out at ${usd.format(d.program === "fha" ? fhaL : confL)}${where}.`}${!d.county && d.program !== "pro" ? " Pick your county to check yours." : ""}`;
+      else if (s.by === "limit") why = `<b>What limits you right now: the loan limit.</b> ${d.program === "pro" ? `Professional loans go up to about ${usd.format(AFF_PROGRAMS.pro.maxLoan)}.` : `${name} loans top out at ${usd.format(d.program === "fha" ? fhaL : confL)}${where}.`}${!cty && d.program !== "pro" ? " Pick your county to check yours." : ""}`;
       else why = `<b>What limits you right now: your income.</b> This keeps all your monthly debts, with the new payment, at about ${+(+d.dti).toFixed(1)}% of your income before taxes${over ? `, above the ${lim}% most ${progName} loans allow` : d.dtiAuto ? `, the most ${progName} loans usually allow` : ""}.`;
-      const tip = s.by === "cash" ? `<span class="aff-tip">Down payment help can cover some or all of the down payment, depending on the area and your situation. Stephanie can check what you qualify for.</span>` : "";
+      // Lower credit ranges: a path forward, never a dead end (David 2026-12-13)
+      const credTip = +d.credit > 0 && +d.credit < 680 ? `<span class="aff-tip">With a ${creditTxt(d.credit)} score, ${+d.credit < 620 ? "FHA is often the best path" : "FHA and conventional are both open"}. Stephanie can help you find the strongest option, and simple steps can raise your score before you buy.</span>` : "";
+      const tip = credTip + (s.by === "cash" ? `<span class="aff-tip">Down payment help can cover some or all of the down payment, depending on the area and your situation. Stephanie can check what you qualify for.</span>` : "");
       const other = best !== d.program && all[best] ? `<span class="aff-why">Best fit is ${AFF_NAME[best]}: homes up to ${usd.format(all[best].price)}. <button type="button" class="aff-link" data-prog="best">Show the best fit</button></span>` : "";
       const up = s.loan - Math.max(0, s.price - s.down), est = d.est && d.est.rate;
       sec.querySelector("#affHl").innerHTML =
@@ -664,10 +690,11 @@ AFF.ask = (d) => {
       // Every loan type, side by side
       const optWhy = (k, x) => ({ fha: "3.5% down or more, mortgage insurance included", conv: x.mi ? "3% down or more, mortgage insurance comes off later" : "No mortgage insurance with 20% down", va: "No down payment, no monthly mortgage insurance", pro: "Up to 100% financing, no monthly mortgage insurance", jumbo: "10% down or more, no mortgage insurance" }[k])
         + (x.by === "limit" ? `. Stops at the ${usd.format(k === "fha" ? fhaL : k === "pro" ? AFF_PROGRAMS.pro.maxLoan : confL)} loan limit` : x.by === "cash" ? ". Limited by your cash" : "");
+      const credOff = (k) => `Usually needs a ${AFF_MIN_SCORE[k]}+ credit score.${k === "jumbo" ? " A few programs start at 660." : ""} Stephanie can help you get there.`;
       const offWhy = { va: "For veterans and service members. Answer yes above if you've served.", pro: "Up to 100% financing for doctors, pilots and other professionals. Answer yes above if that's you.", jumbo: `For loans over ${usd.format(confL)}. Needs 10% down, so it doesn't fit these numbers yet.` };
       sec.querySelector("#affOpts").innerHTML = `<thead><tr><th>Loan type</th><th>Homes up to</th><th>Monthly payment</th><th></th></tr></thead><tbody>${AFF_ORDER.map((k) => {
         const x = all[k];
-        if (!x) return `<tr class="off"><td><b>${AFF_NAME[k]}</b><span class="est">${offWhy[k]}</span></td><td>–</td><td>–</td><td></td></tr>`;
+        if (!x) return `<tr class="off"><td><b>${AFF_NAME[k]}</b><span class="est">${!affOk(d, k) && !((k === "va" && +d.mil !== 1) || (k === "pro" && +d.pro !== 1)) ? credOff(k) : offWhy[k]}</span></td><td>–</td><td>–</td><td></td></tr>`;
         const r = rateOf(k);
         return `<tr class="${k === d.program ? "best" : ""}"><td><b>${AFF_NAME[k]}</b>${k === best ? ' <span class="pill">Best fit</span>' : ""}<span class="est">${optWhy(k, x)}</span></td><td><b>${usd.format(x.price)}</b></td><td>${usd.format(x.total)}/mo<span class="est">at ${pct(r)} · APR ${aprTxt(aprOf(x, k, r))}</span></td><td>${k === d.program ? '<span class="aff-on">Showing</span>' : `<button type="button" class="btn aff-pick" data-prog="${k}">Show this</button>`}</td></tr>`;
       }).join("")}</tbody>`;
@@ -675,6 +702,7 @@ AFF.ask = (d) => {
         `${name} ${d.term}-year fixed at the ${pct(rate)} rate you entered: ${usd.format(s.loan)} loan on a ${usd.format(s.price)} home with ${usd.format(s.down)} down (${pct(dp * 100, 1)}). Principal and interest ${usd2(s.pi)}/mo for ${d.term * 12} months.`,
         `Estimated APR ${aprTxt(aprOf(s, d.program, rate))}, counting ${usd.format(+d.fees || 0)} in lender fees${up > 0.5 ? `, the ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront premium"}` : ""}${s.mi ? " and mortgage insurance" : ""} as finance charges.`,
         `Total payment includes property taxes at ${pct(+d.taxRate, 2)} and home insurance at ${pct(+d.insRate, 2)} of the price a year${s.mi ? ", mortgage insurance" : ""}${d.hoa ? " and HOA" : ""}. Price range keeps all monthly debts at ${pct(+d.dti, 1)} of income.`,
+        +d.credit > 0 ? `Credit range you picked: ${creditTxt(d.credit)}.${d.program === "conv" && s.mi ? " Mortgage insurance is estimated for that range." : ""} The estimated rate assumes excellent credit; your rate depends on your actual score.` : "",
         est ? "Other loan types under \"See other options\" use this week's estimated rate for that loan type, figured the same way." : "Other loan types under \"See other options\" use the rate you entered."
       ]));
     };
@@ -691,10 +719,12 @@ AFF.ask = (d) => {
       const box = sec.querySelector('input[data-k="mil"]'); if (box) box.dispatchEvent(new Event("input", { bubbles: true }));
     }, { signal: ac.signal });
     wireEstimates(sec, d, EST_KIND.aff);
+    countyList();
     const again = () => { if (sec.isConnected) { const box = sec.querySelector('input[data-k="mil"]'); if (box) box.dispatchEvent(new Event("input", { bubbles: true })); } };
     if (!DTI_USUAL) loadDtiUsual().then(again);
     if (!RATES) ratesReady.then((r) => { if (r) again(); });
+    if (!AFF_COUNTIES && d.county) loadCounties().then(again);
   };
   const blank0 = AFF.blank;
-  AFF.blank = (b) => { const x = blank0(b); if (isNewSite()) Object.assign(x, { rate: "", fees: FEE_EST, mil: 0, pro: 0, county: "", insRate: 0.55, miAuto: true, capConf: true }); return x; };
+  AFF.blank = (b) => { const x = blank0(b); if (isNewSite()) Object.assign(x, { rate: "", fees: FEE_EST, mil: 0, pro: 0, county: "", credit: 0, insRate: 0.55, miAuto: true, capConf: true }); return x; };
 })();
