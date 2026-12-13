@@ -7,7 +7,7 @@
 const COMPACT = {
   aff: {
     // David 2026-12-13: no loan type to pick; two yes/no questions and an optional county instead (calcs-site.js)
-    main: ["income", "debts", "down", "mil", "pro", "county"], empty: ["income", "debts", "down"], req: ["income", "down"],
+    main: ["income", "debts", "down", "mil", "pro", "county", "credit"], empty: ["income", "debts", "down"], req: ["income", "down"],
     ph: { income: "Everyone on the loan", debts: "0", down: "Savings you'll use" },
     info: { debts: "Monthly minimum payments on car loans, student loans and credit cards. Don't include rent." },
     chips: (d) => [

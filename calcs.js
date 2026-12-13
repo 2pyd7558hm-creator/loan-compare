@@ -598,7 +598,7 @@ function affSolve(d, rateOverride) {
   if (d.program === "conv" && d.miAuto && d.miUnit !== "usd" && typeof convPmi === "function") {
     let mi = 0.55, r = affSolveAt(d, rateOverride, mi, 0);
     for (let k = 0; k < 4; k++) {
-      const m = convPmi(r.price > 0 ? r.down / r.price * 100 : 0, +d.term || 30);
+      const m = affPmi(r.price > 0 ? r.down / r.price * 100 : 0, +d.term || 30, +d.credit || 0);
       if (m === mi) break; mi = m; r = affSolveAt(d, rateOverride, mi, 0);
     }
     return r;
@@ -660,16 +660,39 @@ const dtiNoMax = (program) => !!(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[pr
 // conforming = the national baseline (CLL_BASE), FHA = the highest Colorado county limit (Boulder $885,500; Denver metro $862,500).
 const FHA_TOP_CO = typeof FHA_CO === "object" ? Math.max(...Object.values(FHA_CO)) : 885500;
 const confBase = () => typeof CLL_BASE === "number" ? CLL_BASE : 855400;
-// With a Colorado county picked (new website, d.county): that county's limits. Conforming from CLL_HIGH (high-cost counties),
-// else the baseline. FHA: in high-cost counties it matches the conforming limit; FHA_CO has the Front Range; elsewhere the floor.
-function affConfLim(d) {
-  const hi = d && d.county && typeof CLL_HIGH === "object" && CLL_HIGH.CO && CLL_HIGH.CO[d.county];
-  return hi ? hi[0] : confBase();
+// With a county picked (new website, d.county = "Douglas County, CO"; older links hold a Colorado name alone): that county's
+// limits. Conforming: the high-cost list (CLL_HIGH) or the state's baseline (CLL_STATEWIDE for AK/HI). FHA: our Colorado table
+// (FHA_CO); in other high-cost counties FHA usually matches the conforming limit (capped at FHA's ceiling); elsewhere the FHA floor.
+const countyKey = (n) => String(n || "").toLowerCase().replace(/\s+(county|parish|borough|census area|city and borough|municipality)$/, "").trim();
+function affCounty(d) {
+  const raw = String((d && d.county) || "").trim(); if (!raw) return null;
+  const m = raw.match(/^(.+?),\s*([A-Za-z]{2})$/), st = m ? m[2].toUpperCase() : "CO", key = countyKey(m ? m[1] : raw);
+  const list = (typeof CLL_HIGH === "object" && CLL_HIGH[st]) || {}, hiName = Object.keys(list).find((c) => countyKey(c) === key);
+  const known = typeof AFF_COUNTIES === "object" && AFF_COUNTIES ? (AFF_COUNTIES[st] || []).some((c) => countyKey(c) === key) : true;
+  if (!known && !hiName) return null; // not a county we know: use the "not sure" limits
+  const base = typeof CLL_STATEWIDE === "object" && CLL_STATEWIDE[st] ? CLL_STATEWIDE[st][0] : confBase();
+  const fhaCo = st === "CO" && typeof FHA_CO === "object" ? Object.keys(FHA_CO).find((c) => countyKey(c) === key) : null;
+  return { st, hi: hiName ? list[hiName][0] : base !== confBase() ? base : null, conf: hiName ? list[hiName][0] : base, fhaCo: fhaCo ? FHA_CO[fhaCo] : null };
 }
+// Rough credit score (new website, David 2026-12-13): 0 = not sure (good-credit estimate). Usual minimum score per loan type
+// from our lender list: conventional 620, FHA 580 (3.5% down), professional 680, jumbo 680 (most prime jumbo; a few from 660).
+const AFF_MIN_SCORE = { conv: 620, fha: 580, va: 0, pro: 680, jumbo: 680 };
+const affOk = (d, program) => !(+d.credit > 0 && +d.credit < (AFF_MIN_SCORE[program] || 0));
+// Conventional PMI by credit range (borrower-paid monthly, % of the loan a year; estimates in line with MI companies' rate cards).
+// 740+ and "not sure" keep the good-credit estimate (convPmi).
+function affPmi(downPct, termYrs, credit) {
+  if (downPct >= 20) return 0;
+  const band = downPct < 5 ? 0 : downPct < 10 ? 1 : downPct < 15 ? 2 : 3;
+  if (credit >= 680 && credit < 740) return [0.90, 0.75, 0.55, 0.35][band] * (termYrs <= 15 ? 0.6 : 1);
+  if (credit > 0 && credit < 680) return [1.30, 1.10, 0.85, 0.50][band] * (termYrs <= 15 ? 0.6 : 1);
+  return convPmi(downPct, termYrs);
+}
+let AFF_COUNTIES = null; // filled from counties.json on the new website (calcs-site.js)
+function affConfLim(d) { const c = affCounty(d); return c ? c.conf : confBase(); }
 function affFhaLim(d) {
-  if (!d || !d.county) return FHA_TOP_CO;
-  const hi = typeof CLL_HIGH === "object" && CLL_HIGH.CO && CLL_HIGH.CO[d.county];
-  return Math.min(typeof FHA_CEIL === "number" ? FHA_CEIL : 1283100, hi ? hi[0] : (typeof FHA_CO === "object" && FHA_CO[d.county]) || (typeof FHA_FLOOR === "number" ? FHA_FLOOR : 556010));
+  const c = affCounty(d); if (!c) return FHA_TOP_CO;
+  const ceil = typeof FHA_CEIL === "number" ? FHA_CEIL : 1283100, floor = typeof FHA_FLOOR === "number" ? FHA_FLOOR : 556010;
+  return Math.min(ceil, c.fhaCo || c.hi || floor);
 }
 // Each loan type at its own rate (new website: each one's own estimate while the rate is our estimate; see calcs-site.js)
 let affRate = () => undefined;
@@ -680,11 +703,12 @@ const jumboWorks = (d) => { const j = affAt(d, "jumbo"); return j.price - j.down
 // The highest price each loan type can really reach, for picking one: FHA and conventional stop at their loan limits
 function bestProgram(d) {
   const f = affAt(d, "fha"), c = affAt(d, "conv");
-  const opts = [["fha", f.price], ["conv", Math.min(c.price, affConfLim(d) + c.down)]];
-  if (jumboWorks(d)) opts.push(["jumbo", affAt(d, "jumbo").price]);
+  const opts = [["fha", f.price]];
+  if (affOk(d, "conv")) opts.push(["conv", Math.min(c.price, affConfLim(d) + c.down)]);
+  if (affOk(d, "jumbo") && jumboWorks(d)) opts.push(["jumbo", affAt(d, "jumbo").price]);
   // New website: VA and the professional loan join when they answered yes
   if (+d.mil === 1) opts.push(["va", affAt(d, "va").price]);
-  if (+d.pro === 1) opts.push(["pro", affAt(d, "pro").price]);
+  if (+d.pro === 1 && affOk(d, "pro")) opts.push(["pro", affAt(d, "pro").price]);
   return opts.reduce((a, b) => (b[1] > a[1] + 1 ? b : a))[0];
 }
 function affSetProgram(sec, d, want) {

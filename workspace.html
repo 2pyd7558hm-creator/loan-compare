@@ -1060,10 +1060,15 @@ body.newsite .calc-in label.f:has(.apr-h) > .lab { align-self: flex-start }
 /* Affordability on the new website, reimagined (David 2026-12-13): no loan type pick, yes/no questions, best fit, other options */
 body.newsite #affSec .c-main.fields { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 @media (max-width: 700px) { body.newsite #affSec .c-main.fields { grid-template-columns: 1fr } }
-#affSec .seg.yn { display: flex; background: none; padding: 0; gap: 8px }
+#affSec .seg.yn { display: flex; background: none; padding: 0; gap: 8px; border: 0; box-shadow: none; outline: 0 }
 #affSec .seg.yn button { flex: 1; min-height: 44px; border-radius: 999px; border: 1.5px solid var(--field, #D8CEBE); background: #fff; color: var(--navy, #1B2A3A); font-size: 15px; font-weight: 600; box-shadow: none }
 #affSec .seg.yn button[aria-pressed=true] { background: var(--navy, #1B2A3A); border-color: var(--navy, #1B2A3A); color: #fff }
 #affSec .yn-f .c-hint { font-weight: 400 }
+body.newsite #affSec div.yn-f > .yn-under { grid-row: 3; display: grid; gap: 6px; font-weight: 400 }
+#affSec .yn-f .help .pro-list { display: block; margin-top: 6px }
+#affSec .yn-under > .c-hint { grid-row: auto }
+@media (min-width: 701px) { body.newsite #affSec .calc-in div.pick-f { grid-column: span 2 } }
+#affSec .pick-f .seg.yn { flex-wrap: wrap } #affSec .pick-f .seg.yn button { flex: 1 1 auto; padding: 6px 12px }
 body.newsite #affSec .calc-in div.yn-f { grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; line-height: 1.45; font-size: 15px }
 body.newsite #affSec .calc-in div.yn-f > .lab { align-self: end }
 #affSec .aff-why, #affSec .aff-tip { display: block; margin-top: 10px; font-size: 16px; line-height: 1.5; color: var(--fg, #1B2A3A); font-weight: 400 }
@@ -2437,11 +2442,11 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261213a"></script>
-<script src="calcs-site.js?v=20261213a"></script>
+<script src="calcs.js?v=20261213c"></script>
+<script src="calcs-site.js?v=20261213d"></script>
 <script src="calcs-site2.js?v=20261212s"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261213a"></script>
+<script src="compact.js?v=20261213b"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
