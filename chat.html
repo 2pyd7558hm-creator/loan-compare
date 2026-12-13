@@ -277,7 +277,7 @@ html.full.hint .fullhint { opacity: 1; transform: none }
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
   </footer>
 </div>
-<script src="chat-cards.js?v=20261213a"></script>
+<script src="chat-cards.js?v=20261213b"></script>
 <script>
 /* ===== Settings ===== */
 const FN_URL = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
@@ -686,7 +686,7 @@ function creditOf(t) {
 const pick = (map) => (t) => { const k = Object.keys(map).find((x) => x.toLowerCase() === String(t).trim().toLowerCase()); return k ? { say: map[k][0], set: map[k][1] || {} } : null; };
 // Any other short answer is kept in their own words (the AI reads it); a question or a long message goes to the AI
 const plain = (label) => (t) => ({ say: label + " " + String(t).trim().replace(/[.!]+$/, "") + "." });
-const Q_STATE = { q: "Which state is the home in?", chips: ["Colorado", "Another state"],
+const Q_STATE = { field: "state", q: "Which state is the home in?", chips: ["Colorado", "Another state"],
   take: (t) => {
     if (/^another state$/i.test(String(t).trim())) return { again: "Which state is it in?" };
     const s = stateOf(t); return s ? { say: `The home is in ${s.name}.`, set: { state: s.code } } : null;
@@ -792,7 +792,7 @@ function intakeSkip() {
   for (const [k, v] of Object.entries(facts)) if (!(k in intake.set)) intake.set[k] = v;
   while (intake.i < steps.length && ((steps[intake.i].field && steps[intake.i].field in intake.set) || (steps[intake.i].skip && steps[intake.i].skip(intake.set)))) intake.i++;
 }
-const DPA_ASK = /down payment (help|assistance)|\bchfa\b|\bmma\b|metro ?dpa|metro mortgage assistance|first-time home ?buyer program/i;
+const DPA_ASK = /down payment (help|assistance)|\bchfa\b|\bmma\b|metro ?dpa|metro down payment assistance|metro mortgage assistance|first-time home ?buyer program/i;
 const INTAKE = {
   "buy a home": { msg: "Exciting! We can help with that.", steps: [
     { field: "first_time_buyer", q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
@@ -924,9 +924,18 @@ function showCard(q, c) {
 function cardChip(t) {
   const last = [...log].reverse().find((m) => m.who === "a"), label = String(t).trim();
   if (!last || !last.rec || last.rec.k !== "Quick answer" || !(last.quick || []).includes(label)) return false;
-  const g = Object.values(CARD_GO).find((x) => x.chip === label);
+  const ch = REGION_CHOICES.find((x) => x.chip === label);
+  const g = ch || Object.values(CARD_GO).find((x) => x.chip === label);
   log.push({ who: "u", text: label, raw: label, scr: true });
-  if (g) {
+  // A region card's choice (Colorado page, David 2026-12-13): start that path, with the area and their pick as what they said
+  if (ch && ch.path) {
+    const asked = [...log].reverse().find((m) => m.who === "u" && !m.scr);
+    intake = { path: ch.path, i: 0, said: [[asked ? scrub(asked.raw || asked.text) : "", ch.say].join(" ").trim()], set: { state: "CO", ...(ch.set || {}) } };
+    intakeSkip(); if (intake.i >= INTAKE[ch.path].steps.length) { intakeToAI(null); return true; }
+    intakeAsk(undefined, "Great, a few quick questions.");
+    return true;
+  }
+  if (g && !ch) {
     // What they asked rides along with their answers, so the AI's first reply knows why they're here
     const asked = [...log].reverse().find((m) => m.who === "u" && !m.scr);
     intake = { path: g.path, i: 0, said: asked ? [scrub(asked.raw || asked.text)] : [], set: {} };
