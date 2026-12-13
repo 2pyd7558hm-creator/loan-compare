@@ -563,7 +563,7 @@ function countyList() {
   loadCounties().then((c) => { if (!c) return; dl.innerHTML = Object.keys(c).sort().flatMap((st) => c[st].map((n) => `<option value="${esc(n + ", " + st)}"></option>`)).join(""); });
 }
 const countyIn = (d) => `<label class="f"><span class="lab">County (optional)${infoBtn("County")}</span><div class="affix"><input type="text" data-k="county" list="affCounties" autocomplete="off" spellcheck="false" placeholder="Start typing your county" value="${esc(d.county)}"></div><span class="hint" data-hint="county"></span>${helpBox("Loan limits depend on the county. Start typing and pick yours from the list, like \"Douglas County, CO\". Not sure? We use the highest Denver-area limits.")}</label>`;
-const AFF_NAME = { fha: "FHA", conv: "Conventional", va: "VA", pro: "Doctor / professional", jumbo: "Jumbo" };
+const AFF_NAME = { fha: "FHA", conv: "Conventional", va: "VA", pro: "Professional loan", jumbo: "Jumbo" };
 const AFF_ORDER = ["fha", "conv", "va", "pro", "jumbo"];
 // Which rates.json estimate each loan type uses (the professional loan prices near conventional; no 15-year jumbo estimate)
 const affKind = (program, term) => program === "fha" ? "fha" : program === "va" ? "va" : program === "jumbo" && +term !== 15 ? "jumbo" : +term === 15 ? "conv15" : "conv30";
@@ -574,7 +574,7 @@ affRate = (d, program) => { if (!isNewSite() || !(d.est && d.est.rate)) return u
 const ynIn = (label, k, d, hint, help) => `<div class="f yn-f"><span class="lab">${label}${help ? infoBtn(label) : ""}</span><input type="hidden" data-k="${k}" value="${esc(d[k])}"><div class="seg yn" data-seg="${k}" role="group" aria-label="${esc(label)}"><button type="button" data-v="1" aria-pressed="${+d[k] === 1}">Yes</button><button type="button" data-v="0" aria-pressed="${+d[k] !== 1}">No</button></div><span class="yn-under">${hint ? `<span class="c-hint">${hint}</span>` : ""}${help ? helpBox(help) : ""}</span></div>`;
 // A tap choice with several answers (wireCalc's [data-seg] sets d[k] to the number on the button)
 const pickIn = (label, k, d, opts, hint, help) => `<div class="f yn-f pick-f"><span class="lab">${label}${help ? infoBtn(label) : ""}</span><input type="hidden" data-k="${k}" value="${esc(d[k])}"><div class="seg yn" data-seg="${k}" role="group" aria-label="${esc(label)}">${opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${String(+d[k] || 0) === String(v)}">${t}</button>`).join("")}</div><span class="yn-under">${hint ? `<span class="c-hint">${hint}</span>` : ""}${help ? helpBox(help) : ""}</span></div>`;
-const CREDIT_OPTS = [[0, "Not sure"], [580, "580 to 619"], [620, "620 to 679"], [680, "680 to 739"], [740, "740+"]];
+const CREDIT_OPTS = [[0, "Not sure"], [500, "500 to 579"], [580, "580 to 619"], [620, "620 to 679"], [680, "680 to 739"], [740, "740+"]];
 const creditTxt = (v) => (CREDIT_OPTS.find(([x]) => x === +v) || [0, ""])[1];
 // Who qualifies for a professional loan (David 2026-12-13): every profession any of our professional programs accepts, from the
 // lender list (Investor Directory, Dec 2026). No lender names. Some professions are taken by only some lenders, so Stephanie confirms.
@@ -588,7 +588,7 @@ AFF.rateKeys = ["rate"];
 AFF.ask = (d) => {
   let best = "", price = 0;
   try { const s = affAt(d, d.program); price = s.price; best = AFF_NAME[d.program] || ""; } catch (e) { /* no numbers yet */ }
-  return askCut(`I used your affordability calculator: ${usd.format(+d.income || 0)} a year income, ${usd.format(+d.debts || 0)}/mo in debts, ${usd.format(+d.down || 0)} saved${+d.mil === 1 ? ", I've served in the military" : ""}${+d.pro === 1 ? ", I'm a doctor, pilot or other professional" : ""}${+d.credit > 0 ? `, credit score about ${creditTxt(d.credit)}` : ""}.${price ? ` It showed homes up to ${usd.format(price)} with ${best}.` : ""} What price range fits me?`);
+  return askCut(`I used your affordability calculator: ${usd.format(+d.income || 0)} a year income, ${usd.format(+d.debts || 0)}/mo in debts, ${usd.format(+d.down || 0)} saved${+d.mil === 1 ? ", I've served in the military" : ""}${+d.pro === 1 ? ", I'm a medical professional, attorney or pilot" : ""}${+d.credit > 0 ? `, credit score about ${creditTxt(d.credit)}` : ""}.${price ? ` It showed homes up to ${usd.format(price)} with ${best}.` : ""} What price range fits me?`);
 };
 (function affNewSite() {
   const mount0 = AFF.mount, note0 = AFF.note;
@@ -608,7 +608,7 @@ AFF.ask = (d) => {
         ${numIn("Monthly debt payments", "debts", d, { pre: "$", step: 25 })}
         ${numIn("Cash for down payment", "down", d, { pre: "$", step: 1000 })}
         ${ynIn("Served in the military?", "mil", d, "Veterans, service members and some surviving spouses")}
-        ${ynIn("Doctor, pilot or other professional?", "pro", d, "Doctors, dentists, pharmacists, vets, nurse practitioners, attorneys, airline pilots and more", PRO_HELP)}
+        ${ynIn("Medical professional, attorney or pilot?", "pro", d, "Doctors, dentists, pharmacists, vets, nurse practitioners, attorneys, airline pilots and more", PRO_HELP)}
         ${countyIn(d)}
         ${pickIn("Rough credit score? (optional)", "credit", d, CREDIT_OPTS, "", "A rough range is fine; we don't check your credit. It sharpens the estimate: conventional mortgage insurance is priced to your score, and loan types that usually need a higher score drop out. Not sure? We assume good credit.")}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP })}
@@ -662,11 +662,11 @@ AFF.ask = (d) => {
       const fit = { fha: "lets you shop the highest with a small down payment", conv: s.mi ? "gives you the most room, and the mortgage insurance comes off later" : "no mortgage insurance with 20% down", va: "no down payment needed and no monthly mortgage insurance", pro: "up to 100% financing with no monthly mortgage insurance", jumbo: `for loans above the ${usd.format(confL)} conforming limit` }[d.program];
       const over = +d.dti > lim + 1e-9;
       let why = "";
-      if (s.by === "cash") why = `<b>What limits you right now: your cash.</b> Your income could carry about ${usd.format(s.incomePrice)}, but ${name} needs at least ${+(AFF_PROGRAMS[d.program].minDown * 100).toFixed(1)}% down.`;
+      if (s.by === "cash") why = `<b>What limits you right now: your cash.</b> Your income could carry about ${usd.format(s.incomePrice)}, but ${name} needs at least ${+(affMinDown(d, d.program) * 100).toFixed(1)}% down${d.program === "fha" && affMinDown(d, "fha") > 0.05 ? " with a score under 580" : ""}.`;
       else if (s.by === "limit") why = `<b>What limits you right now: the loan limit.</b> ${d.program === "pro" ? `Professional loans go up to about ${usd.format(AFF_PROGRAMS.pro.maxLoan)}.` : `${name} loans top out at ${usd.format(d.program === "fha" ? fhaL : confL)}${where}.`}${!cty && d.program !== "pro" ? " Pick your county to check yours." : ""}`;
       else why = `<b>What limits you right now: your income.</b> This keeps all your monthly debts, with the new payment, at about ${+(+d.dti).toFixed(1)}% of your income before taxes${over ? `, above the ${lim}% most ${progName} loans allow` : d.dtiAuto ? `, the most ${progName} loans usually allow` : ""}.`;
       // Lower credit ranges: a path forward, never a dead end (David 2026-12-13)
-      const credTip = +d.credit > 0 && +d.credit < 680 ? `<span class="aff-tip">With a ${creditTxt(d.credit)} score, ${+d.credit < 620 ? "FHA is often the best path" : "FHA and conventional are both open"}. Stephanie can help you find the strongest option, and simple steps can raise your score before you buy.</span>` : "";
+      const credTip = +d.credit > 0 && +d.credit < 680 ? `<span class="aff-tip">With a ${creditTxt(d.credit)} score, ${+d.credit < 580 ? "FHA works with 10% down" : +d.credit < 620 ? "FHA is often the best path" : "FHA and conventional are both open"}. Stephanie can help you find the strongest option, and simple steps can raise your score before you buy.</span>` : "";
       const tip = credTip + (s.by === "cash" ? `<span class="aff-tip">Down payment help can cover some or all of the down payment, depending on the area and your situation. Stephanie can check what you qualify for.</span>` : "");
       const other = best !== d.program && all[best] ? `<span class="aff-why">Best fit is ${AFF_NAME[best]}: homes up to ${usd.format(all[best].price)}. <button type="button" class="aff-link" data-prog="best">Show the best fit</button></span>` : "";
       const up = s.loan - Math.max(0, s.price - s.down), est = d.est && d.est.rate;
@@ -688,10 +688,10 @@ AFF.ask = (d) => {
       }[d.program]);
       sec.querySelector("#affCash").innerHTML = rows([["Down payment", usd.format(s.down)], ["Closing costs", usd.format(s.cc)], ["Prepaids &amp; escrows", usd.format(s.pp)], ["Estimated cash to close", usd.format(s.down + s.cc + s.pp), "total"]]);
       // Every loan type, side by side
-      const optWhy = (k, x) => ({ fha: "3.5% down or more, mortgage insurance included", conv: x.mi ? "3% down or more, mortgage insurance comes off later" : "No mortgage insurance with 20% down", va: "No down payment, no monthly mortgage insurance", pro: "Up to 100% financing, no monthly mortgage insurance", jumbo: "10% down or more, no mortgage insurance" }[k])
+      const optWhy = (k, x) => ({ fha: `${affMinDown(d, "fha") > 0.05 ? "10%" : "3.5%"} down or more, mortgage insurance included`, conv: x.mi ? "3% down or more, mortgage insurance comes off later" : "No mortgage insurance with 20% down", va: "No down payment, no monthly mortgage insurance", pro: "Up to 100% financing, no monthly mortgage insurance", jumbo: "10% down or more, no mortgage insurance" }[k])
         + (x.by === "limit" ? `. Stops at the ${usd.format(k === "fha" ? fhaL : k === "pro" ? AFF_PROGRAMS.pro.maxLoan : confL)} loan limit` : x.by === "cash" ? ". Limited by your cash" : "");
       const credOff = (k) => `Usually needs a ${AFF_MIN_SCORE[k]}+ credit score.${k === "jumbo" ? " A few programs start at 660." : ""} Stephanie can help you get there.`;
-      const offWhy = { va: "For veterans and service members. Answer yes above if you've served.", pro: "Up to 100% financing for doctors, pilots and other professionals. Answer yes above if that's you.", jumbo: `For loans over ${usd.format(confL)}. Needs 10% down, so it doesn't fit these numbers yet.` };
+      const offWhy = { va: "For veterans and service members. Answer yes above if you've served.", pro: "Up to 100% financing for medical professionals, attorneys and airline pilots. Answer yes above if that's you.", jumbo: `For loans over ${usd.format(confL)}. Needs 10% down, so it doesn't fit these numbers yet.` };
       sec.querySelector("#affOpts").innerHTML = `<thead><tr><th>Loan type</th><th>Homes up to</th><th>Monthly payment</th><th></th></tr></thead><tbody>${AFF_ORDER.map((k) => {
         const x = all[k];
         if (!x) return `<tr class="off"><td><b>${AFF_NAME[k]}</b><span class="est">${!affOk(d, k) && !((k === "va" && +d.mil !== 1) || (k === "pro" && +d.pro !== 1)) ? credOff(k) : offWhy[k]}</span></td><td>–</td><td>–</td><td></td></tr>`;

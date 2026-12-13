@@ -184,7 +184,7 @@ const HELP_POP = matchMedia("(min-width: 700px) and (hover: hover) and (pointer:
   if (document.body) set(); else addEventListener("DOMContentLoaded", set);
   if (HELP_POP.addEventListener) HELP_POP.addEventListener("change", set);
 })();
-const popHelp = (h) => h && document.body.classList.contains("help-pop") && h.matches("label.f > .help, .hl > .help");
+const popHelp = (h) => h && document.body.classList.contains("help-pop") && h.matches("label.f > .help, .hl > .help, div.yn-f .help");
 // Put the X in a floating card and keep the card on screen
 function placeHelp(h) {
   if (!popHelp(h) || h.hidden) return;
@@ -203,12 +203,12 @@ function closeHelp(h) {
 }
 // A click anywhere else, or Escape, closes a floating card
 document.addEventListener("click", (e) => {
-  if (!document.body.classList.contains("help-pop") || e.target.closest("label.f > .help, .hl > .help, button.info")) return;
-  document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden])").forEach(closeHelp);
+  if (!document.body.classList.contains("help-pop") || e.target.closest("label.f > .help, .hl > .help, div.yn-f .help, button.info")) return;
+  document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden]), div.yn-f .help:not([hidden])").forEach(closeHelp);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !document.body.classList.contains("help-pop")) return;
-  const open = [...document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden])")];
+  const open = [...document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden]), div.yn-f .help:not([hidden])")];
   const inside = open.find((h) => h.parentElement.contains(document.activeElement));
   open.forEach(closeHelp);
   if (inside) inside.parentElement.querySelector("button.info")?.focus({ preventScroll: true });
@@ -268,7 +268,7 @@ function wireCalc(sec, data, compute0, changed) {
       e.preventDefault();
       const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help"); if (!h) return;
       // One floating card at a time on a computer
-      if (h.hidden && popHelp(h)) document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden])").forEach((o) => { if (o !== h) closeHelp(o); });
+      if (h.hidden && popHelp(h)) document.querySelectorAll("label.f > .help:not([hidden]), .hl > .help:not([hidden]), div.yn-f .help:not([hidden])").forEach((o) => { if (o !== h) closeHelp(o); });
       h.hidden = !h.hidden; i.setAttribute("aria-expanded", String(!h.hidden));
       open[h.hidden ? "delete" : "add"](i.getAttribute("aria-label"));
       placeHelp(h);
@@ -606,7 +606,7 @@ function affSolve(d, rateOverride) {
   return affSolveAt(d, rateOverride, d.miUnit === "usd" ? 0 : +d.mi || 0, 0);
 }
 function affSolveAt(d, rateOverride, miPct, upfront) {
-  const prog = { ...(AFF_PROGRAMS[d.program] || AFF_PROGRAMS.conv), upfront };
+  const prog = { ...(AFF_PROGRAMS[d.program] || AFF_PROGRAMS.conv), upfront, minDown: affMinDown(d, d.program) };
   const rate = (rateOverride ?? d.rate) / 1200, n = Math.max(1, d.term) * 12;
   // insRate (new website): home insurance as a yearly % of the price, like the workspace (0.55%), instead of a flat $ a month
   const insR = d.insRate !== undefined && d.insRate !== "" && d.insRate !== null ? Math.max(0, +d.insRate || 0) / 100 : null;
@@ -676,7 +676,9 @@ function affCounty(d) {
 }
 // Rough credit score (new website, David 2026-12-13): 0 = not sure (good-credit estimate). Usual minimum score per loan type
 // from our lender list: conventional 620, FHA 580 (3.5% down), professional 680, jumbo 680 (most prime jumbo; a few from 660).
-const AFF_MIN_SCORE = { conv: 620, fha: 580, va: 0, pro: 680, jumbo: 680 };
+const AFF_MIN_SCORE = { conv: 620, fha: 500, va: 0, pro: 680, jumbo: 680 };
+// FHA: 3.5% down from 580, 10% down from 500 to 579 (HUD)
+function affMinDown(d, program) { const m = (AFF_PROGRAMS[program] || AFF_PROGRAMS.conv).minDown; return program === "fha" && +d.credit > 0 && +d.credit < 580 ? 0.10 : m; }
 const affOk = (d, program) => !(+d.credit > 0 && +d.credit < (AFF_MIN_SCORE[program] || 0));
 // Conventional PMI by credit range (borrower-paid monthly, % of the loan a year; estimates in line with MI companies' rate cards).
 // 740+ and "not sure" keep the good-credit estimate (convPmi).

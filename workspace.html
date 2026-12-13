@@ -1067,6 +1067,13 @@ body.newsite #affSec .c-main.fields { grid-template-columns: repeat(3, minmax(0,
 body.newsite #affSec div.yn-f > .yn-under { grid-row: 3; display: grid; gap: 6px; font-weight: 400 }
 #affSec .yn-f .help .pro-list { display: block; margin-top: 6px }
 #affSec .yn-under > .c-hint { grid-row: auto }
+#affSec div.yn-f { position: relative }
+/* The (i) under a yes/no or credit question floats with an X on computers, like the other boxes (David 2026-12-13) */
+body.help-pop #affSec div.yn-f .help { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; right: auto; width: max(100%, 320px); max-width: min(420px, calc(100vw - 24px)); margin: 0;
+  padding: 12px 38px 12px 14px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--brand-2, #3CC0C1); box-shadow: 0 10px 28px rgba(27, 42, 58, .18); cursor: auto }
+body.help-pop #affSec div.yn-f .help.pop-right { left: auto; right: 0 }
+body.help-pop #affSec div.yn-f:has(.help:not([hidden])) { z-index: 41 }
+body.help-pop #affSec div.yn-f .help > .help-x { display: grid; place-items: center; position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted) }
 @media (min-width: 701px) { body.newsite #affSec .calc-in div.pick-f { grid-column: span 2 } }
 #affSec .pick-f .seg.yn { flex-wrap: wrap } #affSec .pick-f .seg.yn button { flex: 1 1 auto; padding: 6px 12px }
 body.newsite #affSec .calc-in div.yn-f { grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; line-height: 1.45; font-size: 15px }
@@ -2442,8 +2449,8 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261213c"></script>
-<script src="calcs-site.js?v=20261213d"></script>
+<script src="calcs.js?v=20261213d"></script>
+<script src="calcs-site.js?v=20261213e"></script>
 <script src="calcs-site2.js?v=20261212s"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261213b"></script>
