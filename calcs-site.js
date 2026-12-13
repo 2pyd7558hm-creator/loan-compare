@@ -649,29 +649,48 @@ AFF.ask = (d) => {
       feeHint(sec, d);
       const has = rateIs(d.rate); rateGate(sec, has);
       if (!has) { setExample(sec, ["Type a rate to see your price range."]); return; }
-      const s = affAt(d, d.program), all = {}; miLoan.set(d, Math.max(0, s.price - s.down));
-      miNone(sec, d.program === "conv" && s.price > 0 && s.down / s.price >= 0.2 - 1e-9 && !s.mi);
+      const s0 = affAt(d, d.program), all = {};
       AFF_ORDER.forEach((k) => {
         if ((k === "va" && +d.mil !== 1) || (k === "pro" && +d.pro !== 1) || !affOk(d, k) || (k === "jumbo" && !jumboWorks(d))) return;
-        all[k] = k === d.program ? s : affAt(d, k);
+        all[k] = k === d.program ? s0 : affAt(d, k);
       });
-      all[d.program] = s;
+      all[d.program] = s0;
+      // Cash holds the price down (David 2026-12-13): lead with what their income qualifies for, with the down payment that takes.
+      // People often find more cash (a gift, savings, down payment help) once they see the home. The price with today's cash comes second.
+      const reach = (k, x) => {
+        if (!x || x.by !== "cash") return null;
+        const m = affMinDown(d, k); let dn = x.incomePrice * m, y = x;
+        for (let i = 0; i < 12; i++) { y = affAt({ ...d, down: Math.ceil(dn) + 10 }, k); if (y.by !== "cash") break; dn = y.incomePrice * m; }
+        return y.by === "cash" || y.price <= x.price + 1 ? null : y;
+      };
+      const reachOf = {}; Object.keys(all).forEach((k) => { reachOf[k] = reach(k, all[k]); });
+      const s = reachOf[d.program] || s0, today = s !== s0;
+      miLoan.set(d, Math.max(0, s.price - s.down));
+      miNone(sec, d.program === "conv" && s.price > 0 && s.down / s.price >= 0.2 - 1e-9 && !s.mi);
       const best = bestProgram(d), name = AFF_NAME[d.program], rate = +d.rate, dp = s.price > 0 ? s.down / s.price : 0;
       const cty = affCounty(d), confL = affConfLim(d), fhaL = affFhaLim(d), where = cty ? ` in ${String(d.county).trim()}` : " in the Denver area";
       setHints(sec, { county: cty ? `Loan limits here: ${usd.format(confL)} conforming, ${usd.format(fhaL)} FHA` : String(d.county || "").trim() ? "Pick your county from the list to use its loan limits." : "" });
-      const fit = { fha: "lets you shop the highest with a small down payment", conv: s.mi ? "gives you the most room, and the mortgage insurance comes off later" : "no mortgage insurance with 20% down", va: "no down payment needed and no monthly mortgage insurance", pro: "up to 100% financing with no monthly mortgage insurance", jumbo: `for loans above the ${usd.format(confL)} conforming limit` }[d.program];
+      const fit = { fha: "lets you shop the highest with a small down payment", conv: +d.credit >= 680 ? (s.mi ? "with your credit, usually the lower-cost choice, and the mortgage insurance comes off later" : "with your credit and 20% down, no mortgage insurance") : s.mi ? "gives you the most room, and the mortgage insurance comes off later" : "no mortgage insurance with 20% down", va: "no down payment needed and no monthly mortgage insurance", pro: "up to 100% financing with no monthly mortgage insurance", jumbo: `for loans above the ${usd.format(confL)} conforming limit` }[d.program];
       const over = +d.dti > lim + 1e-9;
       let why = "";
-      if (s.by === "cash") why = `<b>What limits you right now: your cash.</b> Your income could carry about ${usd.format(s.incomePrice)}, but ${name} needs at least ${+(affMinDown(d, d.program) * 100).toFixed(1)}% down${d.program === "fha" && affMinDown(d, "fha") > 0.05 ? " with a score under 580" : ""}.`;
+      if (today) why = `<b>What limits you right now: your cash, not your income.</b> Buying at ${usd.format(s.price)} with ${name} takes about ${usd.format(s.down)} down (${+(affMinDown(d, d.program) * 100).toFixed(1)}%${d.program === "fha" && affMinDown(d, "fha") > 0.05 ? " with a score under 580" : ""}). With the ${usd.format(s0.down)} you have today, you can shop up to ${usd.format(s0.price)}. Many buyers add a gift from family, more savings or down payment help once they find the right home.`;
+      else if (s0.by === "cash") why = `<b>What limits you right now: your cash.</b> ${name} needs at least ${+(affMinDown(d, d.program) * 100).toFixed(1)}% down.`;
       else if (s.by === "limit") why = `<b>What limits you right now: the loan limit.</b> ${d.program === "pro" ? `Professional loans go up to about ${usd.format(AFF_PROGRAMS.pro.maxLoan)}.` : `${name} loans top out at ${usd.format(d.program === "fha" ? fhaL : confL)}${where}.`}${!cty && d.program !== "pro" ? " Pick your county to check yours." : ""}`;
       else why = `<b>What limits you right now: your income.</b> This keeps all your monthly debts, with the new payment, at about ${+(+d.dti).toFixed(1)}% of your income before taxes${over ? `, above the ${lim}% most ${progName} loans allow` : d.dtiAuto ? `, the most ${progName} loans usually allow` : ""}.`;
       // Lower credit ranges: a path forward, never a dead end (David 2026-12-13)
-      const credTip = +d.credit > 0 && +d.credit < 680 ? `<span class="aff-tip">With a ${creditTxt(d.credit)} score, ${+d.credit < 580 ? "FHA works with 10% down" : +d.credit < 620 ? "FHA is often the best path" : "FHA and conventional are both open"}. Stephanie can help you find the strongest option, and simple steps can raise your score before you buy.</span>` : "";
-      const tip = credTip + (s.by === "cash" ? `<span class="aff-tip">Down payment help can cover some or all of the down payment, depending on the area and your situation. Stephanie can check what you qualify for.</span>` : "");
-      const other = best !== d.program && all[best] ? `<span class="aff-why">Best fit is ${AFF_NAME[best]}: homes up to ${usd.format(all[best].price)}. <button type="button" class="aff-link" data-prog="best">Show the best fit</button></span>` : "";
+      const credTip = +d.credit > 0 && +d.credit < 680 ? `<span class="aff-tip">${today && +d.credit < 580 ? "" : `With a ${creditTxt(d.credit)} score, ${+d.credit < 580 ? "FHA works with 10% down" : +d.credit < 620 ? "FHA is often the best path" : "FHA and conventional are both open"}. `}Stephanie can help you find the strongest option, and simple steps can raise your score before you buy.</span>` : "";
+      const tip = credTip + (s0.by === "cash" ? `<span class="aff-tip">Down payment help can cover some or all of the down payment, depending on the area and your situation. Stephanie can check what you qualify for.</span>` : "");
+      // Conventional and FHA side by side (David 2026-12-13: a loan officer weighs both), each a tap to show it
+      const shownOf = (k) => reachOf[k] || all[k];
+      const duo = all.fha && all.conv && (d.program === "fha" || d.program === "conv") ? `<span class="aff-duo">${["conv", "fha"].map((k) => {
+        const x = shownOf(k), o = shownOf(k === "conv" ? "fha" : "conv");
+        const tag = k === best ? "Best fit" : x.price > o.price + 1 ? "Could reach higher" : x.total < o.total - 1 ? "Lower payment" : "Also an option";
+        return `<button type="button" class="aff-tile${k === d.program ? " on" : ""}" data-prog="${k === best ? "best" : k}" aria-pressed="${k === d.program}"><span class="t-tag">${tag}</span><span class="t-name">${AFF_NAME[k]}</span><span class="t-price">${usd.format(x.price)}</span><span class="t-pay">${usd.format(x.total)}/mo${reachOf[k] ? ` · ${usd.format(x.down)} down` : ""}</span></button>`;
+      }).join("")}</span>` : "";
+      const other = !duo && best !== d.program && all[best] ? `<span class="aff-why">Best fit is ${AFF_NAME[best]}: homes up to ${usd.format(all[best].price)}. <button type="button" class="aff-link" data-prog="best">Show the best fit</button></span>` : "";
       const up = s.loan - Math.max(0, s.price - s.down), est = d.est && d.est.rate;
       sec.querySelector("#affHl").innerHTML =
-        hlBox("Homes up to", usd.format(s.price), `<span class="pill aff-fit">${best === d.program ? "Best fit" : "Showing"}: ${name}</span> <span class="aff-fitwhy">${fit}</span><span class="aff-why">${why}</span>${tip}${other}`, "good") +
+        hlBox(today ? "You may qualify for up to" : "Homes up to", usd.format(s.price), `<span class="pill aff-fit">${best === d.program ? "Best fit" : "Showing"}: ${name}</span> <span class="aff-fitwhy">${fit}</span><span class="aff-why">${why}</span>${tip}${duo}${other}`, "good") +
         hlBox("Total monthly payment", usd.format(s.total), `at ${est ? "an estimated " : ""}${pct(rate)} · APR ${aprTxt(aprOf(s, d.program, rate))}`) +
         hlBox("Estimated cash to close", usd.format(s.down + s.cc + s.pp), "down payment, closing costs, prepaids") +
         hlBox("Loan amount", usd.format(s.loan), (s.price ? pct(dp * 100, 1) + " down" : "") + (up > 0.5 ? `, includes ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront mortgage insurance"}` : ""));
@@ -689,11 +708,12 @@ AFF.ask = (d) => {
       sec.querySelector("#affCash").innerHTML = rows([["Down payment", usd.format(s.down)], ["Closing costs", usd.format(s.cc)], ["Prepaids &amp; escrows", usd.format(s.pp)], ["Estimated cash to close", usd.format(s.down + s.cc + s.pp), "total"]]);
       // Every loan type, side by side
       const optWhy = (k, x) => ({ fha: `${affMinDown(d, "fha") > 0.05 ? "10%" : "3.5%"} down or more, mortgage insurance included`, conv: x.mi ? "3% down or more, mortgage insurance comes off later" : "No mortgage insurance with 20% down", va: "No down payment, no monthly mortgage insurance", pro: "Up to 100% financing, no monthly mortgage insurance", jumbo: "10% down or more, no mortgage insurance" }[k])
-        + (x.by === "limit" ? `. Stops at the ${usd.format(k === "fha" ? fhaL : k === "pro" ? AFF_PROGRAMS.pro.maxLoan : confL)} loan limit` : x.by === "cash" ? ". Limited by your cash" : "");
+        + (x.by === "limit" ? `. Stops at the ${usd.format(k === "fha" ? fhaL : k === "pro" ? AFF_PROGRAMS.pro.maxLoan : confL)} loan limit` : "")
+        + (reachOf[k] ? `. Takes about ${usd.format(reachOf[k].down)} down; with today's ${usd.format(all[k].down)}, up to ${usd.format(all[k].price)}` : all[k] && all[k].by === "cash" ? ". Limited by your cash" : "");
       const credOff = (k) => `Usually needs a ${AFF_MIN_SCORE[k]}+ credit score.${k === "jumbo" ? " A few programs start at 660." : ""} Stephanie can help you get there.`;
       const offWhy = { va: "For veterans and service members. Answer yes above if you've served.", pro: "Up to 100% financing for medical professionals, attorneys and airline pilots. Answer yes above if that's you.", jumbo: `For loans over ${usd.format(confL)}. Needs 10% down, so it doesn't fit these numbers yet.` };
       sec.querySelector("#affOpts").innerHTML = `<thead><tr><th>Loan type</th><th>Homes up to</th><th>Monthly payment</th><th></th></tr></thead><tbody>${AFF_ORDER.map((k) => {
-        const x = all[k];
+        const x = all[k] && shownOf(k);
         if (!x) return `<tr class="off"><td><b>${AFF_NAME[k]}</b><span class="est">${!affOk(d, k) && !((k === "va" && +d.mil !== 1) || (k === "pro" && +d.pro !== 1)) ? credOff(k) : offWhy[k]}</span></td><td>–</td><td>–</td><td></td></tr>`;
         const r = rateOf(k);
         return `<tr class="${k === d.program ? "best" : ""}"><td><b>${AFF_NAME[k]}</b>${k === best ? ' <span class="pill">Best fit</span>' : ""}<span class="est">${optWhy(k, x)}</span></td><td><b>${usd.format(x.price)}</b></td><td>${usd.format(x.total)}/mo<span class="est">at ${pct(r)} · APR ${aprTxt(aprOf(x, k, r))}</span></td><td>${k === d.program ? '<span class="aff-on">Showing</span>' : `<button type="button" class="btn aff-pick" data-prog="${k}">Show this</button>`}</td></tr>`;

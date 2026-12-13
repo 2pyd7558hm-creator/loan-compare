@@ -1067,6 +1067,13 @@ body.newsite #affSec .c-main.fields { grid-template-columns: repeat(3, minmax(0,
 body.newsite #affSec div.yn-f > .yn-under { grid-row: 3; display: grid; gap: 6px; font-weight: 400 }
 #affSec .yn-f .help .pro-list { display: block; margin-top: 6px }
 #affSec .yn-under > .c-hint { grid-row: auto }
+#affSec .aff-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; max-width: 560px }
+#affSec .aff-tile { display: grid; gap: 2px; text-align: left; font: inherit; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; color: var(--fg, #1B2A3A) }
+#affSec .aff-tile.on { border-color: var(--brand-2, #3CC0C1); background: var(--tint, #E6F7F7) }
+#affSec .aff-tile .t-tag { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #167f80 }
+#affSec .aff-tile .t-name { font-weight: 700; font-size: 15px }
+#affSec .aff-tile .t-price { font-family: var(--font-display, Lora, serif); font-size: 22px; font-weight: 600 }
+#affSec .aff-tile .t-pay { font-size: 13.5px; color: var(--muted) }
 #affSec div.yn-f { position: relative }
 /* The (i) under a yes/no or credit question floats with an X on computers, like the other boxes (David 2026-12-13) */
 body.help-pop #affSec div.yn-f .help { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; right: auto; width: max(100%, 320px); max-width: min(420px, calc(100vw - 24px)); margin: 0;
@@ -2449,8 +2456,8 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261213d"></script>
-<script src="calcs-site.js?v=20261213e"></script>
+<script src="calcs.js?v=20261213e"></script>
+<script src="calcs-site.js?v=20261213f"></script>
 <script src="calcs-site2.js?v=20261212s"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261213b"></script>
