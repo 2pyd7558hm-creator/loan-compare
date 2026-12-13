@@ -1057,6 +1057,36 @@ body.newsite .calc-in label.f:has(.apr-h) > .lab { align-self: flex-start }
 .compact .c-answer .hl:first-child { grid-column: 1 / -1 }
 .compact .c-go { scroll-margin-top: 16px }
 .compact .c-answer .hl:first-child .v { font-size: clamp(34px, 6vw, 50px); line-height: 1.05 }
+/* Affordability on the new website, reimagined (David 2026-12-13): no loan type pick, yes/no questions, best fit, other options */
+body.newsite #affSec .c-main.fields { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+@media (max-width: 700px) { body.newsite #affSec .c-main.fields { grid-template-columns: 1fr } }
+#affSec .seg.yn { display: flex; background: none; padding: 0; gap: 8px }
+#affSec .seg.yn button { flex: 1; min-height: 44px; border-radius: 999px; border: 1.5px solid var(--field, #D8CEBE); background: #fff; color: var(--navy, #1B2A3A); font-size: 15px; font-weight: 600; box-shadow: none }
+#affSec .seg.yn button[aria-pressed=true] { background: var(--navy, #1B2A3A); border-color: var(--navy, #1B2A3A); color: #fff }
+#affSec .yn-f .c-hint { font-weight: 400 }
+body.newsite #affSec .calc-in div.yn-f { grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; line-height: 1.45; font-size: 15px }
+body.newsite #affSec .calc-in div.yn-f > .lab { align-self: end }
+#affSec .aff-why, #affSec .aff-tip { display: block; margin-top: 10px; font-size: 16px; line-height: 1.5; color: var(--fg, #1B2A3A); font-weight: 400 }
+#affSec .aff-why b { font-weight: 700 }
+#affSec .aff-tip { background: var(--sand, #F5F0E8); border-radius: 10px; padding: 9px 13px; font-size: 15px }
+#affSec .pill.aff-fit { font-size: 14px; font-weight: 700; padding: 3px 12px; margin: 4px 6px 0 0; vertical-align: 0 }
+#affSec .aff-fitwhy { font-size: 14.5px; color: var(--muted) }
+#affSec .aff-link { font: inherit; background: none; border: 0; padding: 0; color: #167f80; text-decoration: underline; font-weight: 600; cursor: pointer }
+#affSec .aff-est { font-size: 14.5px; color: var(--muted); margin: 12px 2px 0 }
+#affSec .aff-more { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 8px 0; min-height: 44px; font: inherit; font-size: 17px; font-weight: 600; color: var(--navy, #1B2A3A); cursor: pointer; margin: 10px 0 6px }
+#affSec .aff-more .pm { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid currentColor; font-weight: 700; line-height: 1 }
+#affSec .aff-opts td .est { display: block; font-size: 13px; color: var(--muted); font-weight: 400; margin-top: 2px }
+#affSec .aff-opts tr.off td, #affSec .aff-opts tr.off td b { color: #8C959D }
+#affSec .aff-opts tr.best td { background: var(--tint, #E6F7F7) }
+#affSec .aff-opts .pill { margin-left: 4px }
+#affSec .aff-pick { font-size: 14px; padding: 6px 14px; min-height: 38px; white-space: nowrap }
+#affSec .aff-on { font-size: 13px; font-weight: 700; color: #167f80 }
+#affSec .chart .row .info { margin-left: 6px }
+body.newsite #affSec table.stack td:first-child::before { content: none }
+body.newsite #affSec table.stack tr.off td:not(:first-child) { display: none }
+body.newsite #affSec table.stack td:nth-child(3) { flex-wrap: wrap }
+body.newsite #affSec table.stack td:nth-child(3) .est { flex-basis: 100% }
+body.newsite #affSec table.stack td:last-child:empty { display: none }
 .compact .c-chat { margin: 6px 0 18px }
 .compact .c-chat h3 { margin: 0 0 8px; font-size: 18px }
 .compact .c-chips { display: flex; flex-wrap: wrap; gap: 8px }
@@ -2407,11 +2437,11 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261212x"></script>
-<script src="calcs-site.js?v=20261212s"></script>
+<script src="calcs.js?v=20261213a"></script>
+<script src="calcs-site.js?v=20261213a"></script>
 <script src="calcs-site2.js?v=20261212s"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261212u"></script>
+<script src="compact.js?v=20261213a"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>

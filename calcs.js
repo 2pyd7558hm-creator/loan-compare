@@ -248,6 +248,7 @@ function wireCalc(sec, data, compute0, changed) {
     if (k === "taxes") data.taxPct = null;
     if (k === "insurance") data.insPct = null;
     if (k === "dti") data.dtiAuto = false;
+    if (k === "mi" || k === "miUsd") data.miAuto = false; // Affordability (new website): their own PMI replaces the estimate
     if (k === "program") data.progAuto = false; // Affordability: their own loan type stays put // Affordability: their own DTI stops it following the loan program's maximum
     if (k === "price" && val > 0) [["taxes", "taxPct"], ["insurance", "insPct"]].forEach(([f, pk]) => {
       if (!data[pk]) return; data[f] = Math.round(val * data[pk]);
@@ -593,12 +594,23 @@ function affSolve(d, rateOverride) {
     }
     return r;
   }
+  // New website (d.miAuto): conventional PMI follows the down payment share (convPmi, good credit) until someone types their own
+  if (d.program === "conv" && d.miAuto && d.miUnit !== "usd" && typeof convPmi === "function") {
+    let mi = 0.55, r = affSolveAt(d, rateOverride, mi, 0);
+    for (let k = 0; k < 4; k++) {
+      const m = convPmi(r.price > 0 ? r.down / r.price * 100 : 0, +d.term || 30);
+      if (m === mi) break; mi = m; r = affSolveAt(d, rateOverride, mi, 0);
+    }
+    return r;
+  }
   return affSolveAt(d, rateOverride, d.miUnit === "usd" ? 0 : +d.mi || 0, 0);
 }
 function affSolveAt(d, rateOverride, miPct, upfront) {
   const prog = { ...(AFF_PROGRAMS[d.program] || AFF_PROGRAMS.conv), upfront };
   const rate = (rateOverride ?? d.rate) / 1200, n = Math.max(1, d.term) * 12;
-  const dti = d.dti / 100, tax = d.taxRate / 100, ins = +d.ins || 0, hoa = +d.hoa || 0, miRate = miPct / 100, down = +d.down || 0, debts = +d.debts || 0;
+  // insRate (new website): home insurance as a yearly % of the price, like the workspace (0.55%), instead of a flat $ a month
+  const insR = d.insRate !== undefined && d.insRate !== "" && d.insRate !== null ? Math.max(0, +d.insRate || 0) / 100 : null;
+  const dti = d.dti / 100, tax = d.taxRate / 100 + (insR || 0), ins = insR !== null ? 0 : +d.ins || 0, hoa = +d.hoa || 0, miRate = miPct / 100, down = +d.down || 0, debts = +d.debts || 0;
   const f = rate > 0 ? rate / (1 - Math.pow(1 + rate, -n)) : 1 / n;
   const budget = d.income / 12 * dti - debts - ins - hoa, miFix = d.program === "conv" && d.miUnit === "usd" ? Math.max(0, +d.miUsd || 0) : 0;
   const priceFor = (withMi) => { const k = f * (1 + prog.upfront) + (withMi ? miRate / 12 : 0); return (budget - (withMi ? miFix : 0) + down * k) / (k + tax / 12); };
@@ -606,14 +618,19 @@ function affSolveAt(d, rateOverride, miPct, upfront) {
   if (prog.miUntilLtv < 0) price = priceFor(false);
   else if (prog.miUntilLtv === 0) { price = priceFor(true); hasMi = true; }
   else { price = priceFor(false); if ((price - down) / price > prog.miUntilLtv) { price = priceFor(true); hasMi = true; } }
-  if (prog.minDown > 0 && down < price * prog.minDown) price = down / prog.minDown;
-  // FHA can't lend past its loan limit (David 2026-12-13): the highest Colorado county's, since we don't know the county
-  if (d.program === "fha" && price - down > FHA_TOP_CO) price = FHA_TOP_CO + down;
-  if (prog.maxLoan && price - down > prog.maxLoan) price = prog.maxLoan + down;
+  // What holds the price down (new website's "What limits you right now"): income, cash (minimum down) or the loan limit
+  const incomePrice = Math.max(0, price); let by = "income";
+  if (prog.minDown > 0 && down < price * prog.minDown) { price = down / prog.minDown; by = "cash"; }
+  // FHA can't lend past its loan limit (David 2026-12-13): the county's when we know it, else the highest Colorado county's
+  const fhaLim = affFhaLim(d);
+  if (d.program === "fha" && price - down > fhaLim) { price = fhaLim + down; by = "limit"; }
+  // New website (d.capConf): conventional stops at the county's conforming limit; above it the loan is jumbo
+  if (d.program === "conv" && d.capConf && price - down > affConfLim(d)) { price = affConfLim(d) + down; by = "limit"; }
+  if (prog.maxLoan && price - down > prog.maxLoan) { price = prog.maxLoan + down; by = "limit"; }
   price = Math.max(0, price);
   const loan = Math.max(0, price - down) * (1 + prog.upfront);
-  const pi = loan * f, tx = price * tax / 12, mi = hasMi ? (miFix || Math.max(0, price - down) * miRate / 12) : 0, total = pi + tx + ins + mi + hoa;
-  return { price, loan, pi, tx, ins, mi, hoa, total, down, miRate: miFix && price > down ? miFix * 1200 / (price - down) : miPct, upfront, dtiOut: d.income > 0 ? (total + debts) / (d.income / 12) : 0, cc: price * d.cc / 100, pp: price * d.pp / 100 };
+  const pi = loan * f, tx = price * (tax - (insR || 0)) / 12, insM = insR !== null ? price * insR / 12 : ins, mi = hasMi ? (miFix || Math.max(0, price - down) * miRate / 12) : 0, total = pi + tx + insM + mi + hoa;
+  return { price, by, incomePrice, loan, pi, tx, ins: insM, mi, hoa, total, down, miRate: miFix && price > down ? miFix * 1200 / (price - down) : miPct, upfront, dtiOut: d.income > 0 ? (total + debts) / (d.income / 12) : 0, cc: price * d.cc / 100, pp: price * d.pp / 100 };
 }
 // 2027 loan limits (one unit; figures live in workspace.html): over the conforming baseline a conventional loan is high balance
 // or jumbo depending on the county; over the FHA floor, FHA depends on the county's limit
@@ -643,15 +660,31 @@ const dtiNoMax = (program) => !!(DTI_USUAL && DTI_USUAL[program] && DTI_USUAL[pr
 // conforming = the national baseline (CLL_BASE), FHA = the highest Colorado county limit (Boulder $885,500; Denver metro $862,500).
 const FHA_TOP_CO = typeof FHA_CO === "object" ? Math.max(...Object.values(FHA_CO)) : 885500;
 const confBase = () => typeof CLL_BASE === "number" ? CLL_BASE : 855400;
-const affAt = (d, program) => affSolve({ ...d, program, miUnit: program === d.program ? d.miUnit : "pct", dti: d.dtiAuto ? usualDti(program) : d.dti });
+// With a Colorado county picked (new website, d.county): that county's limits. Conforming from CLL_HIGH (high-cost counties),
+// else the baseline. FHA: in high-cost counties it matches the conforming limit; FHA_CO has the Front Range; elsewhere the floor.
+function affConfLim(d) {
+  const hi = d && d.county && typeof CLL_HIGH === "object" && CLL_HIGH.CO && CLL_HIGH.CO[d.county];
+  return hi ? hi[0] : confBase();
+}
+function affFhaLim(d) {
+  if (!d || !d.county) return FHA_TOP_CO;
+  const hi = typeof CLL_HIGH === "object" && CLL_HIGH.CO && CLL_HIGH.CO[d.county];
+  return Math.min(typeof FHA_CEIL === "number" ? FHA_CEIL : 1283100, hi ? hi[0] : (typeof FHA_CO === "object" && FHA_CO[d.county]) || (typeof FHA_FLOOR === "number" ? FHA_FLOOR : 556010));
+}
+// Each loan type at its own rate (new website: each one's own estimate while the rate is our estimate; see calcs-site.js)
+let affRate = () => undefined;
+const affAt = (d, program) => affSolve({ ...d, program, miUnit: program === d.program ? d.miUnit : "pct", dti: d.dtiAuto ? usualDti(program) : d.dti }, affRate(d, program));
 // Jumbo really applies only when its own result is a jumbo loan (over the conforming baseline). With little cash its 10% minimum
 // down can cap the price below that (David's test: $25,000 down -> "$250,000" jumbo), and then it's not a jumbo at all.
-const jumboWorks = (d) => { const j = affAt(d, "jumbo"); return j.price - j.down > confBase(); };
+const jumboWorks = (d) => { const j = affAt(d, "jumbo"); return j.price - j.down > affConfLim(d); };
 // The highest price each loan type can really reach, for picking one: FHA and conventional stop at their loan limits
 function bestProgram(d) {
   const f = affAt(d, "fha"), c = affAt(d, "conv");
-  const opts = [["fha", f.price], ["conv", Math.min(c.price, confBase() + c.down)]];
+  const opts = [["fha", f.price], ["conv", Math.min(c.price, affConfLim(d) + c.down)]];
   if (jumboWorks(d)) opts.push(["jumbo", affAt(d, "jumbo").price]);
+  // New website: VA and the professional loan join when they answered yes
+  if (+d.mil === 1) opts.push(["va", affAt(d, "va").price]);
+  if (+d.pro === 1) opts.push(["pro", affAt(d, "pro").price]);
   return opts.reduce((a, b) => (b[1] > a[1] + 1 ? b : a))[0];
 }
 function affSetProgram(sec, d, want) {
