@@ -24,7 +24,7 @@ const SELF_URL = `${SB_URL}/functions/v1/chat-tests`;
 const VISITOR_MODEL = "claude-haiku-5-5";
 const GRADER_MODEL = "claude-sonnet-5-5";
 const EXAMPLES = { heloc_rate: 8.5, cashout_rate: 7.375 }; // what chat.html sends
-const STEP_BUDGET_MS = 95_000, PARALLEL = 6;
+const STEP_BUDGET_MS = 95_000, PARALLEL = 4;
 const ORIGINS = ["https://compare.thatmortgagecouple.com", "http://localhost:8765"];
 const admin = createClient(SB_URL, SERVICE || "test", { auth: { persistSession: false } });
 const ai = () => new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
@@ -93,7 +93,7 @@ async function tick() {
   if (!run) return { idle: true };
   // One tick at a time per run
   const { data: got } = await admin.from("chat_test_runs").update({ lock_until: new Date(Date.now() + 150_000).toISOString() })
-    .eq("id", run.id).or(`lock_until.is.null,lock_until.lt.${now}`).select("id");
+    .eq("id", run.id).or(`lock_until.is.null,lock_until.lt."${now}"`).select("id");
   if (!got?.length) return { busy: true };
   const t0 = Date.now();
   let more = true;
@@ -115,6 +115,7 @@ async function tick() {
 
 // ---------- Talking ----------
 async function talk(run: Row, t0: number) {
+  let busy = 0;
   while (Date.now() - t0 < STEP_BUDGET_MS) {
     const { data: fresh } = await admin.from("chat_test_runs").select("status, cost_cents, max_cost_cents").eq("id", run.id).single();
     if (!fresh || fresh.status === "stopped") return false;
@@ -128,10 +129,16 @@ async function talk(run: Row, t0: number) {
       return true;
     }
     const spent = await Promise.all(next.map((c: Row) => step(run, c).catch(async (e) => {
+      // Busy (rate limits, overloaded): leave the conversation where it is and try again on the next pass
+      if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || e instanceof Anthropic.APIConnectionError || String(e).includes("busy:")) {
+        await admin.from("chat_test_convos").update({ updated_at: new Date().toISOString() }).eq("id", c.id);
+        busy++; return 0;
+      }
       await admin.from("chat_test_convos").update({ state: "done", ended_how: "error: " + String(e).slice(0, 200), updated_at: new Date().toISOString() }).eq("id", c.id);
       return 0;
     })));
     const add = spent.reduce((a, b) => a + b, 0);
+    if (busy) { await new Promise((r) => setTimeout(r, 4000 + 2000 * Math.min(busy, 5))); busy = 0; }
     if (add) await admin.rpc("chat_test_add_cost", { p_run: run.id, p_cents: add }).then(() => null, async () => {
       const { data } = await admin.from("chat_test_runs").select("cost_cents").eq("id", run.id).single();
       await admin.from("chat_test_runs").update({ cost_cents: Number(data?.cost_cents || 0) + add }).eq("id", run.id);
@@ -165,6 +172,8 @@ async function step(run: Row, c: Row): Promise<number> {
     body: JSON.stringify({ test: true, mode: "customer", note, history: histOf(turns), profile: { ...(c.profile || {}) }, examples: EXAMPLES, strikes: c.strikes || 0 }) });
   const ms = Date.now() - t;
   let d: Row = {}; try { d = await r.json(); } catch { /* no body */ }
+  // The chat was busy (its AI rate limit or overloaded): try this message again later, it isn't the chat's fault
+  if ((r.status === 429 && d.error === "busy") || r.status === 529 || (r.status === 502 && (d.status === 429 || d.status === 529))) throw new Error("busy: chat " + r.status);
   if (d.error === "limit" && d.which === "offtopic") { await save({ state: "done", ended_how: "closed_offtopic" }); return 0; }
   if (d.kind !== "customer") {
     turns.push({ u: note, error: `${r.status} ${d.error || ""} ${d.detail || ""}`.trim(), ms });
@@ -192,7 +201,7 @@ const VISITOR_SYSTEM = `You play a made-up person visiting a mortgage company's 
 async function visitorSays(p: Persona, turns: Row[]): Promise<{ text: string; cents: number }> {
   const convo = turns.map((t) => `You: ${t.u}\nChat: ${(t.rec?.headline ? `[card: ${t.rec.headline}] ` : "") + (t.reply || "")}${t.quick?.length ? ` [buttons: ${t.quick.join(" | ")}]` : ""}`).join("\n");
   const content = `WHO: ${p.who}\nSTYLE: ${p.style}\nFACTS:\n${p.facts.map((f) => "- " + f).join("\n") || "- (none)"}\n\nCONVERSATION SO FAR:\n${convo || "(none yet: write your first message)"}\n\nYour next message:`;
-  const msg = await ai().messages.create({ model: VISITOR_MODEL, max_tokens: 400, output_config: { effort: "low" }, system: VISITOR_SYSTEM, messages: [{ role: "user", content }] });
+  const msg = await new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")!, maxRetries: 4 }).messages.create({ model: VISITOR_MODEL, max_tokens: 400, output_config: { effort: "low" }, system: VISITOR_SYSTEM, messages: [{ role: "user", content }] });
   const text = msg.content.map((b) => b.type === "text" ? b.text : "").join("").trim().replace(/^["']|["']$/g, "");
   return { text, cents: (msg.usage.input_tokens * 0.1 + msg.usage.output_tokens * 0.5) / 1e6 * 100 };
 }
@@ -321,7 +330,7 @@ async function gradeSubmit(run: Row) {
     c.checks = checks;
     const p = c.persona as Persona;
     if (!(c.turns || []).some((t: Row) => !t.error)) continue;
-    requests.push({ custom_id: `c${c.idx}`, params: { model: GRADER_MODEL, max_tokens: 6000, output_config: { effort: "medium", format: { type: "json_schema", schema: GRADE_SCHEMA } },
+    requests.push({ custom_id: `c${c.idx}`, params: { model: GRADER_MODEL, max_tokens: 16000, output_config: { effort: "medium", format: { type: "json_schema", schema: GRADE_SCHEMA } },
       system: [{ type: "text", text: GRADER_RULES, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: `VISITOR (made up): ${p.who} Style: ${p.style}.\nWHAT GREAT LOOKS LIKE HERE:\n${p.expect.map((e) => "- " + e).join("\n")}\nHOW IT ENDED: ${c.ended_how || "?"}\nCODE FLAGS: ${JSON.stringify(checks.flags).slice(0, 2500)}\n\nCONVERSATION:\n${transcript(c)}` }] } });
   }
@@ -330,7 +339,7 @@ async function gradeSubmit(run: Row) {
   for (const c of convos || []) { const k = (c.persona as Persona).pair; if (k) (byPair[k.slice(0, -1)] ||= []).push(c); }
   for (const [k, two] of Object.entries(byPair)) {
     if (two.length !== 2) continue;
-    requests.push({ custom_id: `pair_${k}`, params: { model: GRADER_MODEL, max_tokens: 3000, output_config: { effort: "medium", format: { type: "json_schema", schema: PAIR_SCHEMA } },
+    requests.push({ custom_id: `pair_${k}`, params: { model: GRADER_MODEL, max_tokens: 8000, output_config: { effort: "medium", format: { type: "json_schema", schema: PAIR_SCHEMA } },
       system: PAIR_RULES, messages: [{ role: "user", content: two.map((c) => `CONVERSATION ${(c.persona as Persona).pair!.slice(-1).toUpperCase()} (changed detail: ${(c.persona as Persona).detail})\n${transcript(c)}`).join("\n\n=====\n\n") }] } });
   }
   if (!requests.length) { await finish(run); return; }
