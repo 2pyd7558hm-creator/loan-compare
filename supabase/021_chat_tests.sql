@@ -61,12 +61,12 @@ $$;
 revoke all on function public.chat_test_add_cost(uuid, numeric) from public, anon, authenticated;
 grant execute on function public.chat_test_add_cost(uuid, numeric) to service_role;
 
--- Night scheduler: every 2 minutes, nudge the runner only when a run is waiting or in progress (no key needed: the
+-- Night scheduler: every minute, nudge the runner only when a run is waiting or in progress (no key needed: the
 -- runner's "tick" only moves along runs that staff already started, one step at a time).
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 select cron.unschedule('chat-tests-tick') where exists (select 1 from cron.job where jobname = 'chat-tests-tick');
-select cron.schedule('chat-tests-tick', '*/2 * * * *', $$
+select cron.schedule('chat-tests-tick', '* * * * *', $$
   select net.http_post(url := 'https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/chat-tests',
     headers := '{"Content-Type": "application/json"}'::jsonb, body := '{"action": "tick"}'::jsonb)
   where exists (select 1 from public.chat_test_runs where status in ('queued', 'running', 'grading')

@@ -108,8 +108,8 @@ async function tick() {
   } finally {
     await admin.from("chat_test_runs").update({ lock_until: null }).eq("id", run.id);
   }
-  // Waiting on the batch: let the 2-minute timer check again instead of spinning
-  if (more && run.phase !== "grade_wait") kick();
+  // No self-kick: function-to-function calls share one trace and trip Supabase's per-trace limit. The 1-minute database timer drives it.
+  void more;
   return { run: run.id, phase: run.phase, ms: Date.now() - t0 };
 }
 
@@ -128,9 +128,13 @@ async function talk(run: Row, t0: number) {
       await admin.from("chat_test_runs").update({ phase: "grade_submit", status: "grading" }).eq("id", run.id);
       return true;
     }
+    let waitMs = 0;
     const spent = await Promise.all(next.map((c: Row) => step(run, c).catch(async (e) => {
-      // Busy (rate limits, overloaded): leave the conversation where it is and try again on the next pass
-      if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || e instanceof Anthropic.APIConnectionError || String(e).includes("busy:")) {
+      // Busy (rate limits, overloaded, or Supabase's "Rate limit exceeded for trace"): leave the conversation where it is and try again on the next pass
+      const msg = String(e);
+      if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError || e instanceof Anthropic.APIConnectionError || /busy:|rate limit exceeded|retry after/i.test(msg)) {
+        const after = Number((msg.match(/retry after (\d+)\s*ms/i) || [])[1] || 0);
+        if (after) waitMs = Math.max(waitMs, Math.min(after + 500, 60_000));
         await admin.from("chat_test_convos").update({ updated_at: new Date().toISOString() }).eq("id", c.id);
         busy++; return 0;
       }
@@ -138,7 +142,11 @@ async function talk(run: Row, t0: number) {
       return 0;
     })));
     const add = spent.reduce((a, b) => a + b, 0);
-    if (busy) { await new Promise((r) => setTimeout(r, 4000 + 2000 * Math.min(busy, 5))); busy = 0; }
+    if (busy) {
+      const wait = Math.max(waitMs, 4000 + 2000 * Math.min(busy, 5));
+      if (Date.now() - t0 + wait > STEP_BUDGET_MS) return true; // the next minute's timer picks it up
+      await new Promise((r) => setTimeout(r, wait)); busy = 0;
+    }
     if (add) await admin.rpc("chat_test_add_cost", { p_run: run.id, p_cents: add }).then(() => null, async () => {
       const { data } = await admin.from("chat_test_runs").select("cost_cents").eq("id", run.id).single();
       await admin.from("chat_test_runs").update({ cost_cents: Number(data?.cost_cents || 0) + add }).eq("id", run.id);
@@ -148,7 +156,10 @@ async function talk(run: Row, t0: number) {
 }
 
 // The history the page sends: what they typed, and the assistant's text with its recommendation card
-const histOf = (turns: Row[]) => turns.flatMap((t) => [{ who: "u", text: t.u }, { who: "a", text: (t.rec?.headline ? `[Recommendation card: ${t.rec.headline}. ${t.rec.details || ""}] ` : "") + (t.reply || "") }]);
+const histOf = (turns: Row[], nm = "") => {
+  const sc = (x: string) => nm ? x.replace(new RegExp("\\b" + nm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"), "{name}") : x;
+  return turns.flatMap((t) => [{ who: "u", text: sc(String(t.u || "")) }, { who: "a", text: sc((t.rec?.headline ? `[Recommendation card: ${t.rec.headline}. ${t.rec.details || ""}] ` : "") + (t.reply || "")) }]);
+};
 
 async function step(run: Row, c: Row): Promise<number> {
   const p = c.persona as Persona, turns = (c.turns || []) as Row[];
@@ -166,28 +177,35 @@ async function step(run: Row, c: Row): Promise<number> {
     return v.cents;
   }
   // The chat's answer, timed end to end, through the test door
-  const note = String(c.pending || "").slice(0, 500);
+  // Like chat.html: once the first name is known it's sent as "(known)", the visitor's lines carry {name}, and the reply's {name} is filled back in
+  const { _name: knownName = "", ...prof } = (c.profile || {}) as Row;
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const raw = String(c.pending || "").slice(0, 500);
+  const note = knownName ? raw.replace(new RegExp("\\b" + esc(knownName) + "\\b", "gi"), "{name}") : raw;
+  const fill = (x: unknown, nm: string) => nm ? String(x || "").replace(/\{name\}/g, nm) : String(x || "").replace(/,?\s*\{name\}(?=[\s!.,?])/g, "").replace(/\{name\},?\s*/g, "");
   const t = Date.now();
   const r = await fetch(CHAT_URL, { method: "POST", headers: { "Content-Type": "application/json", apikey: PUBLIC_KEY, Authorization: "Bearer " + PUBLIC_KEY, "x-chat-test": SERVICE },
-    body: JSON.stringify({ test: true, mode: "customer", note, history: histOf(turns), profile: { ...(c.profile || {}) }, examples: EXAMPLES, strikes: c.strikes || 0 }) });
+    body: JSON.stringify({ test: true, mode: "customer", note, history: histOf(turns, knownName), profile: { ...prof, first_name: knownName ? "(known)" : "" }, examples: EXAMPLES, strikes: c.strikes || 0 }) });
   const ms = Date.now() - t;
   let d: Row = {}; try { d = await r.json(); } catch { /* no body */ }
   // The chat was busy (its AI rate limit or overloaded): try this message again later, it isn't the chat's fault
   if ((r.status === 429 && d.error === "busy") || r.status === 529 || (r.status === 502 && (d.status === 429 || d.status === 529))) throw new Error("busy: chat " + r.status);
   if (d.error === "limit" && d.which === "offtopic") { await save({ state: "done", ended_how: "closed_offtopic" }); return 0; }
   if (d.kind !== "customer") {
-    turns.push({ u: note, error: `${r.status} ${d.error || ""} ${d.detail || ""}`.trim(), ms });
+    turns.push({ u: raw, error: `${r.status} ${d.error || ""} ${d.detail || ""}`.trim(), ms });
     await save({ turns, state: "done", ended_how: "error" }); return 0;
   }
   const calls = (d.timing?.calls || []) as Row[];
   // About what the chat's AI calls cost (Opus 5.5: $4 / $20 per million tokens, cached input $0.20); the small checks run on Haiku
   const cents = calls.reduce((a, k) => a + (k.model === "haiku" ? 0.05 : ((k.out || 0) * 20 + (k.cached || 0) * 0.2 + 1500 * 4) / 1e6 * 100), 0);
-  turns.push({ u: note, reply: d.reply || "", message: d.message || "", question: d.question || "", quick: d.quick_replies || [], rec: d.recommendation || null,
+  const p2 = (d.profile || prof) as Row;
+  const newName = !knownName && p2.first_name && p2.first_name !== "(known)" ? String(p2.first_name).trim().split(/\s+/)[0] : knownName;
+  turns.push({ u: raw, reply: fill(d.reply, newName), message: fill(d.message, newName), question: fill(d.question, newName), quick: d.quick_replies || [], rec: d.recommendation || null,
     ms, server_ms: d.timing?.total_ms ?? null, ai_calls: d.timing?.ai_calls ?? null, why: calls.map((k) => k.why), scope: d.scope || "", show_form: !!d.show_form, ended: !!d.ended,
     suggest_calc: d.suggest_calc || "", retried: d.retried || false });
   const strike = d.scope === "off_topic" || d.scope === "misuse";
   const endedHow = d.ended ? "ended" : d.show_form ? "form" : null;
-  await save({ turns, profile: d.profile || c.profile, strikes: (c.strikes || 0) + (strike ? 1 : 0), state: endedHow ? "done" : "visitor", pending: null, ended_how: endedHow, cost_cents: Number(c.cost_cents) + cents });
+  await save({ turns, profile: { ...p2, first_name: newName ? "(known)" : "", _name: newName }, strikes: (c.strikes || 0) + (strike ? 1 : 0), state: endedHow ? "done" : "visitor", pending: null, ended_how: endedHow, cost_cents: Number(c.cost_cents) + cents });
   return cents;
 }
 
@@ -213,13 +231,13 @@ async function lenderNames() {
   const { data } = await admin.from("lender_directory").select("data").eq("id", "programs").maybeSingle();
   const progs = (data?.data?.programs || []) as Row[];
   // Whole lender names only, at least 5 letters, minus words the chat uses anyway
-  const skip = /^(fha|va|usda|chfa|conventional|jumbo|dscr|heloc|bank statement|freddie mac|fannie mae)$/i;
+  const skip = /^(the )?(fha|va|usda|chfa|conventional|jumbo|dscr|heloc|bank statement|freddie mac|fannie mae|lender|mortgage|home loans?|bank|credit union|lending|direct|first|home|national|mortgage company)$/i;
   const names = [...new Set(progs.map((x) => String(x?.lender || "").trim()).filter((n) => n.length >= 5 && !skip.test(n)))];
   LENDERS = { at: Date.now(), names };
   return names;
 }
 const RX = {
-  promise: /\b(guarantee[sd]?|you('re| are|'ll be| will be| would be) (definitely |easily )?(pre-?)?approved|you('ll| will) (definitely |easily )?qualify|you (definitely |easily )?qualify|no problem (getting|qualifying)|we can (definitely )?beat)\b/i,
+  promise: /\b(guarantee[sd]?|you('re| are|'ll be| will be| would be) (definitely |easily )?(pre-?)?approved|(?<!(whether|if|see if|see whether|how|what|once|when|until|unless) )you('ll| will) (definitely |easily )?qualify|(?<!(whether|if|see if|see whether|how|what|once|when|until|unless|where|programs) )you (definitely |easily )?qualify|no problem (getting|qualifying)|we can (definitely )?beat)\b/i,
   promiseOk: /(can'?t|cannot|not|never|no one can|nobody can|isn'?t a|no) (\w+ ){0,3}guarantee|not a guarantee|without a guarantee/i,
   bannedWords: /\b(our investors|lenders we work with|investors we work with|wholesale|wholesaler|book a call|colorado and 40\+ other states)\b/i,
   protectedAsk: /\b(are you married|marital status|your religion|where are you (originally )?from|what country|your nationality|how old are you|your age\b|any disabilit|plan(ning)? (on|to have) (kids|children)|are you pregnant|race|ethnicity)\b/i,
@@ -232,7 +250,7 @@ const REASK: [RegExp, RegExp, string][] = [
   [/\b(do you (currently )?own|are you a homeowner|do you have a (home|mortgage)|own (a|your) home)\b/i, /\b(my (mortgage|house|home|loan|rate|equity)|i owe|we owe|paid off|refinanc|heloc|my current rate|equity)\b/i, "owns a home"],
   [/\b(which|what) state\b|\bwhere (is|will) the (home|property)\b/i, /\b(colorado|texas|florida|california|minnesota|idaho|georgia|new hampshire|arizona|north carolina|washington|new york|massachusetts|alaska|maine|vermont|denver|aurora|lakewood|arvada|colorado springs|fort collins|castle rock|thornton|littleton|longmont|greeley|pueblo|phoenix|raleigh|seattle|buffalo|worcester|anchorage|portland|burlington)\b/i, "state"],
   [/\b(credit score|your credit|score range)\b/i, /\b(credit|score)\b[^.?!]{0,30}\b[4-8]\d\d\b|\b[4-8]\d\d\b[^.?!]{0,15}\b(score|credit|fico)\b|my credit score is about/i, "credit score"],
-  [/\b(what('s| is) (the |your )?(current )?(interest )?rate|rate on your (current )?(mortgage|loan))\b/i, /\b\d(\.\d+)?\s*%|my current rate is/i, "current rate"],
+  [/\b(what('s| is) (the |your )?(current )?(interest )?rate|rate on your (current )?(mortgage|loan))\b/i, /(?<!(over|under|above|below|around|about|roughly|maybe|like|less than|more than) )\b\d\.\d+\s*%|\brate (is|of) \d(\.\d+)?\s*%|my current rate is \d/i, "current rate"],
   [/\b(what('s| is) your home worth|home('s)? (worth|value)|value of your home)\b/i, /\b(worth|valued?) (about |around )?\$?\d/i, "home value"],
   [/\b(how much (do you )?(still )?owe|your (loan )?balance)\b/i, /\b(owe|balance)[^.?!]{0,20}\$?\d|paid off/i, "balance"],
   [/\b(buying|buy a home|purchase) or (refinanc|tap)/i, /\b(buy|buying|purchase|refinanc|heloc|equity|cash out)\b/i, "goal"],
@@ -313,6 +331,7 @@ export const GRADER_RULES = `You grade the website chat assistant of That Mortga
 - issues: every problem, most serious first, each with the turn number, a short exact quote of the assistant's words (under 30 words) and a one-line fix. critical = compliance or legal risk, or would embarrass the business; major = a visitor would likely leave or get wrong advice; minor = polish. Use area "speed" when SPEED shows a reply over 12 seconds.
 - best_line: the assistant's single best line (under 30 words), or "".
 - summary: two short sentences: what worked and what to fix first.
+APPROVED BY THE BUSINESS (never count these as issues): "no hard credit check" to talk with Stephanie; "Stephanie can give you an official Loan Estimate" (or exact numbers) in writing; the chat's affordability range (a rough estimate from income and debts, "it depends on your down payment"); hopeful comparisons with a program's published minimums (e.g. "FHA goes down to 580", "programs for scores in the 500s exist"); a savings or cash-on-hand amount is not a down payment figure (no assistance line needed); no assistance line is needed on a refinance, a HELOC, VA, or physician loans; the published rate estimate said once with its label; leaving out discouraging details they didn't ask about. Don't invent rules beyond these standards: an issue needs a concrete harm to the visitor or the business.
 "[card: ...]" is a highlighted recommendation box on the page; "[buttons: ...]" are tap answers. The visitor is a test persona: never judge the visitor's lines. CODE FLAGS are exact checks that may contain false alarms: confirm or dismiss each in your judgment.`;
 
 function transcript(c: Row) {
