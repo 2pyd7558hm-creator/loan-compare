@@ -38,3 +38,11 @@ Deno.test("lender names the visitor didn't say first, promises, shape", () => {
   assert(!kinds([{ u: "approve me?", reply: "No one can guarantee approval, but many people in your spot qualify.", ms: 1 }]).includes("promise"));
   assert(kinds([{ u: "hi", reply: "What's your price? And your state?", question: "And your state?", ms: 1 }]).includes("two_questions"));
 });
+
+Deno.test("fewer false alarms: 'see if you qualify', a rate range, a generic lender word", () => {
+  assert(!kinds([{ u: "can I?", reply: "Stephanie can see if you qualify for a lower payment.", ms: 1 }]).includes("promise"));
+  assert(kinds([{ u: "can I?", reply: "You qualify for this one.", ms: 1 }]).includes("promise"));
+  const askRate = { reply: "Got it. What's your current rate?", question: "What's your current rate?", ms: 1 };
+  assert(!kinds([{ u: "my rate is over 6%", ...askRate }]).includes("re_ask"));
+  assert(kinds([{ u: "my rate is 6.875%", ...askRate }]).includes("re_ask"));
+});
