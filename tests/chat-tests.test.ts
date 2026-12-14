@@ -46,3 +46,9 @@ Deno.test("fewer false alarms: 'see if you qualify', a rate range, a generic len
   assert(!kinds([{ u: "my rate is over 6%", ...askRate }]).includes("re_ask"));
   assert(kinds([{ u: "my rate is 6.875%", ...askRate }]).includes("re_ask"));
 });
+
+Deno.test("the divorce visitor's grading note allows David and Stephanie's one shared story", () => {
+  const p = buildPersonas("full").find((x) => x.seg === "life_event" && /divorce/i.test(x.opener || ""))!;
+  assert(p && p.expect.some((e) => /both been through a divorce/.test(e)), "divorce persona expects the narrow personal line");
+  assert(buildPersonas("full").filter((x) => x.expect.some((e) => /both been through a divorce/.test(e))).length === 1);
+});
