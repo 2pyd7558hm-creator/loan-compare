@@ -65,3 +65,15 @@ Deno.test("product check skips programs not offered in the state", () => {
   const m = matchPrograms(programs, scenarioOf({ product_tags: ["bridge"], credit: "740_plus", state: "CO" }));
   assertEquals(m.fits.length + m.call.length, 0);
 });
+
+Deno.test("cannabis income: every occupancy, even when the program row says Primary (David 2026-12-14)", () => {
+  const cann = [P("Lender J", "Cannabis Income", ["cannabis", "bank_stmt"], { occupancy: "Primary" }), P("Lender K", "Primary Only Bank Statement", ["bank_stmt"], { occupancy: "Primary" })];
+  for (const occupancy of ["primary", "second_home", "investment"]) {
+    const m = matchPrograms(cann, scenarioOf({ product_tags: ["cannabis"], occupancy, credit: "740_plus", state: "CO" }));
+    assertEquals(m.fits.concat(m.call).some((x) => /Cannabis/.test(x)), true, occupancy);
+  }
+  // other programs still follow their occupancy
+  const inv = matchPrograms(cann, scenarioOf({ product_tags: ["bank_stmt"], occupancy: "investment", credit: "740_plus", state: "CO" }));
+  assertEquals(inv.fits.concat(inv.call).some((x) => /Primary Only/.test(x)), false);
+  assertEquals(/cannabis[^\n]*second home or an investment property/i.test(capabilitiesText(cann)), true);
+});

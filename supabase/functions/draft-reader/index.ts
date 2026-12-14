@@ -1457,7 +1457,8 @@ export function matchPrograms(programs: any[], sc: ReturnType<typeof scenarioOf>
       if (g.max_loan != null && sc.loan > g.max_loan) continue;
       if (g.min_loan == null && g.max_loan == null && g.status !== "agency") unknown.push("loan");
     }
-    if (sc.occ && g.occupancy && !String(g.occupancy).includes(sc.occ)) continue;
+    // Cannabis-income programs cover primary, second homes and investment properties (David 2026-12-14), whatever the row says
+    if (sc.occ && g.occupancy && !String(g.occupancy).includes(sc.occ) && !(Array.isArray(g.tags) && g.tags.includes("cannabis"))) continue;
     if (sc.state && excludedIn(g, sc.state)) continue;
     const label = `${g.lender}: ${g.program}`;
     // Agency rows can't see bankruptcy / foreclosure waiting periods (2 to 7 years), so those stay "worth a call"
@@ -1655,6 +1656,7 @@ const KEY_FACTS: Record<string, string> = {
   reverse: "no monthly mortgage payment required, homeowners 62 and older",
   entity: "buy in an LLC",
   cross: "several properties on one loan",
+  cannabis: "for a home you'll live in, a second home or an investment property", // David 2026-12-14: all occupancy types
 };
 // Words in program names that are generic (not a brand). Any other capitalized word in a program name is treated as a branded
 // name and must never appear in a reply, along with every lender / investor name.

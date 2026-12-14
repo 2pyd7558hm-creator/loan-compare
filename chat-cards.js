@@ -46,7 +46,7 @@ const CARDS = [
     d: ["DSCR loans qualify on the property's rent instead of your income.", "Asset-based loans use your savings instead of pay stubs.", "For a home you'll live in, bank statements can stand in for tax returns."] },
   { id: "cannabis", m: [/cannabis/], go: "buy",
     h: "Yes, cannabis-industry income can work.",
-    d: ["Some programs accept income from licensed cannabis businesses.", "Bank statements or a P&L can show the income instead of tax returns.", "Usually needs more down than a standard loan."] },
+    d: ["Some programs accept income from licensed cannabis businesses.", "Works for a home you'll live in, a second home or an investment property.", "Bank statements or a P&L can show the income instead of tax returns."] },
   { id: "dscr", m: [/dscr loan work/],
     h: "A DSCR loan qualifies on the rent, not your income.",
     d: ["No pay stubs or tax returns for your personal income.", "The rent should cover about the full monthly payment.", "You can buy in an LLC, and it needs more down than a home you live in."] },
