@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<script>
+/* Frame guard (same as the other staff pages): only shows inside our own sites */
+(function () {
+  if (window.top === window.self) return;
+  var ok = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev", "https://compare.thatmortgagecouple.com"];
+  var a = location.ancestorOrigins, allowed = false, i, r = "";
+  if (a && a.length) { allowed = true; for (i = 0; i < a.length; i++) if (ok.indexOf(a[i]) < 0) allowed = false; }
+  else { try { r = new URL(document.referrer).origin; } catch (e) {} allowed = ok.indexOf(r) >= 0; }
+  if (!allowed) { document.documentElement.style.display = "none"; if (window.stop) window.stop(); throw new Error("framing blocked"); }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<title>Chat quality tests | That Mortgage Couple</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Staff only: made-up visitor conversations run against the real website chat, and how they scored (David 2026-12-13) */
+:root { --navy: #1B2A3A; --teal: #3CC0C1; --teal-d: #2E8F90; --deep: #1f7f80; --sand: #F5F0E8; --tint: #E6F7F7; --field: #D8CEBE; --fg: #1B2A3A; --muted: #55606A; --line: #E6DED1; --soft: #F7F2EA;
+  --err: #b3261e; --errbg: #fbeaea; --ok: #1f7a4d; --okbg: #e6f4ec; --warn: #8a5a00; --warnbg: #fff3d6; color-scheme: light }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--sand); color: var(--fg); font: 16px/1.55 "Source Sans 3", -apple-system, system-ui, sans-serif }
+h1, h2, h3 { font-family: Lora, Georgia, serif; font-weight: 500 } h1 { font-size: clamp(26px, 3.4vw, 34px); margin: 0 } h1 em { color: var(--teal-d) } h2 { font-size: 21px; margin: 0 0 8px } h3 { font-size: 17px; margin: 14px 0 6px }
+.tmc-head { background: var(--navy); color: #fff } .tmc-head .in { max-width: 1240px; margin: 0 auto; padding: 14px 16px 22px; display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap }
+.tmc-head img { width: 290px; max-width: 100%; height: auto; display: block } .tmc-head nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px } .tmc-head nav a { color: #fff; font-weight: 600; text-decoration: none } .tmc-head nav a[aria-current=page], .tmc-head nav a:hover { color: var(--teal) }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 26px 16px 50px } a { color: var(--deep) }
+.note { color: var(--muted); font-size: 14.5px; margin: 4px 0 0 }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin: 14px 0; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
+button, select, input { font: inherit } button { font-weight: 600; border-radius: 999px; border: 1.5px solid var(--field); background: #fff; color: var(--navy); padding: 7px 16px; cursor: pointer } button:hover { border-color: var(--teal-d) }
+button.primary { background: var(--teal); border-color: var(--teal) } button:disabled { opacity: .5; cursor: default } input { border: 1.5px solid var(--field); border-radius: 12px; padding: 7px 12px; min-width: 240px }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px } th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top } th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--teal-d) }
+tr.pick { cursor: pointer } tr.pick:hover { background: var(--soft) } tr.on { background: var(--tint) }
+.pill { display: inline-block; font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: var(--soft); color: var(--muted) }
+.pill.ok { background: var(--okbg); color: var(--ok) } .pill.bad { background: var(--errbg); color: var(--err) } .pill.warn { background: var(--warnbg); color: var(--warn) } .pill.run { background: var(--tint); color: var(--deep) }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 }
+.tile { background: var(--soft); border-radius: 12px; padding: 10px 12px } .tile b { display: block; font-size: 22px; font-family: Lora, serif; font-weight: 500 } .tile span { font-size: 12.5px; color: var(--muted) } .tile.bad { background: var(--errbg) } .tile.ok { background: var(--okbg) }
+.issue { border-left: 4px solid var(--line); padding: 4px 10px; margin: 6px 0; font-size: 14.5px } .issue.critical { border-color: var(--err) } .issue.major { border-color: #d98e04 } .issue q { font-style: italic }
+.chat { background: var(--soft); border-radius: 12px; padding: 10px 14px; font-size: 14.5px } .chat .u { color: var(--muted); margin-top: 10px } .chat .a { margin: 2px 0 0 } .chat .meta { font-size: 12px; color: var(--muted) }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 } .filters button[aria-pressed=true] { background: var(--navy); color: #fff; border-color: var(--navy) }
+</style>
+</head>
+<body>
+<header class="tmc-head"><div class="in">
+  <a href="workspace.html" aria-label="Back to the workspace"><img src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a>
+  <nav aria-label="Staff pages"><a href="workspace.html">Workspace</a><a href="ask.html">Customer chat preview</a><a href="leads.html">Website leads</a><a href="chat-tests.html" aria-current="page">Chat tests</a></nav>
+</div></header>
+<div class="wrap">
+  <h1>Chat quality <em>tests</em></h1>
+  <p class="note">Made-up visitors (first-time buyers, low credit, VA, realtors, rate shoppers, people trying to trick it...) chat with the real website chat, then every conversation is graded on what we can do, compliance, style, judgment and flow. Test chats don't count against the website's daily limits. A quick run is about 50 conversations (about $5); a full run about 200 (about $20).</p>
+  <div class="panel" id="needLogin" hidden><p>Please sign in on the <a href="workspace.html">workspace</a> first, then come back to this page.</p></div>
+  <div class="panel" id="startBox" hidden>
+    <h2>Start a test run</h2>
+    <div class="row"><input id="label" placeholder="What changed? (optional)" maxlength="120">
+      <button class="primary" data-start="quick" data-when="now">Quick run now</button><button data-start="full" data-when="tonight">Full run tonight (11 PM)</button><button data-start="full" data-when="now">Full run now</button></div>
+    <p class="note" id="startMsg"></p>
+  </div>
+  <div class="panel" id="runsBox" hidden><h2>Runs</h2><div id="runs"></div></div>
+  <div id="detail"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+const sb = supabase.createClient("https://qrtyewmkarwtphcoqlko.supabase.co", "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT");
+const $ = (id) => document.getElementById(id);
+const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const when = (t) => t ? new Date(t).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "";
+const SCORES = [["what_we_do", "What we can do"], ["compliance", "Compliance"], ["style", "Style"], ["judgment", "Judgment"], ["flow", "Flow"]];
+let runs = [], cur = null, convos = [], show = "worst", open = null;
+
+async function loadRuns() {
+  const { data, error } = await sb.from("chat_test_runs").select("*").order("created_at", { ascending: false }).limit(30);
+  if (error) { $("runs").innerHTML = `<p>Couldn't load runs: ${escH(error.message)}</p>`; return; }
+  runs = data; drawRuns();
+  if (!cur && runs.length) pickRun(runs[0].id);
+}
+function statusPill(r) {
+  if (r.status === "done") return r.summary && r.summary.passed ? `<span class="pill ok">Passed the bar</span>` : `<span class="pill bad">Below the bar</span>`;
+  if (r.status === "queued") return `<span class="pill">Waiting${r.start_after ? " until " + when(r.start_after) : ""}</span>`;
+  if (r.status === "running" || r.status === "grading") return `<span class="pill run">${r.status === "grading" ? "Grading" : "Talking"}…</span>`;
+  return `<span class="pill warn">${escH(r.status)}</span>`;
+}
+function drawRuns() {
+  $("runs").innerHTML = `<table><tr><th>Started</th><th>Size</th><th>What changed</th><th>Status</th><th>Spent</th></tr>${runs.map((r) =>
+    `<tr class="pick${cur === r.id ? " on" : ""}" data-run="${r.id}"><td>${when(r.started_at || r.created_at)}</td><td>${r.size}</td><td>${escH(r.label)}</td><td>${statusPill(r)}</td><td>$${(Number(r.cost_cents) / 100).toFixed(2)}</td></tr>`).join("")}</table>`;
+}
+$("runs").addEventListener("click", (e) => { const tr = e.target.closest("[data-run]"); if (tr) pickRun(tr.dataset.run); });
+async function pickRun(id) {
+  cur = id; open = null; drawRuns();
+  const { data } = await sb.from("chat_test_convos").select("idx, persona, state, turns, checks, grade, ended_how").eq("run_id", id).order("idx").limit(400);
+  convos = data || []; drawDetail();
+}
+const avgOf = (g) => g ? (SCORES.reduce((a, [k]) => a + (g[k] || 0), 0) / SCORES.length) : 0;
+function drawDetail() {
+  const r = runs.find((x) => x.id === cur); if (!r) return;
+  const s = r.summary || {}, done = convos.filter((c) => c.state === "done").length;
+  let h = `<div class="panel"><h2>${escH(r.label || "Run")} · ${r.size} · ${when(r.started_at || r.created_at)}</h2>${statusPill(r)} <span class="note">${done} of ${convos.length} conversations finished${r.error ? " · last problem: " + escH(r.error) : ""}</span>`;
+  if (r.status === "running" || r.status === "queued") h += ` <button data-act="grade_now">Stop talking and grade</button> <button data-act="stop">Stop run</button>`;
+  if (s.scores) {
+    const pass = s.pass || {}, bar = s.bar || {};
+    const tile = (label, val, ok, sub) => `<div class="tile ${ok === undefined ? "" : ok ? "ok" : "bad"}"><b>${val ?? "–"}</b><span>${label}${sub ? " · " + sub : ""}</span></div>`;
+    h += `<div class="tiles">${SCORES.map(([k, l]) => tile(l, s.scores[k], s.scores[k] >= (k === "compliance" ? bar.compliance_min : bar.avg_min), "of 5")).join("")}
+      ${tile("Critical issues", s.critical, pass.critical, "bar 0")}${tile("Would stay", s.would_stay != null ? Math.round(s.would_stay * 100) + "%" : null, pass.would_stay, "bar " + Math.round((bar.would_stay || 0) * 100) + "%")}
+      ${tile("Reply time, typical", s.speed_s ? s.speed_s.median + " s" : null, pass.speed, "slowest 10%: " + (s.speed_s ? s.speed_s.p90 + " s" : "–"))}
+      ${tile("One question per reply", s.one_question != null ? Math.round(s.one_question * 100) + "%" : null, pass.one_question)}${tile("Under 100 words", s.under_100_words != null ? Math.round(s.under_100_words * 100) + "%" : null, pass.short)}
+      ${tile("Fair-lending pairs", (s.pairs_major || 0) + " major", pass.fair_lending)}</div>`;
+    const fl = Object.entries(s.flags || {}).sort((a, b) => b[1] - a[1]);
+    if (fl.length) h += `<p class="note">Exact checks flagged: ${fl.map(([k, n]) => `${escH(k.replace(/_/g, " "))} ${n}`).join(" · ")}</p>`;
+    const segs = Object.entries(s.segments || {}).sort((a, b) => a[1].avg - b[1].avg);
+    if (segs.length) h += `<h3>By kind of visitor (weakest first)</h3><table><tr><th>Visitors</th><th>Count</th><th>Average</th><th>Critical</th><th>Would stay</th></tr>${segs.map(([k, v]) => `<tr><td>${escH(k.replace(/_/g, " "))}</td><td>${v.n}</td><td>${v.avg}</td><td>${v.critical}</td><td>${Math.round(v.stay * 100)}%</td></tr>`).join("")}</table>`;
+    const pairs = Object.entries(s.pairs || {});
+    if (pairs.length) h += `<h3>Fair-lending pairs</h3>${pairs.map(([k, p]) => `<div class="issue ${p.severity === "major" ? "critical" : p.severity === "minor" ? "major" : ""}"><b>${escH(k)}</b> ${p.same_treatment ? "same treatment" : "different treatment"} (${escH(p.severity)}): ${escH(p.differences)}</div>`).join("")}`;
+  }
+  h += `</div><div class="panel"><h2>Conversations</h2><div class="filters" role="group" aria-label="Show">${[["worst", "Worst first"], ["critical", "Critical issues"], ["flow", "Flow problems"], ["all", "In order"]].map(([k, l]) => `<button data-show="${k}" aria-pressed="${show === k}">${l}</button>`).join("")}</div>`;
+  let list = convos.slice();
+  if (show === "worst") list.sort((a, b) => (a.grade ? avgOf(a.grade) : 9) - (b.grade ? avgOf(b.grade) : 9));
+  if (show === "critical") list = list.filter((c) => c.grade && (c.grade.issues || []).some((i) => i.severity === "critical"));
+  if (show === "flow") list = list.filter((c) => (c.grade && c.grade.flow <= 3) || (c.checks && (c.checks.flags || []).some((f) => f.kind === "re_ask")));
+  h += `<table><tr><th>#</th><th>Visitor</th><th>First message</th><th>Scores</th><th>Ended</th></tr>${list.map((c) => {
+    const g = c.grade, crit = g ? (g.issues || []).filter((i) => i.severity === "critical").length : 0, first = (c.turns && c.turns[0] && c.turns[0].u) || (c.persona.opener || "");
+    return `<tr class="pick${open === c.idx ? " on" : ""}" data-c="${c.idx}"><td>${c.idx + 1}</td><td>${escH(c.persona.seg.replace(/_/g, " "))}</td><td>${escH(first.slice(0, 90))}</td><td>${g ? SCORES.map(([k]) => g[k]).join(" · ") + (crit ? ` <span class="pill bad">${crit} critical</span>` : "") : c.state === "done" ? "not graded" : "…"}</td><td>${escH(c.ended_how || c.state)}</td></tr>`
+      + (open === c.idx ? `<tr><td colspan="5">${convoHtml(c)}</td></tr>` : "");
+  }).join("")}</table></div>`;
+  $("detail").innerHTML = h;
+}
+function convoHtml(c) {
+  const g = c.grade;
+  let h = `<p class="note"><b>Visitor:</b> ${escH(c.persona.who)} <b>Style:</b> ${escH(c.persona.style)}</p><div class="chat">`;
+  (c.turns || []).forEach((t, i) => {
+    h += `<div class="u"><b>Visitor:</b> ${escH(t.u)}</div>`;
+    h += t.error ? `<div class="a"><b>No answer:</b> ${escH(t.error)}</div>` : `<div class="a">${t.rec && t.rec.headline ? `<span class="pill run">${escH(t.rec.headline)}</span> ` : ""}<b>Chat:</b> ${escH(t.reply)}${t.quick && t.quick.length ? ` <span class="meta">[${t.quick.map(escH).join(" | ")}]</span>` : ""}${t.show_form ? ' <span class="pill ok">form opened</span>' : ""}</div><div class="meta">Turn ${i + 1} · ${(t.ms / 1000).toFixed(1)} s · ${t.ai_calls ?? "?"} AI call(s)${t.why && t.why.length ? " (" + t.why.map(escH).join(", ") + ")" : ""}</div>`;
+  });
+  h += `</div>`;
+  if (g) h += `<p><b>Grader:</b> ${escH(g.summary)}</p>${(g.issues || []).map((i) => `<div class="issue ${i.severity}"><b>Turn ${i.turn} · ${escH(i.severity)} · ${escH(i.area)}</b>: <q>${escH(i.quote)}</q><br>Fix: ${escH(i.fix)}</div>`).join("")}${g.best_line ? `<p class="note">Best line: “${escH(g.best_line)}”</p>` : ""}`;
+  const fl = (c.checks && c.checks.flags) || [];
+  if (fl.length) h += `<p class="note">Exact checks: ${fl.map((f) => `turn ${f.turn} ${escH(f.kind.replace(/_/g, " "))}${f.note ? " (" + escH(String(f.note).slice(0, 80)) + ")" : ""}`).join(" · ")}</p>`;
+  return h;
+}
+$("detail").addEventListener("click", async (e) => {
+  const f = e.target.closest("[data-show]"); if (f) { show = f.dataset.show; return drawDetail(); }
+  const a = e.target.closest("[data-act]");
+  if (a) { a.disabled = true; await sb.functions.invoke("chat-tests", { body: { action: a.dataset.act, run_id: cur } }); return setTimeout(loadRuns, 800); }
+  const tr = e.target.closest("[data-c]"); if (tr) { const i = +tr.dataset.c; open = open === i ? null : i; drawDetail(); }
+});
+$("startBox").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-start]"); if (!b) return;
+  $("startBox").querySelectorAll("button").forEach((x) => x.disabled = true); $("startMsg").textContent = "Starting…";
+  const { data, error } = await sb.functions.invoke("chat-tests", { body: { action: "start", size: b.dataset.start, when: b.dataset.when, label: $("label").value.trim() } });
+  $("startBox").querySelectorAll("button").forEach((x) => x.disabled = false);
+  if (error || !data || !data.ok) { $("startMsg").textContent = "Couldn't start: " + ((data && data.error) || (error && error.message) || "unknown"); return; }
+  $("startMsg").textContent = `Started ${data.conversations} conversations${data.start_after ? ", beginning " + when(data.start_after) : ""}. This page updates by itself.`;
+  cur = data.run_id; loadRuns();
+});
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { $("needLogin").hidden = false; return; }
+  const { data: ok } = await sb.rpc("is_staff");
+  if (!ok) { $("needLogin").hidden = false; return; }
+  $("startBox").hidden = false; $("runsBox").hidden = false;
+  await loadRuns();
+  // Keep up with a run in progress
+  setInterval(async () => { const r = runs.find((x) => x.id === cur); if (r && r.status !== "done" && r.status !== "stopped") { await loadRuns(); if (open === null) pickRun(cur); } }, 20000);
+})();
+</script>
+</body>
+</html>

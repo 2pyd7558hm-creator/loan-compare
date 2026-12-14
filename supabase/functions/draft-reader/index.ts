@@ -201,6 +201,9 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return reply({ error: "bad_json" }, 400); }
   // The website chat and its lead form: open to the public, with limits and a bot check (see publicTurn)
   if (body && body.public === true && (body.mode === "customer" || body.mode === "lead")) return publicTurn(req, origin, body, reply);
+  // The chat test runner (chat-tests function): the same website chat turn, without the human check or the public limits
+  // (testTurn). Only our own server functions hold the service key it must send, so the public can't use this door.
+  if (body && (body as { test?: unknown }).test === true && body.mode === "customer") return testTurn(req, body, reply);
   // Client links: the borrower's page reports how they're looking at it, and a timer asks for the emails that are due (see viewTurn)
   if (body && body.mode === "view") return viewTurn(req, origin, body, reply);
   if (body && body.mode === "view_flush") return viewFlush(reply);
@@ -1191,6 +1194,28 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   // A shorter memory than the staff preview, so one conversation can't send a huge amount
   const history = (Array.isArray(body.history) ? body.history.slice(-12) : []).map((m: { who?: string; text?: string }) => ({ who: m.who === "u" ? "u" : "a", text: String(m.text || "").slice(0, 600) }));
   return customerTurn(key, { mode: "customer", public: true, note, history, profile: body.profile, examples: body.examples, calc: body.calc, strikes, onStrike, onTiming }, reply);
+}
+
+// ---- Test door for the chat test runner (supabase/functions/chat-tests, David 2026-12-13) ----
+// Runs exactly what publicTurn runs for a chat message (website rules, product check, the same history limits), but skips
+// the "I'm human" check, the public daily/monthly counters, the off-topic counters (the runner passes its own count) and the
+// daily stats, so test runs never use up real visitors' chats. Only callers holding the service key get in: chat-tests
+// reads it from its own environment; it never leaves the server.
+// deno-lint-ignore no-explicit-any
+async function testTurn(req: Request, body: any, reply: (b: unknown, status?: number) => Response) {
+  const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const got = req.headers.get("x-chat-test") || "";
+  if (!svc || got.length !== svc.length || got !== svc) return reply({ error: "not_allowed" }, 403);
+  const note = typeof body.note === "string" ? body.note.trim() : "";
+  const maxChars = envInt("CHAT_MAX_CHARS", 500);
+  if (!note) return reply({ error: "bad_note" }, 400);
+  if (note.length > maxChars) return reply({ error: "too_long", max: maxChars }, 400);
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key) return reply({ error: "not_configured" }, 503);
+  const strikes = Math.max(0, Math.min(9, Math.floor(Number(body.strikes) || 0)));
+  if (strikes >= envInt("OFFTOPIC_MAX", 3)) return reply({ error: "limit", which: "offtopic" }, 429);
+  const history = (Array.isArray(body.history) ? body.history.slice(-12) : []).map((m: { who?: string; text?: string }) => ({ who: m.who === "u" ? "u" : "a", text: String(m.text || "").slice(0, 600) }));
+  return customerTurn(key, { mode: "customer", public: true, note, history, profile: body.profile, examples: body.examples, calc: body.calc, strikes }, reply);
 }
 
 // ---- Affordability estimate for the customer chat (same idea as the affordability calculator) ----
