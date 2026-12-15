@@ -69,25 +69,27 @@ const ratesReady = fetch("rates.json?d=" + new Date().toISOString().slice(0, 10)
 }).catch(() => null);
 const ceil8 = (v) => Math.ceil(v * 8 - 1e-9) / 8;
 const asofTxt = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+// 40-year estimates live in margins40 (Stephanie's pricing, Dec 14 2026), apart from the chat's list
+const marginOf = (kind) => RATES && ((RATES.margins || {})[kind] || (RATES.margins40 || {})[kind]);
 function rateEst(kind) {
-  const m = RATES && RATES.margins[kind]; if (!m) return null;
+  const m = marginOf(kind); if (!m) return null;
   if (m.fixed) return { kind, label: m.label, rate: +m.fixed, fixed: true };
   const base = +RATES.pmms[m.base]; if (!(base > 0)) return null;
-  return { kind, label: m.label, rate: ceil8(base + m.add), base, add: m.add, points: +m.points || 0, yrs: m.base === "y15" ? 15 : 30, asof: RATES.pmms.asof };
+  return { kind, label: m.label, rate: ceil8(base + m.add), base, add: m.add, points: +m.points || 0, yrs: +m.yrs || (m.base === "y15" ? 15 : 30), asof: RATES.pmms.asof };
 }
 // Which estimate fits each calculator's rate box
 const EST_KIND = {
   aff: (d) => d.program === "fha" ? "fha" : d.program === "va" ? "va" : d.program === "pro" ? "none" : d.program === "jumbo" ? (+d.term === 15 ? "none" : "jumbo") : +d.term === 15 ? "conv15" : "conv30",
-  dscr: (d) => +d.term === 40 ? "none" : "dscr", // no estimate for 40-year loans: their rates run higher
+  dscr: (d) => +d.term === 40 ? "dscr40" : "dscr", // 40-year: Stephanie's 40-year DSCR pricing
   buydown: (d) => +d.term === 15 ? "conv15" : "conv30",
   heloc: (d, k) => k === "helocRate" ? "heloc" : "cashout",
 };
 // The assumptions behind each estimate come from rates.json (David's pricing: credit score, down payment or loan-to-value, points)
 function assumeTxt(kind) {
-  const m = (RATES && RATES.margins[kind]) || {}, bits = [`${m.credit || 780}+ credit`];
+  const m = marginOf(kind) || {}, bits = [`${m.credit || 780}+ credit`];
   if (m.ltv) bits.push(`borrowing up to ${m.ltv}% of the home's value`);
   else if (m.down !== undefined) bits.push(+m.down ? `${m.down}% down` : "no down payment");
-  bits.push(kind === "dscr" ? "a single-family rental" : "a single-family home you live in");
+  bits.push(/^dscr/.test(kind) ? "a single-family rental" : "a single-family home you live in");
   // Points are named only when the estimate includes them (DSCR); no "no points" line (Stephanie/David 2026-12-09: points depend on the borrower)
   if (+m.points) bits.push(`${m.points} points paid at closing (counted in the APR)`);
   return bits.join(", ").replace(/, ([^,]*)$/, " and $1");
@@ -96,6 +98,8 @@ function estNote(e) {
   if (e.fixed) return `Estimated HELOC rate ${pct(e.rate)}: our conservative example rate for a home equity line. HELOC rates are variable and can change. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
   // Cash-out isn't priced like the Freddie Mac average, so its line doesn't mention it (David 2026-12-09, Stephanie's review)
   if (e.kind === "cashout") return `Estimated cash-out rate ${pct(e.rate)}: our example rate for a ${e.yrs}-year fixed cash-out refinance this week. Assumes excellent credit (${(RATES && RATES.margins.cashout && RATES.margins.cashout.credit) || 780}+), borrowing up to ${(RATES && RATES.margins.cashout && RATES.margins.cashout.ltv) || 80}% of the home's value and a single-family home you live in. Your rate depends on your credit and how much you borrow. Estimate only, not a quote.`;
+  // 40-year (David 2026-12-15, Stephanie's pricing): tied to the 30-year average; same rate with the first 10 years interest-only
+  if (e.yrs === 40) return `Estimated rate ${pct(e.rate)}: our example rate for a 40-year loan (the same rate with the first 10 years interest-only), based on Freddie Mac's 30-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, adjusted to our 40-year pricing and rounded up to the next 1/8%. 40-year loans run higher than 30-year loans and not every borrower or property qualifies. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
   return `Estimated rate ${pct(e.rate)}: based on Freddie Mac's ${e.yrs}-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, adjusted to our pricing for this loan type and rounded up to the next 1/8%. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
 }
 // Adds the Estimate buttons to a calculator's rate boxes. Filling a box sends a regular input event, so the calculator recomputes as if typed.
@@ -566,7 +570,7 @@ const countyIn = (d) => `<label class="f"><span class="lab">County (optional)${i
 const AFF_NAME = { fha: "FHA", conv: "Conventional", va: "VA", pro: "Professional loan", jumbo: "Jumbo" };
 const AFF_ORDER = ["fha", "conv", "va", "pro", "jumbo"];
 // Which rates.json estimate each loan type uses (the professional loan prices near conventional; no 15-year jumbo estimate)
-const affKind = (program, term) => program === "fha" ? "fha" : program === "va" ? "va" : program === "jumbo" && +term !== 15 ? "jumbo" : +term === 15 ? "conv15" : "conv30";
+const affKind = (program, term) => program === "fha" ? "fha" : program === "va" ? "va" : +term === 40 && (program === "conv" || program === "jumbo") ? "conv40" : program === "jumbo" && +term !== 15 ? "jumbo" : +term === 15 ? "conv15" : "conv30";
 EST_KIND.aff = (d) => affKind(d.program, d.term);
 affRate = (d, program) => { if (!isNewSite() || !(d.est && d.est.rate)) return undefined; const e = rateEst(affKind(program, d.term)); return e ? e.rate : undefined; };
 // A yes / no question: the buttons set d[k] to 1 or 0 (wireCalc's [data-seg]); the hidden box lets the compact layout and the

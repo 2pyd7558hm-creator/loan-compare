@@ -70,5 +70,26 @@
     }
   },
   "fees": 1495,
-  "stale_days": 21
+  "stale_days": 21,
+  "margins40": {
+    "note": "40-year estimates (Stephanie's pricing 2026-12-14, PMMS 30-yr 7.23 that week; David chose to wait for her numbers). Kept apart from margins so the website chat doesn't list them until it's updated. Same rate with the first 10 years interest-only.",
+    "conv40": {
+      "label": "40-year fixed (first 10 years interest-only option)",
+      "base": "y30",
+      "add": 1.02,
+      "yrs": 40,
+      "credit": 740,
+      "down": 20,
+      "points": 0
+    },
+    "dscr40": {
+      "label": "40-year DSCR investment property",
+      "base": "y30",
+      "add": 0.895,
+      "yrs": 40,
+      "credit": 740,
+      "down": 20,
+      "points": 2
+    }
+  }
 }
