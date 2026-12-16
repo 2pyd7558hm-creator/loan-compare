@@ -2302,7 +2302,7 @@ function renderFr(res) {
     <p class="fr-fine">An estimate of what a refinance in year ${yr} could look like: the home's value grows ${pct(+state.appreciation || 0, 2)} a year, the balance is paid down on schedule, and taxes, insurance and HOA stay as shown today. Future rates, home values and loan approval can't be known today, and a refinance has its own costs.</p>
   </div>`;
 }
-function frChanged(save) { render(); if (save && typeof calcChanged === "function") calcChanged(); }
+function frChanged(save) { render(); if (typeof file !== "undefined" && file) drawTabs(); if (save && typeof calcChanged === "function") calcChanged(); }
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("#frBox [data-fr], #frTog [data-fr]"); if (!b || b.tagName === "INPUT") return;
   const a = b.dataset.fr, f = state.frefi, ro = document.body.classList.contains("readonly");
@@ -2803,11 +2803,19 @@ function drawTabs() {
   const ro = document.body.classList.contains("readonly"), c = activeCalc();
   const vis = ro ? file.calcs.filter(isShared) : file.calcs;
   const canX = !ro && !publicTool && file.calcs.length > 1;
-  $("calcTabs").innerHTML = vis.map((t) => `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${t.id === file.active}">${escH(t.title)}${!ro && !isShared(t) ? '<span class="eye">Hidden</span>' : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>`).join("");
+  // A loan comparison with Future Refinance on gets its own "Future Refinance" bubble right after it (David 2026-12-16)
+  const frOf = (t) => { if (t.kind !== "compare") return null; const f = t.id === file.active ? state.frefi : t.data && t.data.frefi; return f && f.on ? f : null; };
+  let extra = 0;
+  $("calcTabs").innerHTML = vis.map((t) => {
+    const fr = frOf(t), act = t.id === file.active, frView = !!(fr && fr.view === "fr");
+    if (fr) extra++;
+    return `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${act && !frView}">${escH(t.title)}${!ro && !isShared(t) ? '<span class="eye">Hidden</span>' : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>` +
+      (fr ? `<button type="button" role="tab" class="tab fr-tab" data-frt="${t.id}" aria-current="${act && frView}" title="What each option could look like refinanced a few years from now">Future Refinance</button>` : "");
+  }).join("");
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
   const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
   if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
-  $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length < 2);
+  $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length + extra < 2);
   if (ro) return;
   $("tabShared").checked = isShared(c); if (document.activeElement !== $("tabTitle")) $("tabTitle").value = c.title;
 }
@@ -2865,10 +2873,10 @@ $("bubbles").addEventListener("change", (e) => {
     if (!fc) fc = addCalc("compare", null, true);
     if (file.active !== fc.id) activate(fc.id);
     state.frefi = fr.checked ? { on: true, yr: 3, drop: 1, fixed: false, rate: null, cost: null, roll: true, view: "fr" } : null;
-    render(); if (typeof calcChanged === "function") calcChanged();
-    amUndo = null; amMsg = fr.checked ? "Added Future Refinance under the comparison table." : "Removed Future Refinance.";
+    frChanged(true);
+    amUndo = null; amMsg = fr.checked ? "Added Future Refinance (its own bubble next to Loan comparison)." : "Removed Future Refinance.";
     drawBubbles();
-    if (fr.checked) setTimeout(() => { const b = $("frBox"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
+    if (fr.checked) setTimeout(() => { const b = $("frTog"); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
     return;
   }
   const box = e.target.closest("input[data-kind]"); if (!box) return;
@@ -2901,7 +2909,21 @@ function removeTab(id) {
 }
 $("calcTabs").addEventListener("click", (e) => {
   const x = e.target.closest("[data-x]"); if (x) { e.stopPropagation(); removeTab(x.dataset.x); return; }
-  const b = e.target.closest("[data-t]"); if (b) { if (removeAsk) { removeAsk = null; drawTabs(); } activate(b.dataset.t); }
+  const ft = e.target.closest("[data-frt]");
+  if (ft) { // the Future Refinance bubble: open that comparison in its Future Refinance view
+    if (removeAsk) removeAsk = null;
+    activate(ft.dataset.frt);
+    if (state.frefi) { state.frefi.view = "fr"; frChanged(!document.body.classList.contains("readonly")); }
+    setTimeout(() => { const t = $("frTog"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+    return;
+  }
+  const b = e.target.closest("[data-t]");
+  if (b) {
+    if (removeAsk) { removeAsk = null; drawTabs(); }
+    // Back from the Future Refinance bubble to today's numbers
+    if (b.dataset.t === file.active && activeCalc().kind === "compare" && state.frefi && state.frefi.view === "fr") { state.frefi.view = "today"; frChanged(!document.body.classList.contains("readonly")); return; }
+    activate(b.dataset.t);
+  }
 });
 $("calcTabs").addEventListener("keydown", (e) => {
   const x = e.target.closest("[data-x]"); if (x && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); removeTab(x.dataset.x); }
