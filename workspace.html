@@ -975,6 +975,31 @@ body.newsite .calc-in label.f > .hint:empty { display: none }
 /* "Did you know" notes: taped paper like the new website's "Recently added" box. Only in the staff workspace and client links (body.app). */
 .pts-cases { margin: 8px 0; padding-left: 1.2em } .pts-cases li { margin: 3px 0 }
 .pts-note { margin: 24px 0 18px; max-width: 620px } .pts-note:empty { display: none }
+.fr-wrap { display: none; margin: 22px 0 6px }
+body.app .fr-wrap:not(:empty) { display: block }
+.fr-add { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--muted) }
+.fr-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden }
+.fr-head { padding: 14px 18px; background: #eef7f7; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline }
+.fr-head h3 { margin: 0; font-family: Lora, Georgia, serif; font-size: 20px }
+.fr-head p { margin: 2px 0 0; font-size: 14px; color: var(--muted) }
+.fr-save { font-family: Lora, Georgia, serif; font-size: 22px; font-weight: 600; color: var(--navy, #1B2A3A) }
+.fr-save small { display: block; font-family: inherit; font-size: 13px; font-weight: 400; color: var(--muted); text-align: right }
+.fr-ctl { display: flex; flex-wrap: wrap; gap: 10px 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); font-size: 14px; align-items: end }
+.fr-ctl label { display: grid; gap: 3px; color: var(--muted); font-size: 13px }
+.fr-ctl input[type=number] { width: 110px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit }
+.fr-ctl .chk { display: flex; align-items: center; gap: 6px; color: inherit; font-size: 14px }
+.fr-ctl .pills { display: flex; gap: 4px }
+.fr-ctl .pills button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 11px; font: inherit; cursor: pointer }
+.fr-ctl .pills button[aria-pressed=true] { background: var(--navy, #1B2A3A); color: #fff; border-color: var(--navy, #1B2A3A) }
+.fr-tbl { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; font-size: 15px }
+.fr-tbl th, .fr-tbl td { white-space: normal }
+.fr-tbl th, .fr-tbl td { padding: 9px 18px; border-bottom: 1px solid var(--line); text-align: right }
+.fr-tbl th:first-child, .fr-tbl td:first-child { text-align: left; color: var(--muted); font-weight: 400 }
+.fr-tbl th { font-family: Lora, Georgia, serif; font-weight: 600 }
+.fr-tbl tr.strong td { font-weight: 700 }
+.fr-tbl td.good { color: #0f766e; font-weight: 700 }
+.fr-fine { margin: 0; padding: 10px 18px 14px; font-size: 12.5px; color: var(--muted) }
+@media (max-width: 640px) { .fr-tbl th, .fr-tbl td { padding: 8px 8px; font-size: 13.5px } .fr-tbl th:first-child, .fr-tbl td:first-child { width: 34% } .fr-save { font-size: 19px } .fr-head { padding: 12px } .fr-ctl { padding: 10px 12px } }
 .dyk-wrap { display: none; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px 22px; margin: 26px 0 22px }
 body.app .dyk-wrap:not(:empty) { display: grid }
 .dyk { position: relative; transform: rotate(-0.6deg) }
@@ -1379,6 +1404,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     </div>
     <div class="highlights" id="highlights"></div>
     <div class="table-wrap"><table id="table"></table></div>
+    <div class="fr-wrap" id="frBox" aria-label="Future Refinance"></div>
     <div class="dyk-wrap" id="dykNotes" aria-label="Did you know"></div>
     <div class="charts" id="chartsBox">
       <div class="chart"><h3>Monthly payment</h3><p>Principal and interest, mortgage insurance, and taxes, insurance and HOA.</p><div class="bars" id="payChart"></div>
@@ -1405,6 +1431,9 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section id="offersSec" class="calc-pane" hidden></section>
   <section id="closeSec" class="calc-pane" hidden></section>
   <section id="pointsSec" class="calc-pane" hidden></section>
+  <section id="powerSec" class="calc-pane" hidden></section>
+  <section id="bahSec" class="calc-pane" hidden></section>
+  <section id="reinvestSec" class="calc-pane" hidden></section>
 
   <section class="next-steps" id="nextSteps">
     <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
@@ -1720,7 +1749,7 @@ function analyzeOne(s) {
   const cashToClose = refi ? Math.max(0, costs - credit - left) : Math.max(0, down - amt2 + costs - credit);
   const cashBack = refi ? Math.max(0, left - costs + credit) : 0;
   return { s, down, loan, financed, pi, mi: firstMI || 0, escrow, total, pay1: bd ? total - pi + bdPay[0] : total, bd, bdPay, bdCost, amt2, pi2, credit, creditUnused: creditAsked - credit,
-           pointsCost, cc, lenderFees: s.fees + cc.apr, cashToClose, cashBack, refi, apr, bal, cost, equity, n, miEnd };
+           pointsCost, cc, lenderFees: s.fees + cc.apr, cashToClose, cashBack, refi, apr, bal, cost, equity, n, miEnd, pay };
 }
 
 /* ---------- Closing costs (itemized from a fee template) ---------- */
@@ -2106,6 +2135,81 @@ $("dykNotes").addEventListener("click", (e) => {
   if (act === "edit" || act === "new") { const ta = $("dykText"); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
 });
 
+/* ---------- Future Refinance (David 2026-12-16) ----------
+   What one of the options could look like refinanced a few years from now: the home's value grown at the
+   growth rate above, the balance paid down on schedule, new closing costs (Xpert Refinance template unless typed),
+   a lower rate, a new 30-year term, and no mortgage insurance once the new loan is 80% of the value or less.
+   Labeled "Future Refinance" (David's wording); the fine print says future rates, values and approval can't be known. */
+function frDefaults(r) {
+  const t = feeTemplates.find((x) => /xpert refinance/i.test(x.name || ""));
+  const cost = t ? t.items.filter((it) => !it.prepaid && (it.by || "B") === "B").reduce((a, it) => a + (+it.amt || 0) + (+it.pct || 0) * r.loan / 100, 0) : 4000;
+  return { rate: Math.max(1, Math.round((r.s.rate - 1) * 8) / 8), cost: Math.round(cost / 100) * 100 };
+}
+function frMath(res) {
+  const f = state.frefi; if (!f || !f.on || !res.length) return null;
+  const i = Math.min(Math.max(0, +f.opt || 0), res.length - 1), r = res[i], s = r.s, d = frDefaults(r);
+  const yr = Math.min(Math.max(1, Math.round(+f.yr || 3)), Math.max(1, s.term - 1)), m = yr * 12;
+  const rate = f.rate != null && +f.rate > 0 ? +f.rate : d.rate, cost = f.cost != null && +f.cost >= 0 ? +f.cost : d.cost, roll = f.roll !== false;
+  const home = homeOf(s).price, value = home * Math.pow(1 + (+state.appreciation || 0) / 100, yr);
+  const owed = r.bal[Math.min(m, r.bal.length - 1)] || 0;
+  const loan = owed + (roll ? cost : 0), ltv = value > 0 ? loan / value * 100 : 100;
+  const n = 360, rr = rate / 1200, pi = loan <= 0 ? 0 : rr ? loan * rr / (1 - Math.pow(1 + rr, -n)) : loan / n;
+  // Mortgage insurance on the new loan: none at 80% or less; otherwise an estimate (VA has none; FHA keeps 0.55% a year)
+  const mi = ltv <= 80 || s.type === "va" ? 0 : s.type === "fha" ? loan * 0.55 / 1200 : loan * convPmi(100 - ltv, 30) / 1200;
+  const curPI = r.pay[m] != null ? r.pay[m] : 0; // payment due in month m+1 (P&I + MI), 0 if the loan is paid off
+  const now = curPI + r.escrow + r.pi2, then = pi + mi + r.escrow + r.pi2, save = now - then;
+  const be = save > 0.5 ? Math.ceil(cost / save) : null;
+  return { i, r, yr, rate, cost, roll, value, owed, loan, ltv, pi, mi, curPI, now, then, save, be, d, equity: value - loan };
+}
+function renderFr(res) {
+  const box = $("frBox"); if (!box) return;
+  const staff = document.body.classList.contains("staff") && !document.body.classList.contains("readonly");
+  const f = state.frefi;
+  if (!f || !f.on) { box.innerHTML = staff && res.length ? `<div class="fr-add staff-only"><button class="btn" type="button" data-fr="add">+ Add a Future Refinance</button><span>Shows your client what one of these loans could look like refinanced a few years from now.</span></div>` : ""; return; }
+  const x = frMath(res); if (!x) { box.innerHTML = ""; return; }
+  const L = LETTERS[x.i], nm = x.r.s.name, money = (v) => usd.format(Math.round(v));
+  const ctl = staff ? `<div class="fr-ctl staff-only">
+      <label>Based on<span class="pills">${res.map((r, k) => `<button type="button" data-fr="opt" data-i="${k}" aria-pressed="${k === x.i}">${LETTERS[k]}</button>`).join("")}</span></label>
+      <label>Refinance in year<input type="number" min="1" max="29" step="1" data-fr="yr" value="${x.yr}"></label>
+      <label>New rate %<input type="number" min="1" max="15" step="0.125" data-fr="rate" value="${x.rate}"></label>
+      <label>New closing costs $<input type="number" min="0" step="100" data-fr="cost" value="${Math.round(x.cost)}"></label>
+      <label class="chk"><input type="checkbox" data-fr="roll"${x.roll ? " checked" : ""}> Add the costs to the new loan</label>
+      <button class="btn link" type="button" data-fr="off">Remove</button></div>` : "";
+  const row = (k, a, b, cls = "", bcls = "") => `<tr class="${cls}"><td>${k}</td><td>${a}</td><td class="${bcls}">${b}</td></tr>`;
+  box.innerHTML = `<div class="fr-card">
+    <div class="fr-head"><div><h3>Future Refinance</h3><p>Option ${L} (${dykEsc(nm)}) refinanced in year ${x.yr} at ${pct(x.rate)}</p></div>
+      ${x.save > 0.5 ? `<div class="fr-save">${money(x.save)}/mo<small>lower payment</small></div>` : ""}</div>
+    ${ctl}
+    <table class="fr-tbl"><thead><tr><th></th><th>${L} in year ${x.yr}</th><th>Future Refinance</th></tr></thead><tbody>
+      ${row("Home value", money(x.value), money(x.value))}
+      ${row("Loan amount", money(x.owed) + " owed", money(x.loan) + (x.roll && x.cost ? `<div style="font-size:12px;color:var(--muted)">incl. ${money(x.cost)} costs</div>` : ""))}
+      ${row("Interest rate", pct(x.r.s.rate), pct(x.rate) + " · 30 yr")}
+      ${row("Principal &amp; interest", x.curPI > 0 ? money(x.r.pi) : "$0", money(x.pi))}
+      ${row("Mortgage insurance", x.curPI > x.r.pi + 0.5 ? money(x.curPI - x.r.pi) : "None", x.mi ? money(x.mi) : "None", "", x.mi ? "" : (x.curPI > x.r.pi + 0.5 ? "good" : ""))}
+      ${row("Total monthly payment", money(x.now), money(x.then), "strong", x.save > 0.5 ? "good" : "")}
+      ${row("Cash at closing", "—", x.roll ? "$0" : money(x.cost))}
+      ${row("Costs paid back in", "—", x.be ? (x.be < 24 ? x.be + " months" : (x.be / 12).toFixed(1).replace(/\.0$/, "") + " years") : "—")}
+      ${row("Home equity", money(x.value - x.owed), money(x.equity))}
+    </tbody></table>
+    <p class="fr-fine">An estimate of what a refinance in year ${x.yr} could look like: the home's value grows ${pct(+state.appreciation || 0, 2)} a year, the balance is paid down on schedule, and taxes, insurance and HOA stay as shown today. Future rates, home values and loan approval can't be known today, and a refinance has its own costs.</p>
+  </div>`;
+}
+$("frBox").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fr]"); if (!b || b.tagName === "INPUT") return;
+  const a = b.dataset.fr;
+  if (a === "add") state.frefi = { on: true, opt: 0, yr: 3, rate: null, cost: null, roll: true };
+  else if (a === "off") state.frefi = null;
+  else if (a === "opt" && state.frefi) { state.frefi.opt = +b.dataset.i; state.frefi.rate = null; state.frefi.cost = null; }
+  else return;
+  render(); if (typeof calcChanged === "function") calcChanged();
+});
+$("frBox").addEventListener("change", (e) => {
+  const t = e.target, a = t.dataset && t.dataset.fr; if (!a || !state.frefi) return;
+  if (a === "roll") state.frefi.roll = t.checked;
+  else { const v = parseFloat(t.value); state.frefi[a] = isFinite(v) ? v : null; }
+  render(); if (typeof calcChanged === "function") calcChanged();
+});
+
 function render() {
   state.scenarios.forEach((s, i) => syncMI(i));
   const res = analyzeAll();
@@ -2172,6 +2276,7 @@ function render() {
   </tbody>`;
 
   renderDyk(res, refiNow);
+  renderFr(res);
 
   const maxPay = Math.max(...res.map((r) => r.total));
   $("payChart").innerHTML = res.map((r, i) => `<div class="bar-row">
@@ -2477,6 +2582,7 @@ render();
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261213b"></script>
 <script src="calcs-points.js?v=20261210a"></script>
+<script src="calcs-more.js?v=20261216a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -2521,6 +2627,7 @@ function setCompare(obj) {
   state.taxPct = obj.taxPct; state.insPct = obj.insPct; // older saves: worked out from the saved amounts
   state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl; state.cashReturn = obj.cashReturn ?? 6;
   state.notes = obj.notes ? JSON.parse(JSON.stringify(obj.notes)) : {}; dykEditing = null; homeEdit = feeEdit = -1;
+  state.frefi = obj.frefi ? JSON.parse(JSON.stringify(obj.frefi)) : null;
   state.closing = obj.closing ? JSON.parse(JSON.stringify(obj.closing)) : { template: "", items: [] };
   if (presetUndo) { presetUndo = null; $("presetUndo").hidden = true; $("presetNote").hidden = true; }
   TOP_KEYS.forEach((k) => { $(k).value = state[k]; });
@@ -4952,7 +5059,7 @@ function publicView() {
   if (embedded) document.body.classList.add("embed");
   if (newSite) document.body.classList.add("newsite");
   // The new website leaves out the loan comparison (a loan officer tool with many boxes); it stays on the current website
-  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k !== "points" && ((k === "compare" && !newSite) || CALCS[k])).concat(newSite ? SITE_PREVIEW.filter((k) => CALCS[k]) : []) : [newSite && publicTool === "compare" ? "offers" : publicTool]; // the new website's loan comparison is the simpler Compare loan offers
+  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k !== "points" && !["power", "bah", "reinvest"].includes(k) && ((k === "compare" && !newSite) || CALCS[k])).concat(newSite ? SITE_PREVIEW.filter((k) => CALCS[k]) : []) : [newSite && publicTool === "compare" ? "offers" : publicTool]; // the new website's loan comparison is the simpler Compare loan offers
   // Short tab names for the 4 new-website calculators on the all-in-one page
   const SHORT = { keep: "Keep or sell", dscr: "Rent covers payment?", heloc: "HELOC vs cash-out", buydown: "Temporary buydown", offers: "Compare loan offers", close: "Cash to close", points: "Pay points?" };
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
@@ -5099,7 +5206,7 @@ addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 onScrollLayout();
 </script>
-<script src="view-tracker.js?v=20261204"></script>
+<script src="view-tracker.js?v=20261216"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.

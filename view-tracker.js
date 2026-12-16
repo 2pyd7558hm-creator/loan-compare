@@ -7,8 +7,8 @@
  * Uses the workspace page's SUPABASE_URL, SUPABASE_KEY, sb, file, activeCalc() and $(). */
 (function () {
   const FN = SUPABASE_URL + "/functions/v1/draft-reader";
-  const SECS = ["chartsBox", "resultsSec", "optionsSec", "closingSec", "homeSec"];
-  const LABEL = { homeSec: "The home", closingSec: "Closing costs", optionsSec: "Loan options", resultsSec: "How they compare", chartsBox: "Charts" };
+  const SECS = ["chartsBox", "frBox", "resultsSec", "optionsSec", "closingSec", "homeSec"];
+  const LABEL = { homeSec: "The home", closingSec: "Closing costs", optionsSec: "Loan options", resultsSec: "How they compare", chartsBox: "Charts", frBox: "Future Refinance" };
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const newId = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
 
@@ -57,7 +57,7 @@
           const el = $(id); if (!el || !el.offsetParent) continue;
           const r = el.getBoundingClientRect(); if (r.top > y || r.bottom < y) continue;
           if (id === "resultsSec" && hitResults) continue;
-          if (id === "chartsBox") hitResults = true;
+          if (id === "chartsBox" || id === "frBox") hitResults = true;
           v.sec[id] = (v.sec[id] || 0) + 1;
         }
         if (!v.act.bottom && innerHeight + scrollY >= document.documentElement.scrollHeight - 4 && scrollY > 200) v.act.bottom = 1;
@@ -107,35 +107,49 @@
     const list = views && (views[id] || []).filter(counted);
     if (!list || !list.length) return "";
     const now = Date.now() - Date.parse(list[0].last_seen_at) < 90e3 && !list[0].ended;
-    return `<span class="chip view-chip${now ? " now" : ""}" title="${list.length} visit${list.length > 1 ? "s" : ""} to the client link">${now ? "Looking now" : "Viewed " + ago(list[0].last_seen_at)}</span>`;
+    return `<span class="chip view-chip${now ? " now" : ""}" title="${list.length} visit${list.length > 1 ? "s" : ""} to the client link. Click to see them.">${now ? "Looking now" : "Viewed " + ago(list[0].last_seen_at)}</span>`;
   };
   // Client file: the last visits, with where they spent their time
   window.tmcShowVisits = function (r) {
+    // Lives in the left panel under the client's name (David 2026-12-16: it was hard to find inside Share & present).
     let box = $("viewsBox");
     if (!box) {
-      box = document.createElement("div"); box.id = "viewsBox"; box.className = "views-box";
-      $("shareBox").insertAdjacentElement("afterend", box);
+      box = document.createElement("details"); box.id = "viewsBox"; box.className = "views-box";
+      const at = $("fileDet");
+      at ? at.insertAdjacentElement("beforebegin", box) : $("shareBox").insertAdjacentElement("afterend", box);
+      box.addEventListener("toggle", () => { box.dataset.open = box.open ? "1" : ""; });
     }
     const list = r && views ? (views[r.id] || []).filter(counted) : [];
     box.hidden = !r || (!r.shared && !list.length) || !views;
     if (box.hidden) return;
-    if (!list.length) { box.innerHTML = `<h3>Client views</h3><p class="vb-none">Not opened yet. Stephanie gets an email after they look at the link.</p>`; return; }
+    const keepOpen = box.dataset.for === String(r.id) && box.open;
+    box.dataset.for = r.id;
+    if (!list.length) { box.innerHTML = `<summary>Client views <span>not opened yet</span></summary><p class="vb-none">Stephanie gets an email after they look at the link.</p>`; box.open = keepOpen; return; }
     const devs = new Set(list.map((x) => x.visitor).filter(Boolean)).size;
-    box.innerHTML = `<h3>Client views</h3><p class="vb-sum">Opened ${list.length} time${list.length > 1 ? "s" : ""}${devs > 1 ? ` on ${devs} devices` : ""}. Last: ${esc(ago(list[0].last_seen_at))}.</p>
-      <ul>${list.slice(0, 6).map((x) => {
-        const top = Object.entries(x.sections || {}).sort((a, b) => b[1] - a[1]).filter((e) => e[1] >= 5).slice(0, 2).map((e) => LABEL[e[0]] || e[0]);
+    const liveNow = Date.now() - Date.parse(list[0].last_seen_at) < 90e3 && !list[0].ended;
+    box.innerHTML = `<summary>Client views <span>${liveNow ? '<b class="vb-now">looking now</b>' : `opened ${list.length} time${list.length > 1 ? "s" : ""}, last ${esc(ago(list[0].last_seen_at))}`}</span></summary>
+      <p class="vb-sum">Opened ${list.length} time${list.length > 1 ? "s" : ""}${devs > 1 ? ` on ${devs} devices` : ""}. Last: ${esc(ago(list[0].last_seen_at))}. Stephanie gets an email after each visit.</p>
+      <ul>${list.slice(0, 8).map((x) => {
+        const top = Object.entries(x.sections || {}).sort((a, b) => b[1] - a[1]).filter((e) => e[1] >= 5).slice(0, 3).map((e) => LABEL[e[0]] || e[0]);
         const tabs = Object.keys(x.tabs || {}); if (!top.length && tabs.length) top.push(...Object.entries(x.tabs).sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]));
-        const a = x.actions || {}, did = [a.print && "printed", a.copy && "copied text", a.call && "tapped the phone number", x.live_seconds >= x.seconds * 0.7 && "during Present live"].filter(Boolean);
+        const a = x.actions || {}, did = [a.print && "printed or saved a PDF", a.copy && "copied text", a.call && "tapped the phone number", a.text && "tapped text", a.bottom && "scrolled to the bottom", x.live_seconds >= x.seconds * 0.7 && "during Present live"].filter(Boolean);
         const live = Date.now() - Date.parse(x.last_seen_at) < 90e3 && !x.ended;
-        return `<li><b>${esc(new Date(x.started_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</b> · ${esc(dur(x.seconds))} · ${esc(x.device || "")}${live ? ' · <span class="vb-now">looking now</span>' : ""}${top.length ? `<br><span>Mostly ${esc(top.join(" and "))}</span>` : ""}${did.length ? `<span>${top.length ? "; " : "<br>"}${esc(did.join(", "))}</span>` : ""}</li>`;
-      }).join("")}</ul>`;
+        return `<li><b>${esc(new Date(x.started_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</b> · ${esc(dur(x.seconds))} · ${esc(x.device || "")}${live ? ' · <span class="vb-now">looking now</span>' : ""}${top.length ? `<br><span>Mostly ${esc(top.join(", ").replace(/, ([^,]*)$/, " and $1"))}</span>` : ""}${did.length ? `<span>${top.length ? "; " : "<br>"}${esc(did.join(", "))}</span>` : ""}</li>`;
+      }).join("")}</ul>${list.length > 8 ? `<p class="vb-none">Showing the last 8 of ${list.length} visits.</p>` : ""}`;
+    box.open = keepOpen || window.tmcOpenViews === true;
+    window.tmcOpenViews = false;
   };
+  // Clicking "Viewed 16 hr ago" in the client list opens that client with Client views open
+  document.addEventListener("pointerdown", (e) => { if (e.target.closest && e.target.closest(".view-chip")) window.tmcOpenViews = true; }, true);
 
   const css = document.createElement("style");
   css.textContent = `.chip.view-chip { background: #eef7f7; color: var(--navy, #1B2A3A); box-shadow: inset 0 0 0 1px #b9e6e6 }
 .chip.view-chip.now { background: #fff3e6; color: #9a3412; box-shadow: inset 0 0 0 1px #fdba74 }
-.views-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line, #e5e0d6) }
-.views-box h3 { margin: 0 0 4px; font-size: 15px }
+.views-box { margin: 10px 0 4px; padding: 8px 12px; border: 1px solid #b9e6e6; border-radius: 10px; background: #f4fbfb }
+.views-box summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--navy, #1B2A3A) }
+.views-box summary span { font-weight: 400; color: var(--muted, #5b6470); margin-left: 4px }
+.views-box[open] summary { margin-bottom: 6px }
+.chip.view-chip { cursor: pointer }
 .views-box p { margin: 0 0 6px; font-size: 13px; color: var(--muted, #5b6470) }
 .views-box ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px }
 .views-box li { line-height: 1.35 } .views-box li span { color: var(--muted, #5b6470) }
