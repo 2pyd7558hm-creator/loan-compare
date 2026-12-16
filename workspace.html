@@ -1075,6 +1075,10 @@ body.app .fr-wrap:not(:empty) { display: block }
 .fr-fees td { padding: 4px 0; border-bottom: 1px solid var(--line); white-space: normal }
 .fr-fees td:last-child { text-align: right; padding-left: 12px }
 .fr-fees tr.strong td { font-weight: 700 }
+.fr-fees tr.sub td { text-align: left !important; padding-left: 0 !important; padding-top: 10px; font-weight: 600; color: var(--navy, #1B2A3A); border-bottom: 0 }
+.fr-fees td small { color: var(--muted) }
+.fr-fees input[type=number] { width: 96px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; text-align: right }
+.fr-ctl select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; max-width: 220px }
 .fr-fees p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted) }
 @media print { .fr-fees:not([open]) table, .fr-fees:not([open]) p { display: none } }
 @media (max-width: 640px) { .fr-tbl th, .fr-tbl td { padding: 8px 8px; font-size: 13.5px } .fr-tbl th:first-child, .fr-tbl td:first-child { width: 34% } .fr-save { font-size: 19px } .fr-head { padding: 12px } .fr-ctl { padding: 10px 12px } }
@@ -2223,12 +2227,37 @@ $("dykNotes").addEventListener("click", (e) => {
    Labeled "Future Refinance" (David's wording); the fine print says future rates, values and approval can't be known. */
 // Closing costs come from our refinance fee template (David 2026-12-16: "Ensure we are putting the Refinance template in
 // their closing costs"): the same template a refinance comparison starts with, its borrower-paid fees (not prepaids or escrows)
-function frDefaults(r) {
-  const t = defaultTemplate(true, false);
-  const fees = t && /refi/i.test(t.name) ? t.items.filter((it) => !it.prepaid && (it.by || "B") === "B")
-    .map((it) => ({ name: it.name, v: Math.round((+it.amt || 0) + (+it.pct || 0) * r.loan / 100) })).filter((x) => x.v > 0) : [];
-  const sum = fees.reduce((a, x) => a + x.v, 0);
-  return { cost: fees.length ? Math.round(sum / 100) * 100 : 4000, fees, sum, tpl: fees.length ? t.name : "" };
+// Future Refinance costs come from one of our fee templates (a refinance one by default). Staff can pick another and
+// change any fee; the fees are copied into the plan so a client link shows exactly what staff saw.
+const frTpls = () => feeTemplates.filter((t) => !isCashTpl(t));
+function frItems(f) {
+  if (f.items && f.items.length) return f.items;
+  const t = (f.tpl && feeTemplates.find((x) => x.name === f.tpl)) || defaultTemplate(true, false);
+  if (!t) return [];
+  const items = normFeeItems(JSON.parse(JSON.stringify(t.items)), t.state).filter((it) => (it.by || "B") !== "S" && (it.by || "B") !== "L")
+    .map((it) => ({ name: it.name, amt: +it.amt || 0, pct: +it.pct || 0, prepaid: !!it.prepaid }));
+  // Save the copy only once the real templates have loaded (staff); otherwise just use it for this view
+  if (document.body.classList.contains("staff") && !document.body.classList.contains("readonly") && (() => { try { return tplFromDb; } catch (e) { return false; } })()) { f.tpl = t.name; f.items = items; }
+  return items;
+}
+// One option's refinance costs: closing costs (paid for good) and the new escrow account + prepaid interest (your own money, set aside again)
+function frCosts(r, f, owed, rate) {
+  const h = homeOf(r.s), fees = [], pre = [];
+  for (const [i, it] of frItems(f).entries()) {
+    let v;
+    if (it.fix != null) v = +it.fix;
+    else if (it.prepaid && /prepaid interest/i.test(it.name)) v = owed * rate / 100 / 365 * PREPAID_DAYS;
+    else if (it.prepaid && /hazard.*premium|insurance premium/i.test(it.name)) v = +h.insurance || 0;
+    else if (it.prepaid && /hazard.*reserve|insurance reserve/i.test(it.name)) v = (+h.insurance || 0) / 12 * 6;
+    else if (it.prepaid && /tax.*reserve/i.test(it.name)) v = (+h.taxes || 0) / 12 * 6;
+    else if (/deed|transfer|stamp|documentary/i.test(it.name) && it.amt === 0) v = 0; // no deed tax on a refinance
+    else v = (+it.amt || 0) + (+it.pct || 0) * owed / 100;
+    const note = it.fix != null ? "" : it.prepaid && /prepaid interest/i.test(it.name) ? PREPAID_DAYS + " days" : it.prepaid && /reserve/i.test(it.name) ? "6 mo" : it.prepaid && /premium/i.test(it.name) ? "1 yr" : "";
+    (it.prepaid ? pre : fees).push({ i, name: it.name, v: Math.round(v), note });
+  }
+  const sum = (a) => a.reduce((t, x) => t + x.v, 0);
+  if (!fees.length && !pre.length) return { fees, pre, cost: 4000, escrow: 0, none: true };
+  return { fees, pre, cost: sum(fees), escrow: sum(pre) };
 }
 let frSeen = null; // the client's own year taps on a client link (not saved)
 const frYear = (f) => Math.min(Math.max(1, Math.round(+(frSeen != null ? frSeen : f.yr) || 3)), 10);
@@ -2243,10 +2272,10 @@ function frMi(type, loan, ltv, term) {
 function frOne(r, f, yr) {
   const s = r.s, m = yr * 12;
   if (yr >= s.term || !(r.bal[Math.min(m, r.bal.length - 1)] > 0)) return null; // paid off by then
-  const d = frDefaults(r), cost = f.cost != null && +f.cost >= 0 ? +f.cost : d.cost, roll = f.roll !== false, rate = frNewRate(f, r);
+  const roll = f.roll !== false, rate = frNewRate(f, r);
   const value = homeOf(s).price * Math.pow(1 + (+state.appreciation || 0) / 100, yr);
   const valueAt = (y) => homeOf(s).price * Math.pow(1 + (+state.appreciation || 0) / 100, y);
-  const owed = r.bal[m], loan = owed + (roll ? cost : 0), ltv = value > 0 ? loan / value * 100 : 100;
+  const owed = r.bal[m], d = frCosts(r, f, owed, rate), cost = d.cost, escrow = d.escrow, loan = owed + (roll ? cost + escrow : 0), ltv = value > 0 ? loan / value * 100 : 100;
   // Same length as the option (a 15-year refinances into a 15-year), so a lower payment isn't just a longer loan
   const nTerm = s.term >= 30 ? 30 : s.term, n = nTerm * 12;
   const rr = rate / 1200, pi = rr ? loan * rr / (1 - Math.pow(1 + rr, -n)) : loan / n;
@@ -2255,16 +2284,22 @@ function frOne(r, f, yr) {
   const now = curPI + r.escrow + r.pi2, then = pi + mi + r.escrow + r.pi2, save = now - then;
   // The first year a refinance could leave no mortgage insurance at all
   let miOffYr = null;
-  if (mi > 0) for (let y = yr + 1; y <= Math.min(29, s.term - 1); y++) { const b = r.bal[y * 12]; if (b > 0 && (b + (roll ? cost : 0)) <= 0.8 * valueAt(y)) { miOffYr = y; break; } }
-  return { nTerm, r, yr, rate, cost, roll, value, owed, loan, ltv, pi, mi, note, curPI, curMi, now, then, save, be: save > 0.5 ? Math.ceil(cost / save) : null, equity: value - owed, d, miOffYr };
+  if (mi > 0) for (let y = yr + 1; y <= Math.min(29, s.term - 1); y++) { const b = r.bal[y * 12]; if (b > 0 && (b + (roll ? cost + escrow : 0)) <= 0.8 * valueAt(y)) { miOffYr = y; break; } }
+  return { nTerm, r, yr, rate, cost, escrow, roll, value, owed, loan, ltv, pi, mi, note, curPI, curMi, now, then, save, be: save > 0.5 ? Math.ceil(cost / save) : null, equity: value - owed, d, miOffYr };
 }
+let frFeesOpen = false;
 function frFees(x, staff, money) {
-  const d = x.d, typed = state.frefi.cost != null && Math.round(x.cost) !== d.cost;
-  if (!d.fees.length) return `<p class="fr-fine fr-costs">New closing costs: about ${money(x.cost)} for each option${staff ? " (no refinance fee template found, so this is a typed or standard estimate)" : ""}.</p>`;
-  if (typed) return `<p class="fr-fine fr-costs">New closing costs: about ${money(x.cost)} for each option${staff ? ` (typed in; our ${dykEsc(d.tpl)} fee template comes to about ${money(d.sum)}. Clear the box to use it.)` : "."}</p>`;
-  return `<details class="fr-fees"><summary>New closing costs: about ${money(x.cost)} <span>from our ${dykEsc(d.tpl)} fee template</span></summary>
-    <table>${d.fees.map((f) => `<tr><td>${dykEsc(f.name)}</td><td>${money(f.v)}</td></tr>`).join("")}<tr class="strong"><td>Total</td><td>${money(d.sum)}</td></tr></table>
-    <p>Prepaid interest and the new escrow account aren't included; they're usually offset by the refund of the old escrow account. The title fee can change a little with the loan size.</p></details>`;
+  const d = x.d, f = state.frefi;
+  if (d.none) return `<p class="fr-fine fr-costs">New closing costs: about ${money(x.cost)} for each option.</p>`;
+  const cell = (it) => staff ? `<input type="number" min="0" step="1" data-fr="fee" data-i="${it.i}" value="${it.v}" aria-label="${escAttr(it.name)}">` : money(it.v);
+  const line = (it) => `<tr><td>${dykEsc(it.name)}${it.note ? ` <small>${it.note}</small>` : ""}</td><td>${cell(it)}</td></tr>`;
+  const sub = (t) => `<tr class="sub"><td colspan="2">${t}</td></tr>`;
+  const tot = (t, v) => `<tr class="strong"><td>${t}</td><td>${money(v)}</td></tr>`;
+  const picked = staff && f.items && f.items.some((it) => it.fix != null);
+  return `<details class="fr-fees"${frFeesOpen ? " open" : ""}><summary>New closing costs about ${money(x.cost)}${d.pre.length ? `, plus about ${money(x.escrow)} for the new escrow account and prepaid interest` : ""}${staff && f.tpl ? ` <span>from the ${dykEsc(f.tpl)} template</span>` : ""}</summary>
+    <table>${sub("Closing costs")}${d.fees.map(line).join("")}${tot("Closing costs", x.cost)}
+    ${d.pre.length ? sub("New escrow account and prepaid interest") + d.pre.map(line).join("") + tot("Escrow and prepaid interest", x.escrow) : ""}</table>
+    <p>${d.pre.length ? "The new loan sets up a new escrow account: 6 months of taxes and insurance, plus " + PREPAID_DAYS + " days of interest. That's your money set aside again, not a fee: the old escrow account is refunded to you a few weeks after closing. " : ""}${x.roll ? "Both are added to the new loan here. " : "These are paid at closing here, not added to the loan. "}Figures shown for option ${LETTERS[state.scenarios.indexOf(x.r.s)] || "A"}; title and interest change a little with each loan size.${staff ? ` Type over any amount to change it for this client.${picked ? ` <button class="btn link" type="button" data-fr="feereset">Undo my changes</button>` : ""}` : ""}</p></details>`;
 }
 function renderFr(res) {
   const box = $("frBox"), tog = $("frTog"), wrap = $("table") && $("table").closest(".table-wrap"); if (!box || !tog) return;
@@ -2288,7 +2323,7 @@ function renderFr(res) {
   const ctl = staff ? `<div class="fr-ctl staff-only">
       <label class="chk"><input type="radio" name="frRate" data-fr="fixed" value="0"${!f.fixed ? " checked" : ""}> New rates lower by <input type="number" min="0" max="5" step="0.125" data-fr="drop" value="${frDrop(f)}"> %</label>
       <label class="chk"><input type="radio" name="frRate" data-fr="fixed" value="1"${f.fixed ? " checked" : ""}> One rate for all <input type="number" min="1" max="15" step="0.125" data-fr="rate" value="${f.rate != null ? f.rate : ""}" placeholder="e.g. 5.875"> %</label>
-      <label>New closing costs $<input type="number" min="0" step="100" data-fr="cost" value="${f.cost != null ? f.cost : ""}" placeholder="${first ? first.d.cost : 4000}"></label>
+      <label>Fee template<select data-fr="tpl">${frTpls().map((t) => `<option${t.name === (f.tpl || (defaultTemplate(true, false) || {}).name) ? " selected" : ""}>${dykEsc(t.name)}</option>`).join("")}</select></label>
       <label class="chk"><input type="checkbox" data-fr="roll"${f.roll !== false ? " checked" : ""}> Add the costs to the new loan</label>
       <button class="btn link" type="button" data-fr="off">Remove</button><span class="fr-hint">Year buttons: the one you pick is what your client sees first; they can tap others.</span></div>` : "";
   const tagOf = (i) => `<span class="tag" style="background:var(${COLORS[i]})">${LETTERS[i]}</span>`;
@@ -2308,8 +2343,10 @@ function renderFr(res) {
       ${row("Estimated loan balance", (x) => money(x.owed))}
       ${row("Estimated equity", (x) => money(x.equity))}
       ${grp("The new loan")}
-      ${row(`New loan amount${first && first.roll && first.cost ? `<small>incl. about ${money(first.cost)} costs</small>` : ""}`, (x) => money(x.loan))}
+      ${row(`New loan amount${first && first.roll && first.cost ? `<small>incl. about ${money(first.cost + first.escrow)} costs and escrow</small>` : ""}`, (x) => money(x.loan))}
       ${row("New rate (estimate)", (x) => arrow(pct(x.r.s.rate), pct(x.rate)) + `<small>${x.nTerm} yr</small>`)}
+      ${row("New closing costs", (x) => money(x.cost))}
+      ${first && first.escrow ? row("New escrow + prepaid interest<small>refund of old escrow comes back to you</small>", (x) => money(x.escrow)) : ""}
       ${row("Principal &amp; interest", (x) => arrow(money(x.curPI > 0 ? x.r.pi : 0), money(x.pi)))}
       ${row("Mortgage insurance", (x) => arrow(x.curMi > 0.5 ? money(x.curMi) : "None", x.mi ? money(x.mi) : `<span class="fr-good">None</span>`) +
         (x.mi && x.miOffYr ? `<small>none if you refinance in year ${x.miOffYr} or later</small>` : x.note ? `<small>${x.note}</small>` : ""))}
@@ -2323,15 +2360,19 @@ function frChanged(save) { render(); if (typeof file !== "undefined" && file) dr
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("#frBox [data-fr], #frTog [data-fr]"); if (!b || b.tagName === "INPUT") return;
   const a = b.dataset.fr, f = state.frefi, ro = document.body.classList.contains("readonly");
-  if (a === "add") { state.frefi = { on: true, yr: 3, drop: 1, fixed: false, rate: null, cost: null, roll: true, view: "fr" }; frSeen = null; return frChanged(true); }
+  if (a === "add") { state.frefi = { on: true, yr: 3, drop: 1, fixed: false, rate: null, roll: true, view: "fr" }; frSeen = null; return frChanged(true); }
   if (!f) return;
   if (a === "off") { state.frefi = null; return frChanged(true); }
+  if (a === "feereset") { f.items.forEach((it) => delete it.fix); frFeesOpen = true; return frChanged(true); }
   if (a === "view") { f.view = b.dataset.v; frChanged(!ro); const t = $("frTog"); if (t) t.scrollIntoView({ block: "nearest" }); return; }
   if (a === "yr") { const y = +b.dataset.y; if (ro) { frSeen = y; if (window.tmcFrYear) tmcFrYear(y); frChanged(false); } else { f.yr = y; frSeen = null; frChanged(true); } }
 });
+$("frBox").addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("fr-fees")) frFeesOpen = e.target.open; }, true);
 $("frBox").addEventListener("change", (e) => {
   const t = e.target, a = t.dataset && t.dataset.fr, f = state.frefi; if (!a || !f) return;
   if (a === "roll") f.roll = t.checked;
+  else if (a === "tpl") { f.tpl = t.value; f.items = null; delete f.cost; }
+  else if (a === "fee") { const it = (f.items || [])[+t.dataset.i], v = parseFloat(t.value); if (it) it.fix = isFinite(v) && v >= 0 ? v : null; frFeesOpen = true; return setTimeout(() => frChanged(true)); }
   else if (a === "fixed") f.fixed = t.value === "1";
   else { const v = parseFloat(t.value); f[a] = isFinite(v) ? v : null; if (a === "rate" && f[a] != null) f.fixed = true; if (a === "drop") f.fixed = false; }
   frChanged(true);
@@ -2537,7 +2578,8 @@ function fillFeeTemplateSelect() {
 // Loan options start with our own fee template: Xpert Purchase (Xpert Condo Purchase or Xpert Refinance when they fit)
 function defaultTemplate(refi, condo) {
   const by = (re) => feeTemplates.find((t) => re.test(t.name));
-  return (refi ? by(/^xpert refi/i) : condo ? by(/^xpert condo/i) : null) || by(/^xpert purchase$/i) || by(/^xpert purchase/i) || null;
+  // Names changed over time ("Xpert Refinance" -> "Refinance"); match either
+  return (refi ? by(/^(xpert )?refi/i) : condo ? by(/^(xpert )?condo/i) : null) || by(/^(xpert )?purchase$/i) || by(/^(xpert )?purchase/i) || null;
 }
 function applyDefaultTemplate(refi, condo) {
   const t = defaultTemplate(refi, condo);
