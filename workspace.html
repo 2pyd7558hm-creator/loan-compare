@@ -999,6 +999,16 @@ body.app .fr-wrap:not(:empty) { display: block }
 .fr-tbl tr.strong td { font-weight: 700 }
 .fr-tbl td.good { color: #0f766e; font-weight: 700 }
 .fr-fine { margin: 0; padding: 10px 18px 14px; font-size: 12.5px; color: var(--muted) }
+.fr-fine.fr-costs { padding-bottom: 0; font-size: 13.5px }
+.fr-fees { margin: 10px 18px 0; font-size: 14px }
+.fr-fees summary { cursor: pointer; font-weight: 600; color: var(--navy, #1B2A3A) }
+.fr-fees summary span { font-weight: 400; color: var(--muted) }
+.fr-fees table { width: 100%; min-width: 0; max-width: 460px; border-collapse: collapse; margin: 8px 0 4px; font-size: 13.5px }
+.fr-fees td { padding: 4px 0; border-bottom: 1px solid var(--line); white-space: normal }
+.fr-fees td:last-child { text-align: right; padding-left: 12px }
+.fr-fees tr.strong td { font-weight: 700 }
+.fr-fees p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted) }
+@media print { .fr-fees:not([open]) table, .fr-fees:not([open]) p { display: none } }
 @media (max-width: 640px) { .fr-tbl th, .fr-tbl td { padding: 8px 8px; font-size: 13.5px } .fr-tbl th:first-child, .fr-tbl td:first-child { width: 34% } .fr-save { font-size: 19px } .fr-head { padding: 12px } .fr-ctl { padding: 10px 12px } }
 .dyk-wrap { display: none; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 26px 22px; margin: 26px 0 22px }
 body.app .dyk-wrap:not(:empty) { display: grid }
@@ -2140,10 +2150,14 @@ $("dykNotes").addEventListener("click", (e) => {
    growth rate above, the balance paid down on schedule, new closing costs (Xpert Refinance template unless typed),
    a lower rate, a new 30-year term, and no mortgage insurance once the new loan is 80% of the value or less.
    Labeled "Future Refinance" (David's wording); the fine print says future rates, values and approval can't be known. */
+// Closing costs come from our refinance fee template (David 2026-12-16: "Ensure we are putting the Refinance template in
+// their closing costs"): the same template a refinance comparison starts with, its borrower-paid fees (not prepaids or escrows)
 function frDefaults(r) {
-  const t = feeTemplates.find((x) => /xpert refinance/i.test(x.name || ""));
-  const cost = t ? t.items.filter((it) => !it.prepaid && (it.by || "B") === "B").reduce((a, it) => a + (+it.amt || 0) + (+it.pct || 0) * r.loan / 100, 0) : 4000;
-  return { rate: Math.max(1, Math.round((r.s.rate - 1) * 8) / 8), cost: Math.round(cost / 100) * 100 };
+  const t = defaultTemplate(true, false);
+  const fees = t && /refi/i.test(t.name) ? t.items.filter((it) => !it.prepaid && (it.by || "B") === "B")
+    .map((it) => ({ name: it.name, v: Math.round((+it.amt || 0) + (+it.pct || 0) * r.loan / 100) })).filter((x) => x.v > 0) : [];
+  const sum = fees.reduce((a, x) => a + x.v, 0);
+  return { rate: Math.max(1, Math.round((r.s.rate - 1) * 8) / 8), cost: fees.length ? Math.round(sum / 100) * 100 : 4000, fees, sum, tpl: fees.length ? t.name : "" };
 }
 function frMath(res) {
   const f = state.frefi; if (!f || !f.on || !res.length) return null;
@@ -2160,6 +2174,14 @@ function frMath(res) {
   const now = curPI + r.escrow + r.pi2, then = pi + mi + r.escrow + r.pi2, save = now - then;
   const be = save > 0.5 ? Math.ceil(cost / save) : null;
   return { i, r, yr, rate, cost, roll, value, owed, loan, ltv, pi, mi, curPI, now, then, save, be, d, equity: value - loan };
+}
+function frFees(x, staff, money) {
+  const d = x.d, typed = state.frefi.cost != null && Math.round(x.cost) !== d.cost;
+  if (!d.fees.length) return `<p class="fr-fine fr-costs">New closing costs: about ${money(x.cost)}${staff ? " (no refinance fee template found, so this is a typed or standard estimate)" : ""}.</p>`;
+  if (typed) return `<p class="fr-fine fr-costs">New closing costs: about ${money(x.cost)}${staff ? ` (typed in; our ${dykEsc(d.tpl)} fee template comes to ${money(d.sum)}. Clear the box to use it.)` : "."}</p>`;
+  return `<details class="fr-fees"><summary>New closing costs: about ${money(x.cost)} <span>from our ${dykEsc(d.tpl)} fee template</span></summary>
+    <table>${d.fees.map((f) => `<tr><td>${dykEsc(f.name)}</td><td>${money(f.v)}</td></tr>`).join("")}<tr class="strong"><td>Total</td><td>${money(d.sum)}</td></tr></table>
+    <p>Prepaid interest and the new escrow account aren't included; they're usually offset by the refund of the old escrow account.</p></details>`;
 }
 function renderFr(res) {
   const box = $("frBox"); if (!box) return;
@@ -2191,6 +2213,7 @@ function renderFr(res) {
       ${row("Costs paid back in", "—", x.be ? (x.be < 24 ? x.be + " months" : (x.be / 12).toFixed(1).replace(/\.0$/, "") + " years") : "—")}
       ${row("Home equity", money(x.value - x.owed), money(x.equity))}
     </tbody></table>
+    ${frFees(x, staff, money)}
     <p class="fr-fine">An estimate of what a refinance in year ${x.yr} could look like: the home's value grows ${pct(+state.appreciation || 0, 2)} a year, the balance is paid down on schedule, and taxes, insurance and HOA stay as shown today. Future rates, home values and loan approval can't be known today, and a refinance has its own costs.</p>
   </div>`;
 }
@@ -2818,7 +2841,11 @@ async function clientView() {
   $("cvDate").textContent = "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   lock(false); show("vClient");
   followPresenter();
-  if (window.tmcViewTrack) tmcViewTrack(clientToken); // view alerts for Stephanie (view-tracker.js)
+  // View alerts for Stephanie (view-tracker.js) and "Ask about your plan" (plan-chat.js); if those files are still
+  // loading, they start themselves from tmcClientToken
+  window.tmcClientToken = clientToken;
+  if (window.tmcViewTrack) tmcViewTrack(clientToken);
+  if (window.tmcPlanChat) tmcPlanChat(clientToken);
 }
 
 /* ---- Staff ---- */
@@ -5206,7 +5233,8 @@ addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 onScrollLayout();
 </script>
-<script src="view-tracker.js?v=20261216"></script>
+<script src="view-tracker.js?v=20261216b"></script>
+<script src="plan-chat.js?v=20261216a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
