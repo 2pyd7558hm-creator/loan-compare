@@ -1019,6 +1019,23 @@ body.app .fr-wrap:not(:empty) { display: block }
 .fr-tbl tr.strong td { font-weight: 700 }
 .fr-tbl td.good { color: #0f766e; font-weight: 700 }
 .fr-fine { margin: 0; padding: 10px 18px 14px; font-size: 12.5px; color: var(--muted) }
+/* Loan type over term, stacked (David 2026-12-16) */
+#table .lt-term { display: block }
+/* Future Refinance looks different from today's numbers (David 2026-12-16): teal switch and bubble, navy card head, teal table */
+.fr-tog-in button[data-v="fr"][aria-pressed=true], #calcTabs .tab.fr-tab[aria-current=true] { background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); box-shadow: 0 0 0 2px rgba(60,192,193,.25) }
+#calcTabs .tab.fr-tab::before { content: "↻ "; color: var(--teal, #3CC0C1) }
+#calcTabs .tab.fr-tab[aria-current=true]::before { color: var(--navy, #1B2A3A) }
+.fr-card.fr-future { border: 2px solid var(--teal, #3CC0C1); box-shadow: 0 10px 30px rgba(27,42,58,.12) }
+.fr-card.fr-future .fr-head { background: var(--navy, #1B2A3A); border-bottom: 3px solid var(--teal, #3CC0C1) }
+.fr-card.fr-future .fr-head h3 { color: #fff }
+.fr-card.fr-future .fr-head p { color: #C9D3DC }
+.fr-card.fr-future .fr-badge { display: inline-block; margin-left: 10px; vertical-align: 3px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); border-radius: 999px; padding: 2px 10px; font: 700 12px/1.6 var(--font-body, system-ui); letter-spacing: .04em; text-transform: uppercase }
+.fr-card.fr-future .fr-yrs { background: #f2fbfb }
+#frTable thead th { background: #E6F7F7 }
+#frTable thead th:first-child { background: #E6F7F7 }
+#frTable tr.group td { background: #d9f1f1; color: #1f6f70 }
+#frTable tr.fr-big td { background: #f2fbfb }
+#frTable tr.fr-big td:first-child { background: #f2fbfb }
 /* Today / Future Refinance switch above the comparison table, and the all-options Future Refinance table */
 .fr-tog:empty { display: none }
 .fr-tog { margin: 0 0 10px }
@@ -2279,8 +2296,8 @@ function renderFr(res) {
   const row = (label, fn, cls = "") => `<tr class="${cls}"><td>${label}</td>${xs.map((x) => cell(x, fn)).join("")}</tr>`;
   const grp = (t) => `<tr class="group"><td colspan="${res.length + 1}"><span class="g-l">${t}</span></td></tr>`;
   const arrow = (a, b) => `${a} <span class="fr-ar">→</span> ${b}`;
-  box.innerHTML = `<div class="fr-card">
-    <div class="fr-head"><div><h3>Future Refinance</h3><p>Rates tend to come down at some point. Here's what each option could look like if you refinance in year ${yr}. These are estimates.</p></div></div>
+  box.innerHTML = `<div class="fr-card fr-future">
+    <div class="fr-head"><div><h3>Future Refinance<span class="fr-badge">Year ${yr} · estimate</span></h3><p>Rates tend to come down at some point. Here's what each option could look like if you refinance in year ${yr}. These are estimates.</p></div></div>
     ${yrs}${ctl}
     <div class="table-wrap fr-tw"><table class="fr-all" id="frTable"><thead><tr><th></th>${res.map((r, i) => `<th>${tagOf(i)}${dykEsc(r.s.name)}</th>`).join("")}</tr></thead><tbody>
       ${grp("Payment")}
@@ -2353,7 +2370,7 @@ function render() {
   $("table").innerHTML = `<thead><tr><th></th>${res.map((r, i) => `<th>${tagOf(i)}${nameBr(r.s.name)}</th>`).join("")}</tr></thead><tbody>
     ${!refiNow && res.some((r) => r.s.home) ? group("Home") + row("Purchase price", (r) => usd.format(homeOf(r.s).price)) + row("Taxes, insurance / yr", (r) => usd.format(homeOf(r.s).taxes) + " · " + usd.format(homeOf(r.s).insurance)) + (res.some((r) => homeOf(r.s).hoa) ? row("HOA / mo", (r) => usd.format(homeOf(r.s).hoa)) : "") : ""}
     ${group("Loan")}
-    ${row("Loan type / term", (r) => `${typeOf(r)} · ${r.s.term} yr ${r.s.arm ? `${r.s.arm}/6 ARM` : "fixed"}`)}
+    ${row("Loan type / term", (r) => `${typeOf(r)}<span class="lt-term">${r.s.term} yr ${r.s.arm ? `${r.s.arm}/6 ARM` : "fixed"}</span>`)}
     ${row("Interest rate", (r) => pct(r.s.rate))}
     ${row("APR (estimated)", (r) => pct(r.apr))}
     ${row("Loan amount", (r) => usd.format(r.loan) + (r.financed ? `<div style="font-size:12px;color:var(--muted)">incl. ${usd.format(r.financed)} financed</div>` : ""))}
