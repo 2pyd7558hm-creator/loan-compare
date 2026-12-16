@@ -2232,15 +2232,17 @@ $("dykNotes").addEventListener("click", (e) => {
 // their closing costs"): the same template a refinance comparison starts with, its borrower-paid fees (not prepaids or escrows)
 // Future Refinance costs come from one of our fee templates (a refinance one by default). Staff can pick another and
 // change any fee; the fees are copied into the plan so a client link shows exactly what staff saw.
+const FR_PREPAID_DAYS = 5; // David 2026-12-16: refinance prepaid interest is 5 days
 const frTpls = () => feeTemplates.filter((t) => !isCashTpl(t));
 function frItems(f) {
   if (f.items && f.items.length) return f.items;
   const t = (f.tpl && feeTemplates.find((x) => x.name === f.tpl)) || defaultTemplate(true, false);
   if (!t) return [];
   const items = normFeeItems(JSON.parse(JSON.stringify(t.items)), t.state).filter((it) => (it.by || "B") !== "S" && (it.by || "B") !== "L")
+    .filter((it) => !(it.prepaid && /premium/i.test(it.name))) // the client's homeowners policy carries over: no new premium
     .map((it) => ({ name: it.name, amt: +it.amt || 0, pct: +it.pct || 0, prepaid: !!it.prepaid }));
   // Save the copy only once the real templates have loaded (staff); otherwise just use it for this view
-  if (document.body.classList.contains("staff") && !document.body.classList.contains("readonly") && (() => { try { return tplFromDb; } catch (e) { return false; } })()) { f.tpl = t.name; f.items = items; }
+  if (document.body.classList.contains("staff") && !document.body.classList.contains("readonly") && (() => { try { return tplFromDb; } catch (e) { return false; } })()) { f.tpl = t.name; f.items = items; setTimeout(() => { if (typeof calcChanged === "function") calcChanged(); }); } // saved so the client link shows the same fees
   return items;
 }
 // One option's refinance costs: closing costs (paid for good) and the new escrow account + prepaid interest (your own money, set aside again)
@@ -2249,13 +2251,13 @@ function frCosts(r, f, owed, rate) {
   for (const [i, it] of frItems(f).entries()) {
     let v;
     if (it.fix != null) v = +it.fix;
-    else if (it.prepaid && /prepaid interest/i.test(it.name)) v = owed * rate / 100 / 365 * PREPAID_DAYS;
+    else if (it.prepaid && /prepaid interest/i.test(it.name)) v = owed * rate / 100 / 365 * FR_PREPAID_DAYS;
     else if (it.prepaid && /hazard.*premium|insurance premium/i.test(it.name)) v = +h.insurance || 0;
     else if (it.prepaid && /hazard.*reserve|insurance reserve/i.test(it.name)) v = (+h.insurance || 0) / 12 * 6;
     else if (it.prepaid && /tax.*reserve/i.test(it.name)) v = (+h.taxes || 0) / 12 * 6;
     else if (/deed|transfer|stamp|documentary/i.test(it.name) && it.amt === 0) v = 0; // no deed tax on a refinance
     else v = (+it.amt || 0) + (+it.pct || 0) * owed / 100;
-    const note = it.fix != null ? "" : it.prepaid && /prepaid interest/i.test(it.name) ? PREPAID_DAYS + " days" : it.prepaid && /reserve/i.test(it.name) ? "6 mo" : it.prepaid && /premium/i.test(it.name) ? "1 yr" : "";
+    const note = it.fix != null ? "" : it.prepaid && /prepaid interest/i.test(it.name) ? FR_PREPAID_DAYS + " days" : it.prepaid && /reserve/i.test(it.name) ? "6 mo" : it.prepaid && /premium/i.test(it.name) ? "1 yr" : "";
     (it.prepaid ? pre : fees).push({ i, name: it.name, v: Math.round(v), note });
   }
   const sum = (a) => a.reduce((t, x) => t + x.v, 0);
@@ -2302,7 +2304,7 @@ function frFees(x, staff, money) {
   return `<details class="fr-fees"${frFeesOpen ? " open" : ""}><summary>New closing costs about ${money(x.cost)}${d.pre.length ? `, plus about ${money(x.escrow)} for the new escrow account and prepaid interest` : ""}${staff && f.tpl ? ` <span>from the ${dykEsc(f.tpl)} template</span>` : ""}</summary>
     <table>${sub("Closing costs")}${d.fees.map(line).join("")}${tot("Closing costs", x.cost)}
     ${d.pre.length ? sub("New escrow account and prepaid interest") + d.pre.map(line).join("") + tot("Escrow and prepaid interest", x.escrow) : ""}</table>
-    <p>${d.pre.length ? "The new loan sets up a new escrow account: 6 months of taxes and insurance, plus " + PREPAID_DAYS + " days of interest. That's your money set aside again, not a fee: the old escrow account is refunded to you a few weeks after closing. " : ""}${x.roll ? "Both are added to the new loan here. " : "These are paid at closing here, not added to the loan. "}Figures shown for option ${LETTERS[state.scenarios.indexOf(x.r.s)] || "A"}; title and interest change a little with each loan size.${staff ? ` Type over any amount to change it for this client.${picked ? ` <button class="btn link" type="button" data-fr="feereset">Undo my changes</button>` : ""}` : ""}</p></details>`;
+    <p>${d.pre.length ? "The new loan sets up a new escrow account: 6 months of taxes and insurance, plus " + FR_PREPAID_DAYS + " days of interest. That's your money set aside again, not a fee: the old escrow account is refunded to you a few weeks after closing. " : ""}${x.roll ? "Both are added to the new loan here. " : "These are paid at closing here, not added to the loan. "}Figures shown for option ${LETTERS[state.scenarios.indexOf(x.r.s)] || "A"}; title and interest change a little with each loan size.${staff ? ` Type over any amount to change it for this client.${picked ? ` <button class="btn link" type="button" data-fr="feereset">Undo my changes</button>` : ""}` : ""}</p></details>`;
 }
 function renderFr(res) {
   const box = $("frBox"), tog = $("frTog"), wrap = $("table") && $("table").closest(".table-wrap"); if (!box || !tog) return;
