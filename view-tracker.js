@@ -15,8 +15,10 @@
   // A browser where staff signed in never reports views (set in staffView)
   window.tmcMarkStaffDevice = () => ls.set("tmc_staff_device", "1");
 
+  let tracking = false;
   window.tmcViewTrack = async function (token) {
-    if (!token || ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1") return;
+    if (!token || tracking) return; tracking = true;
+    if (ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1") return;
     try { const { data } = await sb.auth.getSession(); if (data && data.session) return; } catch (e) {}
     let visitor = ls.get("tmc_v"); if (!visitor) { visitor = newId(); ls.set("tmc_v", visitor); }
     const key = "tmc_view_" + token.slice(0, 8);
@@ -82,8 +84,11 @@
     }, true);
   };
 
+  if (window.tmcClientToken) window.tmcViewTrack(window.tmcClientToken);
+
   /* ---- Staff: when clients last looked ---- */
   let views = null; // comparison id -> visits (newest first), or null when the table isn't set up yet
+  let asks = {}; // comparison id -> questions asked on the client link (newest first)
   const ago = (t) => {
     const s = (Date.now() - Date.parse(t)) / 1000;
     if (s < 120) return "just now";
@@ -101,6 +106,10 @@
     if (error) { views = null; return; }
     views = {};
     for (const x of data) (views[x.comparison_id] = views[x.comparison_id] || []).push(x);
+    // "Ask about your plan" questions (plan-chat.js, 023_plan_questions.sql); none until that table is set up
+    const qs = await sb.from("plan_questions").select("id, comparison_id, visitor, question, answer, follow_up, created_at").order("created_at", { ascending: false }).limit(1000);
+    asks = {};
+    if (!qs.error) for (const x of qs.data) (asks[x.comparison_id] = asks[x.comparison_id] || []).push(x);
   };
   // Saved clients: "Viewed 2 hr ago" after the date
   window.tmcViewChip = function (id) {
@@ -120,14 +129,16 @@
       box.addEventListener("toggle", () => { box.dataset.open = box.open ? "1" : ""; });
     }
     const list = r && views ? (views[r.id] || []).filter(counted) : [];
-    box.hidden = !r || (!r.shared && !list.length) || !views;
+    const qs = r ? asks[r.id] || [] : [], qn = qs.filter((x) => x.visitor !== "staff").length;
+    box.hidden = !r || (!r.shared && !list.length && !qs.length) || !views;
     if (box.hidden) return;
     const keepOpen = box.dataset.for === String(r.id) && box.open;
     box.dataset.for = r.id;
-    if (!list.length) { box.innerHTML = `<summary>Client views <span>not opened yet</span></summary><p class="vb-none">Stephanie gets an email after they look at the link.</p>`; box.open = keepOpen; return; }
+    const qHtml = qs.length ? `<div class="vb-qs"><p class="vb-qh">Questions asked in “Ask about your plan” (${qs.length})</p>${qs.slice(0, 15).map((x) => `<details class="vb-q"><summary>${esc(x.question)}<span> · ${esc(ago(x.created_at))}${x.visitor === "staff" ? " · staff test" : ""}</span></summary><div class="vb-a">${esc(x.answer || "")}</div>${x.follow_up ? `<div class="vb-fu">Follow up: ${esc(x.follow_up)}</div>` : ""}</details>`).join("")}</div>` : "";
+    if (!list.length) { box.innerHTML = `<summary>Client views <span>${qs.length ? `${qs.length} question${qs.length > 1 ? "s" : ""}` : "not opened yet"}</span></summary><p class="vb-none">Stephanie gets an email after they look at the link.</p>${qHtml}`; box.open = keepOpen; return; }
     const devs = new Set(list.map((x) => x.visitor).filter(Boolean)).size;
     const liveNow = Date.now() - Date.parse(list[0].last_seen_at) < 90e3 && !list[0].ended;
-    box.innerHTML = `<summary>Client views <span>${liveNow ? '<b class="vb-now">looking now</b>' : `opened ${list.length} time${list.length > 1 ? "s" : ""}, last ${esc(ago(list[0].last_seen_at))}`}</span></summary>
+    box.innerHTML = `<summary>Client views <span>${liveNow ? '<b class="vb-now">looking now</b>' : `opened ${list.length} time${list.length > 1 ? "s" : ""}, last ${esc(ago(list[0].last_seen_at))}`}${qn ? `, ${qn} question${qn > 1 ? "s" : ""}` : ""}</span></summary>
       <p class="vb-sum">Opened ${list.length} time${list.length > 1 ? "s" : ""}${devs > 1 ? ` on ${devs} devices` : ""}. Last: ${esc(ago(list[0].last_seen_at))}. Stephanie gets an email after each visit.</p>
       <ul>${list.slice(0, 8).map((x) => {
         const top = Object.entries(x.sections || {}).sort((a, b) => b[1] - a[1]).filter((e) => e[1] >= 5).slice(0, 3).map((e) => LABEL[e[0]] || e[0]);
@@ -135,7 +146,7 @@
         const a = x.actions || {}, did = [a.print && "printed or saved a PDF", a.copy && "copied text", a.call && "tapped the phone number", a.text && "tapped text", a.bottom && "scrolled to the bottom", x.live_seconds >= x.seconds * 0.7 && "during Present live"].filter(Boolean);
         const live = Date.now() - Date.parse(x.last_seen_at) < 90e3 && !x.ended;
         return `<li><b>${esc(new Date(x.started_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</b> · ${esc(dur(x.seconds))} · ${esc(x.device || "")}${live ? ' · <span class="vb-now">looking now</span>' : ""}${top.length ? `<br><span>Mostly ${esc(top.join(", ").replace(/, ([^,]*)$/, " and $1"))}</span>` : ""}${did.length ? `<span>${top.length ? "; " : "<br>"}${esc(did.join(", "))}</span>` : ""}</li>`;
-      }).join("")}</ul>${list.length > 8 ? `<p class="vb-none">Showing the last 8 of ${list.length} visits.</p>` : ""}`;
+      }).join("")}</ul>${list.length > 8 ? `<p class="vb-none">Showing the last 8 of ${list.length} visits.</p>` : ""}${qHtml}`;
     box.open = keepOpen || window.tmcOpenViews === true;
     window.tmcOpenViews = false;
   };
@@ -154,6 +165,11 @@
 .views-box ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px }
 .views-box li { line-height: 1.35 } .views-box li span { color: var(--muted, #5b6470) }
 .views-box .vb-now { color: #9a3412; font-weight: 600 }
+.vb-qs { margin-top: 10px; padding-top: 8px; border-top: 1px solid #b9e6e6 }
+.views-box .vb-qh { font-weight: 600; color: var(--navy, #1B2A3A) }
+.vb-q { margin: 4px 0; font-size: 13px } .vb-q summary { font-weight: 400; font-size: 13px; color: inherit } .vb-q summary span { color: var(--muted, #5b6470) }
+.vb-a { margin: 4px 0 2px 14px; padding: 6px 8px; background: #fff; border-radius: 8px; line-height: 1.4; white-space: pre-wrap }
+.vb-fu { margin: 2px 0 0 14px; color: #0f766e; font-weight: 600 }
 #list { align-content: start } /* a short list stays at the top instead of spreading out */`;
   document.head.appendChild(css);
 })();
