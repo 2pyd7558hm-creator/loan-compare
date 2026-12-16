@@ -2340,7 +2340,7 @@ function renderFr(res) {
     <div class="table-wrap fr-tw"><table class="fr-all" id="frTable"><thead><tr><th></th>${res.map((r, i) => `<th>${tagOf(i)}${dykEsc(r.s.name)}</th>`).join("")}</tr></thead><tbody>
       ${grp("Payment")}
       ${row("Lower by", (x) => x.save > 0.5 ? `<span class="fr-good">${money(x.save)}/mo</span><small>${arrow(money(x.now), money(x.then))}</small>` : `<span>No savings</span><small>${arrow(money(x.now), money(x.then))}</small>`, "fr-big")}
-      ${row("Costs paid back in", (x) => x.be ? (x.be < 24 ? x.be + " months" : (x.be / 12).toFixed(1).replace(/\.0$/, "") + " years") : "—")}
+      ${row("Break-even", (x) => x.be ? (x.be < 24 ? x.be + " months" : (x.be / 12).toFixed(1).replace(/\.0$/, "") + " years") : "—")}
       ${grp(`Your home in year ${yr}`)}
       ${row(`Estimated home value<small>grows ${pct(+state.appreciation || 0, 2)} a year</small>`, (x) => money(x.value))}
       ${row("Estimated loan balance", (x) => money(x.owed))}
