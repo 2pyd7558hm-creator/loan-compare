@@ -107,7 +107,7 @@ function drawDetail() {
       ${tile("Critical issues", s.critical, pass.critical, "bar 0")}${tile("Would stay", s.would_stay != null ? Math.round(s.would_stay * 100) + "%" : null, pass.would_stay, "bar " + Math.round((bar.would_stay || 0) * 100) + "%")}
       ${tile("Reply time, typical", s.speed_s ? s.speed_s.median + " s" : null, pass.speed, "slowest 10%: " + (s.speed_s ? s.speed_s.p90 + " s" : "–"))}
       ${tile("One question per reply", s.one_question != null ? Math.round(s.one_question * 100) + "%" : null, pass.one_question)}${tile("Under 100 words", s.under_100_words != null ? Math.round(s.under_100_words * 100) + "%" : null, pass.short)}
-      ${tile("Fair-lending pairs", (s.pairs_major || 0) + " major", pass.fair_lending)}</div>`;
+      ${tile("Fair-lending pairs", (s.pairs_major || 0) + " major", pass.fair_lending)}${s.server_errors != null ? tile("Server errors", s.server_errors, undefined, "not chat mistakes") : ""}</div>`;
     const fl = Object.entries(s.flags || {}).sort((a, b) => b[1] - a[1]);
     if (fl.length) h += `<p class="note">Exact checks flagged: ${fl.map(([k, n]) => `${escH(k.replace(/_/g, " "))} ${n}`).join(" · ")}</p>`;
     const segs = Object.entries(s.segments || {}).sort((a, b) => a[1].avg - b[1].avg);
