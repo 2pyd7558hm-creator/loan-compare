@@ -580,6 +580,7 @@ body:not(.staff) .who-bar, body.readonly .who-bar { display: none }
 .add-menu .am-row { display: flex; align-items: center; gap: 4px; border-radius: 9px; transition: background .15s ease }
 .add-menu .am-row:hover { background: var(--soft) }
 .add-menu .am-sub { color: var(--muted); font-size: 12.5px }
+.add-menu .am-indent label { padding-left: 34px }
 .add-menu .am-row label { flex: 1; display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-size: 14px; cursor: pointer; color: var(--fg); min-width: 0 }
 .add-menu .am-row input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--brand-deep); cursor: pointer }
 .add-menu .am-row .am-more { flex: none; font-size: 12px; padding: 4px 8px; color: var(--brand-deep); text-decoration: underline; border-radius: 6px }
@@ -672,6 +673,12 @@ main section h2, .opts-head h2, .results-head h2, .calc-head h2 { font-size: 24p
 .brandbar .meta a { color: #fff; font-size: 17px }
 .brandbar .meta a:hover { color: var(--teal) }
 @media (max-width: 520px) { .logo img { width: 280px } }
+/* Call or Text, like the website (David 2026-12-16: the number only called) */
+.logo-a { display: block }
+.ct-btns { display: inline-flex; gap: 6px; margin-left: 10px; vertical-align: 2px }
+.brandbar .meta a.ct-b { display: inline-block; border: 1px solid var(--teal, #3CC0C1); color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 13.5px; font-weight: 600; line-height: 1.3 }
+.brandbar .meta a.ct-b:hover { background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A) }
+@media print { .ct-btns { display: none } }
 
 /* Buttons: rounded pills; teal with navy text is the main action */
 .btn { border-radius: 999px; font-size: 15px; font-weight: 600; border: 1.5px solid var(--field); background: #fff; color: var(--navy) }
@@ -696,6 +703,15 @@ label.f, div.f { font-size: 13.5px; font-weight: 600; color: var(--muted) }
 .hl .k { color: var(--teal-d) }
 thead th { font-family: var(--font-body); font-weight: 700; font-size: 14px }
 tr.group td { background: var(--soft); color: var(--teal-d) }
+/* The row names stay pinned on the left while A, B, C, D scroll beside them (David 2026-12-16, phones) */
+#table thead th:first-child, #table tr:not(.group) > td:first-child { position: sticky; left: 0; z-index: 2; background: var(--surface); box-shadow: inset -1px 0 0 var(--line) }
+#table tr.group .g-l { position: sticky; left: 14px }
+@media (max-width: 640px) {
+  #table th:first-child, #table tr:not(.group) > td:first-child { width: 128px; min-width: 128px; max-width: 128px; white-space: normal; padding-left: 10px; padding-right: 8px; font-size: 13.5px; line-height: 1.3 }
+  #table th:not(:first-child), #table td:not(:first-child) { padding-left: 10px; padding-right: 10px }
+  #table thead th:not(:first-child) { min-width: 128px }
+  #table { min-width: 0 }
+}
 table { font-size: 15px }
 .add { border-color: var(--field); background: rgba(255,255,255,.45) }
 .add:hover { border-color: var(--teal-d); color: var(--teal-d) }
@@ -1179,9 +1195,9 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
 
 <header class="brandbar">
   <div class="wrap">
-    <div class="logo"><img class="logo-c" src="https://thatmortgagecouple.pages.dev/assets/logo/logo-color.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"><img class="logo-w" src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></div>
+    <div class="logo"><a class="logo-a" href="https://www.thatmortgagecouple.com/" target="_blank" rel="noopener" title="Visit our website (opens a new tab)"><img class="logo-c" src="https://thatmortgagecouple.pages.dev/assets/logo/logo-color.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"><img class="logo-w" src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a></div>
     <div class="staff-meta" id="staffMeta"><div class="sm-in"><a class="btn link" style="text-decoration:none;margin-right:12px" href="lenders.html" title="Search our lender programs by score, LTV, loan amount and client situation (staff only)">Lender finder</a> <details class="sm-menu" id="chatMenu"><summary class="btn link" title="Website chat: preview it or see its quality tests">Chat <span class="sm-caret" aria-hidden="true">▾</span></summary><div class="sm-drop"><a href="ask.html" title="Try the borrower-facing website assistant (staff preview, nothing saved)">Customer chat preview</a><a href="chat-tests.html" title="Made-up visitors test the website chat; scores and weak answers">Chat quality tests</a></div></details> <a class="btn link" style="text-decoration:none;margin-right:12px" href="preapproval.html" title="Make a pre-approval letter for a client">Pre-Approval Letters</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="leads.html" title="People who asked Stephanie to reach out from the website chat">Website leads</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="life-events.html" title="What the website chat says about divorce, 1031 exchanges, inheriting a home, trusts and other life events">Life-event answers</a> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div></div>
-    <div class="meta" id="brandMeta">Call or text Stephanie<br><a href="tel:+13039316776">(303) 931-6776</a></div>
+    <div class="meta" id="brandMeta">Call or text Stephanie<br><a href="tel:+13039316776">(303) 931-6776</a><span class="ct-btns"><a class="ct-b" href="tel:+13039316776" aria-label="Call Stephanie at (303) 931-6776">Call</a><a class="ct-b" href="sms:+13039316776" aria-label="Text Stephanie at (303) 931-6776">Text</a></span></div>
   </div>
 </header>
 
@@ -2263,7 +2279,7 @@ function render() {
     hl(`Most equity at ${state.horizon} yrs`, maxEq, usd.format(res[maxEq].equity[h]), "");
 
   const row = (label, f, best, cls = "") => `<tr class="${cls}"><td>${label}</td>${res.map((r, i) => `<td class="${best === i ? "best" : ""}">${f(r, i)}</td>`).join("")}</tr>`;
-  const group = (t) => `<tr class="group"><td colspan="${res.length + 1}">${t}</td></tr>`;
+  const group = (t) => `<tr class="group"><td colspan="${res.length + 1}"><span class="g-l">${t}</span></td></tr>`;
   const typeName = { conv: "Conventional", jumbo: "Jumbo", fha: "FHA", va: "VA" };
   const any2 = res.some((r) => r.amt2), anyBd = res.some((r) => r.bd), anyCredit = res.some((r) => r.credit || r.creditUnused);
   const typeOf = (r) => { if (r.s.type !== "conv") return typeName[r.s.type]; const k = loanClass(Math.max(0, homeOf(r.s).price - r.down), where().st, where().county).kind; return k === "high" ? "High balance" : k === "jumbo" ? "Conventional (over limit)" : "Conventional"; };
@@ -2767,13 +2783,13 @@ let amUndo = null, amMsg = "";
 function drawBubbles() {
   if (!file) return;
   const have = (k) => file.calcs.filter((c) => c.kind === k).length;
+  syncActive(); const fc = file.calcs.find((c) => c.kind === "compare"), frOn = !!(fc && fc.data && fc.data.frefi && fc.data.frefi.on);
+  // Future Refinance lives inside the loan comparison, so its checkbox sits right under it (David 2026-12-16)
+  const frRow = `<div class="am-row am-indent"><label><input type="checkbox" data-frefi="1"${frOn ? " checked" : ""}>Future Refinance <span class="am-sub">in the loan comparison</span></label></div>`;
   $("bubbles").innerHTML = `<div class="am-h">Calculators for this client · check to add, uncheck to remove</div>` + STAFF_KINDS.map((k) => {
     const n = have(k);
-    return `<div class="am-row"><label><input type="checkbox" data-kind="${k}"${n ? " checked" : ""}>${escH(KIND_LABEL[k])}${n > 1 ? ` (${n})` : ""}</label>${n ? `<button type="button" class="am-more" data-more="${k}" title="Add a second ${escH(KIND_LABEL[k])} tab">+ another</button>` : ""}</div>`;
-  }).join("") + (() => { // Future Refinance lives inside the loan comparison: this turns its card on or off (David 2026-12-16)
-    syncActive(); const fc = file.calcs.find((c) => c.kind === "compare"), on = !!(fc && fc.data && fc.data.frefi && fc.data.frefi.on);
-    return `<div class="am-row"><label><input type="checkbox" data-frefi="1"${on ? " checked" : ""}>Future Refinance <span class="am-sub">in the loan comparison</span></label></div>`;
-  })() + `<div class="am-foot"><span class="am-msg" role="status">${escH(amMsg)}</span>${amUndo ? '<button type="button" class="am-undo" data-undo="1">Undo</button>' : ""}<button type="button" class="am-done" data-done="1">Done</button></div>`;
+    return `<div class="am-row"><label><input type="checkbox" data-kind="${k}"${n ? " checked" : ""}>${escH(KIND_LABEL[k])}${n > 1 ? ` (${n})` : ""}</label>${n ? `<button type="button" class="am-more" data-more="${k}" title="Add a second ${escH(KIND_LABEL[k])} tab">+ another</button>` : ""}</div>` + (k === "compare" ? frRow : "");
+  }).join("") + `<div class="am-foot"><span class="am-msg" role="status">${escH(amMsg)}</span>${amUndo ? '<button type="button" class="am-undo" data-undo="1">Undo</button>' : ""}<button type="button" class="am-done" data-done="1">Done</button></div>`;
 }
 $("bubbles").addEventListener("change", (e) => {
   const fr = e.target.closest("input[data-frefi]");
