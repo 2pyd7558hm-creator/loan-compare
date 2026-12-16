@@ -2331,10 +2331,12 @@ const frYear = (f) => Math.min(Math.max(1, Math.round(+(frSeen != null ? frSeen 
 const frDrop = (f) => f.drop != null && +f.drop >= 0 ? +f.drop : 1;
 function frNewRate(f, r) { return f.fixed && +f.rate > 0 ? +f.rate : Math.max(1, Math.round((r.s.rate - frDrop(f)) * 8) / 8); }
 // Mortgage insurance on the new loan, a year: none at 80% or less (or VA); FHA goes conventional up to 95%, else stays FHA
-function frMi(type, loan, ltv, term) {
+function frMi(type, loan, ltv, term, own) {
   if (ltv <= 80 || type === "va") return { mi: 0, note: type === "fha" ? "moves to a conventional loan" : "" };
   if (type === "fha" && ltv > 95) return { mi: loan * 0.55 / 1200, note: "stays FHA" };
-  return { mi: loan * convPmi(100 - ltv, term || 30, false) / 1200, note: type === "fha" ? "moves to a conventional loan with PMI" : "" };
+  // A conventional loan keeps its own PMI rate (what was quoted today) when the table's is higher: less equity owed, never a higher rate
+  const tbl = convPmi(100 - ltv, term || 30, false), rate = type === "conv" && own > 0 ? Math.min(tbl, own) : tbl;
+  return { mi: loan * rate / 1200, note: type === "fha" ? "moves to a conventional loan with PMI" : "" };
 }
 function frOne(r, f, yr) {
   const s = r.s, m = yr * 12;
@@ -2346,13 +2348,16 @@ function frOne(r, f, yr) {
   // Same length as the option (a 15-year refinances into a 15-year), so a lower payment isn't just a longer loan
   const nTerm = s.term >= 30 ? 30 : s.term, n = nTerm * 12;
   const rr = rate / 1200, pi = rr ? loan * rr / (1 - Math.pow(1 + rr, -n)) : loan / n;
-  const { mi, note } = frMi(s.type, loan, ltv, nTerm);
   const curPI = r.pay[m] != null ? r.pay[m] : 0, curMi = Math.max(0, curPI - r.pi);
+  const firstMi = Math.max(0, (r.pay[1] != null ? r.pay[1] : 0) - r.pi), own = r.bal[0] > 0 ? firstMi * 1200 / r.bal[0] : 0;
+  const { mi, note } = frMi(s.type, loan, ltv, nTerm, own);
+  // When adding the costs to the loan is what keeps it over 80%, paying part of them in cash drops the MI (David 2026-12-16)
+  const cashNoMi = mi > 0 && roll && owed <= 0.8 * value ? Math.ceil((loan - 0.8 * value) / 100) * 100 : null;
   const now = curPI + r.escrow + r.pi2, then = pi + mi + r.escrow + r.pi2, save = now - then;
   // The first year a refinance could leave no mortgage insurance at all
   let miOffYr = null;
   if (mi > 0) for (let y = yr + 1; y <= Math.min(29, s.term - 1); y++) { const b = r.bal[y * 12]; if (b > 0 && (b + (roll ? cost + escrow : 0)) <= 0.8 * valueAt(y)) { miOffYr = y; break; } }
-  return { nTerm, r, yr, rate, cost, escrow, roll, value, owed, loan, ltv, pi, mi, note, curPI, curMi, now, then, save, be: save > 0.5 ? Math.ceil(cost / save) : null, equity: value - owed, d, miOffYr };
+  return { nTerm, r, yr, rate, cost, escrow, roll, value, owed, loan, ltv, pi, mi, note, curPI, curMi, now, then, save, be: save > 0.5 ? Math.ceil(cost / save) : null, equity: value - owed, d, miOffYr, cashNoMi };
 }
 let frFeesOpen = false;
 function frFees(x, staff, money) {
@@ -2448,7 +2453,7 @@ function renderFr(res) {
       ${first && first.escrow ? row("New escrow + prepaid interest<small>refund of old escrow comes back to you</small>", (x) => money(x.escrow)) : ""}
       ${row("Principal &amp; interest", (x) => arrow(money(x.curPI > 0 ? x.r.pi : 0), money(x.pi)))}
       ${row("Mortgage insurance", (x) => arrow(x.curMi > 0.5 ? money(x.curMi) : "None", x.mi ? money(x.mi) : `<span class="fr-good">None</span>`) +
-        (x.mi && x.miOffYr ? `<small>none if you refinance in year ${x.miOffYr} or later</small>` : x.note ? `<small>${x.note}</small>` : ""))}
+        (x.mi && x.cashNoMi ? `<small>none if you pay about ${money(x.cashNoMi)} of the costs at closing</small>` : x.mi && x.miOffYr ? `<small>none if you refinance in year ${x.miOffYr} or later</small>` : x.note ? `<small>${x.note}</small>` : ""))}
       ${row("Total monthly payment", (x) => `<b>${money(x.then)}</b>`, "strong")}
     </tbody></table></div>
     ${first ? frFees(first, staff, money) : ""}
