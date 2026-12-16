@@ -1855,7 +1855,7 @@ async function directoryFacts() {
 // (at most one email per client per hour; short opens under 10 seconds and visits that were mostly a live presentation
 // don't email). Secrets: GMAIL_APP_PASSWORD (same as leads), optional VIEW_EMAIL_TO (else LEAD_EMAIL_TO, else Stephanie),
 // VIEW_ALERTS_ON ("false" stops the emails; visits are still recorded for Saved clients).
-const VIEW_SECTIONS: Record<string, string> = { homeSec: "The home", closingSec: "Closing costs", optionsSec: "Loan options", resultsSec: "How they compare (the table)", chartsBox: "Charts" };
+const VIEW_SECTIONS: Record<string, string> = { homeSec: "The home", closingSec: "Closing costs", optionsSec: "Loan options", resultsSec: "How they compare (the table)", chartsBox: "Charts", frBox: "Future Refinance" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const clampInt = (v: unknown, max: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(max, n)) : 0; };
 
