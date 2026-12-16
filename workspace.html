@@ -2800,6 +2800,7 @@ function setCompare(obj) {
   state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl; state.cashReturn = obj.cashReturn ?? 6;
   state.notes = obj.notes ? JSON.parse(JSON.stringify(obj.notes)) : {}; dykEditing = null; homeEdit = feeEdit = -1;
   state.frefi = obj.frefi ? JSON.parse(JSON.stringify(obj.frefi)) : null;
+  if (state.frefi) state.frefi.view = "today"; // every open or reload starts on Loan comparison (David 2026-12-16)
   state.closing = obj.closing ? JSON.parse(JSON.stringify(obj.closing)) : { template: "", items: [] };
   if (presetUndo) { presetUndo = null; $("presetUndo").hidden = true; $("presetNote").hidden = true; }
   TOP_KEYS.forEach((k) => { $(k).value = state[k]; });
