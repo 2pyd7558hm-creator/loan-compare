@@ -2370,6 +2370,7 @@ function frFees(x, staff, money) {
 }
 // Wide tables on phones (David 2026-12-16): the next option peeks in with a fade on the right edge, a "Swipe for B, C →"
 // tag shows until the first swipe (remembered on this device), and dots under the table show which option you're on.
+let tableSwiped = false; // the Swipe tag shows on every open or reload, until the first swipe on that visit (David 2026-12-16)
 function tableSwipe() {
   for (const id of ["table", "frTable"]) {
     const t = $(id), w = t && t.closest(".table-wrap"); if (!w) continue;
@@ -2389,11 +2390,10 @@ function tableSwipe() {
         `<span>${shown() > 1 ? `${L(i)}–${L(Math.min(n, i + shown()) - 1)}` : L(i)} of ${n}</span>`;
     };
     tip.querySelector(".sw-tip").textContent = `Swipe for ${Array.from({ length: n - shown() }, (_, k) => L(k + shown())).join(", ")} →`;
-    let seen = false; try { seen = !!localStorage.getItem("tmcSwiped"); } catch (e) { /* private mode */ }
-    tip.classList.toggle("gone", seen);
+    tip.classList.toggle("gone", tableSwiped);
     if (!w.dataset.sw) {
       w.dataset.sw = 1;
-      w.addEventListener("scroll", () => { w._draw && w._draw(); if (w.scrollLeft > 20) { try { localStorage.setItem("tmcSwiped", 1); } catch (e) { /* ok */ } document.querySelectorAll(".sw-tip-box").forEach((b) => b.classList.add("gone")); } }, { passive: true });
+      w.addEventListener("scroll", () => { w._draw && w._draw(); if (w.scrollLeft > 20) { tableSwiped = true; document.querySelectorAll(".sw-tip-box").forEach((b) => b.classList.add("gone")); } }, { passive: true });
       ui.addEventListener("click", (e) => { const b = e.target.closest("button[data-k]"); if (b) w.scrollTo({ left: +b.dataset.k * w._colW, behavior: "smooth" }); });
     }
     w._draw = draw; w._colW = colW; draw();
