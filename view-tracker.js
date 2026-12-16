@@ -73,6 +73,8 @@
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") bye(); else lastInput = Date.now(); });
     addEventListener("pagehide", bye);
 
+    // Future Refinance: the years they tried (workspace.html calls this when they tap a year button)
+    window.tmcFrYear = (y) => { y = Math.round(+y); if (!(y > 0 && y <= 30)) return; v.act.fryears = [...new Set([...(v.act.fryears || []), y])].slice(0, 10); save(); };
     addEventListener("beforeprint", () => bump("print"));
     document.addEventListener("copy", () => bump("copy"));
     document.addEventListener("click", (e) => {
@@ -81,6 +83,7 @@
       const hb = e.target.closest && e.target.closest("#horizon button");
       if (hb) { const yrs = parseInt(hb.textContent, 10); if (yrs > 0) { v.act.years = [...new Set([...(v.act.years || []), yrs])].slice(0, 8); save(); } }
       if (e.target.closest && e.target.closest("#sumStrip button[data-opt]")) { v.act.chips = (v.act.chips || 0) + 1; save(); }
+      if (e.target.closest && e.target.closest('#frTog [data-v="fr"]')) { v.act.frview = (v.act.frview || 0) + 1; save(); }
     }, true);
   };
 
@@ -143,7 +146,7 @@
       <ul>${list.slice(0, 8).map((x) => {
         const top = Object.entries(x.sections || {}).sort((a, b) => b[1] - a[1]).filter((e) => e[1] >= 5).slice(0, 3).map((e) => LABEL[e[0]] || e[0]);
         const tabs = Object.keys(x.tabs || {}); if (!top.length && tabs.length) top.push(...Object.entries(x.tabs).sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]));
-        const a = x.actions || {}, did = [a.print && "printed or saved a PDF", a.copy && "copied text", a.call && "tapped the phone number", a.text && "tapped text", a.bottom && "scrolled to the bottom", x.live_seconds >= x.seconds * 0.7 && "during Present live"].filter(Boolean);
+        const a = x.actions || {}, did = [a.frview && "opened Future Refinance", Array.isArray(a.fryears) && a.fryears.length && "tried refinance year " + a.fryears.join(", "), a.print && "printed or saved a PDF", a.copy && "copied text", a.call && "tapped the phone number", a.text && "tapped text", a.bottom && "scrolled to the bottom", x.live_seconds >= x.seconds * 0.7 && "during Present live"].filter(Boolean);
         const live = Date.now() - Date.parse(x.last_seen_at) < 90e3 && !x.ended;
         return `<li><b>${esc(new Date(x.started_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</b> · ${esc(dur(x.seconds))} · ${esc(x.device || "")}${live ? ' · <span class="vb-now">looking now</span>' : ""}${top.length ? `<br><span>Mostly ${esc(top.join(", ").replace(/, ([^,]*)$/, " and $1"))}</span>` : ""}${did.length ? `<span>${top.length ? "; " : "<br>"}${esc(did.join(", "))}</span>` : ""}</li>`;
       }).join("")}</ul>${list.length > 8 ? `<p class="vb-none">Showing the last 8 of ${list.length} visits.</p>` : ""}${qHtml}`;

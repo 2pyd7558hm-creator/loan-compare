@@ -1881,8 +1881,9 @@ function cleanVisit(b: any) {
   if (b.tabs && typeof b.tabs === "object") for (const [k, v] of Object.entries(b.tabs).slice(0, 12)) { const n = clampInt(v, seconds); if (n) tabs[String(k).replace(/[\u0000-\u001f<>]/g, "").slice(0, 60)] = n; }
   const a = b.actions && typeof b.actions === "object" ? b.actions : {};
   const actions: Record<string, unknown> = {};
-  for (const k of ["print", "copy", "call", "text", "email", "bottom", "chips"]) { const n = clampInt(a[k], 99); if (n) actions[k] = n; }
+  for (const k of ["print", "copy", "call", "text", "email", "bottom", "chips", "frview"]) { const n = clampInt(a[k], 99); if (n) actions[k] = n; }
   if (Array.isArray(a.years)) { const y = [...new Set(a.years.map((x: unknown) => clampInt(x, 40)).filter((x: number) => x > 0))].slice(0, 8); if (y.length) actions.years = y; }
+  if (Array.isArray(a.fryears)) { const y = [...new Set(a.fryears.map((x: unknown) => clampInt(x, 30)).filter((x: number) => x > 0))].slice(0, 10); if (y.length) actions.fryears = y; }
   return { seconds, live_seconds: Math.min(seconds, clampInt(b.live_seconds, 6 * 3600)), sections, tabs, actions };
 }
 
@@ -1942,6 +1943,8 @@ export function describeVisit(v: any): string[] {
   if (a.email) did.push("Tapped to email us");
   if (Array.isArray(a.years) && a.years.length) did.push(`Tried "Keep the loan for" ${a.years.join(", ")} years`);
   if (a.chips) did.push("Tapped the payment chips at the top to jump to the comparison");
+  if (a.frview) did.push("Opened the Future Refinance view of the comparison");
+  if (Array.isArray(a.fryears) && a.fryears.length) did.push(`Tried a Future Refinance in year ${a.fryears.join(", ")}`);
   if (a.bottom) did.push("Scrolled all the way to the bottom");
   if (v.live_seconds >= 30) did.push(`About ${mins(v.live_seconds)} of it was during a live presentation`);
   if (did.length) out.push("They also:", ...did.map((x) => "  • " + x));
