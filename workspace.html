@@ -924,6 +924,50 @@ body.staff .brandbar { overflow-x: clip; overflow-y: visible; z-index: 50 }
 .sm-drop a:hover, .sm-drop a:focus-visible { background: var(--tint); color: var(--navy) !important }
 @media (max-width: 760px) { body.staff .staff-meta { text-align: left } .staff-meta .sm-in { justify-content: flex-start } .sm-drop { right: auto; left: 0 } }
 /* Print or save at the top for clients and website visitors (the bottom button stays too) */
+/* One header box at the top (David 2026-12-16): client name, title, AI line and date in the navy box, then the sticky bar */
+.intro-for { margin: 2px 0 6px } .intro-for b { font-family: var(--font-display); font-size: 21px; font-weight: 500 } .intro-for span { font-size: 14.5px }
+body:not(.embed) .intro-for b { color: #fff } body:not(.embed) .intro-for span { color: var(--on-navy) }
+.intro-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding-right: 170px; margin-top: 10px; font-size: 13px }
+.intro-meta .ai-line { margin: 0 !important; font-size: 16px !important } .intro-meta span { color: #9fb0bf }
+body.ai-line-on:not(.embed) .intro-meta .ai-line { display: block; color: #C9D3DC !important }
+body.readonly #vClient > div:first-child { display: none }
+body.readonly #vClient { background: none; border: 0; box-shadow: none; padding: 0; justify-content: flex-end }
+body.readonly #vClient:not(:has(#livePill:not([hidden]))):not(:has(#followWrap:not([hidden]))) { display: none !important }
+body.app:not(.embed) .intro { --art-h: 0px; padding: 18px 22px 18px }
+body.app:not(.embed) .intro::after { display: block !important; left: auto; right: 18px; bottom: 0; width: 150px; height: 46px; opacity: .3;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 46'%3E%3Cpath d='M6 46 L75 6 L144 46' fill='none' stroke='%233CC0C1' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E") center bottom / contain no-repeat }
+body.app .intro .range-art { display: none }
+body.app:not(.embed) .intro h1 { font-size: clamp(24px, 3vw, 32px) }
+body.app:not(.embed) .intro > p { font-size: 15px; max-width: 62ch }
+body.app .intro + #hubSec { margin-top: 6px }
+@media (max-width: 760px) {
+  body.app:not(.embed) .intro { padding: 16px 16px 14px; border-radius: 18px }
+  body.app:not(.embed) .intro h1 { font-size: 23px; line-height: 1.18 }
+  body.app .intro .top-print { padding: 5px 10px; font-size: 13px }
+  /* Once it's stuck, the bar slims down so more of the numbers show */
+  #hubSec.stuck .seg-tabs .tab { padding: 4px 11px; font-size: 13.5px }
+  #hubSec.stuck .jump-links a { padding: 5px 11px; font-size: 13.5px }
+  #hubSec.stuck .jump { margin-top: 4px; gap: 4px }
+  #hubSec.stuck .sum-strip button { font-size: 13px; padding: 2px 10px 2px 3px }
+  #hubSec.stuck .who-bar { display: none }
+  body.app:not(.embed) .intro::after { display: none !important } .intro-meta { padding-right: 0 }
+  /* Narrower option columns so the next option peeks in from the right */
+  #table thead th:not(:first-child) { min-width: 118px; max-width: 150px; width: 150px }
+  #table td:not(:first-child) { max-width: 150px; white-space: normal }
+}
+@media print { .intro-meta, .intro-for, .intro-for b, .intro-for span, .intro-meta span, .intro-meta .ai-line { color: #1d1d1f !important } body.app .intro::after { display: none !important } }
+.table-wrap.can-swipe:not(.at-end) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), rgba(0,0,0,.25)); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), rgba(0,0,0,.25)) }
+.sw-tip-box { position: relative; height: 0; z-index: 4 }
+.sw-tip { position: absolute; right: 10px; top: 92px; background: var(--navy); color: #fff; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 6px 12px; box-shadow: 0 6px 16px rgba(27,42,58,.28); pointer-events: none; white-space: nowrap; animation: swNudge 1.6s ease-in-out 3 }
+.sw-tip-box.gone .sw-tip { opacity: 0; transition: opacity .3s; animation: none }
+@keyframes swNudge { 0%, 100% { transform: translateX(0) } 50% { transform: translateX(6px) } }
+@media (hover: hover) and (pointer: fine) { .sw-tip-box { display: none } }
+.sw-dots { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 10px 0 2px; font-size: 12.5px; color: var(--muted) }
+.sw-dots[hidden], .sw-tip-box[hidden] { display: none }
+.sw-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: #cfc7b8; cursor: pointer; transition: width .2s, background .2s }
+.sw-dots button.on { background: var(--navy); width: 20px }
+.sw-dots span { margin-left: 4px }
+@media print { .sw-dots, .sw-tip-box { display: none !important } .table-wrap.can-swipe { -webkit-mask-image: none; mask-image: none } }
 .top-print { display: none; float: right; align-items: center; gap: 7px; margin: 0 0 8px 12px }
 body.readonly .top-print, body.public .top-print { display: inline-flex }
 body:not(.embed) .intro .top-print { background: transparent; border-color: var(--teal); color: #fff }
@@ -1355,6 +1399,14 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     </div>
   </section>
   <div class="main-col" id="mainCol">
+  <div class="intro">
+    <span class="sample">Sample scenarios · not a rate quote</span>
+    <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
+    <div class="intro-for" id="introFor" hidden><b id="ifName"></b> <span id="ifTitle"></span></div>
+    <h1>Compare your loan options <em>side by side</em></h1>
+    <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
+    <div class="intro-meta" id="introMeta" hidden><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p><span id="ifDate"></span></div>
+  </div>
   <section id="hubSec" class="hub" hidden>
     <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span></div>
     <div class="tabbar">
@@ -1394,12 +1446,6 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <div class="tab-tools staff-only" id="tabTools">
       <label class="switch"><input type="checkbox" id="tabShared"><span class="sw" aria-hidden="true"></span>Borrower sees this tab</label>
       <input type="text" id="tabTitle" class="quiet-input" aria-label="Tab name" placeholder="Tab name" title="Rename this tab">
-  </div>
-  <div class="intro">
-    <span class="sample">Sample scenarios · not a rate quote</span>
-    <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
-    <h1>Compare your loan options <em>side by side</em></h1>
-    <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
   </div>
 
   <section id="homeSec" class="calc-compare">
@@ -2306,6 +2352,38 @@ function frFees(x, staff, money) {
     ${d.pre.length ? sub("New escrow account and prepaid interest") + d.pre.map(line).join("") + tot("Escrow and prepaid interest", x.escrow) : ""}</table>
     <p>${d.pre.length ? "The new loan sets up a new escrow account: 6 months of taxes and insurance, plus " + FR_PREPAID_DAYS + " days of interest. That's your money set aside again, not a fee: the old escrow account is refunded to you a few weeks after closing. " : ""}${x.roll ? "Both are added to the new loan here. " : "These are paid at closing here, not added to the loan. "}Figures shown for option ${LETTERS[state.scenarios.indexOf(x.r.s)] || "A"}; title and interest change a little with each loan size.${staff ? ` Type over any amount to change it for this client.${picked ? ` <button class="btn link" type="button" data-fr="feereset">Undo my changes</button>` : ""}` : ""}</p></details>`;
 }
+// Wide tables on phones (David 2026-12-16): the next option peeks in with a fade on the right edge, a "Swipe for B, C →"
+// tag shows until the first swipe (remembered on this device), and dots under the table show which option you're on.
+function tableSwipe() {
+  for (const id of ["table", "frTable"]) {
+    const t = $(id), w = t && t.closest(".table-wrap"); if (!w) continue;
+    let ui = w.nextElementSibling; if (!ui || !ui.classList.contains("sw-dots")) { ui = document.createElement("div"); ui.className = "sw-dots"; w.after(ui); }
+    let tip = w.previousElementSibling; if (!tip || !tip.classList.contains("sw-tip-box")) { tip = document.createElement("div"); tip.className = "sw-tip-box"; tip.innerHTML = '<span class="sw-tip"></span>'; w.before(tip); }
+    const n = Math.max(0, (t.rows[0] ? t.rows[0].cells.length : 1) - 1), over = !w.hidden && w.scrollWidth > w.clientWidth + 4 && n > 1;
+    w.classList.toggle("can-swipe", over); ui.hidden = !over; tip.hidden = !over;
+    if (!over) continue;
+    const first = t.rows[0].cells[0].offsetWidth, colW = (t.scrollWidth - first) / n;
+    const shown = () => Math.max(1, Math.floor((w.clientWidth - first + 8) / colW));
+    const at = () => Math.min(n - 1, Math.round(w.scrollLeft / colW));
+    const L = (i) => LETTERS[i] || "";
+    const draw = () => {
+      const i = at(), end = w.scrollLeft + w.clientWidth >= w.scrollWidth - 4;
+      w.classList.toggle("at-end", end);
+      ui.innerHTML = Array.from({ length: n }, (_, k) => `<button type="button" data-k="${k}" aria-label="Show option ${L(k)}"${k >= i && k < i + shown() ? ' class="on"' : ""}></button>`).join("") +
+        `<span>${shown() > 1 ? `${L(i)}–${L(Math.min(n, i + shown()) - 1)}` : L(i)} of ${n}</span>`;
+    };
+    tip.querySelector(".sw-tip").textContent = `Swipe for ${Array.from({ length: n - shown() }, (_, k) => L(k + shown())).join(", ")} →`;
+    let seen = false; try { seen = !!localStorage.getItem("tmcSwiped"); } catch (e) { /* private mode */ }
+    tip.classList.toggle("gone", seen);
+    if (!w.dataset.sw) {
+      w.dataset.sw = 1;
+      w.addEventListener("scroll", () => { w._draw && w._draw(); if (w.scrollLeft > 20) { try { localStorage.setItem("tmcSwiped", 1); } catch (e) { /* ok */ } document.querySelectorAll(".sw-tip-box").forEach((b) => b.classList.add("gone")); } }, { passive: true });
+      ui.addEventListener("click", (e) => { const b = e.target.closest("button[data-k]"); if (b) w.scrollTo({ left: +b.dataset.k * w._colW, behavior: "smooth" }); });
+    }
+    w._draw = draw; w._colW = colW; draw();
+  }
+}
+addEventListener("resize", () => { clearTimeout(tableSwipe.t); tableSwipe.t = setTimeout(tableSwipe, 150); });
 function renderFr(res) {
   const box = $("frBox"), tog = $("frTog"), wrap = $("table") && $("table").closest(".table-wrap"); if (!box || !tog) return;
   const ro = document.body.classList.contains("readonly");
@@ -2361,7 +2439,7 @@ function renderFr(res) {
     <p class="fr-fine">An estimate of what a refinance in year ${yr} could look like: the home's value grows ${pct(+state.appreciation || 0, 2)} a year, the balance is paid down on schedule, and taxes, insurance and HOA stay as shown today. Future rates, home values and loan approval can't be known today, and a refinance has its own costs.</p>
   </div>`;
 }
-function frChanged(save) { render(); if (typeof file !== "undefined" && file) drawTabs(); if (save && typeof calcChanged === "function") calcChanged(); }
+function frChanged(save) { render(); if (typeof drawIntro === "function" && typeof file !== "undefined" && file) drawIntro(); if (typeof file !== "undefined" && file) drawTabs(); if (save && typeof calcChanged === "function") calcChanged(); }
 document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("#frBox [data-fr], #frTog [data-fr]"); if (!b || b.tagName === "INPUT") return;
   const a = b.dataset.fr, f = state.frefi, ro = document.body.classList.contains("readonly");
@@ -2450,6 +2528,7 @@ function render() {
 
   renderDyk(res, refiNow);
   renderFr(res);
+  tableSwipe();
 
   const maxPay = Math.max(...res.map((r) => r.total));
   $("payChart").innerHTML = res.map((r, i) => `<div class="bar-row">
@@ -2827,10 +2906,12 @@ function drawIntro() {
   const c = activeCalc(), ro = document.body.classList.contains("readonly"), m = CALCS[c.kind];
   const q = (sel) => document.querySelector(".intro " + sel);
   if (c.kind === "compare") {
-    q(".sample").textContent = ro ? "Your loan comparison" : INTRO0.sample; q("h1").innerHTML = INTRO0.h1h;
-    q("p").textContent = ro ? "Your loan officer prepared these options for you. Use the buttons to see how each option compares over the years you expect to keep the loan." : INTRO0.p;
+    const frv = state.frefi && state.frefi.on && state.frefi.view === "fr";
+    q(".sample").textContent = ro ? "Prepared for" : INTRO0.sample;
+    q("h1").innerHTML = frv ? "What a refinance <em>could save</em> later" : INTRO0.h1h;
+    q("p").textContent = frv ? "Each option, refinanced a few years from now if rates come down. Tap a year to see the difference." : ro ? "Your loan officer prepared these options for you. Tap a section below to jump there." : INTRO0.p;
   } else {
-    q(".sample").textContent = (ro ? "Prepared for you" : "Estimates") + " · not a rate quote"; q("h1").textContent = m.title(c.data); q("p").textContent = m.intro(c.data);
+    q(".sample").textContent = ro ? "Prepared for" : "Estimates · not a rate quote"; q("h1").textContent = m.title(c.data); q("p").textContent = m.intro(c.data);
   }
   $("calcNote").hidden = c.kind === "compare"; $("calcNote").textContent = m ? m.note : "";
 }
@@ -3028,6 +3109,10 @@ async function clientView() {
   $("cvName").textContent = c.client_name;
   $("cvTitle").textContent = c.title ? "· " + c.title : "";
   $("cvDate").textContent = "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  // The client's name, the AI line and the date sit in the navy header now (David 2026-12-16), one box at the top
+  $("ifName").textContent = c.client_name || ""; $("ifTitle").textContent = c.title ? "· " + c.title : "";
+  $("ifDate").textContent = $("cvDate").textContent + " · Estimates, not a rate quote";
+  $("introFor").hidden = !c.client_name; $("introMeta").hidden = false;
   lock(false); show("vClient");
   followPresenter();
   // View alerts for Stephanie (view-tracker.js) and "Ask about your plan" (plan-chat.js); if those files are still
