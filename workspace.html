@@ -186,6 +186,9 @@ th:first-child, td:first-child { text-align: left; color: var(--muted); font-wei
 thead th { font-family: var(--font-display); font-weight: 600; font-size: 13.5px; color: var(--fg); vertical-align: bottom }
 thead th:not(:first-child) { white-space: normal; min-width: 110px; max-width: 190px; text-wrap: balance }
 thead th .tag { display: inline-grid; width: 20px; height: 20px; font-size: 11px; margin-right: 6px; vertical-align: -4px }
+/* Option headers: letter on top, name under it, every column starting at the same line (David 2026-12-16) */
+thead th:not(:first-child) { vertical-align: top; line-height: 1.3 }
+thead th:not(:first-child) .tag { display: grid; margin: 0 0 5px auto; vertical-align: 0 }
 tr.group td { background: var(--soft); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; color: var(--muted); padding-block: 6px }
 tr.strong td { font-weight: 600; color: var(--fg) }
 td.best { color: var(--good); font-weight: 600 }
