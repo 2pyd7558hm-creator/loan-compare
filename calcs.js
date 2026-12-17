@@ -275,21 +275,21 @@ function wireCalc(sec, data, compute0, changed) {
       return;
     }
     const chip = e.target.closest("[data-chip]");
-    if (chip && !document.body.classList.contains("readonly")) {
+    if (chip) {
       e.preventDefault();
       const [k, from, add] = chip.dataset.chip.split(":"); data[k] = +((+data[from] || 0) + +add).toFixed(3);
       const box = sec.querySelector(`input[data-k="${k}"]`); if (box) box.value = data[k];
       sync(); compute(); changed(); return;
     }
     const mu = e.target.closest("[data-miunit]");
-    if (mu && !document.body.classList.contains("readonly")) {
+    if (mu) {
       e.preventDefault();
       const usd = mu.dataset.miunit === "usd";
       if (usd && data.miUnit !== "usd") { const loan = miLoan.get(data) || 0; data.miUsd = Math.round(loan * (+data.mi || 0) / 1200 * 100) / 100; const box = sec.querySelector('input[data-k="miUsd"]'); if (box) box.value = data.miUsd; }
       data.miUnit = usd ? "usd" : "pct";
       sync(); compute(); changed(); return;
     }
-    const b = e.target.closest("[data-seg] button"); if (!b || document.body.classList.contains("readonly")) return;
+    const b = e.target.closest("[data-seg] button"); if (!b) return; // clients can try these on their link too (nothing is saved)
     const sk = b.closest("[data-seg]").dataset.seg; data[sk] = +b.dataset.v;
     const sb = sec.querySelector(`input[data-k="${sk}"]:not([data-list])`); if (sb) { sb.value = data[sk]; sb.classList.remove("guard-bad"); }
     sync(); compute(); changed();
