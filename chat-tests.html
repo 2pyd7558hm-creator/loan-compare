@@ -48,7 +48,7 @@ tr.pick { cursor: pointer } tr.pick:hover { background: var(--soft) } tr.on { ba
 <body>
 <header class="tmc-head"><div class="in">
   <a href="workspace.html" aria-label="Back to the workspace"><img src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a>
-  <nav aria-label="Staff pages"><a href="workspace.html">Workspace</a><a href="ask.html">Customer chat preview</a><a href="leads.html">Website leads</a><a href="chat-tests.html" aria-current="page">Chat tests</a></nav>
+  <nav aria-label="Staff pages"><a href="workspace.html">Workspace</a><a href="ask.html">Customer chat preview</a><a href="leads.html">Website leads</a><a href="chat-tests.html">Chat tests</a><a href="chat-tests.html#real">Real website chats</a></nav>
 </div></header>
 <div class="wrap">
   <h1>Chat quality <em>tests</em></h1>
@@ -76,6 +76,8 @@ const SCORES = [["what_we_do", "What we can do"], ["compliance", "Compliance"], 
 let runs = [], cur = null, convos = [], show = "worst", open = null;
 
 // Real website chats (table chat_logs, David 2026-12-17)
+// chat-tests.html#real (workspace Chat menu) shows only the real chats
+const REAL_ONLY = location.hash === "#real";
 let realOpen = null, realRows = [];
 async function loadReal() {
   const { data, error } = await sb.from("chat_logs").select("session_id, turn, created_at, page, visitor, reply, quick, card, facts, showed_form, ms, error").order("created_at", { ascending: false }).limit(1000);
@@ -96,6 +98,7 @@ function drawReal() {
     return row + `<tr><td colspan="5">${c.rs.map((r) => `<div class="issue"><b>Visitor:</b> ${escH(r.visitor)}</div><div class="issue${r.error ? " critical" : ""}"><b>Chat${r.ms ? ` (${(r.ms / 1000).toFixed(1)} s)` : ""}:</b> ${r.error ? "No answer: " + escH(r.error) : escH(r.reply)}${r.card ? `<br><i>Card: ${escH(r.card)}</i>` : ""}${r.quick && r.quick.length ? `<br><span class="note">Buttons: ${escH(r.quick.join(" | "))}</span>` : ""}</div>`).join("")}<p class="note">${escH(c.rs[0].page || "")}</p></td></tr>`;
   }).join("")}</table>`;
 }
+window.addEventListener("hashchange", () => location.reload());
 $("real").addEventListener("click", (e) => { const tr = e.target.closest("[data-real]"); if (tr) { realOpen = realOpen === tr.dataset.real ? null : tr.dataset.real; drawReal(); } });
 
 async function loadRuns() {
@@ -186,6 +189,7 @@ $("startBox").addEventListener("click", async (e) => {
   if (!data.session) { $("needLogin").hidden = false; return; }
   const { data: ok } = await sb.rpc("is_staff");
   if (!ok) { $("needLogin").hidden = false; return; }
+  if (REAL_ONLY) { document.title = "Real website chats"; loadReal(); return; }
   $("startBox").hidden = false; $("runsBox").hidden = false;
   await loadRuns();
   loadReal();
