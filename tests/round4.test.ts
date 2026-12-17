@@ -25,3 +25,8 @@ Deno.test("re-asking a skipped question is caught", () => {
   assertEquals(reAskSkipped("Thanks! Roughly what's your credit score range?", hist, "About 85k"), "");
   assert(reAskSkipped("Got it. About how much do you make a year?", hist, "not sure") === "income");
 });
+Deno.test("saved real chats never keep contact details", async () => {
+  const { scrubContact } = await import("../supabase/functions/draft-reader/index.ts");
+  assertEquals(scrubContact("call me at (720) 555-0134 or a@b.com, ssn 123-45-6789"), "call me at [phone] or [email], ssn [removed]");
+  assertEquals(scrubContact("about 85k a year, 680 score"), "about 85k a year, 680 score");
+});

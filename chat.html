@@ -599,7 +599,7 @@ async function turn(text, opts) {
   if (o.note) { const u = [...log].reverse().find((m) => m.who === "u"); if (u) { u.scr = false; u.hist = o.note; } }
   log.push({ who: "t", text: "Thinking…", at: Date.now(), steps: tStepsFor(o.note || text) }); draw(); tTick();
   busy = true; $("send").disabled = true;
-  const r = await call({ mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, ...(calcCtx ? { calc: calcCtx } : {}), turnstile: verified ? "" : tsToken });
+  const r = await call({ mode: "customer", note, history, profile: { ...profile, first_name: name ? "(known)" : "" }, examples: EXAMPLES, ...(calcCtx ? { calc: calcCtx } : {}), turnstile: verified ? "" : tsToken, page: pageFrom || (embedded ? document.referrer || location.href : location.href) });
   log.pop(); busy = false; $("send").disabled = false;
   const d = r.data;
   if (d.kind === "customer") {
