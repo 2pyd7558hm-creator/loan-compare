@@ -304,7 +304,8 @@ textarea { font: inherit; font-size: 14px; color: var(--fg); background: var(--s
 .login p { margin: 0; color: var(--muted); font-size: 14px }
 .client-banner { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center }
 .client-banner b { font-family: var(--font-display); font-size: 17px }
-body.readonly .card input, body.readonly .card select, body.readonly .panel input { pointer-events: none; background: var(--soft) }
+/* Client links: the loan comparison is Stephanie's numbers (look only); calculator tabs can be played with, nothing is saved (David 2026-12-17) */
+body.readonly :is(.card, .panel):not(.calc-pane *) :is(input, select) { pointer-events: none; background: var(--soft) }
 body.readonly .card-head textarea { pointer-events: none }
 body.readonly .icon-btn, body.readonly .add, body.readonly .card-x, body.readonly .mi-unit { display: none }
 body.locked main > :not(#ws) { display: none }
@@ -455,6 +456,8 @@ button.info:focus-visible { outline: 2px solid var(--brand-deep); outline-offset
 .help[hidden] { display: none }
 .fields label.f:has(> .help:not([hidden])) { grid-column: span 2 } /* an open explanation gets room to read */
 @media (max-width: 520px) { .fields label.f:has(> .help:not([hidden])) { grid-column: 1 / -1 } }
+body:not(.help-pop) .calc-in label.f:has(> .help:not([hidden])) { grid-row: auto !important; grid-template-rows: none !important; grid-template-columns: minmax(0, 1fr) !important; grid-auto-flow: row }
+body:not(.help-pop) .calc-in label.f:has(> .help:not([hidden])) > * { grid-row: auto !important; grid-column: 1 !important }
 @media (min-width: 521px) { .fields label.f:has(> .help[data-short]:not([hidden])) { grid-column: auto } }
 .hl .help { margin-top: 8px }
 /* Computers (David 2026-12-11): an opened (i) explanation floats over the page in a small card with an X, so the boxes around it
@@ -486,7 +489,7 @@ body.help-pop .help > .help-x:focus-visible { outline: 2px solid var(--brand-dee
 .chips { display: flex; gap: 4px; flex-wrap: wrap }
 .chips button { font: inherit; font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 980px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer }
 .chips button:hover { border-color: var(--brand-deep) }
-body.readonly .edit-only { display: none }
+body.readonly .edit-only:not(.calc-pane *) { display: none }
 .fill-note { margin: -6px 0 12px; font-size: 13.5px; color: var(--muted) }
 body.public p.fill-note { display: block }
 td.sumline { font-size: 12.5px; text-align: left !important }
@@ -638,9 +641,9 @@ table.debts td, table.debts th { padding: 6px 8px; vertical-align: middle }
 table.debts th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; text-align: left }
 table.debts input[type=number] { width: 110px } table.debts input[type=checkbox] { width: auto }
 table.debts .c { text-align: center }
-body.readonly table.debts input, body.readonly table.debts select { pointer-events: none; background: var(--soft); border-color: transparent }
+body.readonly table.debts:not(.calc-pane *) input, body.readonly table.debts:not(.calc-pane *) select { pointer-events: none; background: var(--soft); border-color: transparent }
 body:not([data-kind="compare"]) .calc-compare { display: none !important }
-body.readonly .calc-in select { pointer-events: none; background: var(--soft) }
+/* (calculator selects stay usable on client links) */
 .ehl { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: var(--fg) }
 .ehl svg { flex: none }
 .ehl span { font-size: 10px; font-weight: 700; letter-spacing: .08em; line-height: 1.2 }
@@ -2850,7 +2853,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261213e"></script>
+<script src="calcs.js?v=20261217a"></script>
 <script src="calcs-site.js?v=20261213h"></script>
 <script src="calcs-site2.js?v=20261212s"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
@@ -2868,6 +2871,7 @@ const linkType = new URLSearchParams(location.hash.slice(1)).get("type"); // "in
 const AI_LINE_ON = true;
 if (AI_LINE_ON) document.body.classList.add("ai-line-on");
 const clientToken = new URLSearchParams(location.search).get("c");
+if (clientToken) document.body.classList.add("readonly", "app"); // client links never flash staff controls while loading
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const TOP_KEYS = ["price", "taxes", "insurance", "hoa", "appreciation", "cashReturn"];
