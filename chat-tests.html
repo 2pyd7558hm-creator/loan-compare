@@ -62,6 +62,9 @@ tr.pick { cursor: pointer } tr.pick:hover { background: var(--soft) } tr.on { ba
   </div>
   <div class="panel" id="runsBox" hidden><h2>Runs</h2><div id="runs"></div></div>
   <div id="detail"></div>
+  <div class="panel" id="realBox" hidden><h2>Real website chats</h2>
+    <p class="note">Real visitors' chats from the website, newest first. Emails, phone numbers and SSNs are removed before saving; kept 90 days. Staff only.</p>
+    <div id="real"></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
@@ -71,6 +74,29 @@ const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
 const when = (t) => t ? new Date(t).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "";
 const SCORES = [["what_we_do", "What we can do"], ["compliance", "Compliance"], ["style", "Style"], ["judgment", "Judgment"], ["flow", "Flow"]];
 let runs = [], cur = null, convos = [], show = "worst", open = null;
+
+// Real website chats (table chat_logs, David 2026-12-17)
+let realOpen = null, realRows = [];
+async function loadReal() {
+  const { data, error } = await sb.from("chat_logs").select("session_id, turn, created_at, page, visitor, reply, quick, card, facts, showed_form, ms, error").order("created_at", { ascending: false }).limit(1000);
+  $("realBox").hidden = false;
+  if (error) { $("real").innerHTML = `<p>Couldn't load chats: ${escH(error.message)}</p>`; return; }
+  realRows = data || []; drawReal();
+}
+function drawReal() {
+  if (!realRows.length) { $("real").innerHTML = "<p>No real chats saved yet.</p>"; return; }
+  const by = {};
+  for (const r of realRows) (by[r.session_id] ||= []).push(r);
+  const chats = Object.entries(by).map(([id, rs]) => ({ id, rs: rs.sort((a, b) => a.turn - b.turn || a.created_at.localeCompare(b.created_at)) }))
+    .sort((a, b) => b.rs[0].created_at.localeCompare(a.rs[0].created_at));
+  $("real").innerHTML = `<table><tr><th>Started</th><th>Messages</th><th>First message</th><th>Goal · state</th><th>Stephanie form</th></tr>${chats.map((c) => {
+    const f = c.rs[c.rs.length - 1].facts || {};
+    const row = `<tr class="pick${realOpen === c.id ? " on" : ""}" data-real="${escH(c.id)}"><td>${when(c.rs[0].created_at)}</td><td>${c.rs.length}</td><td>${escH(c.rs[0].visitor.slice(0, 90))}</td><td>${escH([f.goal, f.state].filter(Boolean).join(" · "))}</td><td>${c.rs.some((r) => r.showed_form) ? "Opened" : ""}</td></tr>`;
+    if (realOpen !== c.id) return row;
+    return row + `<tr><td colspan="5">${c.rs.map((r) => `<div class="issue"><b>Visitor:</b> ${escH(r.visitor)}</div><div class="issue${r.error ? " critical" : ""}"><b>Chat${r.ms ? ` (${(r.ms / 1000).toFixed(1)} s)` : ""}:</b> ${r.error ? "No answer: " + escH(r.error) : escH(r.reply)}${r.card ? `<br><i>Card: ${escH(r.card)}</i>` : ""}${r.quick && r.quick.length ? `<br><span class="note">Buttons: ${escH(r.quick.join(" | "))}</span>` : ""}</div>`).join("")}<p class="note">${escH(c.rs[0].page || "")}</p></td></tr>`;
+  }).join("")}</table>`;
+}
+$("real").addEventListener("click", (e) => { const tr = e.target.closest("[data-real]"); if (tr) { realOpen = realOpen === tr.dataset.real ? null : tr.dataset.real; drawReal(); } });
 
 async function loadRuns() {
   const { data, error } = await sb.from("chat_test_runs").select("*").order("created_at", { ascending: false }).limit(30);
@@ -162,6 +188,7 @@ $("startBox").addEventListener("click", async (e) => {
   if (!ok) { $("needLogin").hidden = false; return; }
   $("startBox").hidden = false; $("runsBox").hidden = false;
   await loadRuns();
+  loadReal();
   // Keep up with a run in progress
   setInterval(async () => { const r = runs.find((x) => x.id === cur); if (r && r.status !== "done" && r.status !== "stopped") { await loadRuns(); if (open === null) pickRun(cur); } }, 20000);
 })();

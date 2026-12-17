@@ -1318,8 +1318,29 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   if (!key) return reply({ error: "not_configured" }, 503);
   // A shorter memory than the staff preview, so one conversation can't send a huge amount
   const history = (Array.isArray(body.history) ? body.history.slice(-12) : []).map((m: { who?: string; text?: string }) => ({ who: m.who === "u" ? "u" : "a", text: String(m.text || "").slice(0, 600) }));
-  return customerTurn(key, { mode: "customer", public: true, note, history, profile: body.profile, examples: body.examples, calc: body.calc, strikes, onStrike, onTiming }, reply);
+  // Real chats are saved privately for grading (David 2026-12-17; table chat_logs, staff only, 90 days). Contact details
+  // never reach here (the page swaps them for [phone]/[email]); scrubbed again anyway. Saving never blocks the reply.
+  const started = Date.now();
+  const logged = async (b: unknown, status?: number) => {
+    try {
+      // deno-lint-ignore no-explicit-any
+      const o: any = b || {}, pr = o.profile || {};
+      await admin.from("chat_logs").insert({
+        session_id: session, turn: history.filter((m: { who: string }) => m.who === "u").length + 1, page: t(body.page_url || body.page, 200).replace(/[?#].*$/, ""),
+        visitor: scrubContact(note).slice(0, 600), reply: scrubContact(String(o.reply || "")).slice(0, 2000),
+        quick: Array.isArray(o.quick_replies) ? o.quick_replies.slice(0, 6).map((x: unknown) => String(x).slice(0, 60)) : [],
+        card: o.recommendation?.headline ? scrubContact(`${o.recommendation.headline}. ${o.recommendation.details || ""}`).slice(0, 600) : "",
+        facts: { goal: pr.goal || "", state: pr.state || "", credit: pr.credit || "", role: pr.role || "", first_time: pr.first_time_buyer || "", product_check: pr.product_check || "" },
+        showed_form: o.show_form === true, ms: Date.now() - started, error: o.error ? String(o.error).slice(0, 60) + (status ? ` ${status}` : "") : "",
+      });
+    } catch (e) { console.error("chat log failed", String(e).slice(0, 160)); }
+    return reply(b, status);
+  };
+  return customerTurn(key, { mode: "customer", public: true, note, history, profile: body.profile, examples: body.examples, calc: body.calc, strikes, onStrike, onTiming }, logged as unknown as typeof reply);
 }
+// Emails, phone numbers and SSNs out of anything saved
+export const scrubContact = (x: string) => String(x).replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[removed]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]")
+  .replace(/\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, "[phone]");
 
 // ---- Test door for the chat test runner (supabase/functions/chat-tests, David 2026-12-13) ----
 // Runs exactly what publicTurn runs for a chat message (website rules, product check, the same history limits), but skips
