@@ -4612,7 +4612,9 @@ function paneShow(p) {
   $("leaveBox").hidden = true;
   if (p === "list") { inp.placeholder = inp.dataset.ph; drawList(); } else asRender();
 }
-$("backBtn").addEventListener("click", () => leaveClient(() => { paneShow("list"); $("search").focus(); }, true));
+// "← All clients" is the home button (David 2026-12-17): save first, then clear the screen to the same blank start as signing in,
+// so one client's numbers never linger while you pick (or show) the next. A new client with no name yet asks first (it would be lost).
+$("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); $("search").focus(); }));
 // Switching clients: save what's waiting first. Only stop when it can't be saved (no name yet, or the save failed).
 async function flushSave() {
   const b = document.body.classList;
