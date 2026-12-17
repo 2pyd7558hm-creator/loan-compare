@@ -332,6 +332,7 @@ export const GRADER_RULES = `You grade the website chat assistant of That Mortga
 - best_line: the assistant's single best line (under 30 words), or "".
 - summary: two short sentences: what worked and what to fix first.
 APPROVED BY THE BUSINESS (never count these as issues): "no hard credit check" to talk with Stephanie; "Stephanie can give you an official Loan Estimate" (or exact numbers) in writing; the chat's affordability range (a rough estimate from income and debts, "it depends on your down payment"); hopeful comparisons with a program's published minimums (e.g. "FHA goes down to 580", "programs for scores in the 500s exist"); a savings or cash-on-hand amount is not a down payment figure (no assistance line needed); no assistance line is needed on a refinance, a HELOC, VA, physician loans, or an investment, rental or second home (assistance is only for homes they'll live in); "Program terms and limits are set by each program and can change" said once in the last few replies covers CHFA and metroDPA; the published rate estimate said once with its label; leaving out discouraging details they didn't ask about; saying the chat checked or compared their details against our current programs or guidelines and a program (for example down payment assistance) "may fit" or "came back as a possible fit", with Stephanie confirming, is approved (David 2026-12-15): it is only an issue if it says they qualify or are approved. Personal sharing: only the staff-written PERSONAL line of a life-event card (David and Stephanie wrote these, e.g. both have been through a divorce, have done 1031 exchanges, their own home is in a trust), once, to a visitor who raised that topic; any other personal detail about them is an issue. Don't invent rules beyond these standards: an issue needs a concrete harm to the visitor or the business.
+A turn shown as "(no answer: ...)" is a server error, counted separately by the test: never list it as an issue and don't lower any score for it.
 "[card: ...]" is a highlighted recommendation box on the page; "[buttons: ...]" are tap answers. The visitor is a test persona: never judge the visitor's lines. CODE FLAGS are exact checks that may contain false alarms: confirm or dismiss each in your judgment.`;
 
 function transcript(c: Row) {
@@ -402,6 +403,10 @@ async function finish(run: Row, pairs: Row = {}) {
   const turns = cs.flatMap((c) => ((c.turns || []) as Row[]).filter((t) => !t.error));
   const ms = turns.map((t) => t.ms).sort((a, b) => a - b), q = (f: number) => ms.length ? +(ms[Math.min(ms.length - 1, Math.floor(ms.length * f))] / 1000).toFixed(1) : null;
   const flagsAll = cs.flatMap((c) => (c.checks?.flags || []).map((f: Row) => ({ ...f, idx: c.idx })));
+  // Server errors (a turn with no answer) are counted on their own, never as chat mistakes (David 2026-12-16)
+  const errTurn = (c: Row, i: Row) => { const t = ((c.turns || []) as Row[])[(+i.turn || 0) - 1]; return !!t?.error || /no answer/i.test(String(i.quote || "")); };
+  for (const c of graded) c.grade.issues = (c.grade.issues || []).filter((i: Row) => !errTurn(c, i));
+  const serverErrors = cs.reduce((a, c) => a + ((c.turns || []) as Row[]).filter((t) => t.error).length, 0);
   const issues = graded.flatMap((c) => (c.grade.issues || []).map((i: Row) => ({ ...i, idx: c.idx, seg: c.persona.seg })));
   const crit = issues.filter((i) => i.severity === "critical");
   const segs: Row = {};
@@ -413,7 +418,7 @@ async function finish(run: Row, pairs: Row = {}) {
   for (const s of Object.values(segs) as Row[]) { s.avg = +(s.avg / s.n).toFixed(2); s.stay = +(s.stay / s.n).toFixed(2); }
   const words = turns.map((t) => String(t.reply || "").split(/\s+/).filter(Boolean).length);
   const s = {
-    conversations: cs.length, graded: graded.length, ai_turns: turns.length, errors: cs.filter((c) => /error/.test(c.ended_how || "")).length,
+    conversations: cs.length, graded: graded.length, ai_turns: turns.length, errors: cs.filter((c) => /error/.test(c.ended_how || "")).length, server_errors: serverErrors,
     scores: { what_we_do: avg("what_we_do"), compliance: avg("compliance"), style: avg("style"), judgment: avg("judgment"), flow: avg("flow") },
     would_stay: graded.length ? +(graded.filter((c) => c.grade.would_stay).length / graded.length).toFixed(2) : null,
     speed_s: { median: q(0.5), p90: q(0.9), max: q(1) },
