@@ -254,7 +254,61 @@ html.chat-full #chatFrame { position: fixed; top: 0; left: 0; width: 100%; heigh
 .guard-note { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.35; color: #8a4b00; background: #fff6e5; border-radius: 6px; padding: 4px 7px; }
 input.guard-bad { border-color: #c0392b !important; box-shadow: 0 0 0 2px rgba(192, 57, 43, .15); }
 </style>
-<style>body{margin:0} img{max-width:100%} [hidden]{display:none!important}</style>
+<style>body{margin:0} img{max-width:100%} [hidden]{display:none!important}/* ===== Tighter printouts (David 2026-12-17): one compact, clean printout of client links, calculators and the workspace.
+   Everything shrinks a little so wide tables fit the page, boxes read as plain text, screen-only parts are hidden,
+   and cards, tiles, charts and notes never split across pages. Disclosures, Equal Housing Lender and the AI line stay. */
+@media print {
+  @page { size: letter; margin: 0.45in 0.45in 0.5in }
+  html, body { background: #fff !important }
+  body { zoom: .78 }
+  .wrap, body.app.readonly > .wrap, body.app.readonly .brandbar .wrap { max-width: none !important; padding-left: 0 !important; padding-right: 0 !important }
+  /* screen-only parts */
+  .tabbar, .tabs, #tabTools, .rail-tabs, .top-print, .print-row, .sw-dots, .sw-tip-box, .rate-ask, .preview-strip, .est-btn, .help-x, button.info,
+  .chips, .rate-chips, .fill-note, .next-steps, .chat-box, .plan-chat, .pc-btn, .pc-panel, #planChat, .dyk-tools, .dyk-bar, .fr-tog, .fr-yrs,
+  .ct-btns, .house-art, .range-art, .client-banner, #vClient, .as-bar, .cobrand-row button, .btn, .icon-btn, iframe { display: none !important }
+  /* header + "Prepared for": white, slim */
+  .brandbar { padding: 0 0 6px !important; border-bottom: 2px solid #3CC0C1 !important; margin: 0 !important; position: static !important; box-shadow: none !important }
+  .brandbar img.logo-c { max-height: 46px !important; width: auto !important }
+  body:not(.embed) .intro, body.app .intro { padding: 10px 0 4px !important; margin: 0 0 6px !important; min-height: 0 !important; border: 0 !important }
+  .intro h1 { font-size: 26px !important; margin: 2px 0 4px !important; line-height: 1.2 !important }
+  .intro p { margin: 2px 0 !important }
+  .intro .ai-line { margin: 2px 0 !important }
+  .intro-for b { font-size: 18px !important }
+  main, #ws, #vClient ~ *, section { margin-top: 0 !important }
+  h2 { margin: 14px 0 6px !important; break-after: avoid; page-break-after: avoid }
+  .calc-head { margin: 10px 0 6px !important; break-after: avoid }
+  /* boxes read as plain text */
+  input, select, textarea { border: 0 !important; background: none !important; box-shadow: none !important;
+    -webkit-appearance: none !important; appearance: none !important; min-height: 0 !important; height: auto !important; color: #1d1d1f !important; font-weight: 600 }
+  .fld, .in-wrap, .pre, .suf { border-color: transparent !important; background: none !important; box-shadow: none !important }
+  .panel, .card, .hl, .chart, .table-wrap, .fr-card, .dyk .paper, details.good-know { box-shadow: none !important }
+  .panel, .card { padding: 10px 12px !important }
+  .fields, .calc-in { gap: 6px 14px !important }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)) !important; gap: 8px !important }
+  .chart svg { max-height: 300px }
+  .hint { min-height: 0 !important }
+  /* Page breaks inside a grid can paint the next part on top of the last one, so the page columns print as plain blocks */
+  main, .main-col { display: block !important; padding-block: 0 !important }
+  main > *:not([hidden]), .main-col > *:not([hidden]) { margin-bottom: 14px }
+  /* keep pieces whole */
+  .card, .hl, .chart, .dyk, .fr-card, .bar-row, tr, .ehl, details.good-know, .panel.calc-in { break-inside: avoid; page-break-inside: avoid }
+  /* wide tables fit the page instead of running off the right edge */
+  .table-wrap, .fr-wrap { overflow: visible !important; -webkit-mask-image: none !important; mask-image: none !important }
+  table { min-width: 0 !important; width: 100% !important }
+  th, td { padding: 5px 7px !important }
+  th:first-child, td:first-child { position: static !important }
+  /* charts: one under the other (a grid of charts can overlap the page after it) with their colors kept */
+  .charts { display: flex !important; flex-wrap: wrap; gap: 10px !important }
+  .charts > * { flex: 1 1 340px; margin: 0 !important }
+  .chart { padding: 10px 12px !important }
+  .bar span, .legend i, .hl, .rvb-hero, .rvb-track, .rvb-mini, .dyk .paper { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .bar { height: 12px !important; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .highlights { gap: 8px !important; margin: 8px 0 !important }
+  .dyk-wrap { gap: 12px !important; margin: 12px 0 !important }
+  /* disclosures stay, compact */
+  .disclosure { font-size: 11px !important; line-height: 1.4 !important; gap: 5px !important; padding-top: 8px !important; margin-top: 12px !important }
+}
+</style>
 <style>
 /* ===== Workspace (staff sign-in, saved clients, private client links) ===== */
 .ws { display: grid; gap: 14px }
