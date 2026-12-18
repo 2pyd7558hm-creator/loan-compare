@@ -1033,6 +1033,15 @@ body.app .intro + #hubSec { margin-top: 6px }
 .sw-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: #cfc7b8; cursor: pointer; transition: width .2s, background .2s }
 .sw-dots button.on { background: var(--navy); width: 20px }
 .sw-dots span { margin-left: 4px }
+/* Calculator tables on phones (David 2026-12-18): tighter spacing so two or three scenarios fit side by side; wider ones swipe with the tag and dots */
+@media screen and (max-width: 640px) {
+  .calc-pane .table-wrap > table { min-width: 0; font-size: 13.5px }
+  .calc-pane .table-wrap > table :is(th, td) { padding: 8px 9px }
+  .calc-pane .table-wrap > table :is(th, td):first-child { white-space: normal; min-width: 108px; padding-left: 12px }
+  .calc-pane .table-wrap > table td:not(:first-child) :is(small, .est) { display: block; white-space: normal; line-height: 1.3 }
+  .calc-pane .table-wrap > table thead th:not(:first-child) { min-width: 84px }
+  .calc-pane .table-wrap > table td[colspan] { white-space: normal }
+}
 @media print { .sw-dots, .sw-tip-box { display: none !important } .table-wrap.can-swipe { -webkit-mask-image: none; mask-image: none } }
 .top-print { display: none; float: right; align-items: center; gap: 7px; margin: 0 0 8px 12px }
 body.readonly .top-print, body.public .top-print { display: inline-flex }
@@ -2433,9 +2442,14 @@ function frFees(x, staff, money) {
 // Wide tables on phones (David 2026-12-16): the next option peeks in with a fade on the right edge, a "Swipe for B, C →"
 // tag shows until the first swipe (remembered on this device), and dots under the table show which option you're on.
 let tableSwiped = false; // the Swipe tag shows on every open or reload, until the first swipe on that visit (David 2026-12-16)
+// David 2026-12-18: every calculator table with more than one scenario (Cost of waiting, Rent vs buy...) gets the same
+// fade, Swipe tag and dots when it's wider than the screen; those name the column (or say "more") instead of a letter.
 function tableSwipe() {
-  for (const id of ["table", "frTable"]) {
-    const t = $(id), w = t && t.closest(".table-wrap"); if (!w) continue;
+  const opt = ["table", "frTable"].map((id) => $(id)).filter(Boolean);
+  const calc = [...document.querySelectorAll(".calc-pane .table-wrap > table")].filter((t) => t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells.length > 2);
+  for (const t of [...opt, ...calc]) {
+    const w = t.closest(".table-wrap"); if (!w) continue;
+    const isOpt = opt.includes(t), heads = t.tHead && t.tHead.rows[0] ? [...t.tHead.rows[0].cells].slice(1).map((c) => c.textContent.replace(/\s+/g, " ").trim()) : [];
     let ui = w.nextElementSibling; if (!ui || !ui.classList.contains("sw-dots")) { ui = document.createElement("div"); ui.className = "sw-dots"; w.after(ui); }
     let tip = w.previousElementSibling; if (!tip || !tip.classList.contains("sw-tip-box")) { tip = document.createElement("div"); tip.className = "sw-tip-box"; tip.innerHTML = '<span class="sw-tip"></span>'; w.before(tip); }
     const n = Math.max(0, (t.rows[0] ? t.rows[0].cells.length : 1) - 1), over = !w.hidden && w.scrollWidth > w.clientWidth + 4 && n > 1;
@@ -2444,14 +2458,17 @@ function tableSwipe() {
     const first = t.rows[0].cells[0].offsetWidth, colW = (t.scrollWidth - first) / n;
     const shown = () => Math.max(1, Math.floor((w.clientWidth - first + 8) / colW));
     const at = () => Math.min(n - 1, Math.round(w.scrollLeft / colW));
-    const L = (i) => LETTERS[i] || "";
+    const L = (i) => isOpt ? LETTERS[i] || "" : String(i + 1);
     const draw = () => {
       const i = at(), end = w.scrollLeft + w.clientWidth >= w.scrollWidth - 4;
       w.classList.toggle("at-end", end);
-      ui.innerHTML = Array.from({ length: n }, (_, k) => `<button type="button" data-k="${k}" aria-label="Show option ${L(k)}"${k >= i && k < i + shown() ? ' class="on"' : ""}></button>`).join("") +
+      const html = Array.from({ length: n }, (_, k) => `<button type="button" data-k="${k}" aria-label="Show ${isOpt ? "option " + L(k) : escAttr(heads[k] || "column " + L(k))}"${k >= i && k < i + shown() ? ' class="on"' : ""}></button>`).join("") +
         `<span>${shown() > 1 ? `${L(i)}–${L(Math.min(n, i + shown()) - 1)}` : L(i)} of ${n}</span>`;
+      if (ui.innerHTML !== html) ui.innerHTML = html;
     };
-    tip.querySelector(".sw-tip").textContent = `Swipe for ${Array.from({ length: n - shown() }, (_, k) => L(k + shown())).join(", ")} →`;
+    const rest = Array.from({ length: n - shown() }, (_, k) => k + shown());
+    const tipTxt = isOpt ? `Swipe for ${rest.map(L).join(", ")} →` : rest.length === 1 && heads[rest[0]] && heads[rest[0]].length <= 24 ? `Swipe for ${heads[rest[0]]} →` : "Swipe for more →";
+    const tipEl = tip.querySelector(".sw-tip"); if (tipEl.textContent !== tipTxt) tipEl.textContent = tipTxt;
     tip.classList.toggle("gone", tableSwiped);
     if (!w.dataset.sw) {
       w.dataset.sw = 1;
@@ -2462,6 +2479,17 @@ function tableSwipe() {
   }
 }
 addEventListener("resize", () => { clearTimeout(tableSwipe.t); tableSwipe.t = setTimeout(tableSwipe, 150); });
+// Calculator tables redraw on every edit and when their tab opens: check them again (our own tags and dots don't count)
+(function () {
+  const ours = (n) => n.nodeType === 1 && (n.matches(".sw-dots, .sw-tip-box") || n.closest(".sw-dots, .sw-tip-box"));
+  const go = () => { const box = document.querySelector("main") || document.body;
+    new MutationObserver((recs) => {
+      if (!recs.some((r) => r.type === "attributes" ? r.target.matches(".calc-pane") : !ours(r.target) && ![...r.addedNodes, ...r.removedNodes].every(ours))) return;
+      clearTimeout(tableSwipe.m); tableSwipe.m = setTimeout(tableSwipe, 60);
+    }).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+})();
 function renderFr(res) {
   const box = $("frBox"), tog = $("frTog"), wrap = $("table") && $("table").closest(".table-wrap"); if (!box || !tog) return;
   const ro = document.body.classList.contains("readonly");
@@ -2907,9 +2935,9 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261217a"></script>
+<script src="calcs.js?v=20261218a"></script>
 <script src="calcs-site.js?v=20261213h"></script>
-<script src="calcs-site2.js?v=20261212s"></script>
+<script src="calcs-site2.js?v=20261218a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261213b"></script>
 <script src="calcs-points.js?v=20261210a"></script>
@@ -3813,7 +3841,7 @@ function calcsFromNote(text, ctx, reuse) {
   if (/\bwait(ing)?\b|cost of waiting/i.test(text)) {
     const ex = refi ? { mode: "refi" } : {};
     if (F.wait_months) Object.assign(ex, refi ? { wait: F.wait_months } : { months: F.wait_months });
-    if (!refi && F.rate_if_wait) ex.rateLater = F.rate_if_wait;
+    if (!refi && F.rate_if_wait) Object.assign(ex, { rateLater: F.rate_if_wait, laterAuto: false });
     if (refi) {
       // Today's loan from the note; the new loan is option A
       if (F.current_balance) ex.curBal = F.current_balance;
