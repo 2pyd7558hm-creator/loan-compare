@@ -1033,6 +1033,27 @@ body.app .intro + #hubSec { margin-top: 6px }
 .sw-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: #cfc7b8; cursor: pointer; transition: width .2s, background .2s }
 .sw-dots button.on { background: var(--navy); width: 20px }
 .sw-dots span { margin-left: 4px }
+/* Client links: tool cards on phones, "1 of 3" beside the tabs on computers, Next button under each tool (David 2026-12-18) */
+.plan-ways, .tab-count, .next-tool { display: none }
+@media screen and (max-width: 640px) {
+  body.readonly .plan-ways:not([hidden]) { display: block; margin: 16px 0 10px }
+}
+.plan-ways h2 { font-family: var(--font-display); font-size: 19px; font-weight: 600; margin: 0 0 10px; color: var(--navy) }
+.plan-ways .pw { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 0 0 8px; cursor: pointer; box-shadow: 0 1px 2px rgba(27,42,58,.04) }
+.plan-ways .pw:last-child { margin-bottom: 0 }
+.plan-ways .pw-i { flex: 0 0 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(60,192,193,.13); color: #1F8F90 }
+.plan-ways .pw-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px }
+.plan-ways .pw-t b { font-family: var(--font-display); font-weight: 600; font-size: 16.5px; color: var(--navy) }
+.plan-ways .pw-t span { font-size: 14px; color: var(--muted); line-height: 1.35 }
+.plan-ways .pw-go { flex: 0 0 auto; color: var(--navy); font-size: 20px; line-height: 1 }
+.plan-ways .pw[aria-current=true] { border-color: #3CC0C1; box-shadow: inset 3px 0 0 #3CC0C1 }
+.plan-ways .pw-here { font-size: 12px; font-weight: 700; color: #1F8F90; white-space: nowrap }
+@media screen and (min-width: 641px) { body.readonly .tab-count:not([hidden]) { display: inline-flex; align-items: center; padding: 0 6px 0 10px; font-size: 13.5px; color: var(--muted); white-space: nowrap } }
+body.readonly .next-tool:not([hidden]) { display: flex; justify-content: flex-end; margin: 22px 0 6px }
+.next-tool button { font: inherit; font-size: 15.5px; font-weight: 600; color: #fff; background: var(--navy); border: 0; border-radius: 999px; padding: 11px 20px; cursor: pointer; box-shadow: 0 6px 16px rgba(27,42,58,.18); max-width: 100% }
+.next-tool button.back { color: var(--navy); background: var(--surface); border: 1px solid var(--line); box-shadow: none }
+@media screen and (max-width: 640px) { .next-tool button { width: 100% } }
+@media print { .plan-ways, .tab-count, .next-tool { display: none !important } }
 /* Calculator tables on phones (David 2026-12-18): tighter spacing so two or three scenarios fit side by side; wider ones swipe with the tag and dots */
 @media screen and (max-width: 640px) {
   .calc-pane .table-wrap > table { min-width: 0; font-size: 13.5px }
@@ -1489,10 +1510,13 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <path class="ln l4" pathLength="1" d="M128,302 V264 H150 V302 M176,262 H212 V286 H176 Z M194,262 V286"/></g>
       <rect class="pane" x="158" y="218" width="11" height="10" fill="#3CC0C1"/><rect class="pane" x="172" y="230" width="11" height="10" fill="#3CC0C1"/></svg>
   </div>
+  <!-- Client links on phones: every tool on the link as a card, since the tab row gets cut off (David 2026-12-18) -->
+  <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
   <section id="hubSec" class="hub" hidden>
     <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span></div>
     <div class="tabbar">
       <div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div>
+      <span class="tab-count" id="tabCount" hidden></span>
       <button class="add-tab staff-only" id="addTabBtn" type="button" aria-expanded="false" aria-controls="bubbles" title="Add a calculator" aria-label="Add a calculator">+</button>
       <div class="tb-actions staff-only" id="tbActions"><span class="tb-status" id="tbStatus" aria-live="polite"></span><button class="btn" id="tbSave" type="button">Save</button><button class="btn" id="tbPresent" type="button" hidden>Present live</button><button class="btn share-btn" id="tbShare" type="button" aria-expanded="false" aria-controls="sharePop"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="tbShareTxt">Share &amp; present</span></button></div>
     </div>
@@ -1648,6 +1672,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section id="powerSec" class="calc-pane" hidden></section>
   <section id="bahSec" class="calc-pane" hidden></section>
   <section id="reinvestSec" class="calc-pane" hidden></section>
+  <div class="next-tool" id="nextTool" hidden></div>
 
   <section class="next-steps" id="nextSteps">
     <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
@@ -3069,9 +3094,53 @@ function drawTabs() {
   const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
   if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
   $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length + extra < 2);
+  drawWays(ro && !publicTool);
   if (ro) return;
   $("tabShared").checked = isShared(c); if (document.activeElement !== $("tabTitle")) $("tabTitle").value = c.title;
 }
+// Client links (David 2026-12-18): the tabs on a phone get cut off, so clients didn't know there was more than one tool.
+// Each tool on the link is a card under "Prepared for" on phones, "1 of 3" sits beside the tabs on computers, and a
+// "Next: ... →" button under each tool goes to the next one. All of them just press the matching tab.
+const WAY_TEASE = { compare: "Your loan options side by side", fr: "What refinancing later could save", cow: "What waiting could cost you",
+  rvb: "What buying builds vs renting", aff: "How much home fits your budget", debt: "Paying off debts with your loan", amort: "What extra payments save",
+  arm: "ARM vs fixed over time", equity: "How your equity could grow", invest: "Cash flow on a rental", cash: "Paying cash vs financing",
+  keep: "Keep it as a rental or sell", dscr: "Does the rent cover the payment?", heloc: "HELOC vs cash-out refinance", buydown: "What a temporary buydown saves",
+  offers: "Two loan offers compared", close: "Cash you'll need to close", points: "Should you pay points?", power: "Your buying power",
+  bah: "What your housing allowance covers", reinvest: "Putting your savings to work" };
+const WAY_ICON = {
+  compare: '<path d="M5 19V9M12 19V5M19 19v-7"/>',
+  fr: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>',
+  cow: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/>',
+  other: '<path d="M4 19h16M7 15l3-4 3 2 4-6"/>'
+};
+const WAY_WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+function wayTabs() {
+  return [...$("calcTabs").querySelectorAll("button.tab")].map((b) => {
+    const t = b.dataset.frt ? null : file.calcs.find((c) => c.id === b.dataset.t);
+    const kind = b.dataset.frt ? "fr" : t ? t.kind : "other";
+    return { b, kind, name: b.dataset.frt ? "Future Refinance" : (t ? t.title : b.textContent.trim()), on: b.getAttribute("aria-current") === "true" };
+  });
+}
+function goWay(i) {
+  const w = wayTabs()[i]; if (!w) return;
+  w.b.click();
+  if (w.kind === "fr") return; // the Future Refinance tab scrolls to its own switch
+  setTimeout(() => { const pw = $("planWays"), above = pw && !pw.hidden && pw.offsetParent ? pw : document.querySelector("#mainCol .intro");
+    const y = above ? above.getBoundingClientRect().bottom + scrollY : 0; if (scrollY > y || pw === above) window.scrollTo({ top: y, behavior: "smooth" }); }, 80);
+}
+function drawWays(on) {
+  const ways = on ? wayTabs() : [], n = ways.length, cur = Math.max(0, ways.findIndex((w) => w.on));
+  const pw = $("planWays"), cnt = $("tabCount"), nx = $("nextTool");
+  pw.hidden = cnt.hidden = nx.hidden = n < 2;
+  if (n < 2) return;
+  const icon = (k) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON[k] || WAY_ICON.other}</svg>`;
+  pw.innerHTML = `<h2>${WAY_WORDS[n] || n} ways to look at your plan</h2>` + ways.map((w, i) => `<button type="button" class="pw" data-way="${i}" aria-current="${i === cur}">
+    <span class="pw-i">${icon(w.kind)}</span><span class="pw-t"><b>${escH(w.name)}</b><span>${WAY_TEASE[w.kind] || "Tap to see your numbers"}</span></span>${i === cur ? '<span class="pw-here">Showing</span>' : '<span class="pw-go" aria-hidden="true">›</span>'}</button>`).join("");
+  cnt.textContent = `${cur + 1} of ${n}`;
+  const last = cur >= n - 1, to = last ? 0 : cur + 1;
+  nx.innerHTML = `<button type="button" data-way="${to}"${last ? ' class="back"' : ""}>${last ? `Back to ${escH(ways[0].name)} ↺` : `Next: ${escH(ways[to].name)} →`}</button>`;
+}
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("#planWays [data-way], #nextTool [data-way]"); if (b) goWay(+b.dataset.way); });
 function activate(id) { if (id === file.active) return; syncActive(); file.active = id; showCalc(); window.scrollTo({ top: Math.min(scrollY, tmcContentTop()), behavior: "smooth" }); }
 // Numbers the calculators share, so a new tab starts from what's already in the file
 function basicsOf() {
