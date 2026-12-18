@@ -248,6 +248,12 @@ function wireCalc(sec, data, compute0, changed) {
     if (k === "taxes") data.taxPct = null;
     if (k === "insurance") data.insPct = null;
     if (k === "dti") data.dtiAuto = false;
+    // Cost of waiting: the rate if you wait starts 0.5% under today's rate and follows it until someone sets their own (David 2026-12-18)
+    if (k === "rateLater") data.laterAuto = false;
+    if (k === "rate" && data.laterAuto && "rateLater" in data) {
+      data.rateLater = val > 0 ? +(val - 0.5).toFixed(3) : "";
+      const lb = sec.querySelector('input[data-k="rateLater"]:not([data-list])'); if (lb) lb.value = data.rateLater;
+    }
     if (k === "mi" || k === "miUsd") data.miAuto = false; // Affordability (new website): their own PMI replaces the estimate
     if (k === "program") data.progAuto = false; // Affordability: their own loan type stays put // Affordability: their own DTI stops it following the loan program's maximum
     if (k === "price" && val > 0) [["taxes", "taxPct"], ["insurance", "insPct"]].forEach(([f, pk]) => {
@@ -277,7 +283,7 @@ function wireCalc(sec, data, compute0, changed) {
     const chip = e.target.closest("[data-chip]");
     if (chip) {
       e.preventDefault();
-      const [k, from, add] = chip.dataset.chip.split(":"); data[k] = +((+data[from] || 0) + +add).toFixed(3);
+      const [k, from, add] = chip.dataset.chip.split(":"); data[k] = +((+data[from] || 0) + +add).toFixed(3); if (k === "rateLater") data.laterAuto = false;
       const box = sec.querySelector(`input[data-k="${k}"]`); if (box) box.value = data[k];
       sync(); compute(); changed(); return;
     }
@@ -300,7 +306,7 @@ function wireCalc(sec, data, compute0, changed) {
 /* Plain-words help for the (i) buttons, shared by the borrower calculators */
 const HELP = {
   rate: "A sample rate so you can see the math. It isn't a quote: your rate depends on your credit, down payment and loan type. Call or text us at (303) 931-6776 for today's rate.",
-  rateLater: "No one knows where rates will be. Start with the same rate as today, then tap the buttons to see what happens if rates go up or down.",
+  rateLater: "No one knows where rates will be. It starts 0.5% under today's rate; tap the buttons to see what happens if rates stay the same or go up.",
   down: "The share of the price you pay up front. Some loans allow as little as 3% down. Putting less than 20% down usually means paying mortgage insurance.",
   taxes: "Property taxes are set by the county and paid every year, usually as part of your monthly mortgage payment. We start at 0.80% of the price a year. A home's listing shows its actual taxes, so type that in if you have it.",
   insurance: "Homeowners insurance pays to repair or rebuild after damage like fire, hail or wind, and lenders require it. We start at 0.55% of the price a year. An insurance agent can quote the real cost.",
@@ -348,7 +354,7 @@ const COW = {
     : "If prices keep rising, waiting means paying more for the same home. This shows the higher price, payment and down payment, and the equity you'd build by buying now.",
   note: "Cost of waiting assumes home values grow at the rate shown each year and that property taxes grow with the home's value. Refinance figures compare principal and interest only and leave out closing costs, which you'd pay either way.",
   blank: (b) => ({ mode: "purchase", st: b.st || DEFAULT_STATE, apprSrc: DEFAULT_SRC, appr: 3,
-    price: b.price || 450000, downPct: b.downPct ?? 5, rate: b.rate || 6.5, rateLater: b.rate || 6.5, term: 30,
+    price: b.price || 450000, downPct: b.downPct ?? 5, rate: b.rate || 6.5, rateLater: +((b.rate || 6.5) - 0.5).toFixed(3), laterAuto: true, term: 30,
     taxes: b.taxes ?? 3600, insurance: b.insurance ?? 2480, hoa: b.hoa || 0, mi: b.mi ?? 0.55, months: 12, years: 5, ...followPct(b),
     curBal: 400000, curRate: 7.5, curYears: 28, newAmt: 400000, newTerm: 30, rateNow: b.rate || 6.25, rateHope: (b.rate || 6.25) - 0.5, wait: 12 }),
   mount(sec, d, changed) {
@@ -426,8 +432,8 @@ const COW = {
         (extra >= 0
           ? hlBox("Higher payments over 5 years", usd.format(extra * 60), `${usd.format(extra)}/mo more × 60 payments`, "",
               `Waiting ${mTxt}, each monthly payment would be about ${usd.format(extra)} higher than buying now${+d.rateLater !== +d.rate ? ", from the higher price and the rate you'd get then" : ", because the home would cost more"}. Over your first 5 years of payments, that adds up to ${usd.format(extra * 60)}. It comes from the Payment change box, so there's nothing to type in.`)
-          : hlBox("Lower payments over 5 years", usd.format(-extra * 60), `${usd.format(-extra)}/mo less × 60 payments`, "",
-              `With the lower rate you entered for later, each monthly payment would be about ${usd.format(-extra)} less than buying now, even at the higher price. Over your first 5 years of payments that's ${usd.format(-extra * 60)}. Weigh it against the equity you'd give up by waiting, and remember no one knows where rates will go.`)) +
+          : hlBox("Lower payments over 5 years", usd.format(-extra * 60), `${usd.format(-extra)}/mo less × 60 payments, only if you'd never refinance today's rate`, "",
+              `With the lower rate you entered for later, each monthly payment would be about ${usd.format(-extra)} less than buying now, even at the higher price. Over your first 5 years of payments that's ${usd.format(-extra * 60)}. But that's only true if you'd keep today's higher rate. Buy now and you can refinance if rates do drop: you'd get a lower payment too, and keep the equity you'd build by buying now. Refinancing has closing costs, and no one knows where rates will go.`)) +
         hlBox("More cash for the down payment", "+" + usd.format(Math.max(0, b.down - a.down)), `${dpTxt} of a ${usd.format(pLater)} price later = ${usd.format(b.down)}, vs ${usd.format(a.down)} now. Same ${dpTxt}, higher price.`, "",
           `Your down payment is a share of the price (${dpTxt}). If prices rise ${gTxt} a year, a ${usd.format(+d.price)} home would cost about ${usd.format(pLater)} in ${mTxt}. ${dpTxt} of ${usd.format(pLater)} is ${usd.format(b.down)}, vs ${dpTxt} of ${usd.format(+d.price)} = ${usd.format(a.down)} today. That's ${usd.format(Math.max(0, b.down - a.down))} more to save.`);
       const row = (l, f, cls = "") => `<tr class="${cls}"><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
