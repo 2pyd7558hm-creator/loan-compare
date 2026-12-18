@@ -74,7 +74,7 @@ function siteify(kind, spec) {
 siteify("cow", {
   rateKeys: ["rate", "rateLater"], estKeys: ["rate"], what: "what waiting could cost",
   est: (d) => termKind(d.term),
-  rateHelp: { rateLater: "No one knows where rates will be: try the same rate as today, then a little higher or lower." },
+  rateHelp: { rateLater: "No one knows where rates will be. It starts 0.5% under today's rate: try the same rate, or a little higher." },
   loans: (d) => {
     const dp = (+d.downPct || 0) / 100, term = +d.term || 30, mi = (L) => dp < 0.2 ? L * (+d.mi || 0) / 1200 : 0;
     const pLater = (+d.price || 0) * Math.pow(1 + apprOf(d) / 100, (+d.months || 0) / 12);

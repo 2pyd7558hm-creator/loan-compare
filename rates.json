@@ -1,9 +1,9 @@
 {
   "note": "Estimated rates for the public calculators and the website chat. The weekly average (pmms) is updated every Thursday by .github/workflows/update-rates.yml from Freddie Mac's Primary Mortgage Market Survey. Margins and assumptions are David's (2026-12-08, indexed to his pricing for the week of Dec 3, 2026): change them here. Estimate = average + margin, rounded UP to the next 1/8%.",
   "pmms": {
-    "asof": "2026-12-10",
-    "y30": 7.23,
-    "y15": 6.51
+    "asof": "2026-12-17",
+    "y30": 7.15,
+    "y15": 6.55
   },
   "margins": {
     "conv30": {
