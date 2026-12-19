@@ -78,6 +78,17 @@ const LISTINGS = [
   ok(cards.includes("Compare homes"), `phone tool cards include Compare homes: ${cards.join(" / ")}`);
   ok(/Three ways/.test(await page.textContent("#planWays h2")), "heading counts it: " + (await page.textContent("#planWays h2")));
   ok(await page.$("#calcTabs [data-homes]"), "Compare homes is also a tab");
+  // the sliding tab row shows it slides: teal arrow on the side with more tabs (David 2026-12-19)
+  await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+  const arrows = async () => page.evaluate(() => ({ cls: document.getElementById("tabWrap").className, l: getComputedStyle(document.querySelector(".tab-arr.l")).display, r: getComputedStyle(document.querySelector(".tab-arr.r")).display, x: document.getElementById("calcTabs").scrollLeft }));
+  let ar = await arrows();
+  ok(ar.r === "grid" && ar.l === "none", `tab row: right arrow only at the start (${ar.cls})`);
+  await page.locator(".tabbar").screenshot({ path: "/tmp/tabs-start.png" });
+  await page.click(".tab-arr.r", { force: true }); await page.waitForTimeout(700);
+  ar = await arrows();
+  ok(ar.x > 50 && ar.l === "grid", `tapping › slides the tabs (scrollLeft ${ar.x}, left arrow ${ar.l})`);
+  await page.locator(".tabbar").screenshot({ path: "/tmp/tabs-moved.png" });
+  await page.evaluate(() => { const b = document.getElementById("calcTabs"); b.style.scrollBehavior = "auto"; b.scrollLeft = 0; b.style.scrollBehavior = ""; }); await page.waitForTimeout(200);
   ok(await page.isVisible("#introHomes"), "round Compare homes button shows in the navy header");
   await page.screenshot({ path: "/tmp/ch-0-header.png" });
   await page.screenshot({ path: "/tmp/ch-1-cards.png" });
