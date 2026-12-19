@@ -1,0 +1,179 @@
+// Run: node tests/compare-homes.test.js   (free: no AI, no database; uses the pre-installed Playwright)
+// Checks "Compare homes" on a client link (compare-homes.js, David 2026-12-19):
+//   1. The "Compare homes" card shows on the phone tool cards and as a tab, and opens full screen.
+//   2. Screenshots go to the listing reader (faked here) one by one; a tall screenshot goes as pieces; the picture is
+//      never sent anywhere else (the save call carries numbers only).
+//   3. Only the missing facts are asked, one at a time; then the side-by-side matches the page's own math (analyze()).
+//   4. Seller credit lowers cash to close; a seller 2-1 buydown shows a year-1 payment; "Send these to Stephanie" saves.
+// Needs supabase-js UMD at /tmp/sbjs/package/dist/umd/supabase.js (npm pack @supabase/supabase-js@2.119.2; jsdelivr is blocked here).
+const { chromium } = require("playwright");
+const fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, "..");
+const SBJS = "/tmp/sbjs/package/dist/umd/supabase.js";
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
+const SHOTS = path.join(ROOT, "tests", "fixtures");
+
+let fail = 0;
+const ok = (c, m) => { if (!c) { fail++; console.log("FAIL", m); } else console.log("ok  ", m); };
+
+// What the fake reader "finds" in each picture, in order
+const LISTINGS = [
+  { is_listing: true, address: "4821 Aspen Ct, Denver, CO", price: 485000, taxes: 3120, taxes_source: "listing", hoa: 0, hoa_source: "none_stated", credit: 0, buydown: "none", offer_choice: false, seller_offer: "", beds: 3, baths: 2, sqft: 1800, note: "" },
+  { is_listing: true, address: "1190 Willow Ln, Denver, CO", price: 510000, taxes: 3480, taxes_source: "listing", hoa: 45, hoa_source: "listing", credit: 10000, buydown: "none", offer_choice: true, seller_offer: "$10,000 toward closing costs or rate buydown", beds: 4, baths: 2.5, sqft: 2100, note: "" },
+  { is_listing: true, address: "77 Ridge View Dr, Denver, CO", price: 499000, taxes: 0, taxes_source: "none", hoa: 120, hoa_source: "listing", credit: 0, buydown: "2-1", offer_choice: false, seller_offer: "Seller-paid 2-1 buydown", beds: 3, baths: 2, sqft: 1700, note: "" },
+  { is_listing: true, address: "2260 Cedar St, Denver, CO", price: 465000, taxes: 3900, taxes_source: "listing", hoa: 0, hoa_source: "not_shown", credit: 0, buydown: "none", offer_choice: false, seller_offer: "", beds: 3, baths: 2, sqft: 1650, note: "" },
+];
+
+(async () => {
+  if (!fs.existsSync(SBJS)) { console.log("Missing " + SBJS + ": run  mkdir -p /tmp/sbjs && cd /tmp/sbjs && npm pack @supabase/supabase-js@2.119.2 && tar xzf *.tgz"); process.exit(1); }
+  fs.mkdirSync(SHOTS, { recursive: true });
+  const browser = await chromium.launch();
+  // Fixture "screenshots": a normal phone screenshot and a very tall one (made here so nothing real is stored)
+  {
+    const p = await browser.newPage();
+    await p.setContent("<canvas id=c></canvas>");
+    const mk = async (w, h, f) => { const b64 = await p.evaluate(([w, h]) => { const c = document.getElementById("c"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#dde"; g.fillRect(0, 0, w, h); g.fillStyle = "#333"; g.font = "48px sans-serif"; g.fillText("Listing $485,000", 40, 120); return c.toDataURL("image/png").split(",")[1]; }, [w, h]); fs.writeFileSync(path.join(SHOTS, f), Buffer.from(b64, "base64")); };
+    await mk(660, 1434, "shot-normal.png"); await mk(660, 4300, "shot-tall.png");
+    await p.close();
+  }
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+  const reads = [], saves = [];
+  let savedRow = null, readN = 0;
+  await page.route("https://compare.thatmortgagecouple.com/**", (r) => {
+    const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname));
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" });
+    r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f) });
+  });
+  await page.route("**/cdn.jsdelivr.net/npm/@supabase/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
+  await page.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com/, (r) => r.abort());
+  let file = null;
+  // (Playwright tries the newest route first, so this catch-all goes before the specific ones)
+  await page.route("**/rest/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.route("**/rest/v1/rpc/get_shared_comparison", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ client_name: "John Jones", title: "Purchase Options: 30 Yr Fixed", data: file, updated_at: "2026-12-16T12:00:00Z" }]) }));
+  await page.route("**/functions/v1/draft-reader", async (r) => {
+    const b = JSON.parse(r.request().postData() || "{}");
+    if (b.mode === "listing") { reads.push(b); const x = LISTINGS[readN++ % LISTINGS.length]; await new Promise((ok) => setTimeout(ok, 150)); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ home: x }) }); }
+    if (b.mode === "homes" && b.action === "load") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(savedRow || { homes: [], loan: null }) });
+    if (b.mode === "homes") { saves.push(b); savedRow = { homes: b.homes, loan: b.loan }; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, saved: b.homes.length }) }); }
+    return r.fulfill({ status: 200, contentType: "application/json", body: "{}" }); // view tracking etc.
+  });
+
+  // A client file like John's: the Purchase fee template, options A (15% down, 1 pt), B (20% down), C (25% down), plus Cost of waiting
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=cow");
+  file = await page.evaluate(() => {
+    const items = JSON.parse(JSON.stringify(DEFAULT_FEE_TEMPLATES.find((t) => /^purchase/i.test(t.name) || /Xpert Purchase/i.test(t.name)) || DEFAULT_FEE_TEMPLATES[0])).items;
+    const cmp = { price: 499999, taxes: 4000, insurance: 2750, hoa: 0, appreciation: 3, cashReturn: 6, horizon: 7, taxPct: 0.8, insPct: 0.55, scAll: null, closing: { template: "Purchase", items },
+      scenarios: [
+        { name: "30 Yr Fixed - 1 Point, 15% Down", type: "conv", term: 30, rate: 7.875, points: 1, fees: 1495, downPct: 15, mi: 0.3 },
+        { name: "30 Yr Fixed - 0 Points, 20% Down", type: "conv", term: 30, rate: 6.875, points: 0, fees: 1495, downPct: 20, mi: 0 },
+        { name: "30 Yr Fixed - 0 Points, 25% Down", type: "conv", term: 30, rate: 6.75, points: 0, fees: 1495, downPct: 25, mi: 0 }] };
+    return { v: 2, active: "t1", calcs: [{ id: "t1", kind: "compare", title: "Loan comparison", shared: true, data: cmp }, { id: "t2", kind: "cow", title: "Cost of waiting", shared: true, data: CALCS.cow.blank({ price: 499999, rate: 6.875, downPct: 20 }) }] };
+  });
+
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1");
+    await page.waitForSelector("#planWays .pw", { timeout: 15000 });
+  const cards = await page.$$eval("#planWays .pw b", (b) => b.map((x) => x.textContent));
+  ok(cards.includes("Compare homes"), `phone tool cards include Compare homes: ${cards.join(" / ")}`);
+  ok(/Three ways/.test(await page.textContent("#planWays h2")), "heading counts it: " + (await page.textContent("#planWays h2")));
+  ok(await page.$("#calcTabs [data-homes]"), "Compare homes is also a tab");
+  await page.screenshot({ path: "/tmp/ch-1-cards.png" });
+
+  // Open it from the card, on the Cost of waiting tab so the loan numbers come from the saved comparison
+  await page.click('#planWays .pw:has-text("Cost of waiting")');
+  await page.click('#planWays .pw:has-text("Compare homes")');
+  await page.waitForSelector("#chm .chm-btn.teal");
+  ok(await page.evaluate(() => document.body.classList.contains("chm-open")), "opens full screen");
+  await page.screenshot({ path: "/tmp/ch-2-add.png" });
+
+  // Four screenshots: three normal, one very tall
+  await page.setInputFiles("#chmFile", [path.join(SHOTS, "shot-normal.png"), path.join(SHOTS, "shot-normal.png"), path.join(SHOTS, "shot-tall.png"), path.join(SHOTS, "shot-normal.png")]);
+  await page.waitForFunction(() => document.querySelectorAll(".chm-th .ok").length === 4, null, { timeout: 15000 });
+  ok(reads.length === 4, `four reads (${reads.length})`);
+  ok(reads.every((b) => b.token && (b.image || b.images)), "each read carries the link token and the picture");
+  ok(reads.filter((b) => Array.isArray(b.images) && b.images.length >= 2).length === 1, "the tall screenshot went as pieces");
+  ok(reads.every((b) => (b.image || b.images.join("")).length < 1200000), "pictures were shrunk before sending");
+  await page.screenshot({ path: "/tmp/ch-3-read.png" });
+
+  await page.click('[data-act="next"]');
+  await page.waitForSelector("#chmQ");
+  const q1 = await page.textContent("#chmQ p");
+  ok(/Willow/.test(q1) && /seller is offering/.test(q1), "first question: how to use Willow's seller money: " + q1);
+  await page.screenshot({ path: "/tmp/ch-4-question.png" });
+  await page.click('[data-qa="use-costs"]');
+  const q2 = await page.textContent("#chmQ p");
+  ok(/Ridge View/.test(q2) && /property taxes/.test(q2), "then Ridge View's missing taxes: " + q2);
+  await page.click('[data-qa="taxes-est"]');
+  const q3 = await page.textContent("#chmQ p");
+  ok(/Cedar/.test(q3) && /HOA/.test(q3), "then Cedar's HOA: " + q3);
+  ok(!(await page.$('[data-act="compare"]:not([disabled])')), "side by side waits until the questions are done");
+  await page.click('[data-qa="hoa-no"]');
+  ok(!(await page.$("#chmQ")), "no more questions (Aspen said no HOA, Willow showed one)");
+  await page.click('[data-act="compare"]');
+  await page.waitForSelector(".chm-t");
+  await page.screenshot({ path: "/tmp/ch-5-compare.png", fullPage: false });
+
+  // Same math as the page: each home on option A, checked against analyze()
+  const check = await page.evaluate(() => {
+    const cells = [...document.querySelectorAll(".chm-t tr")].map((tr) => [...tr.children].map((td) => td.innerText.trim()));
+    return { cells, head: cells[0] };
+  });
+  const rowOf = (label) => check.cells.find((r) => r[0].startsWith(label));
+  const tot = rowOf("Total monthly"), cash = rowOf("Cash to close"), credit = rowOf("Seller credit");
+  ok(tot && tot.length === 5, "four homes side by side: " + (tot || []).join(" | "));
+  ok(credit && /−\$10,000/.test(credit[2]), "Willow's $10,000 seller credit is subtracted: " + (credit || []).join(" | "));
+  ok(tot && /Year 1/.test(tot[3]), "Ridge View shows its year-1 buydown payment: " + (tot || [])[3]);
+  const want = await page.evaluate(() => {
+    const s = JSON.parse(JSON.stringify(file.calcs.find((c) => c.kind === "compare").data.scenarios[0]));
+    const keep = { ...state }; Object.assign(state, JSON.parse(JSON.stringify(file.calcs.find((c) => c.kind === "compare").data)));
+    try { s.home = { price: 485000, taxes: 3120, insurance: Math.round(485000 * 0.0055), hoa: 0 }; s.credit = 0; s.bd = 0; const r = analyze(s); return { total: Math.round(r.total), cash: Math.round(r.cashToClose) }; }
+    finally { Object.assign(state, keep); }
+  });
+  ok(tot && tot[1].startsWith("$" + want.total.toLocaleString("en-US")), `Aspen monthly ${tot && tot[1].split("\n")[0]} = page math $${want.total.toLocaleString("en-US")}`);
+  ok(cash && cash[1].startsWith("$" + want.cash.toLocaleString("en-US")), `Aspen cash to close ${cash && cash[1].split("\n")[0]} = page math $${want.cash.toLocaleString("en-US")}`);
+  const mi = rowOf("Mortgage insurance");
+  ok(mi && /\$/.test(mi[1]), "option A (15% down) shows mortgage insurance: " + (mi || []).join(" | "));
+
+  // Switch to option B: no MI row
+  await page.click('.chm-pill[data-loan="1"]');
+  ok(!(await page.$('.chm-t td:text-is("Mortgage insurance")')), "option B (20% down): no mortgage insurance row");
+  await page.screenshot({ path: "/tmp/ch-6-option-b.png" });
+
+  // Saved numbers only, never pictures; "Send these to Stephanie"
+  await page.click('[data-act="send"]');
+  await page.waitForSelector(".chm-msg.good");
+  const last = saves[saves.length - 1];
+  ok(last && last.send === true && last.homes.length === 4 && last.loan === 1, "Send saves 4 homes on option B with send=true");
+  ok(saves.every((b) => !/data:image/.test(JSON.stringify(b))), "no picture is ever in a save");
+  ok(last && last.homes[1].credit === 10000 && last.homes[1].pay > 0 && last.homes[1].cash > 0, "saved home has its payment and cash to close");
+  await page.screenshot({ path: "/tmp/ch-7-sent.png" });
+
+  // Close and reopen on a new visit: the saved homes come back straight to the side by side
+  await page.click(".chm-x");
+  ok(!(await page.evaluate(() => document.body.classList.contains("chm-open"))), "X closes it");
+  await page.reload();
+  await page.waitForSelector("#calcTabs [data-homes]", { timeout: 15000 });
+  await page.click("#calcTabs [data-homes]");
+  await page.waitForSelector(".chm-t");
+  ok((await page.$$(".chm-t thead th")).length === 5, "a new visit shows the saved homes side by side");
+
+  // Computer size
+  const big = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+  await big.route("https://compare.thatmortgagecouple.com/**", (r) => { const f = path.join(ROOT, new URL(r.request().url()).pathname); r.fulfill({ status: fs.existsSync(f) ? 200 : 404, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.existsSync(f) && !fs.statSync(f).isDirectory() ? fs.readFileSync(f) : "" }); });
+  await big.route("**/cdn.jsdelivr.net/npm/@supabase/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
+  await big.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com/, (r) => r.abort());
+  await big.route("**/rest/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await big.route("**/rest/v1/rpc/get_shared_comparison", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ client_name: "John Jones", title: "Purchase Options: 30 Yr Fixed", data: file, updated_at: "2026-12-16T12:00:00Z" }]) }));
+  await big.route("**/functions/v1/draft-reader", (r) => { const b = JSON.parse(r.request().postData() || "{}"); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(b.mode === "homes" ? savedRow : {}) }); });
+  await big.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1");
+  await big.waitForSelector("#calcTabs [data-homes]", { timeout: 15000 });
+  await big.screenshot({ path: "/tmp/ch-8-computer-tabs.png" });
+  await big.click("#calcTabs [data-homes]");
+  await big.waitForSelector(".chm-t");
+  await big.screenshot({ path: "/tmp/ch-9-computer.png" });
+
+  await browser.close();
+  console.log(fail ? `\n${fail} FAILED` : "\nAll passed");
+  process.exit(fail ? 1 : 0);
+})();
