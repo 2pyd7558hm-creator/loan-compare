@@ -205,6 +205,12 @@ const LISTINGS = [
   const nm = (x) => x.replace(/^(Pinned|Pin)/, "").split("$")[0].trim();
   ok(/^Pinned/.test(after[0]) && nm(after[0]) === nm(before[2]), "pinning the 3rd home moves it first: " + after[0]);
   ok(await page.$(".chm-t thead th.pinned"), "pinned column gets the teal top line");
+  const pinTops = await page.$$eval(".chm-t thead .chm-pin", (b) => b.map((x) => Math.round(x.getBoundingClientRect().top)));
+  const priceTops = await page.$$eval(".chm-t thead small", (b) => b.map((x) => Math.round(x.getBoundingClientRect().top)));
+  ok(new Set(pinTops).size === 1 && new Set(priceTops).size === 1, `pins and prices line up across the columns (${pinTops} / ${priceTops})`);
+  ok(await page.isVisible(".chm-tip") && await page.isVisible(".chm-useplan"), "the 'Like one?' tip and 'Use this home in my plan' buttons show");
+  await page.click(".chm-tip"); await page.waitForTimeout(700);
+  await page.screenshot({ path: "/tmp/ch-next-rows.png" });
   await page.screenshot({ path: "/tmp/ch-pin-compare.png" });
   await page.click('#chmSteps [data-step="add"]');
   const thumbs = await page.$$eval(".chm-th", (t) => t.map((x) => ({ pin: !!x.querySelector('[data-pin][aria-pressed="true"]'), rm: !!x.querySelector("[data-rm]") })));
@@ -235,12 +241,14 @@ const LISTINGS = [
   const priceNow = await page.inputValue("#price");
   ok("$" + Number(priceNow).toLocaleString("en-US") === pickPrice && priceNow !== price0, `The home now uses that price (${priceNow}, was ${price0}, home ${pickPrice})`);
   ok(savedRow.homes.filter((h) => h.inplan).length === 1, "the choice is saved with their homes");
+  ok(String(await page.evaluate(() => file.calcs.find((c) => c.kind === "cow").data.price)) === priceNow, "Cost of waiting uses that home's price too");
   await page.screenshot({ path: "/tmp/ch-plan-bar.png" });
   await page.reload();
   await page.waitForSelector("#introHomes:not([hidden])", { timeout: 15000 }); await page.waitForTimeout(1200);
   ok(await page.isVisible("#planHomeBar") && (await page.inputValue("#price")) === priceNow, "after a reload the plan still shows their home");
   await page.click("#planHomeBar [data-planback]"); await page.waitForTimeout(1600);
   ok((await page.inputValue("#price")) === price0 && !(await page.isVisible("#planHomeBar")), "Back to Stephanie's plan puts her numbers back");
+  ok(String(await page.evaluate(() => file.calcs.find((c) => c.kind === "cow").data.price)) === "499999", "and Cost of waiting is back to Stephanie's price");
   ok(savedRow.homes.every((h) => !h.inplan), "and that's saved too");
   // Stephanie's side: the file shows a note with a one-tap "Use this home in the plan" (page switched to staff mode here)
   const note = await page.evaluate(async () => {

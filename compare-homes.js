@@ -87,28 +87,45 @@
   let planOrig = null, planOn = "";
   function planHome() { return homes.find((h) => h.inplan && h.status === "ok" && h.price > 0) || null; }
   // Client links: show the plan with their chosen home (or put Stephanie's numbers back)
+  // Other calculators (Cost of waiting, Rent vs buy...) that have a home price take this home too
+  function calcWith(data, h) {
+    const d = JSON.parse(JSON.stringify(data)), price = +h.price || 0;
+    if (typeof d.price !== "number" && !(typeof d.price === "string" && d.price !== "")) return d;
+    d.price = price;
+    if ("taxes" in d) d.taxes = +h.taxes || 0;
+    if ("insurance" in d) d.insurance = Math.round(price * INS_PCT / 100);
+    if ("hoa" in d) d.hoa = +h.hoa || 0;
+    return d;
+  }
+  // Puts home h into every tab of the file (compare + calculators); h null puts the saved numbers back
+  function applyAll(h, orig) {
+    for (const c of file.calcs) {
+      const o = orig ? orig[c.id] : c.data; if (!o) continue;
+      c.data = !h ? JSON.parse(JSON.stringify(o)) : c.kind === "compare" ? planWith(o, h) : calcWith(o, h);
+    }
+    showCalc();
+  }
   function syncPlan() {
-    if (!isClient()) return;
-    const c = cmpCalc(); if (!c) return;
+    if (!isClient() || !cmpCalc()) return;
     const h = planHome(), key = planKey(h);
     if (key === planOn) { paintPlanBar(h); return; }
     if (typeof syncActive === "function") syncActive();
-    if (!planOrig) planOrig = JSON.parse(JSON.stringify(c.data));
-    c.data = h ? planWith(planOrig, h) : JSON.parse(JSON.stringify(planOrig));
+    if (!planOrig) { planOrig = {}; for (const c of file.calcs) planOrig[c.id] = JSON.parse(JSON.stringify(c.data)); }
     planOn = key;
-    if (activeCalc() === c) showCalc();
+    applyAll(h, planOrig);
     paintPlanBar(h);
   }
+  const HOUSE = '<svg viewBox="1.2 1.5 28 28" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 25H10V18.6"/><path d="M8.2 19L17 11.2 25.8 19"/><path d="M23.8 18.6V25h3"/><path d="M21.2 13.6V10.6h2.2V15.6"/><path d="M22.3 8.6c-.9-.8.9-1.4 0-2.4s.6-1.4 0-2"/><path d="M12.6 25v-5h2.8v5"/><rect x="17.6" y="19.4" width="2.8" height="2.8" fill="currentColor" stroke="none"/></svg>';
   function paintPlanBar(h) {
     let bar = document.getElementById("planHomeBar");
     if (!h) { if (bar) bar.hidden = true; return; }
     if (!bar) {
       bar = document.createElement("div"); bar.id = "planHomeBar"; bar.className = "plan-home-bar"; bar.setAttribute("role", "status");
       const hub = document.getElementById("hubSec"); hub.parentNode.insertBefore(bar, hub);
-      bar.addEventListener("click", (e) => { if (e.target.closest("[data-planback]")) usePlan(null); });
+      bar.addEventListener("click", (e) => { if (e.target.closest("[data-planback]")) usePlan(null); else if (e.target.closest("[data-planswitch]")) open(); });
     }
     bar.hidden = false;
-    bar.innerHTML = `<span class="phb-i" aria-hidden="true">⌂</span><span class="phb-t">Showing your plan with <b>${esc(shortName(h, homes.indexOf(h)))}</b> · ${money(h.price)}</span><button type="button" class="phb-b" data-planback="1">Back to Stephanie's plan</button>`;
+    bar.innerHTML = `<span class="phb-i">${HOUSE}</span><span class="phb-t">Showing your plan with <button type="button" class="phb-ad" data-planswitch="1" title="Pick a different home">${esc(shortName(h, homes.indexOf(h)))} ▾</button> · ${money(h.price)}<small>Payment, Future Refinance and your calculators all use this home.</small></span><span class="phb-btns"><button type="button" class="phb-sw" data-planswitch="1">Switch home</button><button type="button" class="phb-b" data-planback="1">Back to Stephanie's plan</button></span>`;
   }
   function usePlan(h) {
     homes.forEach((x) => { x.inplan = x === h; });
@@ -425,6 +442,50 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .plan-home-note .phb-x { border: 0; background: none; color: var(--muted, #55606A); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer }
 @media print { .plan-home-note, .plan-home-bar .phb-b { display: none !important } }
 .chm-plan { font-size: 13.5px; text-align: center; line-height: 1.25 }
+.plan-home-bar .phb-i svg, .plan-home-note .phb-i svg { width: 20px; height: 20px }
+.plan-home-bar .phb-t small { display: block; font-size: 13px; color: var(--muted, #55606A); margin-top: 2px }
+.plan-home-bar .phb-ad { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--navy, #1B2A3A); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer }
+.plan-home-bar .phb-btns { display: flex; gap: 8px; flex-wrap: wrap }
+.plan-home-bar .phb-sw { border: 1.5px solid var(--navy, #1B2A3A); background: #fff; color: var(--navy, #1B2A3A); border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; cursor: pointer }
+.chm-hd { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; height: 100% }
+.chm-t thead th { vertical-align: top !important; text-align: center !important; height: 1px }
+.chm-t thead th:first-child { text-align: left !important }
+.chm-hd .chm-hn { flex: 1 1 auto; display: flex; align-items: flex-end; justify-content: center }
+.chm-hd .chm-pin { margin: 0 0 6px !important }
+.chm-t tr.grp.nx td { background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font-weight: 800; padding-top: 9px; padding-bottom: 9px }
+.chm-t tr.pre.nx td { background: #E6F6F6; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid #fff }
+.chm-t tr.pre.nx td:first-child { background: #E6F6F6 }
+.chm-nxl { font-weight: 700; color: var(--navy, #1B2A3A) }
+.chm-useplan { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: var(--navy, #1B2A3A); color: #fff; font: inherit; font-weight: 700; font-size: 13px; line-height: 1.2; border-radius: 12px; padding: 8px 10px; cursor: pointer; white-space: normal; box-shadow: 0 3px 10px -4px rgba(27,42,58,.6) }
+.chm-useplan svg { color: var(--teal, #3CC0C1) }
+.chm-tip { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1.5px solid var(--teal, #3CC0C1); background: #E6F6F6; color: var(--navy, #1B2A3A); border-radius: 14px; padding: 9px 12px; margin: 0 0 12px; font: inherit; font-size: 14px; line-height: 1.3; cursor: pointer }
+.chm-tip svg { flex: none; color: var(--teal-d, #2a8f90) } .chm-tip i { margin-left: auto; font-style: normal; font-weight: 800; font-size: 18px; color: var(--teal-d, #2a8f90); animation: chmBob 1.4s ease-in-out infinite }
+@keyframes chmBob { 50% { transform: translateY(3px) } }
+/* the "what to screenshot" demo: three screenshots flash, fly over and fill in one home */
+.chm-demo { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 0 8px }
+.dm-ph { position: relative; width: 116px; height: 132px; border: 3px solid var(--navy, #1B2A3A); border-radius: 16px; background: #fff; overflow: hidden; flex: none }
+.dm-s { position: absolute; inset: 8px 7px; border-radius: 8px; background: #F3EEE8; padding: 7px; font-size: 11px; line-height: 1.25; display: flex; flex-direction: column; justify-content: center; gap: 3px; opacity: 0; animation: 9s ease-in-out infinite }
+.dm-s b { font-size: 12px; color: var(--navy, #1B2A3A) } .dm-s span { color: var(--muted, #55606A) }
+.dm-s .dm-img { display: block; height: 40px; border-radius: 5px; background: linear-gradient(160deg, #9fd8d8, #3CC0C1) }
+.dm-s.s1 { animation-name: dmS1 } .dm-s.s2 { animation-name: dmS2 } .dm-s.s3 { animation-name: dmS3 }
+.dm-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: dmFlash 3s linear infinite; pointer-events: none }
+.dm-ar { font-size: 22px; font-weight: 800; color: var(--teal, #3CC0C1) }
+.dm-home { width: 128px; flex: none; border: 1.5px solid var(--teal, #3CC0C1); border-radius: 14px; background: #fff; padding: 8px 9px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--navy, #1B2A3A) }
+.dm-home .dm-hi { color: var(--teal-d, #2a8f90) } .dm-home b { font-size: 12.5px }
+.dm-home .l { opacity: .15; animation: 9s linear infinite; color: #1f7a4d; font-weight: 700 }
+.dm-home .l1 { animation-name: dmL1 } .dm-home .l2 { animation-name: dmL2 } .dm-home .l3 { animation-name: dmL3 }
+@keyframes dmS1 { 0% { opacity: 0; transform: scale(.92) } 4%, 22% { opacity: 1; transform: none } 30%, 100% { opacity: 0; transform: translateX(70px) scale(.5) } }
+@keyframes dmS2 { 0%, 33% { opacity: 0; transform: scale(.92) } 37%, 55% { opacity: 1; transform: none } 63%, 100% { opacity: 0; transform: translateX(70px) scale(.5) } }
+@keyframes dmS3 { 0%, 66% { opacity: 0; transform: scale(.92) } 70%, 88% { opacity: 1; transform: none } 96%, 100% { opacity: 0; transform: translateX(70px) scale(.5) } }
+@keyframes dmFlash { 0%, 8% { opacity: 0 } 10% { opacity: .9 } 16%, 100% { opacity: 0 } }
+@keyframes dmL1 { 0%, 28% { opacity: .15 } 31%, 97% { opacity: 1 } 100% { opacity: .15 } }
+@keyframes dmL2 { 0%, 61% { opacity: .15 } 64%, 97% { opacity: 1 } 100% { opacity: .15 } }
+@keyframes dmL3 { 0%, 94% { opacity: .15 } 96%, 99% { opacity: 1 } 100% { opacity: .15 } }
+@media (prefers-reduced-motion: reduce) { .dm-s, .dm-flash, .dm-home .l, .chm-tip i { animation: none } .dm-s.s1 { opacity: 1 } .dm-home .l { opacity: 1 } }
+.chm-3 { display: flex; gap: 6px; list-style: none; margin: 4px 0 6px; padding: 0; flex-wrap: wrap; justify-content: center }
+.chm-3 li { display: inline-flex; align-items: center; gap: 6px; background: #F3EEE8; border-radius: 999px; padding: 4px 10px 4px 4px; font-size: 13.5px; font-weight: 600; color: var(--navy, #1B2A3A) }
+.chm-3 li b { width: 20px; height: 20px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; font-size: 12px }
+.chm-what > p { text-align: center }
 .chm-th .chm-rm.ask { width: auto; padding: 0 10px; border-radius: 99px; background: #d93025; color: #fff; font-size: 13px; font-weight: 700 }
 .chm-pin { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line, #E3DDD3); background: #fff; color: var(--muted, #55606A); border-radius: 99px; padding: 2px 9px 2px 7px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; margin: 0 auto 5px; white-space: nowrap }
 .chm-t th .chm-pin { display: flex; width: max-content }
@@ -502,12 +563,13 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   }
   function drawAdd() {
     const ok = homes.filter((h) => h.status === "ok").length, reading = homes.some((h) => h.status === "reading");
-    return `<p class="chm-lead">Take screenshots of the listings you're looking at (up to ${MAX_HOMES}). We'll read the price, property taxes, HOA and any seller offers, then line up your payment and cash to close for each one.</p>
-      <div class="chm-what"><b>What to screenshot for each home</b><ul>
-        <li>The top of the listing, with the <b>address</b> and <b>price</b></li>
-        <li>The <b>payment</b> or <b>monthly cost</b> section (property taxes, HOA)</li>
-        <li>Any text about <b>seller credits</b>, a <b>rate buydown</b> or special offers</li></ul>
-        <p>Send as many screenshots as it takes. We'll put each home together for you.</p></div>
+    return `<p class="chm-lead">Screenshot the listings you like (up to ${MAX_HOMES} homes). We'll line up payment and cash to close for each one.</p>
+      <div class="chm-what"><div class="chm-demo" aria-hidden="true">
+          <div class="dm-ph"><div class="dm-s s1"><i class="dm-img"></i><b>123 Main St</b><span>$525,000</span></div><div class="dm-s s2"><b>Monthly payment</b><span>Taxes $350 · HOA $45</span></div><div class="dm-s s3"><b>Seller offer</b><span>$8,000 toward costs</span></div><i class="dm-flash"></i></div>
+          <div class="dm-ar">→</div>
+          <div class="dm-home"><span class="dm-hi">${HOUSE}</span><b>123 Main St</b><span class="l l1">✓ $525,000</span><span class="l l2">✓ Taxes &amp; HOA</span><span class="l l3">✓ $8,000 credit</span></div></div>
+        <ol class="chm-3"><li><b>1</b>Address &amp; price</li><li><b>2</b>Monthly payment</li><li><b>3</b>Seller offers</li></ol>
+        <p>Take as many screenshots as it takes. We'll put each home together.</p></div>
       <div class="chm-add"><button type="button" class="chm-btn teal" data-act="pick"${homes.length >= MAX_HOMES ? " disabled" : ""}>📷 Add screenshots or photos</button>
       <div class="chm-alt"><button type="button" class="chm-link" data-act="paste">Paste listing text</button><button type="button" class="chm-link" data-act="type">Type a home in</button></div></div>
       ${pasteOpen ? `<div class="chm-paste"><textarea id="chmPaste" maxlength="6000" placeholder="Copy the listing's details (price, taxes, HOA...) and paste them here"></textarea><button type="button" class="chm-btn navy" data-act="readpaste">Read it</button></div>` : ""}
@@ -550,7 +612,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const o = res.opts[loan];
     const pills = res.opts.map((x) => `<button type="button" class="chm-lp" data-loan="${x.i}" aria-pressed="${x.i === loan}" aria-label="Option ${LETTERS[x.i]}: ${esc(x.name)}" style="--c:var(${COLORS[x.i]})"><span class="tag">${LETTERS[x.i]}</span><span class="nm">Option ${LETTERS[x.i]}</span></button>`).join("");
     const minPay = Math.min(...L.map((x) => x.r.total)), minCash = Math.min(...L.map((x) => x.r.cashToClose)), many = L.length > 1;
-    const head = `<tr><th></th>${L.map((x) => `<th${x.h.pinned ? ' class="pinned"' : ""}>${pinBtn(x.h)}${esc(shortName(x.h, homes.indexOf(x.h)))}<small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small></th>`).join("")}</tr>`;
+    const head = `<tr><th></th>${L.map((x) => `<th${x.h.pinned ? ' class="pinned"' : ""}><div class="chm-hd">${pinBtn(x.h)}<span class="chm-hn">${esc(shortName(x.h, homes.indexOf(x.h)))}</span><small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small></div></th>`).join("")}</tr>`;
     const row = (label, f, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td>${L.map((x) => `<td>${f(x)}</td>`).join("")}</tr>`;
     const grp = (t) => `<tr class="grp"><td colspan="${L.length + 1}">${t}</td></tr>`;
     const anyMI = L.some((x) => x.r.mi > 0.5), anyHoa = L.some((x) => x.h.hoa > 0), anyBd = L.some((x) => x.r.bd > 0), anyCr = L.some((x) => x.r.credit > 0.5);
@@ -570,10 +632,14 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       rows += row("Cash to close", (x) => `${money(x.r.cashToClose)}${many && Math.round(x.r.cashToClose) === Math.round(minCash) ? '<br><span class="chm-best">Least</span>' : ""}`, "tot");
     }
     if (isStaff()) rows += row("", (x) => `<button type="button" class="chm-link" data-mkopt="${x.h.id}">Make this an option</button>`);
-    if (isClient()) rows += row("", (x) => x.h.inplan ? '<span class="chm-pre-ok">✓ Your plan shows this home</span>' : `<button type="button" class="chm-link chm-plan" data-plan="${x.h.id}">See my whole plan with this home</button>`, "pre");
-    if (isClient()) rows += row("", (x) => preSent[homeKey(x.h)] ? '<span class="chm-pre-ok">✓ Sent to Stephanie</span>' : `<button type="button" class="chm-pre" data-pre="${x.h.id}">Get pre-approved for this home</button>`, "pre");
+    if (isClient()) {
+      rows += `<tr class="grp nx" id="chmNext"><td colspan="${L.length + 1}">LIKE ONE? TAKE IT FURTHER</td></tr>`;
+      rows += row('<span class="chm-nxl">Use it in my whole plan</span>', (x) => x.h.inplan ? '<span class="chm-pre-ok">✓ Your plan uses this home</span>' : `<button type="button" class="chm-useplan" data-plan="${x.h.id}">${HOUSE}<span>Use this home in my plan</span></button>`, "pre nx");
+      rows += row('<span class="chm-nxl">Ready to make an offer?</span>', (x) => preSent[homeKey(x.h)] ? '<span class="chm-pre-ok">✓ Sent to Stephanie</span>' : `<button type="button" class="chm-pre" data-pre="${x.h.id}">Get pre-approved for this home</button>`, "pre nx");
+    }
     return `<div class="chm-loan"><div class="chm-lh"><b>Your loan</b><span>Tap a letter to see these homes with another option</span></div><div class="chm-lps">${pills}</div><div class="chm-lname"><span class="tag" style="background:var(${COLORS[loan]})">${LETTERS[loan]}</span>${esc(o.name)}</div></div>
       <div class="chm-show" role="group" aria-label="What to show">${[["both", "Both"], ["monthly", "Monthly"], ["cash", "Cash to close"]].map(([k, t]) => `<button type="button" class="chm-pill" data-show="${k}" aria-pressed="${show === k}">${t}</button>`).join("")}</div>
+      ${isClient() && !homes.some((h) => h.inplan) ? `<button type="button" class="chm-tip" data-gonext="1">${HOUSE}<span><b>Like one?</b> Use it in your whole plan: payment, Future Refinance and every calculator.</span><i aria-hidden="true">↓</i></button>` : ""}
       <div class="chm-sw" hidden><span class="chm-swt">Swipe for next home →</span><span class="chm-swc"></span><button type="button" class="chm-btn out sm" data-nexthome="1">Next home ›</button></div>
       <div class="chm-tw"><table class="chm-t"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
       <p class="chm-fine"><span class="mk">*</span> Our estimate: home insurance ${INS_PCT}% of the price a year${L.some((x) => x.h.est_taxes) ? `, property taxes ${TAX_PCT}% when the listing doesn't show them` : ""}. ${o.type === "conv" && +o.downPct < 20 ? "Mortgage insurance from the same option. " : ""}${anyBd ? "Year 1 is the payment while the seller's buydown lasts. " : ""}Closing costs follow your plan's fees for each price. Estimates only, not a rate quote or a loan offer. Equal Housing Lender.</p>
@@ -629,13 +695,14 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   /* ---------- Events ---------- */
   box.addEventListener("click", async (e) => {
     if (e.target === box || e.target.closest(".chm-x")) { close(); return; }
-    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-plan],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
+    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-plan],[data-gonext],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
     const d = t.dataset;
     if (d.rm) {
       const h = homes.find((x) => String(x.id) === d.rm); if (!h || h.pinned) return;
       if (h.status === "ok" && !h.rmAsk) { homes.forEach((x) => { x.rmAsk = false; }); h.rmAsk = true; draw(); setTimeout(() => { if (h.rmAsk) { h.rmAsk = false; draw(); } }, 4000); return; }
       homes = homes.filter((x) => x !== h); msg = ""; draw(); paintIntro(); queueSave(); return;
     }
+    if (d.gonext) { const r = document.getElementById("chmNext"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (d.plan) {
       const h = homes.find((x) => String(x.id) === d.plan); if (!h) return;
       usePlan(h); close();
@@ -729,14 +796,13 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     try { if (sessionStorage.getItem(skip)) return; } catch (e) { /* show it */ }
     const who = ((current.client_name || "").trim().split(/\s+/)[0]) || "Your client";
     const n = document.createElement("div"); n.id = "planHomeNote"; n.className = "plan-home-note"; n.setAttribute("role", "status");
-    n.innerHTML = `<span class="phb-i" aria-hidden="true">⌂</span><span class="phb-t"><b>${esc(who)}</b> is looking at the plan with <b>${esc((h.address || "a home").split(",")[0])}</b> at <b>${money(h.price)}</b>. Your plan uses ${money(now)}.</span><span class="phb-btns"><button type="button" class="phb-b" data-use="1">Use this home in the plan</button><button type="button" class="phb-x" data-skip="1">Not now</button></span>`;
+    n.innerHTML = `<span class="phb-i">${HOUSE}</span><span class="phb-t"><b>${esc(who)}</b> is looking at the plan with <b>${esc((h.address || "a home").split(",")[0])}</b> at <b>${money(h.price)}</b>. Your plan uses ${money(now)}.</span><span class="phb-btns"><button type="button" class="phb-b" data-use="1">Use this home in the plan</button><button type="button" class="phb-x" data-skip="1">Not now</button></span>`;
     const hub = document.getElementById("hubSec"); hub.parentNode.insertBefore(n, hub);
     n.addEventListener("click", (e) => {
       if (e.target.closest("[data-skip]")) { try { sessionStorage.setItem(skip, "1"); } catch (er) { /* fine */ } n.remove(); return; }
       if (!e.target.closest("[data-use]")) return;
       if (typeof syncActive === "function") syncActive();
-      const cc = cmpCalc(); cc.data = planWith(cc.data, fromSaved([h])[0]);
-      if (activeCalc() === cc) showCalc(); else activate(cc.id);
+      applyAll(fromSaved([h])[0], null);
       if (typeof calcChanged === "function") calcChanged();
       n.innerHTML = `<span class="phb-i" aria-hidden="true">✓</span><span class="phb-t">The plan now uses <b>${esc((h.address || "this home").split(",")[0])}</b> at <b>${money(h.price)}</b>. It saves by itself.</span>`;
       setTimeout(() => n.remove(), 6000);
