@@ -236,6 +236,11 @@ body .disclosure { max-width: none }
 .home-fields > label.f > .affix { align-self: end }
 .home-fields .tax-hint { margin-top: 0 }
 .home-fields .tax-hint:empty { display: none }
+#scAllBox[hidden] { display: none }
+.home-fields .sc-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px }
+.sc-hint .mi-unit { margin-top: 0 }
+.home-fields .sc-hint #scHint { flex-basis: 100% }
+.sc-hint #scHint:empty { display: none }
 .preset { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 500 }
 .preset select { width: auto; max-width: 100%; font-size: 14px }
 .preset-note { margin: -4px 0 12px; font-size: 13px; color: var(--brand-deep) }
@@ -1208,6 +1213,9 @@ body.app .fr-wrap:not(:empty) { display: block }
   #frTable th:first-child, #frTable tr:not(.group) > td:first-child { width: 120px; min-width: 120px; max-width: 120px; padding-left: 10px; padding-right: 8px; font-size: 13.5px; line-height: 1.3 }
   #frTable th:not(:first-child) { min-width: 140px } #frTable { min-width: 0 }
   .fr-yrs { padding: 10px 12px } .fr-tog-in button { padding: 7px 12px; font-size: 14px }
+  /* years 1-9 always fit on one row (David 2026-12-19) */
+  .fr-yrs .fr-seg { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; width: 100% }
+  .fr-yrs .fr-seg button { min-width: 0; padding: 6px 0; aspect-ratio: 1; max-width: 44px }
 }
 @media print { .fr-tog, .fr-yrs { display: none } }
 .fr-fine.fr-costs { padding-bottom: 0; font-size: 13.5px }
@@ -1564,6 +1572,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <label class="f">HOA dues / mo<div class="affix pre"><span>$</span><input id="hoa" type="number" min="0" step="10"></div></label>
       <label class="f">Value growth / yr<div class="affix"><input id="appreciation" type="number" min="-10" max="15" step="0.5"><span>%</span></div><span class="tax-hint">For equity, and when PMI can drop</span></label>
       <label class="f">Cash could earn / yr<div class="affix"><input id="cashReturn" type="number" min="0" max="20" step="0.5"><span>%</span></div><span class="tax-hint">On extra cash at closing</span></label>
+      <label class="f" id="scAllBox">Seller credit · all options<div class="affix pre" id="scAllAffix"><span>$</span><input id="scAll" type="number" min="0" step="500" placeholder="0"></div><span class="tax-hint sc-hint"><span class="mi-unit" id="scUnit" role="group" aria-label="Seller credit in dollars or a percent of the price"><button type="button" data-scunit="usd" aria-pressed="true">$</button><button type="button" data-scunit="pct" aria-pressed="false">% of price</button></span><span id="scHint"></span></span></label>
     </div>
   </section>
 
@@ -1732,7 +1741,7 @@ const COLORS = ["--s1", "--s2", "--s3", "--s4"];
 const LETTERS = ["A", "B", "C", "D"];
 const HORIZONS = [3, 5, 7, 10, 15, 30];
 const state = {
-  price: 450000, taxes: 3600, insurance: 2480, hoa: 0, appreciation: 3, cashReturn: 6, horizon: 7,
+  price: 450000, taxes: 3600, insurance: 2480, hoa: 0, appreciation: 3, cashReturn: 6, horizon: 7, scAll: null,
   closing: { template: "", items: [] },
   scenarios: [
     { name: "30-year fixed - no points", type: "conv", term: 30, rate: 6.875, points: 0,    fees: 1495, downPct: 10,  mi: 0.45 },
@@ -2113,9 +2122,58 @@ function setPrice(p) {
     };
     // A letter is picked: this changes only that option's own home
     const s = homeEdit >= 0 && HOME_KEYS.includes(k) && state.scenarios[homeEdit];
+    const scWas = k === "price" && scFollows();
     if (s) { ensureHome(homeEdit); withOpt(s, run, true); } else run();
+    if (scWas && state.scAll.pct) scApply(); // a % of the price follows the new price
     render();
   });
+});
+
+/* ---- Seller credit for every option, in The home (David 2026-12-19) ----
+   One box at the top sets each option's own Seller credit (in its card under "Seller credit, buydown, 2nd loan").
+   state.scAll = { v, pct }: dollars, or a percent of each option's own price. An option's own box can still be
+   changed afterwards; the top box then says the options differ, and typing in it again sets them all. */
+const scWant = (s) => !state.scAll ? null : state.scAll.pct ? Math.round((+homeOf(s).price || 0) * state.scAll.v / 100) : Math.round(state.scAll.v);
+const scFollows = () => !!state.scAll && state.scenarios.every((s) => Math.round(+s.credit || 0) === scWant(s));
+function scApply() {
+  state.scenarios.forEach((s, i) => { s.credit = scWant(s); delete s.sample; const el = $(`s${i}-credit`); if (el && document.activeElement !== el) el.value = s.credit; });
+  // open each card's "Seller credit, buydown, 2nd loan" so the amount can be seen there
+  if (state.scAll.v > 0) document.querySelectorAll("#cards details.more").forEach((d) => { d.open = true; });
+}
+function scSync() {
+  const box = $("scAllBox"); if (!box) return;
+  const ro = document.body.classList.contains("readonly"), sc = state.scAll, pct = !!(sc && sc.pct);
+  const cr = state.scenarios.map((s) => Math.round(+s.credit || 0)), any = cr.some((v) => v > 0), same = cr.every((v) => v === cr[0]);
+  box.hidden = isRefiFile() || (ro && !any); // seller credits are for purchases; the client sees the box only when there is one
+  if (box.hidden) return;
+  const af = $("scAllAffix"), inp = $("scAll");
+  af.classList.toggle("pre", !pct); af.firstElementChild.textContent = pct ? "%" : "$"; inp.step = pct ? "0.25" : "500";
+  $("scUnit").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.scunit === "pct") === pct)));
+  const follows = scFollows(), price = +state.price || 0;
+  let val = "", hint = "";
+  if (follows) { val = pct ? +sc.v.toFixed(2) : sc.v; hint = sc.v > 0 ? (pct ? (same ? `${usd.format(cr[0])}, on every option` : "On every option, figured on each price") : `On every option${price > 0 ? ` · ${(sc.v / price * 100).toFixed(1).replace(/\.0$/, "")}% of the price` : ""}`) : ""; }
+  else if (same) { val = pct ? (price > 0 ? +(cr[0] / price * 100).toFixed(2) : 0) : cr[0]; hint = cr[0] > 0 ? (pct ? `${usd.format(cr[0])}, on every option` : "On every option") : ""; }
+  else hint = ro ? "Differs by option (see each loan)" : "Options differ (see each card). Typing here sets them all.";
+  if (document.activeElement !== inp) inp.value = val === 0 && !any ? "" : val;
+  inp.placeholder = !same ? "Varies" : "0";
+  $("scHint").textContent = hint;
+}
+$("scAll").addEventListener("input", () => {
+  const el = $("scAll"), pct = !!(state.scAll && state.scAll.pct), v = Math.max(0, +el.value || 0);
+  state.scAll = { v: pct ? Math.min(v, 15) : v, pct };
+  scApply(); render();
+});
+$("scUnit").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-scunit]"); if (!b) return;
+  e.preventDefault();
+  const pct = b.dataset.scunit === "pct", cr = Math.round(+(state.scenarios[0] || {}).credit || 0), price = +state.price || 0;
+  if (state.scAll && state.scAll.pct === pct) return;
+  // switching keeps the same money for option A: $9,000 on a $450,000 home becomes 2%
+  const amt = state.scAll ? scWant(state.scenarios[0]) : cr, v = pct ? (price > 0 ? amt / price * 100 : 0) : amt; // the exact percent, shown rounded
+  const followed = state.scAll ? scFollows() : state.scenarios.every((s) => Math.round(+s.credit || 0) === cr);
+  state.scAll = { v, pct };
+  if (followed && v > 0) scApply();
+  render();
 });
 
 function field(label, key, i, s, opts = {}) {
@@ -2418,7 +2476,7 @@ function frCosts(r, f, owed, rate) {
   return { fees, pre, cost: sum(fees), escrow: sum(pre) };
 }
 let frSeen = null; // the client's own year taps on a client link (not saved)
-const frYear = (f) => Math.min(Math.max(1, Math.round(+(frSeen != null ? frSeen : f.yr) || 3)), 10);
+const frYear = (f) => Math.min(Math.max(1, Math.round(+(frSeen != null ? frSeen : f.yr) || 3)), 9); // years 1-9: one row of buttons on a phone (David 2026-12-19)
 const frDrop = (f) => f.drop != null && +f.drop >= 0 ? +f.drop : 1;
 function frNewRate(f, r) { return f.fixed && +f.rate > 0 ? +f.rate : Math.max(1, Math.round((r.s.rate - frDrop(f)) * 8) / 8); }
 // Mortgage insurance on the new loan, a year: none at 80% or less (or VA); FHA goes conventional up to 95%, else stays FHA
@@ -2533,7 +2591,7 @@ function renderFr(res) {
   if (wrap) wrap.hidden = fr;
   if (!fr) { box.innerHTML = ""; return; }
   const first = xs.find(Boolean);
-  const yrs = `<div class="fr-yrs"><span>Refinance in year</span><div class="fr-seg" role="group" aria-label="Refinance in year">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((y) => `<button type="button" data-fr="yr" data-y="${y}" aria-pressed="${y === yr}">${y}</button>`).join("")}</div></div>`;
+  const yrs = `<div class="fr-yrs"><span>Refinance in year</span><div class="fr-seg" role="group" aria-label="Refinance in year">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((y) => `<button type="button" data-fr="yr" data-y="${y}" aria-pressed="${y === yr}">${y}</button>`).join("")}</div></div>`;
   const ctl = staff ? `<div class="fr-ctl staff-only">
       <label class="chk"><input type="radio" name="frRate" data-fr="fixed" value="0"${!f.fixed ? " checked" : ""}> New rates lower by <input type="number" min="0" max="5" step="0.125" data-fr="drop" value="${frDrop(f)}"> %</label>
       <label class="chk"><input type="radio" name="frRate" data-fr="fixed" value="1"${f.fixed ? " checked" : ""}> One rate for all <input type="number" min="1" max="15" step="0.125" data-fr="rate" value="${f.rate != null ? f.rate : ""}" placeholder="e.g. 5.875"> %</label>
@@ -2595,7 +2653,7 @@ $("frBox").addEventListener("change", (e) => {
 function render() {
   state.scenarios.forEach((s, i) => syncMI(i));
   const res = analyzeAll();
-  renderPicks(); showHome();
+  renderPicks(); showHome(); scSync();
   // The fee table shows the picked option (option A for the shared fees), figured on that option's own price
   const fi = Math.max(0, feeEdit), fo = state.scenarios[fi];
   withOpt(feeEdit >= 0 ? fo : fo && { home: fo.home }, () => renderClosing(res[fi]));
@@ -3013,6 +3071,7 @@ function setCompare(obj) {
   state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl; state.cashReturn = obj.cashReturn ?? 6;
   state.notes = obj.notes ? JSON.parse(JSON.stringify(obj.notes)) : {}; dykEditing = null; homeEdit = feeEdit = -1;
   state.frefi = obj.frefi ? JSON.parse(JSON.stringify(obj.frefi)) : null;
+  state.scAll = obj.scAll ? { v: +obj.scAll.v || 0, pct: !!obj.scAll.pct } : null;
   if (state.frefi) state.frefi.view = "today"; // every open or reload starts on Loan comparison (David 2026-12-16)
   state.closing = obj.closing ? JSON.parse(JSON.stringify(obj.closing)) : { template: "", items: [] };
   if (presetUndo) { presetUndo = null; $("presetUndo").hidden = true; $("presetNote").hidden = true; }
@@ -3123,10 +3182,10 @@ function wayTabs() {
 }
 function goWay(i) {
   const w = wayTabs()[i]; if (!w) return;
-  w.b.click();
-  if (w.kind === "fr") return; // the Future Refinance tab scrolls to its own switch
-  setTimeout(() => { const pw = $("planWays"), above = pw && !pw.hidden && pw.offsetParent ? pw : document.querySelector("#mainCol .intro");
-    const y = above ? above.getBoundingClientRect().bottom + scrollY : 0; if (scrollY > y || pw === above) window.scrollTo({ top: y, behavior: "smooth" }); }, 80);
+  activate.quiet = true; try { w.b.click(); } finally { activate.quiet = false; }
+  if (w.kind === "fr") return; // the Future Refinance tab scrolls to its own card
+  // one scroll, to the tool's heading under the bar (two scrolls at once got cut short on iPhones: David 2026-12-19)
+  setTimeout(() => scrollUnder(toolHead()), 60);
 }
 function drawWays(on) {
   const ways = on ? wayTabs() : [], n = ways.length, cur = Math.max(0, ways.findIndex((w) => w.on));
@@ -3141,7 +3200,13 @@ function drawWays(on) {
   nx.innerHTML = `<button type="button" data-way="${to}"${last ? ' class="back"' : ""}>${last ? `Back to ${escH(ways[0].name)} ↺` : `Next: ${escH(ways[to].name)} →`}</button>`;
 }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("#planWays [data-way], #nextTool [data-way]"); if (b) goWay(+b.dataset.way); });
-function activate(id) { if (id === file.active) return; syncActive(); file.active = id; showCalc(); window.scrollTo({ top: Math.min(scrollY, tmcContentTop()), behavior: "smooth" }); }
+function activate(id) {
+  if (id === file.active) return; syncActive(); file.active = id; showCalc();
+  if (activate.quiet) return; // the tool cards / Next button scroll for themselves
+  // Client links: a tab lands on that tool's heading, under the bar; staff: back up to the top of the calculator
+  if (document.body.classList.contains("readonly")) setTimeout(() => scrollUnder(toolHead()), 60);
+  else window.scrollTo({ top: Math.min(scrollY, tmcContentTop()), behavior: "smooth" });
+}
 // Numbers the calculators share, so a new tab starts from what's already in the file
 function basicsOf() {
   syncActive();
@@ -3236,7 +3301,7 @@ $("calcTabs").addEventListener("click", (e) => {
     if (removeAsk) removeAsk = null;
     activate(ft.dataset.frt);
     if (state.frefi) { state.frefi.view = "fr"; frChanged(!document.body.classList.contains("readonly")); }
-    setTimeout(() => { const t = $("frTog"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+    setTimeout(() => scrollUnder($("frBox")), 60); // the Future Refinance card's heading, under the bar (David 2026-12-19)
     return;
   }
   const b = e.target.closest("[data-t]");
@@ -5299,10 +5364,49 @@ function tmcScrollTo(el, gap) {
     const y = Math.max(0, Math.round(el.getBoundingClientRect().top + scrollY - (gap ?? 12)));
     try { window.parent.postMessage({ tmcScroll: y, smooth }, "*"); return true; } catch (e) {}
   }
-  el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  if (window.parent !== window) el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }); // framed: let the browser move the page around us
+  else scrollUnder(el, gap);
   return false;
 }
 window.tmcScrollTo = tmcScrollTo;
+/* Scroll so el sits just under the bar that stays at the top (David 2026-12-19: buttons must land on their heading).
+   The bar slims once it sticks on phones, so it's measured that way. Once the scroll settles it's checked again and
+   nudged into place: things above can change height while it moves, and iPhones can drop a smooth scroll. */
+function scrollUnder(el, gap) {
+  if (!el) return;
+  if (window.parent !== window) { tmcScrollTo(el, gap); return; }
+  gap = gap ?? 12;
+  const h = $("hubSec"); let bar = tmcStickyH();
+  if (bar && !h.classList.contains("stuck")) { h.classList.add("stuck"); bar = h.offsetHeight; h.classList.remove("stuck"); }
+  const spot = () => Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, Math.round(el.getBoundingClientRect().top + scrollY - bar - gap)));
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  clearTimeout(scrollUnder.t);
+  window.scrollTo({ top: spot(), behavior: smooth ? "smooth" : "auto" });
+  let last = -1, n = 0, gave = false;
+  const stop = () => { gave = true; }; // the person scrolled themselves: leave them be
+  ["touchstart", "wheel", "keydown"].forEach((t) => addEventListener(t, stop, { once: true, passive: true }));
+  const check = () => {
+    if (gave) return;
+    if (Math.abs(scrollY - last) > 1 && n++ < 14) { last = scrollY; scrollUnder.t = setTimeout(check, 120); return; }
+    const t = spot(); if (Math.abs(scrollY - t) > 4) window.scrollTo({ top: t, behavior: "auto" });
+    ["touchstart", "wheel", "keydown"].forEach((t) => removeEventListener(t, stop));
+  };
+  scrollUnder.t = setTimeout(check, 160);
+}
+window.tmcScrollUnder = scrollUnder;
+// Where each tool starts: its heading, right under the bar
+function toolHead() {
+  const c = activeCalc();
+  if (c.kind !== "compare") return $(c.kind + "Sec");
+  if (state.frefi && state.frefi.on && state.frefi.view === "fr") return $("frBox");
+  return [...document.querySelectorAll("#mainCol section.calc-compare")].find((x) => x.offsetParent && x.offsetHeight > 0) || $("homeSec");
+}
+// "How they compare": straight to the table (the Today / Future Refinance switch on top), or the Future Refinance card
+function compareSpot() {
+  if (state.frefi && state.frefi.on && state.frefi.view === "fr") return $("frBox");
+  const tog = $("frTog"); if (tog && tog.offsetHeight > 0) return tog;
+  const w = $("table") && $("table").closest(".table-wrap"); return w && w.offsetParent ? w : $("resultsSec");
+}
 let chatLoaded = false;
 function openChat(q) {
   const box = $("chatBox"), fr = $("chatFrame"), text = String(q || calcQuestion()).slice(0, 200);
@@ -5641,9 +5745,9 @@ tbSync();
 // Jump links and the option chips (tap one to see the full comparison)
 $("jumpBar").addEventListener("click", (e) => {
   const a = e.target.closest("a[data-to]"), b = e.target.closest("button[data-opt]");
-  const t = a ? $(a.dataset.to) : b ? $("resultsSec") : null; if (!t) return;
+  const to = a ? a.dataset.to : b ? "resultsSec" : null, t = to === "resultsSec" ? compareSpot() : to && $(to); if (!t) return;
   e.preventDefault();
-  window.scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + scrollY - tmcStickyH() - 14), behavior: "smooth" });
+  scrollUnder(t);
 });
 function drawSum() {
   if (document.body.dataset.kind !== "compare" || !state.scenarios) return;
