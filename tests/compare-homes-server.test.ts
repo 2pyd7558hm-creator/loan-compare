@@ -24,9 +24,11 @@ Deno.test("view email lists the homes and the Send tap", () => {
   const lines = homesLines({ loan: 1, sent_at: "2026-12-19T20:00:00Z", notified_at: null, homes: [
     { address: "1190 Willow Ln", price: 510000, pay: 3249, cash: 102524, credit: 10000, credit_use: "costs" },
     { address: "77 Ridge View Dr", price: 499000, pay: 3304, cash: 111810, credit: 0, buydown: "2-1" }] }).join("\n");
-  assert(lines.includes('compared 2 homes in "Compare homes" (using option B)'));
-  assert(lines.includes("1190 Willow Ln: $510,000, about $3,249/mo, $102,524 cash to close, seller $10,000 toward costs"));
-  assert(lines.includes("seller 2-1 buydown"));
+  assert(lines.includes(`comparing 2 homes they're thinking about buying side by side in "Compare homes", using option B`));
+  assert(lines.includes("1) 1190 Willow Ln: $510,000"));
+  assert(lines.includes("Payment about $3,249/mo · Cash to close $102,524"));
+  assert(lines.includes("Seller credit $10,000 toward costs"));
+  assert(lines.includes("Seller 2-1 buydown"));
   assert(lines.includes("Send these to Stephanie"));
   assertEquals(homesLines({ homes: [] }), []);
 });

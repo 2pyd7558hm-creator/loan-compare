@@ -138,14 +138,40 @@ const LISTINGS = [
   ok(mi && /\$/.test(mi[1]), "option A (15% down) shows mortgage insurance: " + (mi || []).join(" | "));
 
   // Switch to option B: no MI row
-  await page.click('.chm-pill[data-loan="1"]');
+  await page.click('.chm-lp[data-loan="1"]');
   ok(!(await page.$('.chm-t td:text-is("Mortgage insurance")')), "option B (20% down): no mortgage insurance row");
   await page.screenshot({ path: "/tmp/ch-6-option-b.png" });
+
+  // David 2026-12-19 feedback: tight columns so the next home peeks in, a swipe tag + Next home, steps bar, big A/B/C
+  const lay = await page.evaluate(() => { const w = document.querySelector(".chm-tw"), th = [...document.querySelectorAll(".chm-t thead th")].map((x) => x.getBoundingClientRect());
+    return { wr: w.getBoundingClientRect().right, h1: th[1].right, h2l: th[2].left, h2r: th[2].right, sw: !document.querySelector(".chm-sw").hidden, steps: [...document.querySelectorAll("#chmSteps button")].map((b) => b.textContent + (b.hasAttribute("aria-current") ? "*" : "")) }; });
+  ok(lay.h1 < lay.wr && lay.h2l < lay.wr - 40, `on a phone the first home and part of the next show (cols end ${Math.round(lay.h1)}, next starts ${Math.round(lay.h2l)}, box ${Math.round(lay.wr)})`);
+  ok(lay.sw, "Swipe for the next home bar shows");
+  ok(lay.steps.join("/") === "1Add homes/2Check numbers/3Compare*", "steps bar: " + lay.steps.join(" / "));
+  ok((await page.$$("#chm .chm-lp")).length === 3 && await page.isVisible(".chm-lname"), "big A/B/C buttons with the option's name");
+  await page.click("#chm [data-nexthome]"); await page.waitForTimeout(700);
+  ok(await page.$eval(".chm-tw", (w) => w.scrollLeft) > 60, "Next home scrolls to the next home");
+  ok(await page.$eval(".chm-swt", (x) => x.classList.contains("gone")), "the swipe tag goes away once they've moved");
+  await page.screenshot({ path: "/tmp/ch-6b-next.png" });
+  await page.click('#chmSteps [data-step="found"]');
+  ok(await page.isVisible(".chm-card"), "steps bar goes back to Check numbers");
+  await page.click('#chmSteps [data-step="add"]');
+  ok(await page.isVisible(".chm-what"), "Add homes tells them what to screenshot");
+  await page.screenshot({ path: "/tmp/ch-6c-add.png" });
+  await page.click('#chmSteps [data-step="compare"]');
+  await page.waitForSelector(".chm-t");
+  // Get pre-approved for one home
+  await page.click('.chm-t [data-pre]');
+  await page.waitForSelector(".chm-pre-ok");
+  const pre = saves.find((b) => b.action === "preapprove");
+  ok(pre && pre.home && pre.home.address && pre.home.pay > 0 && pre.home.cash > 0 && pre.homes.length === 4 && pre.loan === 1, "Get pre-approved sends that home with its payment and cash, plus the list: " + (pre && pre.home.address));
+  ok(/Thanks!/.test(await page.textContent(".chm-msg")), "tells them Stephanie has the request");
+  await page.screenshot({ path: "/tmp/ch-6d-pre.png" });
 
   // Saved numbers only, never pictures; "Send these to Stephanie"
   await page.click('[data-act="send"]');
   await page.waitForSelector(".chm-msg.good");
-  const last = saves[saves.length - 1];
+  const last = saves.filter((b) => b.action !== "preapprove").pop();
   ok(last && last.send === true && last.homes.length === 4 && last.loan === 1, "Send saves 4 homes on option B with send=true");
   ok(saves.every((b) => !/data:image/.test(JSON.stringify(b))), "no picture is ever in a save");
   ok(last && last.homes[1].credit === 10000 && last.homes[1].pay > 0 && last.homes[1].cash > 0, "saved home has its payment and cash to close");

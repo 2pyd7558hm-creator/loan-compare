@@ -2026,7 +2026,7 @@ async function viewFlush(reply: (b: unknown, status?: number) => Response) {
     lines.push(...homesNew);
     lines.push("", "Their file: https://compare.thatmortgagecouple.com/workspace.html (Saved clients > " + name + ").",
       "Times count only while the page was on screen, so they're close but not exact.");
-    const subject = `Client link viewed: ${name}${code}, ${mins(total)} on ${real[real.length - 1].device || "a device"}${qs.length ? `, asked ${qs.length === 1 ? "1 question" : qs.length + " questions"}` : ""}${homesNew.length ? `, compared ${hm.homes.length === 1 ? "1 home" : hm.homes.length + " homes"}` : ""}`;
+    const subject = `Client link viewed: ${name}${code}, ${mins(total)} on ${real[real.length - 1].device || "a device"}${qs.length ? `, asked ${qs.length === 1 ? "1 question" : qs.length + " questions"}` : ""}${homesNew.length ? `, comparing ${hm.homes.length === 1 ? "1 home" : hm.homes.length + " homes"}` : ""}`;
     try {
       const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
       const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
@@ -2272,30 +2272,88 @@ async function homesTurn(origin: string | null, body: any, reply: (b: unknown, s
   }
   const homes = (Array.isArray(body.homes) ? body.homes.slice(0, 6) : []).map(cleanHome).filter((h: { price: number }) => h.price > 0);
   const staff = body.staff_device === true;
+  const loanIx = Number.isInteger(body.loan) && body.loan >= 0 && body.loan < 4 ? body.loan : null;
+  // "Get pre-approved for this home" (David 2026-12-19): email Stephanie right away, then save the list as usual
+  if (body.action === "preapprove") {
+    const home = body.home ? cleanHome(body.home) : null;
+    if (!home || !(home.price > 0)) return reply({ error: "bad" }, 400);
+    const { data: last } = await admin.from("compare_homes").select("preapprove_at").eq("comparison_id", cmp.id).maybeSingle();
+    if (last && last.preapprove_at && Date.now() - Date.parse(last.preapprove_at) < 60_000) return reply({ ok: true, repeat: true });
+    if (!staff) { const sent = await homesEmail(admin, cmp.id, "preapprove", homes, loanIx, home); if (!sent) return reply({ error: "email" }, 503); }
+    await admin.from("compare_homes").upsert({ comparison_id: cmp.id, homes, loan: loanIx, updated_at: new Date().toISOString(), visitor: staff ? "staff" : null,
+      notified_at: new Date(Date.now() + 1000).toISOString(), preapprove_at: new Date().toISOString(), ...(staff ? {} : { sent_at: new Date().toISOString() }) }, { onConflict: "comparison_id" });
+    return reply({ ok: true });
+  }
   const row: Record<string, unknown> = { comparison_id: cmp.id, homes, loan: Number.isInteger(body.loan) && body.loan >= 0 && body.loan < 4 ? body.loan : null, updated_at: new Date().toISOString(), visitor: staff ? "staff" : null };
   if (body.send === true && !staff) row.sent_at = new Date().toISOString();
   // A loan officer trying the client's link: saved, but never emailed as the client's homes
   if (staff) row.notified_at = new Date(Date.now() + 1000).toISOString();
+  // "Send these to Stephanie": email her right away (David 2026-12-19), not only in the next view email
+  if (body.send === true && !staff && homes.length) {
+    const { data: last } = await admin.from("compare_homes").select("notified_at, sent_at").eq("comparison_id", cmp.id).maybeSingle();
+    const recent = last && last.sent_at && last.notified_at && Date.now() - Date.parse(last.sent_at) < 60_000;
+    if (!recent) { const sent = await homesEmail(admin, cmp.id, "send", homes, row.loan as number | null, null); if (sent) row.notified_at = new Date(Date.now() + 1000).toISOString(); }
+  }
   const { error } = await admin.from("compare_homes").upsert(row, { onConflict: "comparison_id" });
   if (error) return reply({ error: "not_set_up" }, 503);
   return reply({ ok: true, saved: homes.length });
 }
-// For the view email: the homes they compared since the last email (or "")
+// The email Stephanie gets the moment a client sends homes or asks to get pre-approved for one.
+// To: HOMES_EMAIL_TO (default scramm@thatmortgagecouple.com, David 2026-12-19; comma-separated for more). From the same Gmail as the other emails.
+// deno-lint-ignore no-explicit-any
+async function homesEmail(admin: any, cid: string, kind: "send" | "preapprove", homes: any[], loan: number | null, home: any): Promise<boolean> {
+  const pass = Deno.env.get("GMAIL_APP_PASSWORD");
+  if (!pass) return false;
+  const { data: c } = await admin.from("comparisons").select("client_name, client_code, title").eq("id", cid).maybeSingle();
+  const name = String((c && c.client_name) || "Your client"), code = c && c.client_code ? ` (${c.client_code})` : "";
+  const usd = (v: number) => "$" + Math.round(v).toLocaleString("en-US");
+  const opt = Number.isInteger(loan) ? `option ${"ABCD"[loan as number]}` : "their plan";
+  const lines: string[] = [];
+  let subject: string;
+  if (kind === "preapprove") {
+    subject = `Pre-approval request: ${name}${code}, ${home.address || usd(home.price)}`;
+    lines.push(`${name}${code} tapped "Get pre-approved for this home" on their client link.`, "",
+      `Home: ${home.address || "(no address)"}`, `Price: ${usd(home.price)}${home.beds ? ` · ${home.beds} bd` : ""}${home.baths ? ` ${home.baths} ba` : ""}${home.sqft ? ` · ${Math.round(home.sqft).toLocaleString("en-US")} sq ft` : ""}`,
+      `Property taxes: ${usd(home.taxes)}/yr${home.est_taxes ? " (our 0.80% estimate)" : ""} · HOA: ${home.hoa ? usd(home.hoa) + "/mo" : "none"}`,
+      home.credit ? `Seller credit: ${usd(home.credit)} ${home.credit_use === "rate" ? "toward a rate buydown" : "toward costs"}` : home.buydown && home.buydown !== "none" ? `Seller ${home.buydown} buydown` : "",
+      home.seller_offer ? `Listing says: "${home.seller_offer}"` : "",
+      `With ${opt}: about ${usd(home.pay)}/mo, ${usd(home.cash)} cash to close.`);
+    const others = homes.filter((h) => !(h.address === home.address && h.price === home.price));
+    if (others.length) { lines.push("", "Other homes they're comparing:"); others.forEach((h, i) => lines.push(...homeBlock(h, i + 1))); }
+  } else {
+    subject = `${name}${code} is comparing ${homes.length === 1 ? "a home" : homes.length + " homes"} and sent them to you`;
+    lines.push(`${name}${code} is comparing homes they're thinking about buying and tapped "Send these to Stephanie" on their client link.`, ...homesLines({ homes, loan }));
+  }
+  lines.push("", "Their file: https://compare.thatmortgagecouple.com/workspace.html (Saved clients > " + name + ", Compare homes).",
+    "Numbers are estimates from the listing screenshots and their plan.");
+  try {
+    const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
+    const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
+    const to = Deno.env.get("HOMES_EMAIL_TO") || "scramm@thatmortgagecouple.com";
+    const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
+    await tx.sendMail({ from: `That Mortgage Couple workspace <${from}>`, to, subject, text: lines.filter((x, i, a) => x !== "" || (i > 0 && a[i - 1] !== "")).join("\n") });
+    return true;
+  } catch (e) { console.error("homes email failed", String(e).slice(0, 200)); return false; }
+}
+// The homes a client is comparing, one block per home (view email + the "Send these to Stephanie" email).
+// David 2026-12-19: say plainly they're COMPARING homes (not viewing them) and show each home's details.
+// deno-lint-ignore no-explicit-any
+export function homeBlock(h: any, n: number): string[] {
+  const usd = (v: number) => "$" + Math.round(v).toLocaleString("en-US");
+  const facts = [usd(h.price), [h.beds ? `${h.beds} bd` : "", h.baths ? `${h.baths} ba` : ""].filter(Boolean).join(" "), h.sqft ? `${Math.round(h.sqft).toLocaleString("en-US")} sq ft` : ""].filter(Boolean).join(" · ");
+  const money = [h.pay ? `Payment about ${usd(h.pay)}/mo` : "", h.cash ? `Cash to close ${usd(h.cash)}` : ""].filter(Boolean).join(" · ");
+  const costs = [`Taxes ${usd(h.taxes || 0)}/yr${h.est_taxes ? " (our estimate)" : ""}`, `HOA ${h.hoa ? usd(h.hoa) + "/mo" : "none"}`,
+    h.credit ? `Seller credit ${usd(h.credit)} ${h.credit_use === "rate" ? "toward a rate buydown" : "toward costs"}` : h.buydown && h.buydown !== "none" ? `Seller ${h.buydown} buydown` : ""].filter(Boolean).join(" · ");
+  return [`  ${n}) ${h.address || "A home (no address)"}: ${facts}`, money ? `     ${money}` : "", `     ${costs}`, h.seller_offer ? `     Listing says: "${h.seller_offer}"` : ""].filter(Boolean);
+}
 // deno-lint-ignore no-explicit-any
 export function homesLines(row: any): string[] {
   if (!row || !Array.isArray(row.homes) || !row.homes.length) return [];
-  const usd = (v: number) => "$" + Math.round(v).toLocaleString("en-US");
-  const opt = Number.isInteger(row.loan) ? ` (using option ${"ABCD"[row.loan]})` : "";
-  const out = ["", `They compared ${row.homes.length === 1 ? "1 home" : row.homes.length + " homes"} in "Compare homes"${opt}:`];
-  for (const h of row.homes.slice(0, 6)) {
-    const bits = [usd(h.price)];
-    if (h.pay) bits.push(`about ${usd(h.pay)}/mo`);
-    if (h.cash) bits.push(`${usd(h.cash)} cash to close`);
-    if (h.credit) bits.push(`seller ${usd(h.credit)} ${h.credit_use === "rate" ? "toward a rate buydown" : "toward costs"}`);
-    else if (h.buydown && h.buydown !== "none") bits.push(`seller ${h.buydown} buydown`);
-    out.push(`  • ${h.address || "A home"}: ${bits.join(", ")}`);
-  }
+  const opt = Number.isInteger(row.loan) ? `, using option ${"ABCD"[row.loan]}` : "";
+  const n = row.homes.length;
+  const out = ["", `They're comparing ${n === 1 ? "1 home" : n + " homes they're thinking about buying"} side by side in "Compare homes"${opt}:`];
+  row.homes.slice(0, 6).forEach((h: unknown, i: number) => out.push(...homeBlock(h, i + 1)));
   const sentNew = row.sent_at && (!row.notified_at || Date.parse(row.sent_at) > Date.parse(row.notified_at));
-  if (sentNew) out.push("They tapped \"Send these to Stephanie\", so they'd like you to look at them.");
+  if (sentNew) out.push("", "They tapped \"Send these to Stephanie\", so they'd like you to look at them.");
   return out;
 }
