@@ -21,7 +21,7 @@
   const isStaff = () => document.body.classList.contains("staff") && !document.body.classList.contains("readonly");
   const staffDev = () => ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1";
 
-  let homes = [], loan = 0, view = "add", show = "both", loadedFor = null, saveTimer = null, msg = "", pasteOpen = false, nextId = 1, batchNo = 0, addTo = null;
+  let homes = [], loan = 0, view = "add", show = "both", loadedFor = null, saveTimer = null, msg = "", pasteOpen = false, nextId = 1, batchNo = 0, addTo = null, preSent = {};
 
   /* ---------- Where the loan options come from ---------- */
   const cmpCalc = () => (typeof file !== "undefined" && file && file.calcs.find((c) => c.kind === "compare")) || null;
@@ -214,6 +214,7 @@
     draw(); queueSave();
   }
 
+  const homeKey = (h) => (h.address || "") + "|" + h.price;
   /* ---------- Saving the list (numbers only) ---------- */
   function savable(res) {
     const by = new Map(((res && res.list) || []).map((x) => [x.h, x.r]));
@@ -247,6 +248,21 @@
       return !error;
     }
     return false;
+  }
+  // "Get pre-approved for this home": emails Stephanie right away with this home and its numbers
+  async function preapprove(h, btn) {
+    btn.disabled = true; btn.textContent = "Sending…";
+    const res = results(), r = res && res.list.find((x) => x.h === h);
+    const home = savable(res).find((x) => x.address === (h.address || "") && x.price === h.price);
+    let ok = false;
+    try {
+      const resp = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
+        body: JSON.stringify({ mode: "homes", action: "preapprove", token: token(), home, loan, homes: savable(res), staff_device: staffDev() }) });
+      const j = await resp.json().catch(() => ({})); ok = !!j.ok;
+    } catch (e) { ok = false; }
+    if (ok) { preSent[homeKey(h)] = true; msg = `Thanks! Stephanie has your pre-approval request for ${shortName(h, homes.indexOf(h))} and will reach out soon.`; }
+    else msg = "Couldn't send just now. Please try again, or call or text Stephanie at (303) 931-6776.";
+    void r; draw();
   }
   async function loadSaved() {
     const key = isClient() ? "c:" + token() : isStaff() && typeof current !== "undefined" && current ? "s:" + current.id : "new";
@@ -286,6 +302,42 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 @media (min-width: 760px) { .chm { padding: 28px 16px } .chm-box { min-height: 0; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.25) } }
 .chm-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; background: var(--bg, #F5F0E8); border-bottom: 1px solid var(--line, #E6DED1) }
 @media (min-width: 760px) { .chm-head { border-radius: 18px 18px 0 0; padding: 18px 24px 12px } }
+.chm-head { flex-wrap: wrap }
+.chm-steps { flex-basis: 100%; display: flex; align-items: center; gap: 1px; overflow-x: auto; margin-top: 2px; scrollbar-width: none }
+.chm-steps > span { color: #9aa5ad; font-size: 14px }
+.chm-steps button { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; padding: 5px 7px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; color: #1f7f80; cursor: pointer; white-space: nowrap }
+.chm-steps button b { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11.5px; background: #E3F6F6; color: #1f7f80 }
+.chm-steps button[aria-current] { background: var(--navy, #1B2A3A); color: #fff } .chm-steps button[aria-current] b { background: var(--teal, #3CC0C1); color: #fff }
+.chm-steps button:disabled { color: #9aa5ad; cursor: default } .chm-steps button:disabled b { background: #ece7de; color: #9aa5ad }
+.chm-what { background: #fff; border: 1px solid var(--line, #E6DED1); border-left: 4px solid var(--teal, #3CC0C1); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-size: 14.5px }
+.chm-what ul { margin: 6px 0; padding-left: 20px } .chm-what li { margin: 3px 0 } .chm-what p { margin: 4px 0 0; color: var(--muted, #55606A) }
+.chm-lh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; width: 100% } .chm-lh b { font-family: Lora, Georgia, serif; font-size: 17px }
+.chm-lh span { color: var(--muted, #55606A); font-size: 13px }
+.chm-lps { display: flex; gap: 8px; width: 100%; margin-top: 6px }
+.chm-lp { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 6px; border-radius: 12px; border: 2px solid var(--line, #E6DED1); background: #fff; font: inherit; font-weight: 700; font-size: 15px; color: var(--navy, #1B2A3A); cursor: pointer }
+.chm-lp .tag { width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex: none }
+.chm-lp[aria-pressed="true"] { border-color: var(--navy, #1B2A3A); background: #EEF6F6; box-shadow: 0 0 0 2px rgba(60,192,193,.35) }
+@media (max-width: 420px) { .chm-lp .nm { display: none } }
+.chm-lname { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; font-size: 14px; width: 100% }
+.chm-lname .tag { width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; flex: none }
+.chm-sw { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; margin: 0 0 6px; font-size: 13px; color: var(--muted, #55606A) }
+.chm-sw[hidden] { display: none } .chm-swc { margin-left: auto; white-space: nowrap } .chm-sw .chm-btn { white-space: nowrap; flex: none }
+@media (max-width: 420px) { .chm-swc { display: none } .chm-sw .chm-btn { margin-left: auto } }
+.chm-swt { white-space: nowrap; background: var(--teal, #3CC0C1); color: #fff; font-weight: 700; border-radius: 999px; padding: 4px 10px; transition: opacity .4s, transform .4s; animation: chmNudge 1.6s ease-in-out 2 }
+.chm-swt.gone { opacity: 0; transform: translateX(10px); pointer-events: none }
+@keyframes chmNudge { 0%, 100% { transform: none } 50% { transform: translateX(6px) } }
+.chm-btn.sm { padding: 6px 12px; font-size: 13.5px }
+.chm-tw.can-swipe:not(.at-end) { box-shadow: inset -14px 0 12px -12px rgba(27,42,58,.25) }
+.chm-pre { border: 0; background: var(--teal, #3CC0C1); color: #fff; font: inherit; font-weight: 700; font-size: 13px; border-radius: 10px; padding: 7px 10px; cursor: pointer; white-space: normal; line-height: 1.2 }
+.chm-pre:disabled { opacity: .6 } .chm-pre-ok { color: #1f7a4d; font-weight: 700; font-size: 13px; white-space: normal }
+.chm-t .pre td { text-align: center; border-bottom: 0 }
+@media (max-width: 640px) {
+  .chm-t { font-size: 13.5px; width: auto; min-width: 100% }
+  .chm-t th, .chm-t td { padding: 7px 7px }
+  .chm-t th:first-child, .chm-t td:first-child { min-width: 84px; max-width: 96px; width: 92px; font-size: 13px }
+  .chm-t thead th { font-size: 13.5px; min-width: 112px; max-width: 124px; width: 118px }
+  .chm-t td:not(:first-child) { min-width: 112px; max-width: 124px; width: 118px }
+}
 .chm-head h2 { margin: 0; flex: 1; font-family: Lora, Georgia, serif; font-weight: 600; font-size: 22px }
 .chm-x { width: 40px; height: 40px; border: 0; background: none; font-size: 28px; line-height: 1; cursor: pointer; border-radius: 10px; color: inherit }
 .chm-x:hover { background: #e9e3d8 }
@@ -358,7 +410,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 
   const box = document.createElement("div");
   box.className = "chm"; box.id = "chm"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "chmH");
-  box.innerHTML = `<div class="chm-box"><div class="chm-head"><h2 id="chmH">Compare homes</h2><button type="button" class="chm-x" aria-label="Close">×</button></div><div class="chm-in" id="chmIn"></div>
+  box.innerHTML = `<div class="chm-box"><div class="chm-head"><h2 id="chmH">Compare homes</h2><button type="button" class="chm-x" aria-label="Close">×</button><nav class="chm-steps" id="chmSteps" aria-label="Steps"></nav></div><div class="chm-in" id="chmIn"></div>
     <input type="file" id="chmFile" accept="image/*" multiple hidden></div>`;
   document.body.appendChild(box);
   const inEl = () => document.getElementById("chmIn");
@@ -372,7 +424,12 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   }
   function drawAdd() {
     const ok = homes.filter((h) => h.status === "ok").length, reading = homes.some((h) => h.status === "reading");
-    return `<p class="chm-lead">Take screenshots of the listings you're looking at (up to ${MAX_HOMES}). We'll read the price, property taxes, HOA and any seller offers, then line up your payment and cash to close for each one. Two screenshots of the same home (say, the top with the address and the details further down) are fine: we'll put them together.</p>
+    return `<p class="chm-lead">Take screenshots of the listings you're looking at (up to ${MAX_HOMES}). We'll read the price, property taxes, HOA and any seller offers, then line up your payment and cash to close for each one.</p>
+      <div class="chm-what"><b>What to screenshot for each home</b><ul>
+        <li>The top of the listing, with the <b>address</b> and <b>price</b></li>
+        <li>The <b>payment</b> or <b>monthly cost</b> section (property taxes, HOA)</li>
+        <li>Any text about <b>seller credits</b>, a <b>rate buydown</b> or special offers</li></ul>
+        <p>Send as many screenshots as it takes. We'll put each home together for you.</p></div>
       <div class="chm-add"><button type="button" class="chm-btn teal" data-act="pick"${homes.length >= MAX_HOMES ? " disabled" : ""}>📷 Add screenshots or photos</button>
       <div class="chm-alt"><button type="button" class="chm-link" data-act="paste">Paste listing text</button><button type="button" class="chm-link" data-act="type">Type a home in</button></div></div>
       ${pasteOpen ? `<div class="chm-paste"><textarea id="chmPaste" maxlength="6000" placeholder="Copy the listing's details (price, taxes, HOA...) and paste them here"></textarea><button type="button" class="chm-btn navy" data-act="readpaste">Read it</button></div>` : ""}
@@ -413,7 +470,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const L = res.list;
     if (!L.length) { view = "add"; return drawAdd(); }
     const o = res.opts[loan];
-    const pills = res.opts.map((x) => `<button type="button" class="chm-pill" data-loan="${x.i}" aria-pressed="${x.i === loan}" title="${esc(x.name)}"><span class="tag" style="background:var(${COLORS[x.i]})">${LETTERS[x.i]}</span>${esc(x.name)}</button>`).join("");
+    const pills = res.opts.map((x) => `<button type="button" class="chm-lp" data-loan="${x.i}" aria-pressed="${x.i === loan}" aria-label="Option ${LETTERS[x.i]}: ${esc(x.name)}" style="--c:var(${COLORS[x.i]})"><span class="tag">${LETTERS[x.i]}</span><span class="nm">Option ${LETTERS[x.i]}</span></button>`).join("");
     const minPay = Math.min(...L.map((x) => x.r.total)), minCash = Math.min(...L.map((x) => x.r.cashToClose)), many = L.length > 1;
     const head = `<tr><th></th>${L.map((x) => `<th>${esc(shortName(x.h, homes.indexOf(x.h)))}<small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small></th>`).join("")}</tr>`;
     const row = (label, f, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td>${L.map((x) => `<td>${f(x)}</td>`).join("")}</tr>`;
@@ -435,12 +492,14 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       rows += row("Cash to close", (x) => `${money(x.r.cashToClose)}${many && Math.round(x.r.cashToClose) === Math.round(minCash) ? '<br><span class="chm-best">Least</span>' : ""}`, "tot");
     }
     if (isStaff()) rows += row("", (x) => `<button type="button" class="chm-link" data-mkopt="${x.h.id}">Make this an option</button>`);
-    return `<div class="chm-loan"><span>Using your loan:</span>${pills}</div>
+    if (isClient()) rows += row("", (x) => preSent[homeKey(x.h)] ? '<span class="chm-pre-ok">✓ Sent to Stephanie</span>' : `<button type="button" class="chm-pre" data-pre="${x.h.id}">Get pre-approved for this home</button>`, "pre");
+    return `<div class="chm-loan"><div class="chm-lh"><b>Your loan</b><span>Tap a letter to see these homes with another option</span></div><div class="chm-lps">${pills}</div><div class="chm-lname"><span class="tag" style="background:var(${COLORS[loan]})">${LETTERS[loan]}</span>${esc(o.name)}</div></div>
       <div class="chm-show" role="group" aria-label="What to show">${[["both", "Both"], ["monthly", "Monthly"], ["cash", "Cash to close"]].map(([k, t]) => `<button type="button" class="chm-pill" data-show="${k}" aria-pressed="${show === k}">${t}</button>`).join("")}</div>
+      <div class="chm-sw" hidden><span class="chm-swt">Swipe for next home →</span><span class="chm-swc"></span><button type="button" class="chm-btn out sm" data-nexthome="1">Next home ›</button></div>
       <div class="chm-tw"><table class="chm-t"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
       <p class="chm-fine"><span class="mk">*</span> Our estimate: home insurance ${INS_PCT}% of the price a year${L.some((x) => x.h.est_taxes) ? `, property taxes ${TAX_PCT}% when the listing doesn't show them` : ""}. ${o.type === "conv" && +o.downPct < 20 ? "Mortgage insurance from the same option. " : ""}${anyBd ? "Year 1 is the payment while the seller's buydown lasts. " : ""}Closing costs follow your plan's fees for each price. Estimates only, not a rate quote or a loan offer. Equal Housing Lender.</p>
-      ${msg ? `<div class="chm-msg${/^Added|^Sent/.test(msg) ? " good" : ""}">${esc(msg)}</div>` : ""}
-      <div class="chm-foot">${isClient() ? '<button type="button" class="chm-btn navy" data-act="send">Send these to Stephanie</button>' : ""}<button type="button" class="chm-btn out" data-act="back">Add or change homes</button>${isStaff() && !(typeof current !== "undefined" && current) ? '<span class="chm-left">Save this client to keep these homes.</span>' : ""}</div>`;
+      ${msg ? `<div class="chm-msg${/^Added|^Sent|^Thanks/.test(msg) ? " good" : ""}">${esc(msg)}</div>` : ""}
+      <div class="chm-foot">${isClient() ? '<button type="button" class="chm-btn navy" data-act="send">Send these to Stephanie</button>' : ""}<button type="button" class="chm-link" data-act="back">‹ Add or change homes</button>${isStaff() && !(typeof current !== "undefined" && current) ? '<span class="chm-left">Save this client to keep these homes.</span>' : ""}</div>`;
   }
   let drawnView = null;
   function draw() {
@@ -448,16 +507,56 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     if (view === "found" && !homes.some((h) => h.status === "ok")) view = "add";
     if (view !== drawnView) { drawnView = view; box.scrollTop = 0; } // a new step starts at its top
     el.innerHTML = view === "compare" ? drawCompare() : view === "found" ? drawFound() : drawAdd();
+    drawSteps();
+    if (view === "compare") swipeUi();
+  }
+  // Steps bar under the title (David 2026-12-19: going back shouldn't get lost at the bottom)
+  function stepOk(k) {
+    const ok = homes.some((h) => h.status === "ok"), reading = homes.some((h) => h.status === "reading");
+    if (k === "add") return true;
+    if (k === "found") return ok && !reading;
+    return ok && !reading && !questions().length;
+  }
+  function drawSteps() {
+    const nav = document.getElementById("chmSteps"); if (!nav) return;
+    const S = [["add", "Add homes"], ["found", "Check numbers"], ["compare", "Compare"]];
+    nav.innerHTML = S.map(([k, t], i) => `<button type="button" data-step="${k}"${view === k ? ' aria-current="step"' : ""}${stepOk(k) ? "" : " disabled"}><b>${i + 1}</b>${t}</button>`).join('<span aria-hidden="true">›</span>');
+  }
+  // Phones: the next home peeks in from the right; a "Swipe for next home" tag + Next home button (like the loan table)
+  let swiped = false;
+  function swipeUi() {
+    const w = box.querySelector(".chm-tw"), t = w && w.querySelector("table"), bar = box.querySelector(".chm-sw");
+    if (!w || !t || !bar) return;
+    const n = t.rows[0].cells.length - 1, first = t.rows[0].cells[0].offsetWidth, colW = n ? (t.scrollWidth - first) / n : 1;
+    const over = n > 1 && w.scrollWidth > w.clientWidth + 4;
+    bar.hidden = !over; w.classList.toggle("can-swipe", over);
+    if (!over) return;
+    const shown = () => Math.max(1, Math.floor((w.clientWidth - first + 12) / colW));
+    const at = () => Math.min(n - 1, Math.round(w.scrollLeft / colW));
+    const paint = () => {
+      const i = at(), end = w.scrollLeft + w.clientWidth >= w.scrollWidth - 4, last = Math.min(n, i + shown());
+      w.classList.toggle("at-end", end);
+      bar.querySelector(".chm-swc").textContent = `${shown() > 1 ? `Homes ${i + 1}–${last}` : `Home ${i + 1}`} of ${n}`;
+      const nx = bar.querySelector("[data-nexthome]");
+      nx.textContent = end ? "‹ First home" : "Next home ›"; nx.dataset.nexthome = end ? "0" : String(i + 1);
+      bar.querySelector(".chm-swt").classList.toggle("gone", swiped || end);
+    };
+    w._colW = colW;
+    w.addEventListener("scroll", () => { if (w.scrollLeft > 20) swiped = true; paint(); }, { passive: true });
+    paint();
   }
 
   /* ---------- Events ---------- */
   box.addEventListener("click", async (e) => {
     if (e.target === box || e.target.closest(".chm-x")) { close(); return; }
-    const t = e.target.closest("[data-act],[data-rm],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split]"); if (!t) return;
+    const t = e.target.closest("[data-act],[data-rm],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
     const d = t.dataset;
     if (d.rm) { homes = homes.filter((h) => String(h.id) !== d.rm); msg = ""; draw(); queueSave(); return; }
     if (d.qa) { answer(d.qa, t.closest(".chm-q")); return; }
     if (d.more) { addTo = +d.more; $("chmFile").click(); return; }
+    if (d.step) { if (!t.disabled) { view = d.step; msg = ""; draw(); if (view === "compare") queueSave(); } return; }
+    if (d.nexthome) { const w = box.querySelector(".chm-tw"); if (w) w.scrollTo({ left: +d.nexthome * (w._colW || 120), behavior: "smooth" }); swiped = true; return; }
+    if (d.pre) { const h = homes.find((x) => String(x.id) === d.pre); if (h) preapprove(h, t); return; }
     if (d.split) { const g = homes.find((x) => String(x.id) === d.split); if (g) { split(g); draw(); queueSave(); } return; }
     if (d.loan) { loan = +d.loan; draw(); queueSave(); return; }
     if (d.show) { show = d.show; draw(); return; }
@@ -481,7 +580,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     else if (a === "send") {
       t.disabled = true; clearTimeout(saveTimer);
       const ok = await saveNow(true);
-      msg = ok ? "Sent. Stephanie will see these homes and your numbers." : "Couldn't send just now. Please try again, or call or text Stephanie at (303) 931-6776.";
+      msg = ok ? "Sent! Stephanie has these homes and your numbers, and she'll be in touch." : "Couldn't send just now. Please try again, or call or text Stephanie at (303) 931-6776.";
       draw();
     }
   });
