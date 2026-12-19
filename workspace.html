@@ -1171,8 +1171,9 @@ body.app .fr-wrap:not(:empty) { display: block }
 #table .lt-term { display: block }
 /* Future Refinance looks different from today's numbers (David 2026-12-16): teal switch and bubble, navy card head, teal table */
 .fr-tog-in button[data-v="fr"][aria-pressed=true], #calcTabs .tab.fr-tab[aria-current=true] { background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); box-shadow: 0 0 0 2px rgba(60,192,193,.25) }
-#calcTabs .tab.fr-tab::before { content: "↻ "; color: var(--teal, #3CC0C1) }
-#calcTabs .tab.fr-tab[aria-current=true]::before { color: var(--navy, #1B2A3A) }
+#calcTabs .tab .tic { vertical-align: -2px; margin-right: 6px; color: #1f7f80; flex: none }
+#calcTabs .tab[aria-current=true] .tic { color: var(--teal, #3CC0C1) }
+#calcTabs .tab.fr-tab[aria-current=true] .tic { color: var(--navy, #1B2A3A) }
 /* Compare homes button in the navy header of client links (David 2026-12-19: "this spot", top right) */
 .intro-homes { display: inline-flex; float: right; clear: right; align-items: center; gap: 8px; margin: 0 0 8px 12px; padding: 4px 14px 4px 4px; border: 0; border-radius: 999px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25) }
 .intro-homes[hidden] { display: none }
@@ -1186,7 +1187,6 @@ body.app .fr-wrap:not(:empty) { display: block }
   body.app .intro:has(.intro-homes:not([hidden])) .intro-for, body.app .intro:has(.intro-homes:not([hidden])) > .sample { padding-right: 84px }
 }
 @media print { .intro-homes { display: none !important } }
-#calcTabs .tab.homes-tab svg { vertical-align: -2px; margin-right: 5px; color: #1f7f80 }
 @media print { #calcTabs .tab.homes-tab { display: none } }
 .fr-card.fr-future { border: 2px solid var(--teal, #3CC0C1); box-shadow: 0 10px 30px rgba(27,42,58,.12) }
 .fr-card.fr-future .fr-head { background: var(--navy, #1B2A3A); border-bottom: 3px solid var(--teal, #3CC0C1) }
@@ -3166,13 +3166,13 @@ function drawTabs() {
   $("calcTabs").innerHTML = vis.map((t) => {
     const fr = frOf(t), act = t.id === file.active, frView = !!(fr && fr.view === "fr");
     if (fr) extra++;
-    return `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${act && !frView}">${escH(t.title)}${!ro && !isShared(t) ? '<span class="eye">Hidden</span>' : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>` +
-      (fr ? `<button type="button" role="tab" class="tab fr-tab" data-frt="${t.id}" aria-current="${act && frView}" title="What each option could look like refinanced a few years from now">Future Refinance</button>` : "");
+    return `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${act && !frView}">${tabIcon(t.kind)}${escH(t.title)}${!ro && !isShared(t) ? '<span class="eye">Hidden</span>' : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>` +
+      (fr ? `<button type="button" role="tab" class="tab fr-tab" data-frt="${t.id}" aria-current="${act && frView}" title="What each option could look like refinanced a few years from now">${tabIcon("fr")}Future Refinance</button>` : "");
   }).join("");
   // Compare homes (David 2026-12-19, compare-homes.js): opens a full screen of its own, so it's never the "current" tab
   const homesOk = !publicTool && !!window.tmcHomesOk && tmcHomesOk();
   $("introHomes").hidden = !(homesOk && ro);
-  if (homesOk) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON.homes}</svg>Compare homes</button>`); }
+  if (homesOk) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close">${tabIcon("homes")}Compare homes</button>`); }
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
   const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
   if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
@@ -3195,11 +3195,12 @@ const WAY_ICON = {
   compare: '<path d="M5 19V9M12 19V5M19 19v-7"/>',
   fr: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>',
   cow: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/>',
-  homes: '<svg x="0" y="0" width="24" height="24" viewBox="0 0 32 32" stroke-width="2.3"><g transform="translate(16 14) scale(.9) translate(-16.6 -14)"><path d="M4.5 19v-6.2L9 8.6l4.5 4.2V19zM8 19v-3h2v3"/><path d="M4.5 19H1.4a1.8 1.8 0 0 1-.3-3.5 2.1 2.1 0 0 1 2.1-2.4c.5 0 .9.1 1.3.4"/>
-<path d="M17.5 19v-6.2L22 8.6l4.5 4.2V19zM21 19v-3h2v3"/><path d="M29.6 19v-3.6"/><path d="M29.6 15.4c-1.6 0-2.6-1-2.6-2.5 0-1.8 1.2-3.4 2.6-3.4s2.6 1.6 2.6 3.4c0 1.5-1 2.5-2.6 2.5z"/></g><path d="M4.5 26h6M21.5 26h6M25 23.5l2.5 2.5-2.5 2.5M7 23.5 4.5 26 7 28.5"/><circle cx="16" cy="26" r="4.6" fill="currentColor" stroke="none"/><text x="16" y="29.1" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="8.6" fill="#fff" stroke="none">$</text></svg>',
+  homes: '<svg x="0" y="0" width="24" height="24" viewBox="0 0 32 32" stroke-width="2.3"><g transform="translate(16 14) scale(.9) translate(-16.6 -14)"><path d="M4.5 19v-6.2L9 8.6l4.5 4.2V19zM8 19v-3h2v3"/><path d="M4.5 19H1.4a1.8 1.8 0 0 1-.3-3.5 2.1 2.1 0 0 1 2.1-2.4c.5 0 .9.1 1.3.4"/><path d="M17.5 19v-6.2L22 8.6l4.5 4.2V19zM21 19v-3h2v3"/><path d="M29.6 19v-3.6"/><path d="M29.6 15.4c-1.6 0-2.6-1-2.6-2.5 0-1.8 1.2-3.4 2.6-3.4s2.6 1.6 2.6 3.4c0 1.5-1 2.5-2.6 2.5z"/></g><path d="M4.5 26h6M21.5 26h6M25 23.5l2.5 2.5-2.5 2.5M7 23.5 4.5 26 7 28.5"/><circle cx="16" cy="26" r="4.6" fill="currentColor" stroke="none"/><text x="16" y="29.1" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="8.6" fill="#fff" stroke="none">$</text></svg>',
   other: '<path d="M4 19h16M7 15l3-4 3 2 4-6"/>'
 };
 const WAY_WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+// Every tab gets the same small icon (David 2026-12-19: only Future Refinance had one)
+function tabIcon(k) { return `<svg class="tic" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON[k] || WAY_ICON.other}</svg>`; }
 function wayTabs() {
   return [...$("calcTabs").querySelectorAll("button.tab")].map((b) => {
     const t = b.dataset.frt || b.dataset.homes ? null : file.calcs.find((c) => c.id === b.dataset.t);
