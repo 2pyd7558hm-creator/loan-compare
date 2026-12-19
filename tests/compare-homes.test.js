@@ -175,6 +175,70 @@ const LISTINGS = [
   await big.waitForSelector(".chm-t");
   await big.screenshot({ path: "/tmp/ch-9-computer.png" });
 
+  // Two screenshots of one home (Redfin: address at the top, taxes/HOA further down) become one home (David 2026-12-19)
+  {
+    const m = await ctx.newPage();
+    m.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+    const Q = [];
+    const L = (o) => ({ is_listing: true, address: "", price: 0, taxes: 0, taxes_source: "none", hoa: 0, hoa_source: "not_shown", credit: 0, buydown: "none", offer_choice: false, seller_offer: "", beds: 0, baths: 0, sqft: 0, note: "", ...o });
+    await m.route("https://compare.thatmortgagecouple.com/**", (r) => {
+      const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname));
+      if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" });
+      r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f) });
+    });
+    await m.route("**/cdn.jsdelivr.net/npm/@supabase/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
+    await m.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com|pages\.dev/, (r) => r.abort());
+    await m.route("**/rest/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+    await m.route("**/rest/v1/rpc/get_shared_comparison", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ client_name: "John Jones", title: "Purchase Options", data: file, updated_at: "2026-12-16T12:00:00Z" }]) }));
+    await m.route("**/functions/v1/draft-reader", async (r) => {
+      const b = JSON.parse(r.request().postData() || "{}");
+      if (b.mode === "listing") { const x = Q.shift(); await new Promise((ok) => setTimeout(ok, x.wait || 100)); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ home: x }) }); }
+      if (b.mode === "homes" && b.action === "load") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ homes: [], loan: null }) });
+      return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+    });
+    await m.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1");
+    await m.waitForSelector("#introHomes:not([hidden])", { timeout: 15000 });
+    await m.click("#introHomes");
+    await m.waitForSelector("#chm .chm-btn.teal");
+    const shot = path.join(SHOTS, "shot-normal.png");
+    const homesN = () => m.$$eval(".chm-th", (x) => x.length);
+    const settle = () => m.waitForFunction(() => !document.querySelector(".chm-th .wait"), null, { timeout: 10000 });
+    // 1) two picked together: the top (address, no taxes) is read SLOWER than the details shot
+    Q.push(L({ address: "1190 Willow Ln, Denver, CO", price: 510000, beds: 4, wait: 400 }), L({ price: 510000, taxes: 3480, taxes_source: "listing", hoa: 45, hoa_source: "listing", credit: 10000, offer_choice: true, seller_offer: "$10,000 toward costs or buydown" }));
+    await m.setInputFiles("#chmFile", [shot, shot]); await settle();
+    ok(await homesN() === 1, "two screenshots of one home picked together became one home");
+    ok(/2 screenshots put together/.test(await m.textContent(".chm-th")), "it says 2 screenshots were put together");
+    // 2) "+ Another screenshot of this home"
+    Q.push(L({ address: "77 Ridge View Dr, Denver, CO", price: 499000, taxes: 4100, taxes_source: "listing" }));
+    await m.setInputFiles("#chmFile", [shot]); await settle();
+    Q.push(L({ hoa: 120, hoa_source: "listing" }));
+    const [fc] = await Promise.all([m.waitForEvent("filechooser"), m.click('.chm-th:has-text("77 Ridge View") [data-more]')]);
+    await fc.setFiles([shot]); await settle();
+    ok(await homesN() === 2, "the extra screenshot joined Ridge View");
+    // 3) same street address later (Lane vs Ln) joins too
+    Q.push(L({ address: "1190 Willow Lane, Denver", price: 510000, sqft: 2100 }));
+    await m.setInputFiles("#chmFile", [shot]); await settle();
+    ok(await homesN() === 2, "same address in a later screenshot joined Willow");
+    // 4) two different homes picked together, one without an address and a different price: kept apart
+    Q.push(L({ address: "9 Oak St, Denver, CO", price: 400000 }), L({ price: 600000 }));
+    await m.setInputFiles("#chmFile", [shot, shot]); await settle();
+    ok(await homesN() === 4, "different prices are not put together (" + (await homesN()) + ")");
+    await m.screenshot({ path: "/tmp/ch-merge-add.png", fullPage: false });
+    // The merged numbers
+    await m.click('#chm [data-act="next"]');
+    const val = (name, k) => m.$eval(`.chm-card:has(h3:text-is("${name}")) [data-k="${k}"]`, (i) => i.value);
+    ok(await val("1190 Willow Ln", "taxes") === "3480" && await val("1190 Willow Ln", "hoa") === "45" && await val("1190 Willow Ln", "credit") === "10000" && await val("1190 Willow Ln", "price") === "510000",
+      "Willow has the address from one shot and taxes, HOA, seller credit from the other");
+    ok(await val("77 Ridge View Dr", "hoa") === "120" && await val("77 Ridge View Dr", "taxes") === "4100", "Ridge View has its HOA from the extra screenshot");
+    const q = await m.textContent("#chmQ").catch(() => "");
+    ok(/Willow/.test(q) && /seller is offering/.test(q), "the first question is Willow's seller money (no taxes/HOA questions for it): " + q.slice(0, 80));
+    // 5) Split undoes it
+    await m.click('#chm [data-act="back"]');
+    await m.click('.chm-th:has-text("1190 Willow") [data-split]');
+    ok(await homesN() === 6, "Split turns Willow's 3 screenshots back into 3 homes (" + (await homesN()) + ")");
+    await m.close();
+  }
+
   await browser.close();
   console.log(fail ? `\n${fail} FAILED` : "\nAll passed");
   process.exit(fail ? 1 : 0);
