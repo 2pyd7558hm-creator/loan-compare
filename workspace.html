@@ -620,6 +620,19 @@ body.readonly table.fees input, body.readonly table.fees select { pointer-events
 body:not(.staff) .who-bar, body.readonly .who-bar { display: none }
 .seg-tabs { display: flex; gap: 2px; padding: 4px; background: var(--soft); border-radius: 12px; overflow-x: auto; scrollbar-width: none; min-width: 0; scroll-behavior: smooth }
 .seg-tabs::-webkit-scrollbar { display: none }
+/* Tab bar that slides sideways: fade + teal arrows on whichever side has more tabs (David 2026-12-19: "more visible on mobile") */
+.tabwrap { position: relative; display: flex; min-width: 0; flex: 0 1 auto }
+.tabwrap .seg-tabs { flex: 1 1 auto }
+.tabwrap.can-r .seg-tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 46px), transparent calc(100% - 6px)); mask-image: linear-gradient(90deg, #000 calc(100% - 46px), transparent calc(100% - 6px)) }
+.tabwrap.can-l .seg-tabs { -webkit-mask-image: linear-gradient(90deg, transparent 6px, #000 46px); mask-image: linear-gradient(90deg, transparent 6px, #000 46px) }
+.tabwrap.can-l.can-r .seg-tabs { -webkit-mask-image: linear-gradient(90deg, transparent 6px, #000 46px, #000 calc(100% - 46px), transparent calc(100% - 6px)); mask-image: linear-gradient(90deg, transparent 6px, #000 46px, #000 calc(100% - 46px), transparent calc(100% - 6px)) }
+.tab-arr { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0 0 3px; background: var(--teal); color: #fff; font: 700 22px/1 system-ui, sans-serif; display: none; place-items: center; cursor: pointer; box-shadow: 0 2px 8px -2px rgba(27,42,58,.45) }
+.tab-arr.l { left: 2px; padding-right: 2px } .tab-arr.r { right: 2px; padding-left: 2px }
+.tabwrap.can-l .tab-arr.l, .tabwrap.can-r .tab-arr.r { display: grid }
+.tabwrap.nudge .tab-arr.r { animation: tabNudge 1.1s ease-in-out 2 }
+@keyframes tabNudge { 0%, 100% { transform: translateY(-50%) } 50% { transform: translate(4px, -50%) } }
+@media (prefers-reduced-motion: reduce) { .tabwrap.nudge .tab-arr.r { animation: none } }
+@media print { .tab-arr { display: none !important } .tabwrap .seg-tabs { -webkit-mask-image: none !important; mask-image: none !important } }
 .seg-tabs .tab { font: inherit; font-size: 14px; font-weight: 500; border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 9px; cursor: pointer; white-space: nowrap;
   display: inline-flex; gap: 6px; align-items: center; transition: background .2s ease, color .2s ease, box-shadow .2s ease }
 .seg-tabs .tab:hover { color: var(--fg) }
@@ -1540,7 +1553,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section id="hubSec" class="hub" hidden>
     <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span></div>
     <div class="tabbar">
-      <div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div>
+      <div class="tabwrap" id="tabWrap"><button type="button" class="tab-arr l" data-arr="-1" aria-label="Earlier tabs" tabindex="-1">‹</button><div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div><button type="button" class="tab-arr r" data-arr="1" aria-label="More tabs" tabindex="-1">›</button></div>
       <span class="tab-count" id="tabCount" hidden></span>
       <button class="add-tab staff-only" id="addTabBtn" type="button" aria-expanded="false" aria-controls="bubbles" title="Add a calculator" aria-label="Add a calculator">+</button>
       <div class="tb-actions staff-only" id="tbActions"><span class="tb-status" id="tbStatus" aria-live="polite"></span><button class="btn" id="tbSave" type="button">Save</button><button class="btn" id="tbPresent" type="button" hidden>Present live</button><button class="btn share-btn" id="tbShare" type="button" aria-expanded="false" aria-controls="sharePop"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="tbShareTxt">Share &amp; present</span></button></div>
@@ -3156,6 +3169,20 @@ function calcChanged() { drawIntro(); queueState(); }
 let stateTimer2 = null;
 function queueState() { if (presenting) { clearTimeout(stateTimer2); stateTimer2 = setTimeout(() => sendPresent("state", getState()), 150); } }
 
+function tabArrows() {
+  const w = $("tabWrap"), bar = $("calcTabs"); if (!w || !bar) return;
+  if (!w._on) {
+    w._on = true;
+    bar.addEventListener("scroll", () => requestAnimationFrame(tabArrows), { passive: true });
+    window.addEventListener("resize", () => requestAnimationFrame(tabArrows));
+    w.querySelectorAll(".tab-arr").forEach((b) => b.addEventListener("click", () => { bar.scrollBy({ left: +b.dataset.arr * Math.max(120, bar.clientWidth * .7), behavior: "smooth" }); }));
+  }
+  const more = bar.scrollWidth > bar.clientWidth + 4;
+  w.classList.toggle("can-l", more && bar.scrollLeft > 4);
+  w.classList.toggle("can-r", more && bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4);
+  // once a visit, the right arrow gives a little nudge so it's clear the row slides
+  if (more && !w._nudged && w.classList.contains("can-r")) { w._nudged = true; w.classList.add("nudge"); setTimeout(() => w.classList.remove("nudge"), 2400); }
+}
 function drawTabs() {
   const ro = document.body.classList.contains("readonly"), c = activeCalc();
   const vis = ro ? file.calcs.filter(isShared) : file.calcs;
@@ -3178,6 +3205,7 @@ function drawTabs() {
   if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
   $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length + extra < 2);
   drawWays(ro && !publicTool);
+  tabArrows(); setTimeout(tabArrows, 400);
   if (ro) return;
   $("tabShared").checked = isShared(c); if (document.activeElement !== $("tabTitle")) $("tabTitle").value = c.title;
 }
