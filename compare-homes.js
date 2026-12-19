@@ -72,6 +72,49 @@
     });
   }
 
+  /* ---------- "See my whole plan with this home" (David 2026-12-19) ----------
+     The Loan comparison's own home becomes this one (price, taxes, insurance, HOA, seller credit or buydown on every
+     option), so the comparison and Future Refinance follow it. On a client link it's only on their screen: Stephanie's
+     saved plan never changes; she sees which home they picked and can use it with one tap. */
+  function planWith(data, h) {
+    const d = JSON.parse(JSON.stringify(data)), price = +h.price || 0;
+    const insPct = d.insPct != null && +d.insPct > 0 ? +d.insPct : INS_PCT;
+    Object.assign(d, { price, taxes: +h.taxes || 0, hoa: +h.hoa || 0, insurance: Math.round(price * insPct / 100), taxPct: price ? (+h.taxes || 0) / price * 100 : d.taxPct, insPct, scAll: null });
+    d.scenarios = (d.scenarios || []).map((sc) => { const b = { ...sc }; delete b.home; const { s: x } = homeScenario(h, b); delete x.home; return x; });
+    return d;
+  }
+  const planKey = (h) => h ? [h.address || "", h.price, h.taxes, h.hoa, h.credit, h.credit_use, h.buydown].join("|") : "";
+  let planOrig = null, planOn = "";
+  function planHome() { return homes.find((h) => h.inplan && h.status === "ok" && h.price > 0) || null; }
+  // Client links: show the plan with their chosen home (or put Stephanie's numbers back)
+  function syncPlan() {
+    if (!isClient()) return;
+    const c = cmpCalc(); if (!c) return;
+    const h = planHome(), key = planKey(h);
+    if (key === planOn) { paintPlanBar(h); return; }
+    if (typeof syncActive === "function") syncActive();
+    if (!planOrig) planOrig = JSON.parse(JSON.stringify(c.data));
+    c.data = h ? planWith(planOrig, h) : JSON.parse(JSON.stringify(planOrig));
+    planOn = key;
+    if (activeCalc() === c) showCalc();
+    paintPlanBar(h);
+  }
+  function paintPlanBar(h) {
+    let bar = document.getElementById("planHomeBar");
+    if (!h) { if (bar) bar.hidden = true; return; }
+    if (!bar) {
+      bar = document.createElement("div"); bar.id = "planHomeBar"; bar.className = "plan-home-bar"; bar.setAttribute("role", "status");
+      const hub = document.getElementById("hubSec"); hub.parentNode.insertBefore(bar, hub);
+      bar.addEventListener("click", (e) => { if (e.target.closest("[data-planback]")) usePlan(null); });
+    }
+    bar.hidden = false;
+    bar.innerHTML = `<span class="phb-i" aria-hidden="true">⌂</span><span class="phb-t">Showing your plan with <b>${esc(shortName(h, homes.indexOf(h)))}</b> · ${money(h.price)}</span><button type="button" class="phb-b" data-planback="1">Back to Stephanie's plan</button>`;
+  }
+  function usePlan(h) {
+    homes.forEach((x) => { x.inplan = x === h; });
+    syncPlan(); queueSave();
+  }
+
   /* ---------- Reading a picture or pasted text ---------- */
   function loadImg(f) {
     return new Promise((ok, no) => {
@@ -222,7 +265,7 @@
       const r = by.get(h);
       return { address: h.address || "", price: h.price, taxes: h.taxes || 0, hoa: h.hoa || 0, credit: h.credit || 0, credit_use: h.credit_use === "rate" ? "rate" : "costs",
         buydown: h.buydown || "none", seller_offer: h.seller_offer || "", est_taxes: !!h.est_taxes, beds: h.beds || 0, baths: h.baths || 0, sqft: h.sqft || 0,
-        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned };
+        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan };
     });
   }
   function fromSaved(list) {
@@ -279,7 +322,7 @@
       }
     } catch (e) { row = null; }
     if (row && Array.isArray(row.homes) && row.homes.length) { homes = fromSaved(row.homes); loan = Number.isInteger(row.loan) ? row.loan : 0; view = "compare"; }
-    paintIntro();
+    paintIntro(); syncPlan();
   }
   // The navy header card on client links: "123 Main St vs 456 Park Ave", using the client's own homes once they've added some (David 2026-12-19)
   function paintIntro() {
@@ -373,6 +416,15 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-th b { display: block; margin-top: 6px; overflow-wrap: anywhere } .chm-th .ok { color: #1f7a4d } .chm-th .wait { color: #1f7f80 } .chm-th .bad { color: #9a3412; font-weight: 400 }
 .chm-th .chm-pics { display: block; font-size: 12px; color: #55606A; margin-top: 2px }
 .chm-th .chm-link.sm { display: block; font-size: 12.5px; padding: 4px 0 0; text-align: left; min-height: 0 }
+.plan-home-bar, .plan-home-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 12px; padding: 10px 14px; border-radius: 14px; background: #E6F6F6; border: 1.5px solid var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font-size: 15px; line-height: 1.35 }
+.plan-home-bar[hidden] { display: none }
+.plan-home-bar .phb-i, .plan-home-note .phb-i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; font-weight: 800 }
+.plan-home-bar .phb-t, .plan-home-note .phb-t { flex: 1 1 200px }
+.plan-home-bar .phb-b, .plan-home-note .phb-b { border: 0; border-radius: 999px; background: var(--navy, #1B2A3A); color: #fff; font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; cursor: pointer; white-space: nowrap }
+.plan-home-note .phb-btns { display: flex; gap: 8px; align-items: center }
+.plan-home-note .phb-x { border: 0; background: none; color: var(--muted, #55606A); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer }
+@media print { .plan-home-note, .plan-home-bar .phb-b { display: none !important } }
+.chm-plan { font-size: 13.5px; text-align: center; line-height: 1.25 }
 .chm-th .chm-rm.ask { width: auto; padding: 0 10px; border-radius: 99px; background: #d93025; color: #fff; font-size: 13px; font-weight: 700 }
 .chm-pin { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line, #E3DDD3); background: #fff; color: var(--muted, #55606A); border-radius: 99px; padding: 2px 9px 2px 7px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; margin: 0 auto 5px; white-space: nowrap }
 .chm-t th .chm-pin { display: flex; width: max-content }
@@ -518,6 +570,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       rows += row("Cash to close", (x) => `${money(x.r.cashToClose)}${many && Math.round(x.r.cashToClose) === Math.round(minCash) ? '<br><span class="chm-best">Least</span>' : ""}`, "tot");
     }
     if (isStaff()) rows += row("", (x) => `<button type="button" class="chm-link" data-mkopt="${x.h.id}">Make this an option</button>`);
+    if (isClient()) rows += row("", (x) => x.h.inplan ? '<span class="chm-pre-ok">✓ Your plan shows this home</span>' : `<button type="button" class="chm-link chm-plan" data-plan="${x.h.id}">See my whole plan with this home</button>`, "pre");
     if (isClient()) rows += row("", (x) => preSent[homeKey(x.h)] ? '<span class="chm-pre-ok">✓ Sent to Stephanie</span>' : `<button type="button" class="chm-pre" data-pre="${x.h.id}">Get pre-approved for this home</button>`, "pre");
     return `<div class="chm-loan"><div class="chm-lh"><b>Your loan</b><span>Tap a letter to see these homes with another option</span></div><div class="chm-lps">${pills}</div><div class="chm-lname"><span class="tag" style="background:var(${COLORS[loan]})">${LETTERS[loan]}</span>${esc(o.name)}</div></div>
       <div class="chm-show" role="group" aria-label="What to show">${[["both", "Both"], ["monthly", "Monthly"], ["cash", "Cash to close"]].map(([k, t]) => `<button type="button" class="chm-pill" data-show="${k}" aria-pressed="${show === k}">${t}</button>`).join("")}</div>
@@ -535,7 +588,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     el.innerHTML = view === "compare" ? drawCompare() : view === "found" ? drawFound() : drawAdd();
     drawSteps();
     if (view === "compare") swipeUi();
-    paintIntro();
+    paintIntro(); syncPlan();
   }
   // Steps bar under the title (David 2026-12-19: going back shouldn't get lost at the bottom)
   function stepOk(k) {
@@ -576,12 +629,18 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   /* ---------- Events ---------- */
   box.addEventListener("click", async (e) => {
     if (e.target === box || e.target.closest(".chm-x")) { close(); return; }
-    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
+    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-plan],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
     const d = t.dataset;
     if (d.rm) {
       const h = homes.find((x) => String(x.id) === d.rm); if (!h || h.pinned) return;
       if (h.status === "ok" && !h.rmAsk) { homes.forEach((x) => { x.rmAsk = false; }); h.rmAsk = true; draw(); setTimeout(() => { if (h.rmAsk) { h.rmAsk = false; draw(); } }, 4000); return; }
       homes = homes.filter((x) => x !== h); msg = ""; draw(); paintIntro(); queueSave(); return;
+    }
+    if (d.plan) {
+      const h = homes.find((x) => String(x.id) === d.plan); if (!h) return;
+      usePlan(h); close();
+      const hub = document.getElementById("planHomeBar"); if (hub) setTimeout(() => window.scrollTo({ top: Math.max(0, hub.getBoundingClientRect().top + scrollY - 12), behavior: "smooth" }), 80);
+      return;
     }
     if (d.pin) { const h = homes.find((x) => String(x.id) === d.pin); if (h) { h.pinned = !h.pinned; h.rmAsk = false; draw(); paintIntro(); queueSave(); } return; }
     if (d.qa) { answer(d.qa, t.closest(".chm-q")); return; }
@@ -653,4 +712,34 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   window.tmcCompareHomes = { open, close };
+
+  // Staff: when the client is looking at their plan with one of their homes, say so in the file, with a one-tap switch
+  window.tmcHomesStaffNote = async function () {
+    const old = document.getElementById("planHomeNote"); if (old) old.remove();
+    if (!isStaff() || typeof current === "undefined" || !current || !current.id || !cmpCalc()) return;
+    const id = current.id;
+    let row = null;
+    try { const { data } = await sb.from("compare_homes").select("homes").eq("comparison_id", id).maybeSingle(); row = data; } catch (e) { return; }
+    if (!current || current.id !== id || !row || !Array.isArray(row.homes)) return;
+    const h = row.homes.find((x) => x && x.inplan && x.price > 0); if (!h) return;
+    if (typeof syncActive === "function") syncActive();
+    const c = cmpCalc(), now = +c.data.price || 0;
+    if (Math.round(now) === Math.round(h.price) && Math.round(+c.data.taxes || 0) === Math.round(+h.taxes || 0)) return;
+    const skip = "tmc_planhome_skip:" + id + ":" + planKey(h);
+    try { if (sessionStorage.getItem(skip)) return; } catch (e) { /* show it */ }
+    const who = ((current.client_name || "").trim().split(/\s+/)[0]) || "Your client";
+    const n = document.createElement("div"); n.id = "planHomeNote"; n.className = "plan-home-note"; n.setAttribute("role", "status");
+    n.innerHTML = `<span class="phb-i" aria-hidden="true">⌂</span><span class="phb-t"><b>${esc(who)}</b> is looking at the plan with <b>${esc((h.address || "a home").split(",")[0])}</b> at <b>${money(h.price)}</b>. Your plan uses ${money(now)}.</span><span class="phb-btns"><button type="button" class="phb-b" data-use="1">Use this home in the plan</button><button type="button" class="phb-x" data-skip="1">Not now</button></span>`;
+    const hub = document.getElementById("hubSec"); hub.parentNode.insertBefore(n, hub);
+    n.addEventListener("click", (e) => {
+      if (e.target.closest("[data-skip]")) { try { sessionStorage.setItem(skip, "1"); } catch (er) { /* fine */ } n.remove(); return; }
+      if (!e.target.closest("[data-use]")) return;
+      if (typeof syncActive === "function") syncActive();
+      const cc = cmpCalc(); cc.data = planWith(cc.data, fromSaved([h])[0]);
+      if (activeCalc() === cc) showCalc(); else activate(cc.id);
+      if (typeof calcChanged === "function") calcChanged();
+      n.innerHTML = `<span class="phb-i" aria-hidden="true">✓</span><span class="phb-t">The plan now uses <b>${esc((h.address || "this home").split(",")[0])}</b> at <b>${money(h.price)}</b>. It saves by itself.</span>`;
+      setTimeout(() => n.remove(), 6000);
+    });
+  };
 })();

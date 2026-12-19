@@ -224,6 +224,39 @@ const LISTINGS = [
   ok((await page.textContent("#ihA")) === pinnedSt, "after a reload the header still shows their pinned home: " + await page.textContent("#ihA"));
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "/tmp/ch-header-real.png" });
+  // "See my whole plan with this home": the Loan comparison follows that home on their screen only (David 2026-12-19)
+  const price0 = await page.inputValue("#price");
+  await page.click("#introHomes"); await page.waitForSelector(".chm-t");
+  const pick = await page.$eval(".chm-t [data-plan]", (b) => b.dataset.plan);
+  const pickPrice = await page.evaluate((id) => { const td = document.querySelector(`.chm-t [data-plan="${id}"]`).closest("td"); return document.querySelectorAll(".chm-t thead th")[td.cellIndex].querySelector("small").textContent.split(" ")[0]; }, pick);
+  await page.click(`.chm-t [data-plan="${pick}"]`); await page.waitForTimeout(1800);
+  ok(!(await page.evaluate(() => document.body.classList.contains("chm-open"))), "choosing it closes Compare homes");
+  ok(await page.isVisible("#planHomeBar") && /Showing your plan with/.test(await page.textContent("#planHomeBar")), "teal bar: " + (await page.textContent("#planHomeBar")).trim());
+  const priceNow = await page.inputValue("#price");
+  ok("$" + Number(priceNow).toLocaleString("en-US") === pickPrice && priceNow !== price0, `The home now uses that price (${priceNow}, was ${price0}, home ${pickPrice})`);
+  ok(savedRow.homes.filter((h) => h.inplan).length === 1, "the choice is saved with their homes");
+  await page.screenshot({ path: "/tmp/ch-plan-bar.png" });
+  await page.reload();
+  await page.waitForSelector("#introHomes:not([hidden])", { timeout: 15000 }); await page.waitForTimeout(1200);
+  ok(await page.isVisible("#planHomeBar") && (await page.inputValue("#price")) === priceNow, "after a reload the plan still shows their home");
+  await page.click("#planHomeBar [data-planback]"); await page.waitForTimeout(1600);
+  ok((await page.inputValue("#price")) === price0 && !(await page.isVisible("#planHomeBar")), "Back to Stephanie's plan puts her numbers back");
+  ok(savedRow.homes.every((h) => !h.inplan), "and that's saved too");
+  // Stephanie's side: the file shows a note with a one-tap "Use this home in the plan" (page switched to staff mode here)
+  const note = await page.evaluate(async () => {
+    document.body.classList.remove("readonly"); document.body.classList.add("staff");
+    current = { id: "x1", client_name: "John Jones" };
+    sb.from = () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { homes: [{ address: "456 Park Ave, Denver, CO", price: 550000, taxes: 4400, hoa: 0, credit: 0, buydown: "none", inplan: true }] } }) }) }) });
+    await tmcHomesStaffNote();
+    const n = document.getElementById("planHomeNote"); if (!n) return null;
+    const t = n.textContent;
+    n.querySelector("[data-use]").click();
+    return { t, price: document.getElementById("price").value, after: n.textContent };
+  });
+  ok(note && /John is looking at the plan with 456 Park Ave at \$550,000\. Your plan uses \$499,999/.test(note.t), "Stephanie's note: " + (note && note.t));
+  ok(note && note.price === "550000" && /now uses/.test(note.after), "Use this home in the plan switches her plan to $550,000: " + (note && note.price));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: "/tmp/ch-plan-staff.png" });
 
   // Computer size
   const big = await browser.newPage({ viewport: { width: 1366, height: 900 } });
