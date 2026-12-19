@@ -1173,6 +1173,8 @@ body.app .fr-wrap:not(:empty) { display: block }
 .fr-tog-in button[data-v="fr"][aria-pressed=true], #calcTabs .tab.fr-tab[aria-current=true] { background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); box-shadow: 0 0 0 2px rgba(60,192,193,.25) }
 #calcTabs .tab.fr-tab::before { content: "↻ "; color: var(--teal, #3CC0C1) }
 #calcTabs .tab.fr-tab[aria-current=true]::before { color: var(--navy, #1B2A3A) }
+#calcTabs .tab.homes-tab svg { vertical-align: -2px; margin-right: 5px; color: #1f7f80 }
+@media print { #calcTabs .tab.homes-tab { display: none } }
 .fr-card.fr-future { border: 2px solid var(--teal, #3CC0C1); box-shadow: 0 10px 30px rgba(27,42,58,.12) }
 .fr-card.fr-future .fr-head { background: var(--navy, #1B2A3A); border-bottom: 3px solid var(--teal, #3CC0C1) }
 .fr-card.fr-future .fr-head h3 { color: #fff }
@@ -3152,6 +3154,8 @@ function drawTabs() {
     return `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${act && !frView}">${escH(t.title)}${!ro && !isShared(t) ? '<span class="eye">Hidden</span>' : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>` +
       (fr ? `<button type="button" role="tab" class="tab fr-tab" data-frt="${t.id}" aria-current="${act && frView}" title="What each option could look like refinanced a few years from now">Future Refinance</button>` : "");
   }).join("");
+  // Compare homes (David 2026-12-19, compare-homes.js): opens a full screen of its own, so it's never the "current" tab
+  if (!publicTool && window.tmcHomesOk && tmcHomesOk()) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON.homes}</svg>Compare homes</button>`); }
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
   const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
   if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
@@ -3168,25 +3172,27 @@ const WAY_TEASE = { compare: "Your loan options side by side", fr: "What refinan
   arm: "ARM vs fixed over time", equity: "How your equity could grow", invest: "Cash flow on a rental", cash: "Paying cash vs financing",
   keep: "Keep it as a rental or sell", dscr: "Does the rent cover the payment?", heloc: "HELOC vs cash-out refinance", buydown: "What a temporary buydown saves",
   offers: "Two loan offers compared", close: "Cash you'll need to close", points: "Should you pay points?", power: "Your buying power",
-  bah: "What your housing allowance covers", reinvest: "Putting your savings to work" };
+  bah: "What your housing allowance covers", reinvest: "Putting your savings to work",
+  homes: "Snap the listings you like. We'll line up payment and cash to close." };
 const WAY_ICON = {
   compare: '<path d="M5 19V9M12 19V5M19 19v-7"/>',
   fr: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>',
   cow: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/>',
+  homes: '<path d="M3 13l4-3.5 4 3.5v4.5H3zM13 13l4-3.5 4 3.5v4.5h-8z"/><path d="M6 21a9 9 0 0 0 12 0M18 4a9 9 0 0 0-12 0"/>',
   other: '<path d="M4 19h16M7 15l3-4 3 2 4-6"/>'
 };
 const WAY_WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 function wayTabs() {
   return [...$("calcTabs").querySelectorAll("button.tab")].map((b) => {
-    const t = b.dataset.frt ? null : file.calcs.find((c) => c.id === b.dataset.t);
-    const kind = b.dataset.frt ? "fr" : t ? t.kind : "other";
-    return { b, kind, name: b.dataset.frt ? "Future Refinance" : (t ? t.title : b.textContent.trim()), on: b.getAttribute("aria-current") === "true" };
+    const t = b.dataset.frt || b.dataset.homes ? null : file.calcs.find((c) => c.id === b.dataset.t);
+    const kind = b.dataset.frt ? "fr" : b.dataset.homes ? "homes" : t ? t.kind : "other";
+    return { b, kind, name: b.dataset.frt ? "Future Refinance" : b.dataset.homes ? "Compare homes" : (t ? t.title : b.textContent.trim()), on: b.getAttribute("aria-current") === "true" };
   });
 }
 function goWay(i) {
   const w = wayTabs()[i]; if (!w) return;
   activate.quiet = true; try { w.b.click(); } finally { activate.quiet = false; }
-  if (w.kind === "fr") return; // the Future Refinance tab scrolls to its own card
+  if (w.kind === "fr" || w.kind === "homes") return; // the Future Refinance tab scrolls to its own card; Compare homes opens full screen
   // one scroll, to the tool's heading under the bar (two scrolls at once got cut short on iPhones: David 2026-12-19)
   setTimeout(() => scrollUnder(toolHead()), 60);
 }
@@ -3299,6 +3305,7 @@ function removeTab(id) {
 }
 $("calcTabs").addEventListener("click", (e) => {
   const x = e.target.closest("[data-x]"); if (x) { e.stopPropagation(); removeTab(x.dataset.x); return; }
+  if (e.target.closest("[data-homes]")) { if (window.tmcCompareHomes) tmcCompareHomes.open(); return; }
   const ft = e.target.closest("[data-frt]");
   if (ft) { // the Future Refinance bubble: open that comparison in its Future Refinance view
     if (removeAsk) removeAsk = null;
@@ -5792,8 +5799,9 @@ addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 onScrollLayout();
 </script>
-<script src="view-tracker.js?v=20261216c"></script>
+<script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261216a"></script>
+<script src="compare-homes.js?v=20261219a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
