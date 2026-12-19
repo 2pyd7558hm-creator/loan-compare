@@ -1431,7 +1431,7 @@ const CASH = {
     };
     const done = (scroll) => {
       d.stepsDone = true; sec.querySelector("#csBox").hidden = true; sec.querySelector(".cs-open").hidden = false; changed();
-      if (scroll) sec.querySelector("#cashH").scrollIntoView({ behavior: "smooth", block: "start" });
+      if (scroll) { const h = sec.querySelector("#cashH"); if (window.tmcScrollTo) window.tmcScrollTo(h); else h.scrollIntoView({ behavior: "smooth", block: "start" }); }
     };
     const go = (to) => { step = to; showStep(); const f = sec.querySelector(`.cs-q[data-step="${step}"] input`); if (f) f.focus(); };
     sec.querySelector("#csMore").addEventListener("click", () => go(step + 1));
