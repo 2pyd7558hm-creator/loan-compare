@@ -4,6 +4,8 @@
 // this function's secrets (ANTHROPIC_API_KEY) and never reaches the browser. The page removes client names
 // and street addresses before the note is sent; the math (MI, loan limits, APR) stays in the workspace.
 import Anthropic from "npm:@anthropic-ai/sdk@1.12.0";
+// Thousands commas without relying on the runtime's locale data (the edge runtime printed "$510000")
+export const commas = (n: number) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 
 const ALLOWED_ORIGINS = ["https://compare.thatmortgagecouple.com", "http://localhost:8765"];
@@ -580,7 +582,7 @@ const allPcts = (t: string) => [...String(t).matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s
 function equityLimits(p: any): string {
   const v = +p?.home_value || 0, owed = (+p?.current_balance || 0) + (+p?.second_balance || 0);
   if (!(v > 0 && +p?.current_balance > 0 && owed < v)) return "";
-  const usd = (n: number) => "$" + (Math.round(Math.max(0, n) / 1000) * 1000).toLocaleString("en-US");
+  const usd = (n: number) => "$" + commas(Math.round(Math.max(0, n) / 1000) * 1000);
   return `\nEQUITY LIMITS (use these exact figures): home equity line up to about ${usd(v * 0.9 - owed)} (90% of the value, both loans together); cash-out refinance up to about ${usd(v * 0.8 - owed)} (80%), before closing costs, which come out of the cash.\n`;
 }
 // The server does the equity arithmetic (David 2026-12-16): figures from home value and what they owe, rounded to $1,000
@@ -647,7 +649,7 @@ export function reAskSkipped(reply: string, hist: { who?: string; text?: string 
 export function fillEquity(reply: string, p: any): string {
   if (!/\{equity_/.test(reply)) return reply;
   const f = equityFigures(p);
-  const usd = (n: number) => "$" + n.toLocaleString("en-US");
+  const usd = (n: number) => "$" + commas(n);
   if (!f) return reply.split(/(?<=[.!?])\s+/).filter((x) => !/\{equity_/.test(x)).join(" ");
   return reply.replace(/\{equity_heloc\}/g, usd(f.heloc)).replace(/\{equity_cashout\}/g, usd(f.cashout))
     .replace(/\{equity_heloc_total\}/g, usd(f.helocTotal)).replace(/\{equity_cashout_total\}/g, usd(f.cashoutTotal));
@@ -655,7 +657,7 @@ export function fillEquity(reply: string, p: any): string {
 function helocMath(p: any, ex: any): string {
   const bal = +p?.current_balance || 0, rate = +p?.current_rate || 0, cash = +p?.cash_out || 0;
   if (!(bal > 0 && rate > 0 && cash > 0)) return "";
-  const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+  const usd = (n: number) => "$" + commas(n);
   const pay = (amt: number, r: number, yrs: number) => { const i = r / 1200, n = yrs * 12; return amt * i / (1 - Math.pow(1 + i, -n)); };
   const lines = [`Your ${usd(bal)} stays at ${rate}%. Only the new ${usd(cash)} would be at today's rate. A cash-out refi would put the whole ${usd(bal + cash)} at today's rate.`];
   const ready = p?.credit && p.credit !== "unknown" && p.credit !== "not_sure" && p?.payment_history && p.payment_history !== "unknown";
@@ -1076,7 +1078,7 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
       const slips = equityMathSlips(r.out.reply, pNow, note);
       const f = equityFigures(pNow);
       if (slips.length && f) {
-        const usd = (n: number) => "$" + n.toLocaleString("en-US");
+        const usd = (n: number) => "$" + commas(n);
         const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}\nIts equity figure${slips.length > 1 ? "s" : ""} (${slips.map(usd).join(", ")}) ${slips.length > 1 ? "are" : "is"} off. The exact figures: a home equity line could give up to about ${usd(f.heloc)} in cash (${usd(f.helocTotal)} total, both loans together, 90% of ${usd(f.value)}); a cash-out refinance up to about ${usd(f.cashout)} (80%, before closing costs, which come out of the cash). Rewrite it with these figures, keeping everything else the same.`, "equity");
         if (r2) { r2.out.reply = fillEquity(String(r2.out.reply || ""), { ...pNow, ...(r2.out.profile || {}) }); }
         if (r2 && !equityMathSlips(r2.out.reply, { ...pNow, ...(r2.out.profile || {}) }, note).length && !leaks(r2.out).length) { r = r2; retried = true; }
@@ -1400,7 +1402,7 @@ export function affordEstimate(p: Record<string, unknown>) {
   const bLow = income / 12 * 0.36 - debts, bHigh = income / 12 * AFFORD_TOP_DTI / 100 - debts;
   if (bHigh <= 0) return null;
   const pLow = priceFor(bLow), pHigh = priceFor(bHigh);
-  const rd = (v: number, step: number) => "$" + (Math.round(Math.max(0, v) / step) * step).toLocaleString("en-US");
+  const rd = (v: number, step: number) => "$" + commas(Math.round(Math.max(0, v) / step) * step);
   const cashCap = cash / 0.06; // 3% down plus about 3% closing costs
   // David 2026-12-10: no savings line in the reply (the "depends on your down payment" caveat covers it); Stephanie's note still flags it
   const cashShort = cashCap < pLow * 0.97, cashNote = "";
@@ -1820,7 +1822,7 @@ export function nameLeaks(text: string, names: string[]) {
 const LIMITS_2027 = { baseline: [855400, 1095250, 1323900, 1645350], ceiling: [1283100, 1642875, 1985850, 2468025], highest: [1299500, 1663600, 2010950, 2499100],
   high: {"CA":{"Alameda":[1283100,1642875,1985850,2468025],"Contra Costa":[1283100,1642875,1985850,2468025],"Los Angeles":[1283100,1642875,1985850,2468025],"Marin":[1283100,1642875,1985850,2468025],"Monterey":[1006250,1288200,1557150,1935150],"Napa":[1017750,1302900,1574900,1957250],"Orange":[1283100,1642875,1985850,2468025],"San Benito":[1283100,1642875,1985850,2468025],"San Diego":[1143100,1463400,1768900,2198300],"San Francisco":[1283100,1642875,1985850,2468025],"San Luis Obispo":[1023500,1310300,1583800,1968300],"San Mateo":[1283100,1642875,1985850,2468025],"Santa Barbara":[1063750,1361800,1646100,2045700],"Santa Clara":[1283100,1642875,1985850,2468025],"Santa Cruz":[1283100,1642875,1985850,2468025],"Sonoma":[897000,1148350,1388050,1725050],"Ventura":[1043050,1335300,1614100,2005900]},"CO":{"Adams":[862500,1104150,1334700,1658700],"Arapahoe":[862500,1104150,1334700,1658700],"Boulder":[885500,1133600,1370250,1702900],"Broomfield":[862500,1104150,1334700,1658700],"Clear Creek":[862500,1104150,1334700,1658700],"Denver":[862500,1104150,1334700,1658700],"Douglas":[862500,1104150,1334700,1658700],"Eagle":[1283100,1642875,1985850,2468025],"Elbert":[862500,1104150,1334700,1658700],"Garfield":[1209750,1548975,1872225,2326875],"Gilpin":[862500,1104150,1334700,1658700],"Grand":[931500,1192500,1441450,1791400],"Jefferson":[862500,1104150,1334700,1658700],"Lake":[1283100,1642875,1985850,2468025],"Moffat":[1268450,1623850,1962900,2439400],"Park":[862500,1104150,1334700,1658700],"Pitkin":[1209750,1548975,1872225,2326875],"Routt":[1268450,1623850,1962900,2439400],"San Miguel":[994750,1273450,1539350,1913000],"Summit":[1283100,1642875,1985850,2468025]},"CT":{"Greater Bridgeport Planning Region":[1023500,1310300,1583800,1968300],"Western Connecticut Planning Region":[1023500,1310300,1583800,1968300]},"DC":{"District Of Columbia":[1283100,1642875,1985850,2468025]},"FL":{"Monroe":[1035000,1325000,1601600,1990450]},"HI":{"Hawaii":[1283100,1642875,1985850,2468025],"Honolulu":[1283100,1642875,1985850,2468025],"Kalawao":[1299500,1663600,2010950,2499100],"Kauai":[1283100,1642875,1985850,2468025],"Maui":[1299500,1663600,2010950,2499100]},"ID":{"Teton":[1283100,1642875,1985850,2468025]},"MD":{"Calvert":[1209750,1548975,1872225,2326875],"Charles":[1283100,1642875,1985850,2468025],"Frederick":[1283100,1642875,1985850,2468025],"Montgomery":[1283100,1642875,1985850,2468025],"Prince George's":[1283100,1642875,1985850,2468025]},"NH":{"Rockingham":[977500,1251400,1512650,1879850],"Strafford":[977500,1251400,1512650,1879850]},"NJ":{"Bergen":[1224750,1567900,1895250,2355350],"Essex":[1224750,1567900,1895250,2355350],"Hudson":[1224750,1567900,1895250,2355350],"Hunterdon":[1224750,1567900,1895250,2355350],"Middlesex":[1224750,1567900,1895250,2355350],"Monmouth":[1224750,1567900,1895250,2355350],"Morris":[1224750,1567900,1895250,2355350],"Ocean":[1224750,1567900,1895250,2355350],"Passaic":[1224750,1567900,1895250,2355350],"Somerset":[1224750,1567900,1895250,2355350],"Sussex":[1224750,1567900,1895250,2355350],"Union":[1224750,1567900,1895250,2355350]},"PA":{"Pike":[1209750,1548975,1872225,2326875]},"TN":{"Cannon":[1086750,1391250,1681700,2089950],"Cheatham":[1086750,1391250,1681700,2089950],"Davidson":[1086750,1391250,1681700,2089950],"Dickson":[1086750,1391250,1681700,2089950],"Hickman":[1086750,1391250,1681700,2089950],"Macon":[1086750,1391250,1681700,2089950],"Maury":[1086750,1391250,1681700,2089950],"Robertson":[1086750,1391250,1681700,2089950],"Rutherford":[1086750,1391250,1681700,2089950],"Smith":[1086750,1391250,1681700,2089950],"Sumner":[1086750,1391250,1681700,2089950],"Trousdale":[1086750,1391250,1681700,2089950],"Williamson":[1086750,1391250,1681700,2089950],"Wilson":[1086750,1391250,1681700,2089950]},"UT":{"Summit":[1283100,1642875,1985850,2468025],"Wasatch":[1283100,1642875,1985850,2468025],"Wayne":[997050,1276400,1542900,1917450]},"VA":{"Alexandria City":[1283100,1642875,1985850,2468025],"Arlington":[1283100,1642875,1985850,2468025],"Clarke":[1283100,1642875,1985850,2468025],"Culpeper":[1283100,1642875,1985850,2468025],"Fairfax City":[1283100,1642875,1985850,2468025],"Fairfax":[1283100,1642875,1985850,2468025],"Falls Church City":[1283100,1642875,1985850,2468025],"Fauquier":[1283100,1642875,1985850,2468025],"Fredericksburg City":[1283100,1642875,1985850,2468025],"Loudoun":[1283100,1642875,1985850,2468025],"Madison":[1209750,1548975,1872225,2326875],"Manassas City":[1283100,1642875,1985850,2468025],"Manassas Park City":[1283100,1642875,1985850,2468025],"Prince William":[1283100,1642875,1985850,2468025],"Rappahannock":[1283100,1642875,1985850,2468025],"Spotsylvania":[1283100,1642875,1985850,2468025],"Stafford":[1283100,1642875,1985850,2468025],"Warren":[1283100,1642875,1985850,2468025]},"WA":{"King":[1063750,1361800,1646100,2045700],"Pierce":[1063750,1361800,1646100,2045700],"Snohomish":[1063750,1361800,1646100,2045700]},"WY":{"Teton":[1283100,1642875,1985850,2468025]}} as Record<string, Record<string, number[]>> };
 const FHA_2027 = "FHA, one unit (2027): $556,010 in most counties, up to $1,283,100 in the highest-cost areas. Colorado: Denver metro counties $862,500, Boulder $885,500, Larimer $634,800, Weld $575,000, El Paso $556,010. Other counties: HUD's lookup (Stephanie confirms).";
-const usd0 = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
+const usd0 = (n: number) => "$" + commas(n);
 // The synced limits in the built-in shape, or null when they're missing or look wrong
 // deno-lint-ignore no-explicit-any
 export function limitsFromSync(c: any) {
@@ -2306,14 +2308,14 @@ async function homesEmail(admin: any, cid: string, kind: "send" | "preapprove", 
   if (!pass) return false;
   const { data: c } = await admin.from("comparisons").select("client_name, client_code, title").eq("id", cid).maybeSingle();
   const name = String((c && c.client_name) || "Your client"), code = c && c.client_code ? ` (${c.client_code})` : "";
-  const usd = (v: number) => "$" + Math.round(v).toLocaleString("en-US");
+  const usd = (v: number) => "$" + commas(v);
   const opt = Number.isInteger(loan) ? `option ${"ABCD"[loan as number]}` : "their plan";
   const lines: string[] = [];
   let subject: string;
   if (kind === "preapprove") {
     subject = `Pre-approval request: ${name}${code}, ${home.address || usd(home.price)}`;
     lines.push(`${name}${code} tapped "Get pre-approved for this home" on their client link.`, "",
-      `Home: ${home.address || "(no address)"}`, `Price: ${usd(home.price)}${home.beds ? ` · ${home.beds} bd` : ""}${home.baths ? ` ${home.baths} ba` : ""}${home.sqft ? ` · ${Math.round(home.sqft).toLocaleString("en-US")} sq ft` : ""}`,
+      `Home: ${home.address || "(no address)"}`, `Price: ${usd(home.price)}${home.beds ? ` · ${home.beds} bd` : ""}${home.baths ? ` ${home.baths} ba` : ""}${home.sqft ? ` · ${commas(home.sqft)} sq ft` : ""}`,
       `Property taxes: ${usd(home.taxes)}/yr${home.est_taxes ? " (our 0.80% estimate)" : ""} · HOA: ${home.hoa ? usd(home.hoa) + "/mo" : "none"}`,
       home.credit ? `Seller credit: ${usd(home.credit)} ${home.credit_use === "rate" ? "toward a rate buydown" : "toward costs"}` : home.buydown && home.buydown !== "none" ? `Seller ${home.buydown} buydown` : "",
       home.seller_offer ? `Listing says: "${home.seller_offer}"` : "",
@@ -2339,8 +2341,8 @@ async function homesEmail(admin: any, cid: string, kind: "send" | "preapprove", 
 // David 2026-12-19: say plainly they're COMPARING homes (not viewing them) and show each home's details.
 // deno-lint-ignore no-explicit-any
 export function homeBlock(h: any, n: number): string[] {
-  const usd = (v: number) => "$" + Math.round(v).toLocaleString("en-US");
-  const facts = [usd(h.price), [h.beds ? `${h.beds} bd` : "", h.baths ? `${h.baths} ba` : ""].filter(Boolean).join(" "), h.sqft ? `${Math.round(h.sqft).toLocaleString("en-US")} sq ft` : ""].filter(Boolean).join(" · ");
+  const usd = (v: number) => "$" + commas(v);
+  const facts = [usd(h.price), [h.beds ? `${h.beds} bd` : "", h.baths ? `${h.baths} ba` : ""].filter(Boolean).join(" "), h.sqft ? `${commas(h.sqft)} sq ft` : ""].filter(Boolean).join(" · ");
   const money = [h.pay ? `Payment about ${usd(h.pay)}/mo` : "", h.cash ? `Cash to close ${usd(h.cash)}` : ""].filter(Boolean).join(" · ");
   const costs = [`Taxes ${usd(h.taxes || 0)}/yr${h.est_taxes ? " (our estimate)" : ""}`, `HOA ${h.hoa ? usd(h.hoa) + "/mo" : "none"}`,
     h.credit ? `Seller credit ${usd(h.credit)} ${h.credit_use === "rate" ? "toward a rate buydown" : "toward costs"}` : h.buydown && h.buydown !== "none" ? `Seller ${h.buydown} buydown` : ""].filter(Boolean).join(" · ");
