@@ -1188,16 +1188,24 @@ body.app .fr-wrap:not(:empty) { display: block }
 #calcTabs .tab[aria-current=true] .tic { color: var(--teal, #3CC0C1) }
 #calcTabs .tab.fr-tab[aria-current=true] .tic { color: var(--navy, #1B2A3A) }
 /* Compare homes button in the navy header of client links (David 2026-12-19: "this spot", top right) */
-.intro-homes { display: inline-flex; float: right; clear: right; align-items: center; gap: 8px; margin: 0 0 8px 12px; padding: 4px 14px 4px 4px; border: 0; border-radius: 999px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25) }
+.intro-homes { display: block; float: right; clear: right; width: 350px; margin: 6px 0 10px 18px; padding: 10px 12px 9px; border: 1.5px solid rgba(60,192,193,.7); border-radius: 16px; background: rgba(255,255,255,.06); color: #fff; font: inherit; text-align: center; cursor: pointer; transition: background .15s, border-color .15s }
 .intro-homes[hidden] { display: none }
-.intro-homes .ih-c { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.35); display: inline-flex; align-items: center; justify-content: center }
-.intro-homes .ih-c svg { width: 26px; height: 26px }
-.intro-homes:hover { filter: brightness(1.06) }
+.intro-homes:hover { background: rgba(255,255,255,.1); border-color: var(--teal, #3CC0C1) }
+.intro-homes:focus-visible { outline: 2px solid var(--teal, #3CC0C1); outline-offset: 2px }
+.intro-homes .ih-r { display: flex; align-items: center; justify-content: space-between; gap: 6px }
+.intro-homes .ih-ad { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14.5px; background: rgba(255,255,255,.1); border-radius: 999px; padding: 4px 10px }
+.intro-homes .ih-ad.add { font-weight: 600; color: var(--teal, #3CC0C1); background: transparent; border: 1px dashed rgba(60,192,193,.6) }
+.intro-homes .ih-mid { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px }
+.intro-homes .ih-c { width: 40px; height: 40px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; box-shadow: 0 0 0 4px rgba(60,192,193,.2) }
+.intro-homes .ih-c svg { width: 30px; height: 30px }
+.intro-homes .ih-vs { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--teal, #3CC0C1) }
+.intro-homes .ih-cap { display: block; margin-top: 6px; font-size: 13.5px; color: #C9D3DC }
+.intro-homes .ih-cap b { color: var(--teal, #3CC0C1) }
 @media (max-width: 640px) {
-  body.app .intro .intro-homes { position: absolute; top: 16px; right: 14px; float: none; margin: 0; z-index: 2; flex-direction: column; gap: 5px; padding: 0; background: none; box-shadow: none; color: #fff; font-size: 12.5px; font-weight: 600 }
-  body.app .intro .intro-homes .ih-c { width: 62px; height: 62px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); box-shadow: 0 4px 16px rgba(0,0,0,.3), 0 0 0 4px rgba(60,192,193,.22) }
-  body.app .intro .intro-homes .ih-c svg { width: 44px; height: 44px }
-  body.app .intro:has(.intro-homes:not([hidden])) .intro-for, body.app .intro:has(.intro-homes:not([hidden])) > .sample { padding-right: 84px }
+  /* Phones: a full-width strip under the title and AI line, above the house art and Print button (David 2026-12-19) */
+  body.app .intro:has(.intro-homes:not([hidden])) { display: flex; flex-direction: column; align-items: stretch }
+  body.app .intro:has(.intro-homes:not([hidden])) > .sample { align-self: flex-start }
+  body.app .intro .intro-homes { order: 1; float: none; width: auto; margin: 14px 0 0 }
 }
 @media print { .intro-homes { display: none !important } }
 @media print { #calcTabs .tab.homes-tab { display: none } }
@@ -1534,8 +1542,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
     <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
-    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Compare homes: snap the listings you like"><span class="ih-c"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><svg x="0" y="0" width="24" height="24" viewBox="0 0 32 32" stroke-width="2.3"><g transform="translate(16 14) scale(.9) translate(-16.6 -14)"><path d="M4.5 19v-6.2L9 8.6l4.5 4.2V19zM8 19v-3h2v3"/><path d="M4.5 19H1.4a1.8 1.8 0 0 1-.3-3.5 2.1 2.1 0 0 1 2.1-2.4c.5 0 .9.1 1.3.4"/>
-<path d="M17.5 19v-6.2L22 8.6l4.5 4.2V19zM21 19v-3h2v3"/><path d="M29.6 19v-3.6"/><path d="M29.6 15.4c-1.6 0-2.6-1-2.6-2.5 0-1.8 1.2-3.4 2.6-3.4s2.6 1.6 2.6 3.4c0 1.5-1 2.5-2.6 2.5z"/></g><path d="M4.5 26h6M21.5 26h6M25 23.5l2.5 2.5-2.5 2.5M7 23.5 4.5 26 7 28.5"/><circle cx="16" cy="26" r="4.6" fill="currentColor" stroke="none"/><text x="16" y="29.1" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="8.6" fill="#fff" stroke="none">$</text></svg></svg></span><span class="ih-t">Compare homes</span></button>
+    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Compare homes: compare financing on homes you're considering"><span class="ih-r"><span class="ih-ad" id="ihA">123 Main St</span><span class="ih-mid"><span class="ih-c"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><svg x="0" y="0" width="24" height="24" viewBox="1.2 1.5 28 28" stroke-width="2.2"><path d="M3.5 25H10V18.6"/><path d="M8.2 19L17 11.2 25.8 19"/><path d="M23.8 18.6V25h3"/><path d="M21.2 13.6V10.6h2.2V15.6"/><path d="M22.3 8.6c-.9-.8.9-1.4 0-2.4s.6-1.4 0-2"/><path d="M12.6 25v-5h2.8v5"/><rect x="17.6" y="19.4" width="2.8" height="2.8" fill="currentColor" stroke="none"/></svg></svg></span><span class="ih-vs">VS</span></span><span class="ih-ad" id="ihB">456 Park Ave</span></span><span class="ih-cap">Compare financing on homes you're considering <b aria-hidden="true">›</b></span></button>
     <div class="intro-for" id="introFor" hidden><b id="ifName"></b></div>
     <h1>Compare your loan options <em>side by side</em></h1>
     <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
@@ -3199,6 +3206,7 @@ function drawTabs() {
   // Compare homes (David 2026-12-19, compare-homes.js): opens a full screen of its own, so it's never the "current" tab
   const homesOk = !publicTool && !!window.tmcHomesOk && tmcHomesOk();
   $("introHomes").hidden = !(homesOk && ro);
+  if (homesOk && ro && window.tmcHomesPeek) tmcHomesPeek();
   if (homesOk) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close">${tabIcon("homes")}Compare homes</button>`); }
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
   const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
@@ -3223,7 +3231,7 @@ const WAY_ICON = {
   compare: '<path d="M5 19V9M12 19V5M19 19v-7"/>',
   fr: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>',
   cow: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/>',
-  homes: '<svg x="0" y="0" width="24" height="24" viewBox="0 0 32 32" stroke-width="2.3"><g transform="translate(16 14) scale(.9) translate(-16.6 -14)"><path d="M4.5 19v-6.2L9 8.6l4.5 4.2V19zM8 19v-3h2v3"/><path d="M4.5 19H1.4a1.8 1.8 0 0 1-.3-3.5 2.1 2.1 0 0 1 2.1-2.4c.5 0 .9.1 1.3.4"/><path d="M17.5 19v-6.2L22 8.6l4.5 4.2V19zM21 19v-3h2v3"/><path d="M29.6 19v-3.6"/><path d="M29.6 15.4c-1.6 0-2.6-1-2.6-2.5 0-1.8 1.2-3.4 2.6-3.4s2.6 1.6 2.6 3.4c0 1.5-1 2.5-2.6 2.5z"/></g><path d="M4.5 26h6M21.5 26h6M25 23.5l2.5 2.5-2.5 2.5M7 23.5 4.5 26 7 28.5"/><circle cx="16" cy="26" r="4.6" fill="currentColor" stroke="none"/><text x="16" y="29.1" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="8.6" fill="#fff" stroke="none">$</text></svg>',
+  homes: '<svg x="0" y="0" width="24" height="24" viewBox="1.2 1.5 28 28" stroke-width="2.2"><path d="M3.5 25H10V18.6"/><path d="M8.2 19L17 11.2 25.8 19"/><path d="M23.8 18.6V25h3"/><path d="M21.2 13.6V10.6h2.2V15.6"/><path d="M22.3 8.6c-.9-.8.9-1.4 0-2.4s.6-1.4 0-2"/><path d="M12.6 25v-5h2.8v5"/><rect x="17.6" y="19.4" width="2.8" height="2.8" fill="currentColor" stroke="none"/></svg>',
   other: '<path d="M4 19h16M7 15l3-4 3 2 4-6"/>'
 };
 const WAY_WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
@@ -5849,7 +5857,7 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261219a"></script>
-<script src="compare-homes.js?v=20261219d"></script>
+<script src="compare-homes.js?v=20261219e"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.

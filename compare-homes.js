@@ -222,7 +222,7 @@
       const r = by.get(h);
       return { address: h.address || "", price: h.price, taxes: h.taxes || 0, hoa: h.hoa || 0, credit: h.credit || 0, credit_use: h.credit_use === "rate" ? "rate" : "costs",
         buydown: h.buydown || "none", seller_offer: h.seller_offer || "", est_taxes: !!h.est_taxes, beds: h.beds || 0, baths: h.baths || 0, sqft: h.sqft || 0,
-        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0 };
+        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned };
     });
   }
   function fromSaved(list) {
@@ -279,7 +279,21 @@
       }
     } catch (e) { row = null; }
     if (row && Array.isArray(row.homes) && row.homes.length) { homes = fromSaved(row.homes); loan = Number.isInteger(row.loan) ? row.loan : 0; view = "compare"; }
+    paintIntro();
   }
+  // The navy header card on client links: "123 Main St vs 456 Park Ave", using the client's own homes once they've added some (David 2026-12-19)
+  function paintIntro() {
+    const a = document.getElementById("ihA"), b = document.getElementById("ihB"); if (!a || !b) return;
+    const ok = homes.filter((h) => h.status === "ok" && h.price > 0).map((h) => ({ h, i: homes.indexOf(h) })).sort((x, y) => (y.h.pinned ? 1 : 0) - (x.h.pinned ? 1 : 0));
+    const nm = (x) => shortName(x.h, x.i);
+    a.textContent = ok[0] ? nm(ok[0]) : "123 Main St";
+    b.textContent = ok[1] ? nm(ok[1]) : ok[0] ? "+ Add a home" : "456 Park Ave";
+    b.classList.toggle("add", !!ok[0] && !ok[1]);
+  }
+  // Called by the page once a client link has drawn: brings their saved homes forward into the header card
+  window.tmcHomesPeek = async function () {
+    try { if (isClient() && window.tmcHomesOk() && !document.body.classList.contains("chm-open")) await loadSaved(); } catch (e) { /* keep the example addresses */ }
+  };
 
   /* ---------- Staff: turn a home into its own loan option ---------- */
   function makeOption(h) {
@@ -359,6 +373,13 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-th b { display: block; margin-top: 6px; overflow-wrap: anywhere } .chm-th .ok { color: #1f7a4d } .chm-th .wait { color: #1f7f80 } .chm-th .bad { color: #9a3412; font-weight: 400 }
 .chm-th .chm-pics { display: block; font-size: 12px; color: #55606A; margin-top: 2px }
 .chm-th .chm-link.sm { display: block; font-size: 12.5px; padding: 4px 0 0; text-align: left; min-height: 0 }
+.chm-th .chm-rm.ask { width: auto; padding: 0 10px; border-radius: 99px; background: #d93025; color: #fff; font-size: 13px; font-weight: 700 }
+.chm-pin { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line, #E3DDD3); background: #fff; color: var(--muted, #55606A); border-radius: 99px; padding: 2px 9px 2px 7px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; margin: 0 auto 5px; white-space: nowrap }
+.chm-t th .chm-pin { display: flex; width: max-content }
+.chm-pin[aria-pressed=true] { background: var(--teal, #3CC0C1); border-color: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A) }
+.chm-pin[aria-pressed=true] svg { fill: currentColor }
+.chm-th .chm-pin.th { position: absolute; top: 4px; left: 4px; margin: 0; box-shadow: 0 1px 4px rgba(0,0,0,.18) }
+.chm-t th.pinned { box-shadow: inset 0 3px 0 var(--teal, #3CC0C1) }
 .chm-th .chm-rm { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); font-size: 18px; line-height: 1; cursor: pointer; color: var(--navy, #1B2A3A) }
 .chm-priv { font-size: 13px; color: var(--muted, #55606A); margin: 8px 0 0 }
 .chm-msg { margin: 10px 0; padding: 8px 12px; border-radius: 10px; background: #fff4ec; color: #7c2d12; font-size: 14px }
@@ -415,12 +436,17 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   document.body.appendChild(box);
   const inEl = () => document.getElementById("chmIn");
 
+  // Pin keeps a home: it stays first in the comparison and can't be removed until it's unpinned (David 2026-12-19)
+  const PIN = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></svg>';
+  function pinBtn(h, onThumb) {
+    return `<button type="button" class="chm-pin${onThumb ? " th" : ""}" data-pin="${h.id}" aria-pressed="${!!h.pinned}" title="${h.pinned ? "Pinned: it stays in your comparison. Tap to unpin." : "Pin this home so it stays in your comparison"}">${PIN}${h.pinned ? "Pinned" : "Pin"}</button>`;
+  }
   function thumbHtml(h, i) {
     const pic = h.thumb ? `<img src="${h.thumb}" alt="">` : `<div class="chm-ph" aria-hidden="true">⌂</div>`;
     const st = h.status === "reading" ? `<b class="wait">Reading…</b>` : h.status === "err" ? `<b class="bad">${esc(h.err)}</b>` : `<b class="ok">✓ ${esc(shortName(h, i))}</b>${h.price ? money(h.price) : '<span class="chm-miss">No price yet</span>'}`;
     const n = (h.parts || []).length;
     const more = h.status === "ok" ? `${n > 1 ? `<span class="chm-pics">${n} screenshots put together</span><button type="button" class="chm-link sm" data-split="${h.id}">Not the same home? Split</button>` : ""}<button type="button" class="chm-link sm" data-more="${h.id}">+ Another screenshot of this home</button>` : "";
-    return `<div class="chm-th">${pic}${st}${more}${h.status !== "reading" ? `<button type="button" class="chm-rm" data-rm="${h.id}" aria-label="Remove this home">×</button>` : ""}</div>`;
+    return `<div class="chm-th">${pic}${st}${more}${h.status === "ok" ? pinBtn(h, true) : ""}${h.status === "reading" || h.pinned ? "" : h.rmAsk ? `<button type="button" class="chm-rm ask" data-rm="${h.id}" aria-label="Yes, remove this home">Remove?</button>` : `<button type="button" class="chm-rm" data-rm="${h.id}" aria-label="Remove this home">×</button>`}</div>`;
   }
   function drawAdd() {
     const ok = homes.filter((h) => h.status === "ok").length, reading = homes.some((h) => h.status === "reading");
@@ -467,12 +493,12 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   function drawCompare() {
     const res = results();
     if (!res) return `<p class="chm-lead">Compare homes needs a loan comparison to work from. Ask Stephanie to add one.</p>`;
-    const L = res.list;
+    const L = [...res.list].sort((a, b) => (b.h.pinned ? 1 : 0) - (a.h.pinned ? 1 : 0)); // pinned homes stay up front
     if (!L.length) { view = "add"; return drawAdd(); }
     const o = res.opts[loan];
     const pills = res.opts.map((x) => `<button type="button" class="chm-lp" data-loan="${x.i}" aria-pressed="${x.i === loan}" aria-label="Option ${LETTERS[x.i]}: ${esc(x.name)}" style="--c:var(${COLORS[x.i]})"><span class="tag">${LETTERS[x.i]}</span><span class="nm">Option ${LETTERS[x.i]}</span></button>`).join("");
     const minPay = Math.min(...L.map((x) => x.r.total)), minCash = Math.min(...L.map((x) => x.r.cashToClose)), many = L.length > 1;
-    const head = `<tr><th></th>${L.map((x) => `<th>${esc(shortName(x.h, homes.indexOf(x.h)))}<small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small></th>`).join("")}</tr>`;
+    const head = `<tr><th></th>${L.map((x) => `<th${x.h.pinned ? ' class="pinned"' : ""}>${pinBtn(x.h)}${esc(shortName(x.h, homes.indexOf(x.h)))}<small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small></th>`).join("")}</tr>`;
     const row = (label, f, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td>${L.map((x) => `<td>${f(x)}</td>`).join("")}</tr>`;
     const grp = (t) => `<tr class="grp"><td colspan="${L.length + 1}">${t}</td></tr>`;
     const anyMI = L.some((x) => x.r.mi > 0.5), anyHoa = L.some((x) => x.h.hoa > 0), anyBd = L.some((x) => x.r.bd > 0), anyCr = L.some((x) => x.r.credit > 0.5);
@@ -509,6 +535,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     el.innerHTML = view === "compare" ? drawCompare() : view === "found" ? drawFound() : drawAdd();
     drawSteps();
     if (view === "compare") swipeUi();
+    paintIntro();
   }
   // Steps bar under the title (David 2026-12-19: going back shouldn't get lost at the bottom)
   function stepOk(k) {
@@ -549,9 +576,14 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   /* ---------- Events ---------- */
   box.addEventListener("click", async (e) => {
     if (e.target === box || e.target.closest(".chm-x")) { close(); return; }
-    const t = e.target.closest("[data-act],[data-rm],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
+    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
     const d = t.dataset;
-    if (d.rm) { homes = homes.filter((h) => String(h.id) !== d.rm); msg = ""; draw(); queueSave(); return; }
+    if (d.rm) {
+      const h = homes.find((x) => String(x.id) === d.rm); if (!h || h.pinned) return;
+      if (h.status === "ok" && !h.rmAsk) { homes.forEach((x) => { x.rmAsk = false; }); h.rmAsk = true; draw(); setTimeout(() => { if (h.rmAsk) { h.rmAsk = false; draw(); } }, 4000); return; }
+      homes = homes.filter((x) => x !== h); msg = ""; draw(); paintIntro(); queueSave(); return;
+    }
+    if (d.pin) { const h = homes.find((x) => String(x.id) === d.pin); if (h) { h.pinned = !h.pinned; h.rmAsk = false; draw(); paintIntro(); queueSave(); } return; }
     if (d.qa) { answer(d.qa, t.closest(".chm-q")); return; }
     if (d.more) { addTo = +d.more; $("chmFile").click(); return; }
     if (d.step) { if (!t.disabled) { view = d.step; msg = ""; draw(); if (view === "compare") queueSave(); } return; }
