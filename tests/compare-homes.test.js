@@ -91,6 +91,7 @@ const LISTINGS = [
   await page.evaluate(() => { const b = document.getElementById("calcTabs"); b.style.scrollBehavior = "auto"; b.scrollLeft = 0; b.style.scrollBehavior = ""; }); await page.waitForTimeout(200);
   ok(await page.isVisible("#introHomes"), "round Compare homes button shows in the navy header");
   await page.screenshot({ path: "/tmp/ch-0-header.png" });
+  ok(await page.textContent("#ihA") === "123 Main St" && await page.textContent("#ihB") === "456 Park Ave", "header card shows the example addresses before any homes are added");
   await page.screenshot({ path: "/tmp/ch-1-cards.png" });
 
   // Open it from the card, on the Cost of waiting tab so the loan numbers come from the saved comparison
@@ -196,6 +197,33 @@ const LISTINGS = [
   await page.click("#calcTabs [data-homes]");
   await page.waitForSelector(".chm-t");
   ok((await page.$$(".chm-t thead th")).length === 5, "a new visit shows the saved homes side by side");
+  // Pin a home: it moves to the front, can't be removed, and the header card leads with it (David 2026-12-19)
+  const heads = async () => page.$$eval(".chm-t thead th", (t) => t.slice(1).map((x) => x.textContent));
+  const before = await heads();
+  await page.click(".chm-t thead th:nth-child(4) [data-pin]");
+  const after = await heads();
+  const nm = (x) => x.replace(/^(Pinned|Pin)/, "").split("$")[0].trim();
+  ok(/^Pinned/.test(after[0]) && nm(after[0]) === nm(before[2]), "pinning the 3rd home moves it first: " + after[0]);
+  ok(await page.$(".chm-t thead th.pinned"), "pinned column gets the teal top line");
+  await page.screenshot({ path: "/tmp/ch-pin-compare.png" });
+  await page.click('#chmSteps [data-step="add"]');
+  const thumbs = await page.$$eval(".chm-th", (t) => t.map((x) => ({ pin: !!x.querySelector('[data-pin][aria-pressed="true"]'), rm: !!x.querySelector("[data-rm]") })));
+  ok(thumbs.filter((x) => x.pin).length === 1 && thumbs.every((x) => x.pin !== x.rm), "pinned home has no remove button; the others do");
+  const n0 = (await page.$$(".chm-th")).length;
+  await page.click(".chm-th [data-rm]");
+  ok((await page.$$(".chm-th")).length === n0 && (await page.textContent(".chm-th .chm-rm.ask")).includes("Remove"), "the x asks Remove? first instead of removing right away");
+  await page.screenshot({ path: "/tmp/ch-pin-add.png" });
+  await page.click(".chm-th .chm-rm.ask");
+  ok((await page.$$(".chm-th")).length === n0 - 1, "second tap removes it");
+  await page.click(".chm-x"); await page.waitForTimeout(1800);
+  const pinnedSt = nm(after[0]);
+  ok((await page.textContent("#ihA")) === pinnedSt && (await page.textContent("#ihB")) !== "456 Park Ave", `header card brings their homes forward, pinned first: ${await page.textContent("#ihA")} vs ${await page.textContent("#ihB")}`);
+  ok(savedRow.homes.filter((h) => h.pinned).length === 1, "the pin is saved with the homes");
+  await page.reload();
+  await page.waitForSelector("#introHomes:not([hidden])", { timeout: 15000 }); await page.waitForTimeout(800);
+  ok((await page.textContent("#ihA")) === pinnedSt, "after a reload the header still shows their pinned home: " + await page.textContent("#ihA"));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: "/tmp/ch-header-real.png" });
 
   // Computer size
   const big = await browser.newPage({ viewport: { width: 1366, height: 900 } });
