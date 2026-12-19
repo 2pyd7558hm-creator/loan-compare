@@ -5007,6 +5007,7 @@ async function openComparison(id) {
     applyDefaultTemplate(/^refinance/i.test(data.title || "")); delete file.ariveSeed;
   }
   asRestore(data);
+  if (window.tmcHomesStaffNote) tmcHomesStaffNote();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 async function save(auto) {
@@ -5857,7 +5858,7 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261219a"></script>
-<script src="compare-homes.js?v=20261219e"></script>
+<script src="compare-homes.js?v=20261219f"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
