@@ -236,11 +236,11 @@ body .disclosure { max-width: none }
 .home-fields > label.f > .affix { align-self: end }
 .home-fields .tax-hint { margin-top: 0 }
 .home-fields .tax-hint:empty { display: none }
-#scAllBox[hidden] { display: none }
-.home-fields .sc-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px }
-.sc-hint .mi-unit { margin-top: 0 }
-.home-fields .sc-hint #scHint { flex-basis: 100% }
-.sc-hint #scHint:empty { display: none }
+#scAllBox[hidden], .sc-add[hidden] { display: none }
+.home-fields .sc-add { grid-column: 1 / -1; justify-self: start; padding: 2px 0 }
+#scAllBox .affix { position: relative }
+.sc-x { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; padding: 4px 8px; cursor: pointer }
+body.readonly .sc-x { display: none }
 .preset { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 500 }
 .preset select { width: auto; max-width: 100%; font-size: 14px }
 .preset-note { margin: -4px 0 12px; font-size: 13px; color: var(--brand-deep) }
@@ -1572,7 +1572,8 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <label class="f">HOA dues / mo<div class="affix pre"><span>$</span><input id="hoa" type="number" min="0" step="10"></div></label>
       <label class="f">Value growth / yr<div class="affix"><input id="appreciation" type="number" min="-10" max="15" step="0.5"><span>%</span></div><span class="tax-hint">For equity, and when PMI can drop</span></label>
       <label class="f">Cash could earn / yr<div class="affix"><input id="cashReturn" type="number" min="0" max="20" step="0.5"><span>%</span></div><span class="tax-hint">On extra cash at closing</span></label>
-      <label class="f" id="scAllBox">Seller credit · all options<div class="affix pre" id="scAllAffix"><span>$</span><input id="scAll" type="number" min="0" step="500" placeholder="0"></div><span class="tax-hint sc-hint"><span class="mi-unit" id="scUnit" role="group" aria-label="Seller credit in dollars or a percent of the price"><button type="button" data-scunit="usd" aria-pressed="true">$</button><button type="button" data-scunit="pct" aria-pressed="false">% of price</button></span><span id="scHint"></span></span></label>
+      <label class="f" id="scAllBox" hidden>Seller credit · all options<div class="affix"><input id="scAll" type="text" inputmode="decimal" autocomplete="off" placeholder="3% or $8,000"><button type="button" class="sc-x staff-only" id="scX" aria-label="Remove the seller credit">×</button></div><span class="tax-hint" id="scHint"></span></label>
+      <button type="button" class="btn link sc-add staff-only" id="scAdd">+ Add seller credit</button>
     </div>
   </section>
 
@@ -2140,41 +2141,43 @@ function scApply() {
   // open each card's "Seller credit, buydown, 2nd loan" so the amount can be seen there
   if (state.scAll.v > 0) document.querySelectorAll("#cards details.more").forEach((d) => { d.open = true; });
 }
+// "3%", "3", "$8,000", "8k", "8000": under 15 (or with %) is a percent of the price, otherwise dollars (David 2026-12-19)
+function scParse(t) {
+  t = String(t || "").trim().toLowerCase().replace(/[$,\s]/g, ""); if (!t) return null;
+  const pc = /%$/.test(t), k = /k$/.test(t), n = parseFloat(t.replace(/[%k]$/, ""));
+  if (!isFinite(n) || n < 0) return null;
+  if (pc || (!k && n <= 15)) return { v: Math.min(n, 15), pct: true };
+  return { v: Math.round(n * (k ? 1000 : 1)), pct: false };
+}
+var scOpen = false; // the box was opened with + Add seller credit (stays while it's empty)
 function scSync() {
   const box = $("scAllBox"); if (!box) return;
-  const ro = document.body.classList.contains("readonly"), sc = state.scAll, pct = !!(sc && sc.pct);
+  const ro = document.body.classList.contains("readonly"), sc = state.scAll, pct = !!(sc && sc.pct), inp = $("scAll");
   const cr = state.scenarios.map((s) => Math.round(+s.credit || 0)), any = cr.some((v) => v > 0), same = cr.every((v) => v === cr[0]);
-  box.hidden = isRefiFile() || (ro && !any); // seller credits are for purchases; the client sees the box only when there is one
-  if (box.hidden) return;
-  const af = $("scAllAffix"), inp = $("scAll");
-  af.classList.toggle("pre", !pct); af.firstElementChild.textContent = pct ? "%" : "$"; inp.step = pct ? "0.25" : "500";
-  $("scUnit").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.scunit === "pct") === pct)));
-  const follows = scFollows(), price = +state.price || 0;
+  const refi = isRefiFile(), show = !refi && (any || scOpen || document.activeElement === inp);
+  box.hidden = !show; $("scAdd").hidden = refi || show || ro; // seller credits are for purchases
+  if (!show) return;
+  const follows = scFollows(), price = +state.price || 0, money = (v) => usd.format(v);
+  const pctTxt = (v) => (Math.round(v * 100) / 100) + "%";
   let val = "", hint = "";
-  if (follows) { val = pct ? +sc.v.toFixed(2) : sc.v; hint = sc.v > 0 ? (pct ? (same ? `${usd.format(cr[0])}, on every option` : "On every option, figured on each price") : `On every option${price > 0 ? ` · ${(sc.v / price * 100).toFixed(1).replace(/\.0$/, "")}% of the price` : ""}`) : ""; }
-  else if (same) { val = pct ? (price > 0 ? +(cr[0] / price * 100).toFixed(2) : 0) : cr[0]; hint = cr[0] > 0 ? (pct ? `${usd.format(cr[0])}, on every option` : "On every option") : ""; }
-  else hint = ro ? "Differs by option (see each loan)" : "Options differ (see each card). Typing here sets them all.";
-  if (document.activeElement !== inp) inp.value = val === 0 && !any ? "" : val;
-  inp.placeholder = !same ? "Varies" : "0";
+  if (follows && sc.v > 0) {
+    val = pct ? pctTxt(sc.v) : money(sc.v);
+    hint = pct ? (same ? `${pctTxt(sc.v)} of the price = ${money(cr[0])}, on every option` : `${pctTxt(sc.v)} of each option's price, on every option`) : `On every option${price > 0 ? ` · ${pctTxt(sc.v / price * 100)} of the price` : ""}`;
+  } else if (any && same) { val = money(cr[0]); hint = `On every option${price > 0 ? ` · ${pctTxt(cr[0] / price * 100)} of the price` : ""}`; }
+  else if (any) hint = ro ? "Differs by option (see each loan)" : "Options differ (see each card). Typing here sets them all.";
+  else hint = ro ? "" : "Type a % of the price (like 3%) or a dollar amount. It fills in every option.";
+  if (document.activeElement !== inp) inp.value = val;
+  inp.placeholder = any && !same ? "Varies" : "3% or $8,000";
   $("scHint").textContent = hint;
 }
 $("scAll").addEventListener("input", () => {
-  const el = $("scAll"), pct = !!(state.scAll && state.scAll.pct), v = Math.max(0, +el.value || 0);
-  state.scAll = { v: pct ? Math.min(v, 15) : v, pct };
+  const p = scParse($("scAll").value);
+  state.scAll = p || { v: 0, pct: false };
   scApply(); render();
 });
-$("scUnit").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-scunit]"); if (!b) return;
-  e.preventDefault();
-  const pct = b.dataset.scunit === "pct", cr = Math.round(+(state.scenarios[0] || {}).credit || 0), price = +state.price || 0;
-  if (state.scAll && state.scAll.pct === pct) return;
-  // switching keeps the same money for option A: $9,000 on a $450,000 home becomes 2%
-  const amt = state.scAll ? scWant(state.scenarios[0]) : cr, v = pct ? (price > 0 ? amt / price * 100 : 0) : amt; // the exact percent, shown rounded
-  const followed = state.scAll ? scFollows() : state.scenarios.every((s) => Math.round(+s.credit || 0) === cr);
-  state.scAll = { v, pct };
-  if (followed && v > 0) scApply();
-  render();
-});
+$("scAll").addEventListener("blur", () => { scSync(); });
+$("scAdd").addEventListener("click", () => { scOpen = true; scSync(); $("scAll").focus(); });
+$("scX").addEventListener("click", (e) => { e.preventDefault(); state.scAll = { v: 0, pct: false }; scApply(); state.scAll = null; scOpen = false; render(); });
 
 function field(label, key, i, s, opts = {}) {
   const id = `s${i}-${key}`;
@@ -3071,7 +3074,7 @@ function setCompare(obj) {
   state.payoff = obj.payoff ?? null; state.irrrl = !!obj.irrrl; state.cashReturn = obj.cashReturn ?? 6;
   state.notes = obj.notes ? JSON.parse(JSON.stringify(obj.notes)) : {}; dykEditing = null; homeEdit = feeEdit = -1;
   state.frefi = obj.frefi ? JSON.parse(JSON.stringify(obj.frefi)) : null;
-  state.scAll = obj.scAll ? { v: +obj.scAll.v || 0, pct: !!obj.scAll.pct } : null;
+  state.scAll = obj.scAll ? { v: +obj.scAll.v || 0, pct: !!obj.scAll.pct } : null; scOpen = false;
   if (state.frefi) state.frefi.view = "today"; // every open or reload starts on Loan comparison (David 2026-12-16)
   state.closing = obj.closing ? JSON.parse(JSON.stringify(obj.closing)) : { template: "", items: [] };
   if (presetUndo) { presetUndo = null; $("presetUndo").hidden = true; $("presetNote").hidden = true; }
