@@ -40,7 +40,26 @@ body.pc-open .pc { display: flex }
 .pc-btn { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 39; border: 0; background: var(--navy, #1B2A3A); color: #fff; border-radius: 999px; padding: 12px 18px; font: inherit; font-size: 15.5px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,.22); cursor: pointer }
 .pc-btn i { color: var(--teal, #3CC0C1); font-style: normal; margin-right: 6px }
 body.pc-open .pc-btn { display: none }
-@media print { .pc, .pc-btn { display: none !important } body.pc-open { padding-right: 0 } }`;
+/* Hello on arrival (David 2026-12-19, like Redfin's AI button): a teal light runs around the button, a hint pops up
+   above it, then on phones the button tucks down to "✦ Ask" so it covers less of the numbers */
+@property --pca { syntax: "<angle>"; initial-value: 0deg; inherits: false }
+.pc-btn { transition: padding .45s ease, font-size .45s ease }
+.pc-btn .pc-l { display: inline-block; max-width: 220px; overflow: hidden; white-space: nowrap; vertical-align: bottom; transition: max-width .45s ease }
+.pc-btn.pc-glow::before { content: ""; position: absolute; inset: -3px; border-radius: inherit; padding: 3px; pointer-events: none;
+  background: conic-gradient(from var(--pca), rgba(60,192,193,0) 0deg, #3CC0C1 70deg, #E9FBFB 110deg, #3CC0C1 150deg, rgba(60,192,193,0) 220deg, rgba(60,192,193,0) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: pcSpin 1.6s linear infinite }
+.pc-btn.pc-glow { box-shadow: 0 6px 20px rgba(0,0,0,.22), 0 0 18px rgba(60,192,193,.55) }
+@keyframes pcSpin { to { --pca: 360deg } }
+@media (max-width: 640px) { .pc-btn.pc-tuck { padding: 12px 16px } .pc-btn.pc-tuck .pc-l { max-width: 0 } }
+.pc-hint { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 39; max-width: 260px; background: #fff; color: var(--navy, #1B2A3A);
+  border-radius: 14px; padding: 11px 34px 11px 14px; font-size: 14.5px; line-height: 1.35; box-shadow: 0 10px 28px rgba(0,0,0,.2); border: 1px solid #d6efef; cursor: pointer;
+  opacity: 0; transform: translateY(8px) scale(.97); transform-origin: bottom right; transition: opacity .35s ease, transform .35s ease }
+.pc-hint.on { opacity: 1; transform: none }
+.pc-hint::after { content: ""; position: absolute; right: 30px; bottom: -7px; width: 14px; height: 14px; background: #fff; border-right: 1px solid #d6efef; border-bottom: 1px solid #d6efef; transform: rotate(45deg) }
+.pc-hint b { color: #1f7f80 } .pc-hint button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; background: none; font-size: 18px; color: #7d909e; cursor: pointer; border-radius: 8px }
+body.pc-open .pc-hint, body.chm-open .pc-hint { display: none }
+@media (prefers-reduced-motion: reduce) { .pc-btn.pc-glow::before { animation: none } .pc-btn, .pc-btn .pc-l, .pc-hint { transition: none } }
+@media print { .pc, .pc-btn, .pc-hint { display: none !important } body.pc-open { padding-right: 0 } }`;
 
   window.tmcPlanChat = function (token) {
     if (!token || $("planChat")) return;
@@ -58,7 +77,7 @@ body.pc-open .pc-btn { display: none }
       <p>AI answers can make mistakes. They aren't a loan offer. Stephanie confirms the details: call or text <a href="tel:+13039316776">(303) 931-6776</a>.</p></form>`;
     document.body.appendChild(box);
     const btn = document.createElement("button");
-    btn.className = "pc-btn"; btn.type = "button"; btn.id = "pcOpen"; btn.innerHTML = "<i>✦</i>Ask about your plan";
+    btn.className = "pc-btn"; btn.type = "button"; btn.id = "pcOpen"; btn.innerHTML = '<i>✦</i>Ask<span class="pc-l">&nbsp;about your plan</span>'; btn.setAttribute("aria-label", "Ask about your plan");
     document.body.appendChild(btn);
     const body = $("pcBody"), inp = $("pcIn");
 
@@ -117,6 +136,24 @@ body.pc-open .pc-btn { display: none }
     // Big screens (1500px+) open it beside the numbers, unless the client closed it before
     draw();
     if (wide() && matchMedia("(min-width: 1500px)").matches && ls.get("tmc_pc_closed") !== "1") open(true, false);
+    hello();
+    // Once a visit: glow around the button, a hint above it, then (phones) tuck it down to "✦ Ask"
+    function hello() {
+      const seen = ss.get("tmc_pc_hello") === "1";
+      const tuck = () => btn.classList.add("pc-tuck");
+      if (seen || hist.length || document.body.classList.contains("pc-open")) { tuck(); return; }
+      ss.set("tmc_pc_hello", "1");
+      const hint = document.createElement("div");
+      hint.className = "pc-hint"; hint.setAttribute("role", "status");
+      hint.innerHTML = '<b>Ask me anything about your plan.</b> I\'m happy to explain your numbers.<button type="button" aria-label="Close">×</button>';
+      document.body.appendChild(hint);
+      let done = false;
+      const end = () => { if (done) return; done = true; btn.classList.remove("pc-glow"); hint.classList.remove("on"); setTimeout(() => hint.remove(), 400); setTimeout(tuck, 250); };
+      hint.addEventListener("click", (e) => { if (!e.target.closest("button")) open(true, true); end(); });
+      btn.addEventListener("click", end);
+      setTimeout(() => { if (done) return; btn.classList.add("pc-glow"); hint.classList.add("on"); }, 1500);
+      setTimeout(end, 9500);
+    }
   };
   if (window.tmcClientToken) window.tmcPlanChat(window.tmcClientToken);
 })();
