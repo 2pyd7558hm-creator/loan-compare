@@ -78,6 +78,8 @@ const LISTINGS = [
   ok(cards.includes("Compare homes"), `phone tool cards include Compare homes: ${cards.join(" / ")}`);
   ok(/Three ways/.test(await page.textContent("#planWays h2")), "heading counts it: " + (await page.textContent("#planWays h2")));
   ok(await page.$("#calcTabs [data-homes]"), "Compare homes is also a tab");
+  ok(await page.isVisible("#introHomes"), "round Compare homes button shows in the navy header");
+  await page.screenshot({ path: "/tmp/ch-0-header.png" });
   await page.screenshot({ path: "/tmp/ch-1-cards.png" });
 
   // Open it from the card, on the Cost of waiting tab so the loan numbers come from the saved comparison
@@ -169,7 +171,7 @@ const LISTINGS = [
   await big.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1");
   await big.waitForSelector("#calcTabs [data-homes]", { timeout: 15000 });
   await big.screenshot({ path: "/tmp/ch-8-computer-tabs.png" });
-  await big.click("#calcTabs [data-homes]");
+  await big.click("#introHomes");
   await big.waitForSelector(".chm-t");
   await big.screenshot({ path: "/tmp/ch-9-computer.png" });
 

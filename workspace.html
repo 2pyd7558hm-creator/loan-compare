@@ -1173,6 +1173,19 @@ body.app .fr-wrap:not(:empty) { display: block }
 .fr-tog-in button[data-v="fr"][aria-pressed=true], #calcTabs .tab.fr-tab[aria-current=true] { background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); box-shadow: 0 0 0 2px rgba(60,192,193,.25) }
 #calcTabs .tab.fr-tab::before { content: "↻ "; color: var(--teal, #3CC0C1) }
 #calcTabs .tab.fr-tab[aria-current=true]::before { color: var(--navy, #1B2A3A) }
+/* Compare homes button in the navy header of client links (David 2026-12-19: "this spot", top right) */
+.intro-homes { display: inline-flex; float: right; clear: right; align-items: center; gap: 8px; margin: 0 0 8px 12px; padding: 4px 14px 4px 4px; border: 0; border-radius: 999px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25) }
+.intro-homes[hidden] { display: none }
+.intro-homes .ih-c { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.35); display: inline-flex; align-items: center; justify-content: center }
+.intro-homes .ih-c svg { width: 22px; height: 22px }
+.intro-homes:hover { filter: brightness(1.06) }
+@media (max-width: 640px) {
+  body.app .intro .intro-homes { position: absolute; top: 16px; right: 14px; float: none; margin: 0; z-index: 2; flex-direction: column; gap: 5px; padding: 0; background: none; box-shadow: none; color: #fff; font-size: 12.5px; font-weight: 600 }
+  body.app .intro .intro-homes .ih-c { width: 62px; height: 62px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); box-shadow: 0 4px 16px rgba(0,0,0,.3), 0 0 0 4px rgba(60,192,193,.22) }
+  body.app .intro .intro-homes .ih-c svg { width: 32px; height: 32px }
+  body.app .intro:has(.intro-homes:not([hidden])) .intro-for, body.app .intro:has(.intro-homes:not([hidden])) > .sample { padding-right: 84px }
+}
+@media print { .intro-homes { display: none !important } }
 #calcTabs .tab.homes-tab svg { vertical-align: -2px; margin-right: 5px; color: #1f7f80 }
 @media print { #calcTabs .tab.homes-tab { display: none } }
 .fr-card.fr-future { border: 2px solid var(--teal, #3CC0C1); box-shadow: 0 10px 30px rgba(27,42,58,.12) }
@@ -1508,6 +1521,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
     <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
+    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Compare homes: snap the listings you like"><span class="ih-c"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l4-3.5 4 3.5v4.5H3zM13 13l4-3.5 4 3.5v4.5h-8z"/><path d="M6 21a9 9 0 0 0 12 0M18 4a9 9 0 0 0-12 0"/></svg></span><span class="ih-t">Compare homes</span></button>
     <div class="intro-for" id="introFor" hidden><b id="ifName"></b></div>
     <h1>Compare your loan options <em>side by side</em></h1>
     <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
@@ -3155,7 +3169,9 @@ function drawTabs() {
       (fr ? `<button type="button" role="tab" class="tab fr-tab" data-frt="${t.id}" aria-current="${act && frView}" title="What each option could look like refinanced a few years from now">Future Refinance</button>` : "");
   }).join("");
   // Compare homes (David 2026-12-19, compare-homes.js): opens a full screen of its own, so it's never the "current" tab
-  if (!publicTool && window.tmcHomesOk && tmcHomesOk()) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON.homes}</svg>Compare homes</button>`); }
+  const homesOk = !publicTool && !!window.tmcHomesOk && tmcHomesOk();
+  $("introHomes").hidden = !(homesOk && ro);
+  if (homesOk) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON.homes}</svg>Compare homes</button>`); }
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
   const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
   if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
@@ -3322,6 +3338,7 @@ $("calcTabs").addEventListener("click", (e) => {
     activate(b.dataset.t);
   }
 });
+$("introHomes").addEventListener("click", () => { if (window.tmcCompareHomes) tmcCompareHomes.open(); });
 $("calcTabs").addEventListener("keydown", (e) => {
   const x = e.target.closest("[data-x]"); if (x && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); removeTab(x.dataset.x); }
 });
@@ -5801,7 +5818,7 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261216a"></script>
-<script src="compare-homes.js?v=20261219a"></script>
+<script src="compare-homes.js?v=20261219b"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
