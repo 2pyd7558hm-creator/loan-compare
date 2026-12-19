@@ -224,6 +224,14 @@ const LISTINGS = [
     });
     await m.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1");
     await m.waitForSelector("#introHomes:not([hidden])", { timeout: 15000 });
+    // "Ask about your plan" says hello once a visit: glow + hint, then tucks to "✦ Ask" on phones (David 2026-12-19)
+    await m.waitForSelector(".pc-hint.on", { timeout: 5000 });
+    ok(await m.$eval("#pcOpen", (b) => b.classList.contains("pc-glow")), "Ask button glows with the hint above it");
+    await m.waitForTimeout(500); await m.screenshot({ path: "/tmp/ch-ask-hello.png" });
+    await m.waitForFunction(() => !document.querySelector(".pc-hint") && document.getElementById("pcOpen").classList.contains("pc-tuck"), null, { timeout: 12000 });
+    await m.waitForTimeout(600);
+    ok((await m.$eval("#pcOpen", (b) => b.getBoundingClientRect().width)) < 110, "then the button tucks down to a small Ask button");
+    await m.screenshot({ path: "/tmp/ch-ask-tucked.png" });
     await m.click("#introHomes");
     await m.waitForSelector("#chm .chm-btn.teal");
     const shot = path.join(SHOTS, "shot-normal.png");
