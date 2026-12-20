@@ -94,6 +94,11 @@ const LISTINGS = [
   const sum = await page.evaluate(() => window.tmcHomesSummary());
   ok(/2 homes/.test(sum.text) && /Aspen/.test(sum.text) && /6\.25%/.test(sum.text) && /Seller credit/.test(sum.text), "summary lists both homes, rate, seller credit");
   await page.screenshot({ path: path.join(OUT, "web-homes-talk.png"), fullPage: false });
+  // David 2026-12-20: "Add or change homes" from the side by side goes straight to the add step, its top in view
+  await page.click("#homesPub [data-act='back']"); await page.waitForTimeout(900);
+  ok(await page.isVisible("#homesPub [data-act='pick']") && !(await page.$("#homesPub .chm-t")), "Add or change homes goes straight to adding screenshots");
+  const topY = await page.$eval("#homesPub [data-act='pick']", (b) => b.getBoundingClientRect().top);
+  ok(topY > 0 && topY < 900, "and the add button is on screen (" + Math.round(topY) + ")");
   await browser.close();
   console.log(fail ? `${fail} FAILED` : "All passed");
   process.exit(fail ? 1 : 0);

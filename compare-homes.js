@@ -879,7 +879,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     }
     else if (a === "next") { view = "found"; draw(); }
     else if (a === "compare") { view = "compare"; msg = ""; draw(); queueSave(); }
-    else if (a === "back") { view = view === "compare" ? "found" : "add"; msg = ""; draw(); }
+    else if (a === "back") { view = "add"; msg = ""; draw(); } // David 2026-12-20: straight to the add step, at its top
     else if (a === "pubsend") {
       clearTimeout(saveTimer); saveNow(false);
       const b = document.getElementById("talkBtn"); if (b) b.click();
