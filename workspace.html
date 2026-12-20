@@ -367,6 +367,7 @@ textarea { font: inherit; font-size: 14px; color: var(--fg); background: var(--s
 body.readonly :is(.card, .panel):not(.calc-pane *) :is(input, select) { pointer-events: none; background: var(--soft) }
 body.readonly .card-head textarea { pointer-events: none }
 body.readonly .icon-btn, body.readonly .add, body.readonly .card-x, body.readonly .mi-unit { display: none }
+body.readonly table.debts .icon-btn { display: inline-flex }
 body.locked main > :not(#ws) { display: none }
 </style>
 
@@ -724,6 +725,23 @@ table.debts td, table.debts th { padding: 6px 8px; vertical-align: middle }
 table.debts th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; text-align: left }
 table.debts input[type=number] { width: 110px } table.debts input[type=checkbox] { width: auto }
 table.debts .c { text-align: center }
+/* Debts on phones (David 2026-12-20): one card per debt instead of a wide table you had to swipe; add or remove debts here too */
+@media screen and (max-width: 640px) {
+  .table-wrap:has(> table.debts) { overflow: visible; border: 0; background: none; -webkit-mask-image: none; mask-image: none }
+  table.debts, table.debts tbody { display: block; min-width: 0 !important; width: 100% }
+  table.debts thead { display: none }
+  table.debts tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); position: relative }
+  table.debts td { display: block; padding: 0 !important; border: 0 !important; min-width: 0 !important; text-align: left !important }
+  table.debts td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px }
+  table.debts td.dn { grid-column: 1 / -1; padding-right: 40px !important }
+  table.debts td :is(input[type=number], input[type=text], select, .affix) { width: 100%; min-width: 0; box-sizing: border-box }
+  table.debts td.po { display: flex; align-items: center; gap: 10px; align-self: end; min-height: 44px }
+  table.debts td.po::before { margin: 0 }
+  table.debts td.po input { width: 22px; height: 22px; order: -1 }
+  table.debts td.dx { position: absolute; top: 8px; right: 8px }
+  table.debts td.dx::before { display: none }
+  #debtIn .actions .btn { width: 100% }
+}
 body.readonly table.debts:not(.calc-pane *) input, body.readonly table.debts:not(.calc-pane *) select { pointer-events: none; background: var(--soft); border-color: transparent }
 body:not([data-kind="compare"]) .calc-compare { display: none !important }
 /* (calculator selects stay usable on client links) */
@@ -2681,7 +2699,7 @@ let tableSwiped = false; // the Swipe tag shows on every open or reload, until t
 // fade, Swipe tag and dots when it's wider than the screen; those name the column (or say "more") instead of a letter.
 function tableSwipe() {
   const opt = ["table", "frTable"].map((id) => $(id)).filter(Boolean);
-  const calc = [...document.querySelectorAll(".calc-pane .table-wrap > table")].filter((t) => t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells.length > 2);
+  const calc = [...document.querySelectorAll(".calc-pane .table-wrap > table:not(.debts)")].filter((t) => t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells.length > 2);
   for (const t of [...opt, ...calc]) {
     const w = t.closest(".table-wrap"); if (!w) continue;
     const isOpt = opt.includes(t), heads = t.tHead && t.tHead.rows[0] ? [...t.tHead.rows[0].cells].slice(1).map((c) => c.textContent.replace(/\s+/g, " ").trim()) : [];
