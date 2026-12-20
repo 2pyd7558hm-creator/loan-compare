@@ -3372,7 +3372,10 @@ function drawTabs() {
   if (homesOk && ro && window.tmcHomesPeek) tmcHomesPeek();
   if (homesOk) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close">${tabIcon("homes")}Compare homes</button>`); }
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
-  tabInView(); requestAnimationFrame(tabInView); setTimeout(tabInView, 450); setTimeout(tabInView, 1000);
+  // again once the page stops scrolling (iPhones hold the bar still while the page glides to the tool, David 2026-12-20)
+  tabInView(); requestAnimationFrame(tabInView); [450, 1000, 1800].forEach((ms) => setTimeout(tabInView, ms));
+  if (!drawTabs.end) { drawTabs.end = 1; addEventListener("scrollend", () => { if (performance.now() - (drawTabs.at || 0) < 4000) tabInView(); }, { passive: true }); }
+  drawTabs.at = performance.now();
   $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length + extra < 2);
   drawWays(ro && !publicTool);
   drawSeeMore(ro && !publicTool && !!clientToken);
