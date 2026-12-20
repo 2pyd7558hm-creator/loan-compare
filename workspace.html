@@ -1188,31 +1188,56 @@ body.app .fr-wrap:not(:empty) { display: block }
 #calcTabs .tab[aria-current=true] .tic { color: var(--teal, #3CC0C1) }
 #calcTabs .tab.fr-tab[aria-current=true] .tic { color: var(--navy, #1B2A3A) }
 /* Compare homes button in the navy header of client links (David 2026-12-19: "this spot", top right) */
-.intro-homes { display: block; float: right; clear: right; width: 350px; margin: 6px 0 10px 18px; padding: 10px 12px 9px; border: 1.5px solid rgba(60,192,193,.7); border-radius: 16px; background: rgba(255,255,255,.06); color: #fff; font: inherit; text-align: center; cursor: pointer; transition: background .15s, border-color .15s }
+.intro-homes { display: block; float: right; clear: right; width: 360px; margin: 0 0 6px 18px; padding: 4px 6px 6px; border: 0; border-radius: 16px; background: transparent; color: #fff; font: inherit; text-align: center; cursor: pointer; transition: background .15s }
 .intro-homes[hidden] { display: none }
 /* Website Compare homes: only the intro, the homes box, next steps and the disclosures */
 body.homes-pub #mainCol > :not(.intro):not(#homesPub):not(#nextSteps):not(#exSlot):not(.disclosure) { display: none !important }
 body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #printBtn, body.homes-pub .disclosure .calc-compare { display: none !important }
 .homes-pub-box[hidden] { display: none }
 .homes-pub-box { margin: 0 0 22px }
-.intro-homes:hover { background: rgba(255,255,255,.1); border-color: var(--teal, #3CC0C1) }
+.intro-homes:hover { background: rgba(255,255,255,.06) }
 .intro-homes:focus-visible { outline: 2px solid var(--teal, #3CC0C1); outline-offset: 2px }
-.intro-homes .ih-r { display: flex; align-items: center; justify-content: space-between; gap: 6px }
-.intro-homes .ih-ad { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14.5px; background: rgba(255,255,255,.1); border-radius: 999px; padding: 4px 10px }
+.intro-homes .ih-r { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px }
+.intro-homes .ih-ad { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14px; padding: 2px 4px }
 .intro-homes .ih-ad.add { font-weight: 600; color: var(--teal, #3CC0C1); background: transparent; border: 1px dashed rgba(60,192,193,.6) }
 .intro-homes .ih-mid { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px }
 .intro-homes .ih-c { width: 40px; height: 40px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; box-shadow: 0 0 0 4px rgba(60,192,193,.2) }
 .intro-homes .ih-c svg { width: 30px; height: 30px }
-.intro-homes .ih-vs { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--teal, #3CC0C1) }
-.intro-homes .ih-cap { display: block; margin-top: 6px; font-size: 13.5px; color: #C9D3DC }
+.intro-homes .ih-vs { flex: none; font-size: 12.5px; font-weight: 600; color: #C9D3DC }
+.intro-homes .ih-cap { display: block; margin-top: 4px; font-size: 13.5px; color: #C9D3DC }
 .intro-homes .ih-cap b { color: var(--teal, #3CC0C1) }
 @media (max-width: 640px) {
   /* Phones: a full-width strip under the title and AI line, above the house art and Print button (David 2026-12-19) */
   body.app .intro:has(.intro-homes:not([hidden])) { display: flex; flex-direction: column; align-items: stretch }
   body.app .intro:has(.intro-homes:not([hidden])) > .sample { align-self: flex-start }
-  body.app .intro .intro-homes { order: 1; float: none; width: auto; margin: 14px 0 0 }
+  body.app .intro .intro-homes { order: 1; float: none; width: auto; margin: 12px -6px 0 }
 }
 @media print { .intro-homes { display: none !important } }
+/* Two homes, "Which one?" in the middle (David 2026-12-19: our bush-house-bush twice, teal and gold windows) */
+.th-art { position: relative; display: block; padding-top: 50px; color: #F5F0E8 }
+.th-art .th-row { display: flex; align-items: flex-end; justify-content: center }
+.th-art svg { display: block; width: 100%; max-width: 420px; height: auto; overflow: visible }
+.th-art .th-bub { position: absolute; left: 50%; top: 0; transform: translateX(-50%); background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font-family: var(--font-display, Lora, Georgia, serif); font-weight: 700; font-size: 19px; line-height: 1; white-space: nowrap; border-radius: 999px; padding: 8px 15px 9px }
+.th-art .th-bub::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--teal, #3CC0C1) }
+.th-art .ln { stroke-dasharray: 1; stroke-dashoffset: 1; animation: hDraw 1.6s ease-out .3s forwards }
+.th-art .l2 { animation-duration: .7s; animation-delay: 1.7s } .th-art .l3, .th-art .l4 { animation-duration: .6s; animation-delay: 1.4s }
+.th-art .pane { opacity: 0; animation: hFade .5s ease-out 1.9s forwards }
+.th-art .th-bub { animation: thPop .45s cubic-bezier(.3,1.5,.6,1) 1.9s both }
+@keyframes thPop { from { opacity: 0; transform: translateX(-50%) scale(.6) } to { opacity: 1; transform: translateX(-50%) scale(1) } }
+@media (prefers-reduced-motion: reduce) { .th-art .ln, .th-art .pane, .th-art .th-bub { animation: none; stroke-dashoffset: 0; opacity: 1 } }
+/* Client links: the two homes take the place of the single house */
+body.app .intro:has(.intro-homes:not([hidden])) .house-art { display: none !important }
+body.app:not(.embed) .intro:has(.intro-homes:not([hidden])) { --art-h: 6px }
+@media (max-width: 640px) { body.app:not(.embed) .intro:has(.intro-homes:not([hidden])) { --art-h: 42px } .intro-homes .ih-cap { display: none } }
+/* Website Compare homes page: the two homes instead of the mountains */
+.th-site { display: none }
+body.homes-pub .intro .th-site { display: block; max-width: 420px; margin: 14px auto 4px }
+body.homes-pub .intro .th-site .th-sub { display: block; margin-top: 8px; font-size: 14px; color: #C9D3DC; text-align: center }
+body.homes-pub:not(.embed) .intro { --art-h: 0px; padding-bottom: 18px } body.homes-pub .intro .range-art, body.homes-pub:not(.embed) .intro::after { display: none !important }
+body.homes-pub.embed .intro .th-site { max-width: 340px } body.homes-pub.embed .intro .th-site .th-art { color: var(--navy, #1B2A3A) } body.homes-pub.embed .intro .th-site .th-sub { color: #55606A }
+@media print { .th-art, .th-site { display: none !important } }
+@media (min-width: 900px) { body.homes-pub:not(.embed) .intro { display: grid; grid-template-columns: 1fr 400px; column-gap: 30px; align-items: end } body.homes-pub:not(.embed) .intro > * { grid-column: 1 } body.homes-pub:not(.embed) .intro .th-site { grid-column: 2; grid-row: 1 / span 4; margin: 0; width: 100% } }
+
 @media print { #calcTabs .tab.homes-tab { display: none } }
 .fr-card.fr-future { border: 2px solid var(--teal, #3CC0C1); box-shadow: 0 10px 30px rgba(27,42,58,.12) }
 .fr-card.fr-future .fr-head { background: var(--navy, #1B2A3A); border-bottom: 3px solid var(--teal, #3CC0C1) }
@@ -1547,7 +1572,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
     <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
-    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Compare homes: compare financing on homes you're considering"><span class="ih-r"><span class="ih-ad" id="ihA">123 Main St</span><span class="ih-mid"><span class="ih-c"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><svg x="0" y="0" width="24" height="24" viewBox="1.2 1.5 28 28" stroke-width="2.2"><path d="M3.5 25H10V18.6"/><path d="M8.2 19L17 11.2 25.8 19"/><path d="M23.8 18.6V25h3"/><path d="M21.2 13.6V10.6h2.2V15.6"/><path d="M22.3 8.6c-.9-.8.9-1.4 0-2.4s.6-1.4 0-2"/><path d="M12.6 25v-5h2.8v5"/><rect x="17.6" y="19.4" width="2.8" height="2.8" fill="currentColor" stroke="none"/></svg></svg></span><span class="ih-vs">VS</span></span><span class="ih-ad" id="ihB">456 Park Ave</span></span><span class="ih-cap">Compare financing on homes you're considering <b aria-hidden="true">›</b></span></button>
+    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Compare homes: which one? Compare financing on homes you're considering"><span class="th-slot"></span><span class="ih-r"><span class="ih-ad" id="ihA">123 Main St</span><span class="ih-vs">Tap to compare</span><span class="ih-ad" id="ihB">456 Park Ave</span></span><span class="ih-cap">Compare financing on homes you're considering <b aria-hidden="true">›</b></span></button>
     <div class="intro-for" id="introFor" hidden><b id="ifName"></b></div>
     <h1>Compare your loan options <em>side by side</em></h1>
     <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
@@ -3233,6 +3258,21 @@ const WAY_TEASE = { compare: "Your loan options side by side", fr: "What refinan
   offers: "Two loan offers compared", close: "Cash you'll need to close", points: "Should you pay points?", power: "Your buying power",
   bah: "What your housing allowance covers", reinvest: "Putting your savings to work",
   homes: "Snap the listings you like. We'll line up payment and cash to close." };
+/* Two homes facing each other with "Which one?" between them (David 2026-12-19). Same bush-house-bush line as the website hero:
+   left home teal windows, right home gold. Lines draw in like the single house. */
+function twoHomesArt() {
+  const lines = `<g fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path class="ln" pathLength="1" d="M14,302 H58 C56,286 72,280 80,290 C84,278 102,280 102,298 L110,302 V250 L98,258 L170,196 L196,218 V198 H210 V230 L242,258 L230,250 V302 L236,298 C234,282 254,278 262,290 C268,280 286,286 284,302 H305"/>
+    <path class="ln l2" pathLength="1" d="M203,192 C195,184 211,178 203,170 C197,164 207,158 203,150"/>
+    <path class="ln l3" pathLength="1" d="M156,216 H184 V242 H156 Z M170,216 V242 M156,229 H184"/>
+    <path class="ln l4" pathLength="1" d="M128,302 V264 H150 V302 M176,262 H212 V286 H176 Z M194,262 V286"/></g>`;
+  const panes = (c) => `<g class="pane" fill="${c}"><rect x="158" y="218" width="11" height="10"/><rect x="172" y="230" width="11" height="10"/><rect x="178" y="264" width="15" height="20" opacity=".9"/><path d="M128,302 V264 H150 V302 Z" fill-opacity=".25"/></g>`;
+  // One drawing: the left home, then the same home mirrored on the right; the two ground lines meet in the middle
+  return `<span class="th-art"><span class="th-row"><svg viewBox="8 140 594 180" aria-hidden="true" focusable="false"><g>${lines}${panes("#3CC0C1")}</g><g transform="translate(610,0) scale(-1,1)">${lines}${panes("#E9B95A")}</g></svg></span><span class="th-bub">Which one?</span></span>`;
+}
+(function placeTwoHomes() {
+  const slot = document.querySelector("#introHomes .th-slot"); if (slot) slot.outerHTML = twoHomesArt();
+})();
 const WAY_ICON = {
   compare: '<path d="M5 19V9M12 19V5M19 19v-7"/>',
   fr: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>',
@@ -5752,6 +5792,7 @@ function homesPublicView() {
   q(".sample").textContent = "Estimates · not a rate quote";
   q("h1").innerHTML = "Compare homes <em>side by side</em>";
   q("p").textContent = "Screenshot the listings you like. We'll line up the monthly payment and cash to close for each home, so you can see which one fits.";
+  if (!document.querySelector(".intro .th-site")) document.querySelector(".intro").insertAdjacentHTML("beforeend", `<div class="th-site">${twoHomesArt()}<span class="th-sub">Let us help you run the math</span></div>`);
   const priv = document.querySelector(".disclosure .public-only");
   if (priv) priv.innerHTML = "<strong>Your privacy.</strong> Your screenshots are read once to pull out the price, taxes, HOA and seller offers, then deleted. We never keep the pictures. The homes you add stay in this browser only. Nothing else is sent to us unless you send the \"Talk this over with Stephanie\" form; then we save the contact details and numbers you send so Stephanie can follow up.";
   $("hubSec").hidden = true; $("homesPub").hidden = false;
@@ -5898,7 +5939,7 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261219a"></script>
-<script src="compare-homes.js?v=20261220a"></script>
+<script src="compare-homes.js?v=20261220b"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
