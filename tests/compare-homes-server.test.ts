@@ -57,3 +57,8 @@ Deno.test("reader prompt: 'Tax history is unavailable' never cancels the payment
   assert(LISTING_SYSTEM.includes("Tax history is unavailable"));
   assert(LISTING_SYSTEM.includes("payment breakdown with no photo, address or price"));
 });
+
+Deno.test("cleanListing passes new_build through (CO new construction tax estimate 1.1%)", () => {
+  assertEquals(cleanListing({ is_listing: true, address: "13754 Daffodil Way, Parker, CO 80134", price: 699990, new_build: true }).new_build, true);
+  assertEquals(cleanListing({ is_listing: true, price: 500000 }).new_build, false);
+});

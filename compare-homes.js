@@ -12,6 +12,10 @@
 (function () {
   const FN = SUPABASE_URL + "/functions/v1/draft-reader";
   const INS_PCT = 0.55, TAX_PCT = 0.80, MAX_HOMES = 6, MAX_PICS = 12;
+  // David 2026-12-20: new construction in Colorado usually runs about 1.1% a year in taxes
+  const NEW_CO_TAX_PCT = 1.1;
+  const isCO = (a) => /,\s*(CO|Colorado)\b/i.test(a || "");
+  const taxPct = (h) => (h && h.new_build && isCO(h.address) ? NEW_CO_TAX_PCT : TAX_PCT);
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } };
   const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const money = (v) => "$" + Math.round(+v || 0).toLocaleString("en-US");
@@ -285,7 +289,7 @@
       if (!x.is_listing) { h.status = "err"; h.err = "This doesn't look like a home listing."; }
       else Object.assign(h, { status: "ok", address: x.address, price: x.price, taxes: x.taxes, taxes_source: x.taxes_source, hoa: x.hoa, hoa_source: x.hoa_source,
         credit: x.credit, credit_use: x.offer_choice ? "" : "costs", offer_choice: x.offer_choice, buydown: x.buydown === "other" ? "none" : x.buydown, other_offer: x.buydown === "other",
-        seller_offer: x.seller_offer, beds: x.beds, baths: x.baths, sqft: x.sqft, note: x.note, est_taxes: false, look: x.look || null });
+        seller_offer: x.seller_offer, beds: x.beds, baths: x.baths, sqft: x.sqft, note: x.note, est_taxes: false, look: x.look || null, new_build: !!x.new_build });
       if (h.status === "ok") { h.parts = [snap(h)]; combine(); }
     } else { h.status = "err"; h.err = ERR[j && j.error] || "We couldn't read this one. Try a clearer screenshot, or type it in."; }
     if (!homes.some((x) => x.status === "reading") && homes.length > MAX_HOMES) { homes = homes.slice(0, MAX_HOMES); msg = `Up to ${MAX_HOMES} homes at a time. We kept the first ${MAX_HOMES}.`; }
@@ -297,7 +301,7 @@
      screenshots of one home. We put them together when: the buyer tapped "Another screenshot of this home", the
      street address matches, or two pictures picked together sit next to each other and one of them has no address
      (unless their prices disagree). "Not the same home? Split" undoes it. */
-  const READ_KEYS = ["address", "price", "taxes", "taxes_source", "hoa", "hoa_source", "credit", "credit_use", "offer_choice", "buydown", "other_offer", "seller_offer", "beds", "baths", "sqft", "note", "thumb", "look"];
+  const READ_KEYS = ["address", "price", "taxes", "taxes_source", "hoa", "hoa_source", "credit", "credit_use", "offer_choice", "buydown", "other_offer", "seller_offer", "beds", "baths", "sqft", "note", "thumb", "look", "new_build"];
   const snap = (h) => { const o = {}; READ_KEYS.forEach((k) => { o[k] = h[k]; }); return o; };
   const street = (a) => (a || "").split(",")[0].toLowerCase().replace(/[^a-z0-9 ]/g, " ")
     .replace(/\b(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|place|pl|boulevard|blvd|way|circle|cir|terrace|ter|trail|trl|parkway|pkwy|unit|apt)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -310,7 +314,7 @@
     if (!g.ans_hoa && HOAR.indexOf(h.hoa_source) > HOAR.indexOf(g.hoa_source)) { g.hoa = h.hoa; g.hoa_source = h.hoa_source; }
     if (+h.credit > (+g.credit || 0)) { g.credit = h.credit; g.offer_choice = h.offer_choice; g.credit_use = h.credit_use; }
     if ((!g.buydown || g.buydown === "none") && h.buydown && h.buydown !== "none") g.buydown = h.buydown;
-    g.other_offer = !!(g.other_offer || h.other_offer);
+    g.other_offer = !!(g.other_offer || h.other_offer); g.new_build = !!(g.new_build || h.new_build);
     if (h.seller_offer && !(g.seller_offer || "").includes(h.seller_offer)) g.seller_offer = g.seller_offer ? g.seller_offer + " · " + h.seller_offer : h.seller_offer;
     g.note = ""; // "only a price is shown" and the like no longer hold once the pictures are put together
     if (!g.thumb) g.thumb = h.thumb;
@@ -368,7 +372,7 @@
   function qHtml(x) {
     const nm = `<b>${esc(shortName(x.h, x.i))}:</b> `;
     if (x.k === "price") return `<p>${nm}we couldn't find the price. What's the asking price?</p><div class="chm-qin"><span>$</span><input type="number" inputmode="numeric" min="0" step="1000" data-qin="price" aria-label="Asking price"><button type="button" data-qa="price">OK</button></div>`;
-    if (x.k === "taxes") { const est = Math.round(x.h.price * TAX_PCT / 100); return `<p>${nm}the listing doesn't show property taxes. Do you know them?</p><div class="chm-chips"><button type="button" data-qa="taxes-est">Use our estimate (${money(est / 12)}/mo)</button><button type="button" data-qa="taxes-type">I'll type it</button></div><div class="chm-qin" hidden data-qbox="taxes"><span>$</span><input type="number" inputmode="numeric" min="0" step="100" data-qin="taxes" aria-label="Property taxes per year"><em>/yr</em><button type="button" data-qa="taxes">OK</button></div>`; }
+    if (x.k === "taxes") { const est = Math.round(x.h.price * taxPct(x.h) / 100); return `<p>${nm}the listing doesn't show property taxes. Do you know them?</p><div class="chm-chips"><button type="button" data-qa="taxes-est">Use our estimate (${money(est / 12)}/mo)</button><button type="button" data-qa="taxes-type">I'll type it</button></div><div class="chm-qin" hidden data-qbox="taxes"><span>$</span><input type="number" inputmode="numeric" min="0" step="100" data-qin="taxes" aria-label="Property taxes per year"><em>/yr</em><button type="button" data-qa="taxes">OK</button></div>`; }
     if (x.k === "hoa") return `<p>${nm}the listing doesn't say if there's an HOA. Is there one?</p><div class="chm-chips"><button type="button" data-qa="hoa-no">No HOA</button><button type="button" data-qa="hoa-type">Yes, I'll type it</button><button type="button" data-qa="hoa-unsure">Not sure</button></div><div class="chm-qin" hidden data-qbox="hoa"><span>$</span><input type="number" inputmode="numeric" min="0" step="5" data-qin="hoa" aria-label="HOA dues per month"><em>/mo</em><button type="button" data-qa="hoa">OK</button></div>`;
     return `<p>${nm}the seller is offering ${money(x.h.credit)}. How would you like to use it?</p><div class="chm-chips"><button type="button" data-qa="use-costs">Toward closing costs</button><button type="button" data-qa="use-rate">Lower my payment (rate buydown)</button></div>`;
   }
@@ -376,7 +380,7 @@
     const x = questions()[0]; if (!x) return;
     const h = x.h, val = (k) => +((box.querySelector(`[data-qin="${k}"]`) || {}).value || 0);
     if (a === "price") { const v = val("price"); if (v < 10000) return; h.price = Math.round(v); }
-    else if (a === "taxes-est") { h.taxes = Math.round(h.price * TAX_PCT / 100); h.est_taxes = true; h.ans_taxes = true; }
+    else if (a === "taxes-est") { h.taxes = Math.round(h.price * taxPct(h) / 100); h.est_taxes = true; h.ans_taxes = true; }
     else if (a === "taxes-type" || a === "hoa-type") { const b = box.querySelector(`[data-qbox="${a.split("-")[0]}"]`); b.hidden = false; b.querySelector("input").focus(); return; }
     else if (a === "taxes") { const v = val("taxes"); if (!(v > 0)) return; h.taxes = Math.round(v); h.est_taxes = false; h.ans_taxes = true; }
     else if (a === "hoa-no" || a === "hoa-unsure") { h.hoa = 0; h.ans_hoa = true; h.hoa_unsure = a === "hoa-unsure"; }
@@ -789,7 +793,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       ${isClient() && !homes.some((h) => h.inplan) ? `<button type="button" class="chm-tip" data-gonext="1">${HOUSE}<span><b>Like one?</b> Use it in your whole plan: payment, Future Refinance and every calculator.</span><i aria-hidden="true">↓</i></button>` : ""}
       <div class="chm-sw" hidden><span class="chm-swt">Swipe for next home →</span><span class="chm-swc"></span><button type="button" class="chm-btn out sm" data-nexthome="1">Next home ›</button></div>
       <div class="chm-tw"><table class="chm-t"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
-      <p class="chm-fine"><span class="mk">*</span> Our estimate: home insurance ${INS_PCT}% of the price a year${L.some((x) => x.h.est_taxes) ? `, property taxes ${TAX_PCT}% when the listing doesn't show them` : ""}. ${o.type === "conv" && +o.downPct < 20 ? (isPub() ? "Mortgage insurance is our estimate for good credit. " : "Mortgage insurance from the same option. ") : ""}${anyBd ? "Year 1 is the payment while the seller's buydown lasts. " : ""}${isPub() ? "Closing costs are our typical purchase fees for each price." : "Closing costs follow your plan's fees for each price."} Estimates only, not a rate quote or a loan offer. Equal Housing Lender.</p>
+      <p class="chm-fine"><span class="mk">*</span> Our estimate: home insurance ${INS_PCT}% of the price a year${L.some((x) => x.h.est_taxes) ? `, property taxes ${TAX_PCT}% when the listing doesn't show them${L.some((x) => x.h.est_taxes && taxPct(x.h) !== TAX_PCT) ? ` (${NEW_CO_TAX_PCT}% for new construction in Colorado)` : ""}` : ""}. ${o.type === "conv" && +o.downPct < 20 ? (isPub() ? "Mortgage insurance is our estimate for good credit. " : "Mortgage insurance from the same option. ") : ""}${anyBd ? "Year 1 is the payment while the seller's buydown lasts. " : ""}${isPub() ? "Closing costs are our typical purchase fees for each price." : "Closing costs follow your plan's fees for each price."} Estimates only, not a rate quote or a loan offer. Equal Housing Lender.</p>
       ${msg ? `<div class="chm-msg${/^Added|^Sent|^Thanks/.test(msg) ? " good" : ""}">${esc(msg)}</div>` : ""}
       <div class="chm-foot">${isClient() ? '<button type="button" class="chm-btn navy" data-act="send">Send these to Stephanie</button>' : isPub() ? '<button type="button" class="chm-btn navy" data-act="pubsend">Have Stephanie check these</button>' : ""}<button type="button" class="chm-link" data-act="back">‹ Add or change homes</button>${isStaff() && !(typeof current !== "undefined" && current) ? '<span class="chm-left">Save this client to keep these homes.</span>' : ""}</div>`;
   }
