@@ -1213,6 +1213,20 @@ body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #print
   body.app .intro .intro-homes { order: 1; float: none; width: auto; margin: 12px -6px 0 }
 }
 @media print { .intro-homes { display: none !important } }
+/* "Want to see more?" on client links (David 2026-12-19) */
+.see-more { background: #fff; border: 1px solid var(--line, #E6DED1); border-radius: 18px; padding: 16px 18px 8px; margin: 18px 0 }
+.see-more[hidden] { display: none }
+.see-more h2 { font-family: var(--font-display); font-size: 21px; font-weight: 600; margin: 0 0 4px }
+.see-more > p { margin: 0 0 8px; color: var(--muted, #55606A); font-size: 15px }
+.see-more .sm-it { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid #F0EAE0 }
+.see-more .sm-ic { width: 40px; height: 40px; border-radius: 12px; background: #E3F5F5; color: #1f7f80; display: grid; place-items: center; flex: none }
+.see-more .sm-t { flex: 1; min-width: 0 } .see-more .sm-t b { display: block; font-size: 15.5px } .see-more .sm-t span { font-size: 13.5px; color: var(--muted, #55606A) }
+.see-more .sm-ask { flex: none; border: 1.5px solid var(--teal, #3CC0C1); color: #1f7f80; background: #fff; border-radius: 999px; font: inherit; font-size: 13.5px; font-weight: 700; padding: 7px 12px; cursor: pointer; white-space: nowrap }
+.see-more .sm-ask.done { background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); cursor: default }
+.see-more .sm-msg { background: var(--navy, #1B2A3A); color: #fff; border-radius: 14px; padding: 11px 14px; font-size: 14.5px; margin: 4px 0 10px }
+#moreNote .mn-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap } #moreNote .mn-r + .mn-r { margin-top: 8px }
+@media print { .see-more, #moreNote { display: none !important } }
+
 /* Two homes, "Which one?" in the middle (David 2026-12-19: our bush-house-bush twice, teal and gold windows) */
 .th-art { position: relative; display: block; padding-top: 50px; color: #F5F0E8 }
 .th-art .th-row { display: flex; align-items: flex-end; justify-content: center }
@@ -1751,6 +1765,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section id="bahSec" class="calc-pane" hidden></section>
   <section id="reinvestSec" class="calc-pane" hidden></section>
   <div class="next-tool" id="nextTool" hidden></div>
+  <section class="see-more" id="seeMore" hidden aria-label="Want to see more?"></section>
 
   <section class="next-steps" id="nextSteps">
     <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
@@ -3244,6 +3259,7 @@ function drawTabs() {
   if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
   $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length + extra < 2);
   drawWays(ro && !publicTool);
+  drawSeeMore(ro && !publicTool && !!clientToken);
   tabArrows(); setTimeout(tabArrows, 400);
   if (ro) return;
   $("tabShared").checked = isShared(c); if (document.activeElement !== $("tabTitle")) $("tabTitle").value = c.title;
@@ -3296,6 +3312,81 @@ function goWay(i) {
   if (w.kind === "fr" || w.kind === "homes") return; // the Future Refinance tab scrolls to its own card; Compare homes opens full screen
   // one scroll, to the tool's heading under the bar (two scrolls at once got cut short on iPhones: David 2026-12-19)
   setTimeout(() => scrollUnder(toolHead()), 60);
+}
+/* "Want to see more?" on client links (David 2026-12-19): a few common tools Stephanie didn't include. A tap asks her to add it
+   (instant email + a note in the client's file with "Add it"); clients never add calculators themselves. */
+const MORE_BUY = ["fr", "cow", "rvb", "amort"], MORE_REFI = ["amort", "debt", "equity", "heloc"];
+const MORE_LABEL = (k) => k === "fr" ? "Future Refinance" : KIND_LABEL[k] || k;
+let moreAsked = null, moreBusy = {};
+function moreMissing() {
+  if (!file) return [];
+  const have = new Set(file.calcs.map((c) => c.kind));
+  const fc = file.calcs.find((c) => c.kind === "compare"), frOn = !!((fc && fc.id === file.active ? state.frefi : fc && fc.data && fc.data.frefi) || {}).on;
+  if (frOn) have.add("fr");
+  const list = isRefiFile() ? MORE_REFI : MORE_BUY;
+  return list.filter((k) => !have.has(k) && (k === "fr" ? !!fc && !isRefiFile() : !!CALCS[k])).slice(0, 4);
+}
+async function moreCall(body) {
+  const r = await fetch(LEAD_FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
+    body: JSON.stringify(Object.assign({ mode: "more", token: clientToken }, body)) });
+  return r.json().catch(() => ({}));
+}
+function drawSeeMore(on) {
+  const el = $("seeMore"); if (!el) return;
+  const miss = on ? moreMissing() : [];
+  el.hidden = !miss.length;
+  if (!miss.length) return;
+  if (moreAsked === null) { moreAsked = new Set(); moreCall({ action: "list" }).then((j) => { (j.kinds || []).forEach((k) => moreAsked.add(k)); drawSeeMore(true); }).catch(() => {}); }
+  const icon = (k) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON[k] || WAY_ICON.other}</svg>`;
+  el.innerHTML = `<h2>Want to see more?</h2><p>Stephanie can add any of these to your plan. Tap one and she'll set it up with your numbers.</p>` + miss.map((k) => {
+    const asked = moreAsked.has(k), busy = moreBusy[k];
+    return `<div class="sm-it"><span class="sm-ic">${icon(k)}</span><span class="sm-t"><b>${escH(MORE_LABEL(k))}</b><span>${asked ? "Asked. Stephanie will add it." : escH(WAY_TEASE[k] || "")}</span></span><button type="button" class="sm-ask${asked ? " done" : ""}" data-more-ask="${k}"${asked || busy ? " disabled" : ""}>${asked ? "✓ Asked" : busy ? "Sending…" : "Ask Stephanie"}</button></div>`;
+  }).join("") + (el.dataset.msg ? `<p class="sm-msg" role="status">${escH(el.dataset.msg)}</p>` : "");
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest && e.target.closest("[data-more-ask]"); if (!b) return;
+  const k = b.dataset.moreAsk, el = $("seeMore");
+  moreBusy[k] = true; el.dataset.msg = ""; drawSeeMore(true);
+  let j = {};
+  try { j = await moreCall({ action: "ask", kind: k, staff_device: localStorage.getItem("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1" }); } catch (er) { j = {}; }
+  moreBusy[k] = false;
+  if (j.ok) { moreAsked.add(k); el.dataset.msg = `Thanks! Stephanie will add ${MORE_LABEL(k)} to your plan and let you know. It'll show up right here on this same link.`; }
+  else el.dataset.msg = "Couldn't send just now. Please try again, or call or text Stephanie at (303) 931-6776.";
+  drawSeeMore(true);
+});
+// Staff: what the client asked to see, with "Add it" (adds the tool with the client's numbers; autosave keeps it)
+async function moreStaffNote() {
+  const old = $("moreNote"); if (old) old.remove();
+  if (!current || !current.id) return;
+  const id = current.id;
+  let rows = [];
+  try { const { data } = await sb.from("more_asks").select("kind, asked_at").eq("comparison_id", id).is("done_at", null); rows = data || []; } catch (e) { return; }
+  if (!current || current.id !== id) return;
+  const have = new Set(file.calcs.map((c) => c.kind)); const fc = file.calcs.find((c) => c.kind === "compare"); if (fc && ((fc.id === file.active ? state.frefi : fc.data && fc.data.frefi) || {}).on) have.add("fr");
+  rows = rows.filter((r) => !have.has(r.kind) && (r.kind === "fr" || CALCS[r.kind]));
+  if (!rows.length) return;
+  const who = ((current.client_name || "").trim().split(/\s+/)[0]) || "Your client";
+  const n = document.createElement("div"); n.id = "moreNote"; n.className = "plan-home-note"; n.setAttribute("role", "status");
+  const draw = () => {
+    n.innerHTML = rows.map((r) => `<div class="mn-r"><span class="phb-i" aria-hidden="true">💬</span><span class="phb-t"><b>${escH(who)}</b> asked to see <b>${escH(MORE_LABEL(r.kind))}</b>.</span><span class="phb-btns"><button type="button" class="phb-b" data-more-add="${r.kind}">Add it</button><button type="button" class="phb-x" data-more-skip="${r.kind}">Not now</button></span></div>`).join("");
+    if (!rows.length) n.remove();
+  };
+  draw();
+  const hub = $("hubSec"); hub.parentNode.insertBefore(n, hub);
+  n.addEventListener("click", async (e) => {
+    const add = e.target.closest("[data-more-add]"), skip = e.target.closest("[data-more-skip]"); if (!add && !skip) return;
+    const k = (add || skip).dataset.moreAdd || (add || skip).dataset.moreSkip;
+    if (add) {
+      if (k === "fr") {
+        let c = file.calcs.find((x) => x.kind === "compare"); if (!c) return;
+        if (file.active !== c.id) activate(c.id);
+        state.frefi = { on: true, yr: 3, drop: 1, fixed: false, rate: null, cost: null, roll: true, view: "fr" }; frChanged(true);
+      } else { addCalc(k); }
+      calcChanged();
+    }
+    rows = rows.filter((r) => r.kind !== k); draw();
+    try { await sb.from("more_asks").update({ done_at: new Date().toISOString(), added: !!add }).eq("comparison_id", id).eq("kind", k); } catch (er) { /* shows again next time */ }
+  });
 }
 function drawWays(on) {
   const ways = on ? wayTabs() : [], n = ways.length, cur = Math.max(0, ways.findIndex((w) => w.on));
@@ -5054,6 +5145,7 @@ async function openComparison(id) {
   }
   asRestore(data);
   if (window.tmcHomesStaffNote) tmcHomesStaffNote();
+  moreStaffNote();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 async function save(auto) {
@@ -5939,7 +6031,7 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261219a"></script>
-<script src="compare-homes.js?v=20261220b"></script>
+<script src="compare-homes.js?v=20261220c"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.

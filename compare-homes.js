@@ -117,6 +117,57 @@
     applyAll(h, planOrig);
     paintPlanBar(h);
   }
+  /* A little drawing of each home (David 2026-12-19): we never keep the screenshot, so the reader notes a few facts
+     (style, stories, garage, porch, color) and we draw it in our line style with the teal roofline. */
+  const LOOK_COLORS = { white: "#F4F1EA", gray: "#D3D7DB", blue: "#C9D6E2", tan: "#EAD9C2", brown: "#CDB49A", red: "#E2B8AE", green: "#CFDCC8", yellow: "#F0E1A8", black: "#8E969E" };
+  const LOOK_ORDER = ["blue", "tan", "green", "gray", "yellow", "red"];
+  function lookOf(h, i) {
+    const l = h.look || {};
+    return { style: ["house", "ranch", "townhome", "condo"].includes(l.style) ? l.style : "house", stories: Math.min(Math.max(+l.stories || 0, 0), 3),
+      garage: Math.min(Math.max(+l.garage || 0, 0), 3), porch: !!l.porch, color: LOOK_COLORS[l.color] ? l.color : LOOK_ORDER[(i || 0) % LOOK_ORDER.length] };
+  }
+  function houseSvg(h, i, w) {
+    const o = lookOf(h, i), c = LOOK_COLORS[o.color], base = 74;
+    const multi = o.style === "townhome" || o.style === "condo";
+    const st = o.stories || (o.style === "ranch" ? 1 : multi ? 2 : 1), wide = o.style === "ranch";
+    const W = multi ? 64 : wide ? 70 : 54, gw = multi ? 0 : o.garage >= 2 ? 28 : o.garage ? 22 : 0;
+    const x0 = (120 - W - gw) / 2, hh = o.style === "condo" ? 52 : st >= 3 ? 52 : st === 2 ? 40 : 26, top = base - hh;
+    const flat = o.style === "condo", peak = top - (flat ? 0 : multi ? 12 : 18);
+    let g = `<path d="M4 ${base} H116" stroke="#BDBDBD"/><path d="M6 ${base} q4 -9 8 0 q4 -9 8 0" fill="#DDEFE6"/>`;
+    if (gw) {
+      const gx = x0 + W, gy = base - 22;
+      g += `<path d="M${gx} ${gy} H${gx + gw} V${base} H${gx}" fill="${c}"/><path d="M${gx - 2} ${gy} L${gx + gw / 2} ${gy - 8} L${gx + gw + 2} ${gy}" stroke="#3CC0C1" stroke-width="2.4"/>`
+        + `<rect x="${gx + 4}" y="${gy + 8}" width="${gw - 8}" height="${base - gy - 8}" fill="#fff"/><path d="M${gx + 4} ${gy + 13} H${gx + gw - 4} M${gx + 4} ${gy + 18} H${gx + gw - 4}" stroke-width="1"/>`;
+    } else g += `<path d="M100 ${base} q4 -9 8 0" fill="#DDEFE6"/>`;
+    g += `<rect x="${x0}" y="${top}" width="${W}" height="${hh}" fill="${c}"/>`;
+    if (flat) g += `<path d="M${x0 - 3} ${top} H${x0 + W + 3}" stroke="#3CC0C1" stroke-width="3"/>`;
+    else g += `<path d="M${x0} ${top} L${x0 + W / 2} ${peak + 3} L${x0 + W} ${top}" fill="${c}"/><path d="M${x0 - 5} ${top + 2} L${x0 + W / 2} ${peak} L${x0 + W + 5} ${top + 2}" stroke="#3CC0C1" stroke-width="3"/>`;
+    const win = (x, y) => `<rect x="${x}" y="${y}" width="9" height="9" fill="#fff"/><path d="M${x + 4.5} ${y} V${y + 9} M${x} ${y + 4.5} H${x + 9}" stroke-width="1"/>`;
+    if (multi) { // two units side by side, each with a door
+      g += `<path d="M${x0 + W / 2} ${top} V${base}" stroke-width="1.6"/>`;
+      [x0 + 4, x0 + W / 2 + 4].forEach((x) => { g += `<rect x="${x}" y="${base - 15}" width="9" height="15" fill="#fff"/>` + win(x + 13, base - 16); for (let r = 1; r < Math.max(st, flat ? 3 : 2); r++) g += win(x + 2, base - 16 - r * 14) + win(x + 15, base - 16 - r * 14); });
+    } else {
+      const dx = x0 + W / 2 - 5;
+      g += `<rect x="${dx}" y="${base - 15}" width="10" height="15" fill="#fff"/>` + win(x0 + 7, base - 16) + win(x0 + W - 16, base - 16);
+      for (let r = 1; r < st; r++) g += win(x0 + 7, base - 16 - r * 14) + win(x0 + W / 2 - 4.5, base - 16 - r * 14) + win(x0 + W - 16, base - 16 - r * 14);
+      if (o.porch) g += `<path d="M${dx - 9} ${base - 19} H${dx + 19} M${dx - 7} ${base - 19} V${base} M${dx + 17} ${base - 19} V${base}" stroke-width="1.6"/>`;
+    }
+    return `<svg class="chm-draw" viewBox="0 ${multi || st >= 3 ? 6 : 14} 120 ${multi || st >= 3 ? 72 : 64}" width="${w}" height="${Math.round(w * (multi || st >= 3 ? 72 : 64) / 120)}" aria-hidden="true" fill="none" stroke="#1B2A3A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${g}</svg>`;
+  }
+  const LOOK_WORDS = (h, i) => {
+    const o = lookOf(h, i), l = h.look || {};
+    const st = { house: "", ranch: "Ranch", townhome: "Townhome", condo: "Condo" }[o.style];
+    return [st, !st && l.stories ? `${l.stories} ${l.stories === 1 ? "story" : "stories"}` : "", o.garage ? `${o.garage}-car garage` : "", o.porch ? "front porch" : "", l.color && l.color !== "unknown" ? l.color : ""].filter(Boolean);
+  };
+  function lookEdit(h, i) {
+    const o = lookOf(h, i), sel = (k, opts) => `<select data-h="${h.id}" data-look="${k}" aria-label="${k}">${opts.map(([v, t]) => `<option value="${v}"${String(o[k]) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+    return `<details class="chm-look"><summary>Not quite right? Change the look</summary><div class="chm-lk">
+      ${sel("style", [["house", "House"], ["ranch", "Ranch"], ["townhome", "Townhome"], ["condo", "Condo"]])}
+      ${sel("stories", [[1, "1 story"], [2, "2 stories"], [3, "3 stories"]])}
+      ${sel("garage", [[0, "No garage"], [1, "1-car garage"], [2, "2-car garage"], [3, "3-car garage"]])}
+      ${sel("color", Object.keys(LOOK_COLORS).map((k) => [k, k[0].toUpperCase() + k.slice(1)]))}
+      <label class="chm-lkp"><input type="checkbox" data-h="${h.id}" data-look="porch"${o.porch ? " checked" : ""}> Porch</label></div></details>`;
+  }
   const HOUSE = '<svg viewBox="1.2 1.5 28 28" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 25H10V18.6"/><path d="M8.2 19L17 11.2 25.8 19"/><path d="M23.8 18.6V25h3"/><path d="M21.2 13.6V10.6h2.2V15.6"/><path d="M22.3 8.6c-.9-.8.9-1.4 0-2.4s.6-1.4 0-2"/><path d="M12.6 25v-5h2.8v5"/><rect x="17.6" y="19.4" width="2.8" height="2.8" fill="currentColor" stroke="none"/></svg>';
   function paintPlanBar(h) {
     let bar = document.getElementById("planHomeBar");
@@ -234,7 +285,7 @@
       if (!x.is_listing) { h.status = "err"; h.err = "This doesn't look like a home listing."; }
       else Object.assign(h, { status: "ok", address: x.address, price: x.price, taxes: x.taxes, taxes_source: x.taxes_source, hoa: x.hoa, hoa_source: x.hoa_source,
         credit: x.credit, credit_use: x.offer_choice ? "" : "costs", offer_choice: x.offer_choice, buydown: x.buydown === "other" ? "none" : x.buydown, other_offer: x.buydown === "other",
-        seller_offer: x.seller_offer, beds: x.beds, baths: x.baths, sqft: x.sqft, note: x.note, est_taxes: false });
+        seller_offer: x.seller_offer, beds: x.beds, baths: x.baths, sqft: x.sqft, note: x.note, est_taxes: false, look: x.look || null });
       if (h.status === "ok") { h.parts = [snap(h)]; combine(); }
     } else { h.status = "err"; h.err = ERR[j && j.error] || "We couldn't read this one. Try a clearer screenshot, or type it in."; }
     if (!homes.some((x) => x.status === "reading") && homes.length > MAX_HOMES) { homes = homes.slice(0, MAX_HOMES); msg = `Up to ${MAX_HOMES} homes at a time. We kept the first ${MAX_HOMES}.`; }
@@ -246,7 +297,7 @@
      screenshots of one home. We put them together when: the buyer tapped "Another screenshot of this home", the
      street address matches, or two pictures picked together sit next to each other and one of them has no address
      (unless their prices disagree). "Not the same home? Split" undoes it. */
-  const READ_KEYS = ["address", "price", "taxes", "taxes_source", "hoa", "hoa_source", "credit", "credit_use", "offer_choice", "buydown", "other_offer", "seller_offer", "beds", "baths", "sqft", "note", "thumb"];
+  const READ_KEYS = ["address", "price", "taxes", "taxes_source", "hoa", "hoa_source", "credit", "credit_use", "offer_choice", "buydown", "other_offer", "seller_offer", "beds", "baths", "sqft", "note", "thumb", "look"];
   const snap = (h) => { const o = {}; READ_KEYS.forEach((k) => { o[k] = h[k]; }); return o; };
   const street = (a) => (a || "").split(",")[0].toLowerCase().replace(/[^a-z0-9 ]/g, " ")
     .replace(/\b(street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|place|pl|boulevard|blvd|way|circle|cir|terrace|ter|trail|trl|parkway|pkwy|unit|apt)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -263,6 +314,8 @@
     if (h.seller_offer && !(g.seller_offer || "").includes(h.seller_offer)) g.seller_offer = g.seller_offer ? g.seller_offer + " · " + h.seller_offer : h.seller_offer;
     g.note = ""; // "only a price is shown" and the like no longer hold once the pictures are put together
     if (!g.thumb) g.thumb = h.thumb;
+    const known = (l) => (l && l.style && l.style !== "unknown" ? 2 : 0) + (l && l.color && l.color !== "unknown" ? 1 : 0);
+    if (!g.look_fix && known(h.look) > known(g.look)) g.look = h.look;
     g.parts = (g.parts || [snap(g)]).concat(h.parts || [snap(h)]);
   }
   function combine() {
@@ -339,7 +392,7 @@
       const r = by.get(h);
       return { address: h.address || "", price: h.price, taxes: h.taxes || 0, hoa: h.hoa || 0, credit: h.credit || 0, credit_use: h.credit_use === "rate" ? "rate" : "costs",
         buydown: h.buydown || "none", seller_offer: h.seller_offer || "", est_taxes: !!h.est_taxes, beds: h.beds || 0, baths: h.baths || 0, sqft: h.sqft || 0,
-        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan };
+        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan, look: h.look || null };
     });
   }
   function fromSaved(list) {
@@ -572,6 +625,17 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-msg.good { background: #e6f4ec; color: #1f5f3f }
 .chm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 6px 0 12px }
 .chm-card { background: #fff; border: 1px solid var(--line, #E6DED1); border-radius: 14px; padding: 10px 12px; font-size: 14px }
+.chm-ch { display: flex; align-items: center; gap: 10px; margin-bottom: 2px }
+.chm-ch .chm-draw { flex: none }
+.chm-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px }
+.chm-tags span { font-size: 12px; background: #F6F1E8; border-radius: 999px; padding: 2px 8px; color: var(--navy, #1B2A3A) }
+.chm-look { margin-top: 8px; font-size: 13.5px }
+.chm-look summary { color: #1f7f80; font-weight: 600; cursor: pointer }
+.chm-lk { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center }
+.chm-lk select { font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line, #E6DED1); border-radius: 8px; background: #fff }
+.chm-lkp { display: inline-flex; gap: 4px; align-items: center }
+.chm-hd .chm-draw { display: block; margin: 0 auto 2px }
+@media print { .chm-look { display: none } }
 .chm-card h3 { margin: 0 0 6px; font-family: Lora, Georgia, serif; font-size: 16px; font-weight: 600 }
 .chm-kv { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 0 } .chm-kv > span:first-child { color: var(--muted, #55606A) }
 .chm-kv label { display: inline-flex; align-items: center; gap: 2px; font-weight: 600 }
@@ -660,7 +724,9 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const cards = homes.map((h, i) => {
       if (h.status !== "ok") return "";
       const offer = h.credit > 0 ? `${money(h.credit)} ${h.credit_use === "rate" ? "to lower the rate" : h.credit_use === "costs" ? "toward costs" : "offered"}` : h.buydown !== "none" && h.buydown ? `${h.buydown} rate buydown` : "";
-      return `<div class="chm-card"><h3>${esc(shortName(h, i))}</h3>
+      const lw = LOOK_WORDS(h, i);
+      return `<div class="chm-card"><div class="chm-ch">${houseSvg(h, i, 96)}<h3>${esc(shortName(h, i))}</h3></div>
+        ${lw.length ? `<div class="chm-tags">${lw.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
         ${field(h, "price", "Price")}
         ${field(h, "taxes", "Property taxes" + (h.est_taxes ? ' <span class="chm-est">our estimate</span>' : ""), "/yr")}
         ${field(h, "hoa", "HOA", "/mo")}
@@ -670,7 +736,8 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
         ${offer ? `<div class="chm-kv"><span>Seller offer</span><span class="chm-offer">${esc(offer)}</span></div>` : ""}
         ${h.seller_offer ? `<div class="chm-note">Listing says: “${esc(h.seller_offer)}”</div>` : ""}
         ${h.other_offer ? `<div class="chm-note">The listing mentions a special rate. Ask Stephanie how it compares.</div>` : ""}
-        ${h.note ? `<div class="chm-note">${esc(h.note)}</div>` : ""}</div>`;
+        ${h.note ? `<div class="chm-note">${esc(h.note)}</div>` : ""}
+        ${lookEdit(h, i)}</div>`;
     }).join("");
     return `<p class="chm-lead">Here's what we found. Tap any number to fix it.</p>
       ${q ? `<div class="chm-q" id="chmQ">${qHtml(q)}</div><p class="chm-left">${qs.length === 1 ? "Last question" : qs.length + " questions left"}</p>` : ""}
@@ -685,7 +752,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const o = res.opts[loan];
     const pills = res.opts.map((x) => `<button type="button" class="chm-lp" data-loan="${x.i}" aria-pressed="${x.i === loan}" aria-label="Option ${LETTERS[x.i]}: ${esc(x.name)}" style="--c:var(${COLORS[x.i]})"><span class="tag">${LETTERS[x.i]}</span><span class="nm">Option ${LETTERS[x.i]}</span></button>`).join("");
     const minPay = Math.min(...L.map((x) => x.r.total)), minCash = Math.min(...L.map((x) => x.r.cashToClose)), many = L.length > 1;
-    const head = `<tr><th></th>${L.map((x) => `<th${x.h.pinned ? ' class="pinned"' : ""}><div class="chm-hd">${pinBtn(x.h)}<span class="chm-hn">${esc(shortName(x.h, homes.indexOf(x.h)))}</span><small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small></div></th>`).join("")}</tr>`;
+    const head = `<tr><th></th>${L.map((x) => `<th${x.h.pinned ? ' class="pinned"' : ""}><div class="chm-hd">${pinBtn(x.h)}${houseSvg(x.h, homes.indexOf(x.h), 84)}<span class="chm-hn">${esc(shortName(x.h, homes.indexOf(x.h)))}</span><small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small></div></th>`).join("")}</tr>`;
     const row = (label, f, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td>${L.map((x) => `<td>${f(x)}</td>`).join("")}</tr>`;
     const grp = (t) => `<tr class="grp"><td colspan="${L.length + 1}">${t}</td></tr>`;
     const anyMI = L.some((x) => x.r.mi > 0.5), anyHoa = L.some((x) => x.h.hoa > 0), anyBd = L.some((x) => x.r.bd > 0), anyCr = L.some((x) => x.r.credit > 0.5);
@@ -840,6 +907,11 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       pubScenario(); draw(); queueSave(); return;
     }
     if (!h) return;
+    if (t.dataset.look) {
+      const i = homes.indexOf(h), l = lookOf(h, i), k2 = t.dataset.look;
+      l[k2] = k2 === "porch" ? t.checked : k2 === "stories" || k2 === "garage" ? +t.value : t.value;
+      h.look = l; h.look_fix = true; draw(); queueSave(); return;
+    }
     const k = t.dataset.k;
     if (k === "buydown") h.buydown = t.value;
     else {
