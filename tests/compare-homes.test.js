@@ -20,7 +20,7 @@ const ok = (c, m) => { if (!c) { fail++; console.log("FAIL", m); } else console.
 const LISTINGS = [
   { is_listing: true, address: "4821 Aspen Ct, Denver, CO", price: 485000, taxes: 3120, taxes_source: "listing", hoa: 0, hoa_source: "none_stated", credit: 0, buydown: "none", offer_choice: false, seller_offer: "", beds: 3, baths: 2, sqft: 1800, note: "" },
   { is_listing: true, address: "1190 Willow Ln, Denver, CO", price: 510000, taxes: 3480, taxes_source: "listing", hoa: 45, hoa_source: "listing", credit: 10000, buydown: "none", offer_choice: true, seller_offer: "$10,000 toward closing costs or rate buydown", beds: 4, baths: 2.5, sqft: 2100, note: "" },
-  { is_listing: true, address: "77 Ridge View Dr, Denver, CO", price: 499000, taxes: 0, taxes_source: "none", hoa: 120, hoa_source: "listing", credit: 0, buydown: "2-1", offer_choice: false, seller_offer: "Seller-paid 2-1 buydown", beds: 3, baths: 2, sqft: 1700, note: "" },
+  { is_listing: true, address: "77 Ridge View Dr, Denver, CO", price: 499000, taxes: 0, taxes_source: "none", hoa: 120, hoa_source: "listing", credit: 0, buydown: "2-1", offer_choice: false, seller_offer: "Seller-paid 2-1 buydown", beds: 3, baths: 2, sqft: 1700, note: "", new_build: true },
   { is_listing: true, address: "2260 Cedar St, Denver, CO", price: 465000, taxes: 3900, taxes_source: "listing", hoa: 0, hoa_source: "not_shown", credit: 0, buydown: "none", offer_choice: false, seller_offer: "", beds: 3, baths: 2, sqft: 1650, note: "" },
 ];
 
@@ -119,6 +119,7 @@ const LISTINGS = [
   await page.click('[data-qa="use-costs"]');
   const q2 = await page.textContent("#chmQ p");
   ok(/Ridge View/.test(q2) && /property taxes/.test(q2), "then Ridge View's missing taxes: " + q2);
+  ok(/\$457\/mo/.test(await page.textContent("#chmQ")), "Ridge View is new construction in Colorado: estimate uses 1.1% ($457/mo)");
   await page.click('[data-qa="taxes-est"]');
   const q3 = await page.textContent("#chmQ p");
   ok(/Cedar/.test(q3) && /HOA/.test(q3), "then Cedar's HOA: " + q3);

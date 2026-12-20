@@ -2156,17 +2156,18 @@ const LISTING_SCHEMA = {
     seller_credit: N, seller_credit_pct: N,
     buydown: { type: "string", enum: ["none", "1-0", "2-1", "3-2-1", "other"] },
     offer_choice: B, seller_offer: S,
-    beds: N, baths: N, sqft: N, note: S,
+    beds: N, baths: N, sqft: N, note: S, new_build: B,
     look: { type: "object", additionalProperties: false, properties: {
       style: { type: "string", enum: ["house", "ranch", "townhome", "condo", "unknown"] }, stories: N, garage: N, porch: B,
       color: { type: "string", enum: ["white", "gray", "blue", "tan", "brown", "red", "green", "yellow", "black", "unknown"] },
     }, required: ["style", "stories", "garage", "porch", "color"] },
   },
-  required: ["is_listing", "address", "price", "taxes_yearly", "taxes_source", "hoa_monthly", "hoa_source", "seller_credit", "seller_credit_pct", "buydown", "offer_choice", "seller_offer", "beds", "baths", "sqft", "note", "look"],
+  required: ["is_listing", "address", "price", "taxes_yearly", "taxes_source", "hoa_monthly", "hoa_source", "seller_credit", "seller_credit_pct", "buydown", "offer_choice", "seller_offer", "beds", "baths", "sqft", "note", "new_build", "look"],
 };
 export const LISTING_SYSTEM = `You read ONE home listing for a home buyer: a phone screenshot, a photo of a screen or flyer, or pasted listing text. Pull out only these facts about the home for sale, exactly as the listing shows them. Never guess a number that isn't shown.
 
 - is_listing: true if this shows a home for sale (or its details, including just a part of its listing page such as the tax history or the payment breakdown with no photo, address or price). false for anything else (a chat, a bank statement, a selfie...): then leave every other field empty or 0.
+- new_build: true if the listing says new construction, "built in" this year or later, to be built, or a builder/community listing. Otherwise false.
 - address: the street address (and city if shown), as written. "" if none.
 - price: the list or asking price in dollars. 0 if not shown. If there's a price cut, use the current price.
 - taxes_yearly: property taxes in dollars a YEAR (a monthly amount times 12). Prefer the actual tax amount from the facts or tax history (taxes_source "listing", use the most recent year). If the only tax figure is the website's own payment estimate or calculator, use it but set taxes_source "site_estimate". Not shown: 0 and "none".
@@ -2206,7 +2207,7 @@ export function cleanListing(o: Record<string, unknown>) {
     credit, buydown: ["1-0", "2-1", "3-2-1", "other"].includes(String(o.buydown)) ? String(o.buydown) : "none",
     offer_choice: o.offer_choice === true, seller_offer: s(o.seller_offer, 160),
     beds: Math.min(Math.max(Math.round((Number(o.beds) || 0) * 2) / 2, 0), 30), baths: Math.min(Math.max(Math.round((Number(o.baths) || 0) * 4) / 4, 0), 30),
-    sqft: LISTING_NUM(o.sqft, 100, 100000), note: s(o.note, 200), look: cleanLook(o.look),
+    sqft: LISTING_NUM(o.sqft, 100, 100000), note: s(o.note, 200), new_build: o.new_build === true, look: cleanLook(o.look),
   };
 }
 
