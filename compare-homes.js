@@ -482,7 +482,12 @@
     if (activeCalc() !== c) activate(c.id);
     if (state.scenarios.length >= 4) { msg = "The comparison has 4 options already. Remove one first, then try again."; draw(); return; }
     const { s } = homeScenario(h, state.scenarios[Math.min(loan, state.scenarios.length - 1)]);
-    s.name = String(s.name || "Option") + " - " + shortName(h, homes.indexOf(h));
+    // Copying an option that already has a home's street in its name swaps that street out (David 2026-12-20)
+    let base = String(s.name || "Option");
+    const tags = [s.home_tag, ...homes.map((x, i) => shortName(x, i))].filter(Boolean);
+    for (let again = true; again;) { again = false; for (const t of tags) if (base.endsWith(" - " + t)) { base = base.slice(0, -(t.length + 3)); again = true; } }
+    s.home_tag = shortName(h, homes.indexOf(h));
+    s.name = base + " - " + s.home_tag;
     state.scenarios.push(s);
     renderCards(); render();
     msg = `Added “${s.name}” as option ${LETTERS[state.scenarios.length - 1]} in the Loan comparison.`;
