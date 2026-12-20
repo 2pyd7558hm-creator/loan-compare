@@ -691,7 +691,12 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
 .calc-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px }
 .calc-head h2 { margin: 0 }
 .am-from { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; font-size: 14px; color: var(--muted) }
-.am-from .seg button { min-width: 38px; font-weight: 600 }
+/* The option letters look like the Loan comparison's A/B/C/D badges, in the same colors (David 2026-12-20) */
+.opt-use { display: inline-flex; gap: 8px; align-items: center; padding: 4px }
+.opt-use button { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; opacity: .45; transition: opacity .15s }
+.opt-use button:hover { opacity: .8 }
+.opt-use button[aria-pressed=true] { opacity: 1; box-shadow: 0 0 0 2px var(--surface, #fff), 0 0 0 4px var(--navy, #1B2A3A) }
+.opt-use .tag { width: 28px; height: 28px; font-size: 13px }
 .am-on { color: var(--fg); font-size: 13.5px }
 .am-round { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; margin-bottom: 12px }
 .am-round p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted) }
