@@ -213,6 +213,8 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   if (body && body.mode === "plan") return planTurn(req, origin, body, reply);
   // Client links: "Compare homes" reads a listing picture or text, and keeps their list of homes (see listingTurn, homesTurn)
   if (body && body.mode === "listing" && (body as { token?: unknown }).token) return listingTurn(req, origin, body, reply, false);
+  // The website's Compare homes (workspace.html?tool=homes): anyone, with the "I'm human" check and per-visitor limits
+  if (body && body.mode === "listing" && body.public === true) return listingTurn(req, origin, body, reply, false, true);
   if (body && body.mode === "homes") return homesTurn(origin, body, reply);
 
   // Everything else: signed-in staff only
@@ -1418,7 +1420,8 @@ async function notifyLead(row: any, calc = "") {
   const pass = Deno.env.get("GMAIL_APP_PASSWORD");
   if (!pass) return;
   const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
-  const to = Deno.env.get("LEAD_EMAIL_TO") || "scramm@xperthomelending.com";
+  // The website's Compare homes requests go where the client-link homes emails go (David 2026-12-19: scramm@thatmortgagecouple.com)
+  const to = calc === "Compare homes" ? Deno.env.get("HOMES_EMAIL_TO") || "scramm@thatmortgagecouple.com" : Deno.env.get("LEAD_EMAIL_TO") || "scramm@xperthomelending.com";
   const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
   const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
   if (calc) {
@@ -2189,7 +2192,11 @@ export function cleanListing(o: Record<string, unknown>) {
 
 // staff: true when the signed-in staff path called it (no share token needed). Otherwise the client link's token is checked.
 // deno-lint-ignore no-explicit-any
-async function listingTurn(req: Request, origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, staff: boolean) {
+// Website visitors (pub): the same "I'm human" check as the chat (Turnstile, once per session, remembered in ask_sessions),
+// then limits per visitor and per day: LISTING_MAX_PER_VISITOR_DAY (15), LISTING_MAX_PUBLIC_DAY (150) and the overall
+// LISTING_MAX_PER_DAY (300). COMPARE_HOMES_PUBLIC_ON=false turns the website version off. Internet addresses are never
+// stored, only a scrambled code ("ip:<hash>" in listing_reads.visitor, deleted after 90 days).
+async function listingTurn(req: Request, origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, staff: boolean, pub = false) {
   if (!staff && (!origin || !PUBLIC_ORIGINS.includes(origin))) return reply({ error: "origin" }, 403);
   if (Deno.env.get("COMPARE_HOMES_ON") === "false") return reply({ error: "off" }, 503);
   const key = Deno.env.get("ANTHROPIC_API_KEY");
@@ -2205,7 +2212,36 @@ async function listingTurn(req: Request, origin: string | null, body: any, reply
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   let cid: string | null = null;
   const now = Date.now(), dayAgo = new Date(now - 864e5).toISOString();
-  if (!staff) {
+  let pubVisitor: string | null = null;
+  if (pub) {
+    if (Deno.env.get("COMPARE_HOMES_PUBLIC_ON") === "false") return reply({ error: "off" }, 503);
+    const session = String(body.session || "");
+    if (!/^[0-9a-f-]{36}$/i.test(session)) return reply({ error: "bad_session" }, 400);
+    const xff = (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const ip = req.headers.get("cf-connecting-ip") || xff[xff.length - 1] || "unknown";
+    const ipHash = await sha(ip + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
+    const tsSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+    if (tsSecret) {
+      const { data: seen } = await admin.from("ask_sessions").select("id").eq("id", session).maybeSingle();
+      if (!seen) {
+        const tok = String(body.turnstile || "");
+        if (!tok) return reply({ error: "human_check" }, 403);
+        const fd = new FormData(); fd.append("secret", tsSecret); fd.append("response", tok);
+        // deno-lint-ignore no-explicit-any
+        const v: any = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: fd }).then((r) => r.json()).catch(() => ({}));
+        if (!v.success) return reply({ error: "human_check" }, 403);
+        await admin.from("ask_sessions").insert({ id: session, ip_hash: ipHash });
+      }
+    }
+    pubVisitor = "ip:" + ipHash;
+    const { count: mine, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("visitor", pubVisitor).gte("created_at", dayAgo);
+    if (cErr) return reply({ error: "not_set_up" }, 503);
+    if ((mine || 0) >= envInt("LISTING_MAX_PER_VISITOR_DAY", 15)) return reply({ error: "limit" }, 429);
+    const { count: web } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).like("visitor", "ip:%").gte("created_at", dayAgo);
+    if ((web || 0) >= envInt("LISTING_MAX_PUBLIC_DAY", 150)) return reply({ error: "busy" }, 429);
+    const { count: all } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).gte("created_at", dayAgo);
+    if ((all || 0) >= envInt("LISTING_MAX_PER_DAY", 300)) return reply({ error: "busy" }, 429);
+  } else if (!staff) {
     const token = String(body.token || "");
     if (!UUID.test(token) || /^[0-]+$/.test(token)) return reply({ error: "gone" }, 404);
     const { data: cmp } = await admin.from("comparisons").select("id").eq("share_token", token).eq("shared", true).maybeSingle();
@@ -2239,7 +2275,7 @@ async function listingTurn(req: Request, origin: string | null, body: any, reply
     if (e instanceof Anthropic.RateLimitError) return reply({ error: "busy" }, 429);
     return reply({ error: "ai_error" }, 502);
   }
-  await admin.from("listing_reads").insert({ comparison_id: cid, visitor: staff || body.staff_device === true ? "staff" : UUID.test(String(body.visitor || "")) ? String(body.visitor) : null });
+  await admin.from("listing_reads").insert({ comparison_id: cid, visitor: pubVisitor || (staff || body.staff_device === true ? "staff" : UUID.test(String(body.visitor || "")) ? String(body.visitor) : null) });
   if (Math.random() < 0.05) await admin.from("listing_reads").delete().lt("created_at", new Date(now - 90 * 864e5).toISOString());
   return reply({ home: cleanListing(out) });
 }

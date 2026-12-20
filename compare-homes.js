@@ -18,6 +18,8 @@
   // The client link's token (the page sets tmcClientToken a moment after it first draws the tabs)
   const token = () => window.tmcClientToken || (typeof clientToken !== "undefined" ? clientToken : null);
   const isClient = () => document.body.classList.contains("readonly") && !!token();
+  // The website version (workspace.html?tool=homes): anyone, nothing saved on our side
+  const isPub = () => document.body.classList.contains("homes-pub");
   const isStaff = () => document.body.classList.contains("staff") && !document.body.classList.contains("readonly");
   const staffDev = () => ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1";
 
@@ -35,7 +37,7 @@
   }
   // Shown only on purchase files that have a Loan comparison
   window.tmcHomesOk = function () {
-    try { return !!cmpCalc() && !isRefiFile() && (isClient() || isStaff()); } catch (e) { return false; }
+    try { return !!cmpCalc() && (isPub() || (!isRefiFile() && (isClient() || isStaff()))); } catch (e) { return false; }
   };
 
   /* ---------- The math for one home ---------- */
@@ -132,6 +134,30 @@
     syncPlan(); queueSave();
   }
 
+  /* ---------- Website: the loan the visitor picks (type, down payment, our estimated rate) ---------- */
+  const PUB_TYPES = [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"]], PUB_DOWN = { conv: 20, fha: 3.5, va: 0 };
+  let pub = { type: "conv", down: 20, rate: 0, rateTyped: false };
+  const pubEst = () => (typeof rateEst === "function" ? rateEst(pub.type === "conv" ? "conv30" : pub.type) : null);
+  const pubRate = () => (pub.rateTyped && pub.rate > 0 ? pub.rate : (pubEst() || {}).rate || 6.875);
+  // Conventional mortgage insurance by down payment (a typical good-credit figure, % a year; none at 20% down)
+  const pubMi = () => pub.type !== "conv" ? 0 : pub.down >= 20 ? 0 : pub.down >= 15 ? 0.25 : pub.down >= 10 ? 0.4 : pub.down >= 5 ? 0.55 : 0.75;
+  function pubScenario() {
+    if (!isPub()) return;
+    const label = (PUB_TYPES.find((x) => x[0] === pub.type) || PUB_TYPES[0])[1];
+    const base = JSON.parse(JSON.stringify((state.scenarios && state.scenarios[0]) || {}));
+    ["home", "credit", "bd", "amt2", "sample"].forEach((k) => delete base[k]);
+    Object.assign(base, { name: `${label} 30-year fixed, ${+pub.down}% down`, type: pub.type, term: 30, rate: pubRate(), points: 0, fees: 1495, downPct: +pub.down, mi: pubMi() });
+    state.scenarios = [base]; loan = 0;
+  }
+  function pubLoanHtml() {
+    const e = pubEst();
+    return `<div class="chm-loan pub"><div class="chm-lh"><b>Your loan</b><span>Change these to see how each home changes</span></div>
+      <div class="chm-pt" role="group" aria-label="Loan type">${PUB_TYPES.map(([k, t]) => `<button type="button" class="chm-pill" data-ptype="${k}" aria-pressed="${pub.type === k}">${t}</button>`).join("")}</div>
+      <div class="chm-pf"><label>Down payment<span><input type="number" inputmode="decimal" min="0" max="100" step="0.5" data-pdown="1" value="${+pub.down}">%</span></label>
+      <label>Interest rate<span><input type="number" inputmode="decimal" min="1" max="15" step="0.125" data-prate="1" value="${pubRate()}">%</span></label></div>
+      <p class="chm-pnote">30-year fixed. ${pub.rateTyped ? "Using the rate you entered." : e ? `Our estimated rate for this week, assuming 780+ credit. Not a quote; your rate depends on your situation.` : "An example rate, not a quote."}${pub.type === "conv" && pub.down < 20 ? " Includes estimated mortgage insurance." : ""}</p></div>`;
+  }
+
   /* ---------- Reading a picture or pasted text ---------- */
   function loadImg(f) {
     return new Promise((ok, no) => {
@@ -156,7 +182,38 @@
     for (let i = 0; i < n; i++) { const y = i * step; out.push(shrink(im, 0, y, w, Math.min(step + 40, h - y), 1568)); }
     return out;
   }
+  /* ---------- Website visitors: "I'm human" check (Turnstile) before the first read ---------- */
+  const TS_KEY = "0x4AAAAAAGbkbApInf63ml_s";
+  const pubSession = (() => { try { let v = sessionStorage.getItem("tmc_homes_sess"); if (!v) { v = crypto.randomUUID(); sessionStorage.setItem("tmc_homes_sess", v); } return v; } catch (e) { return crypto.randomUUID(); } })();
+  let tsTok = "", tsWidget = null, pubVerified = false, pubFirst = null;
+  function tsLoad() {
+    if (window.turnstile) { tsRender(); return; }
+    window.tmcHomesTs = tsRender;
+    const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=tmcHomesTs&render=explicit"; sc.async = true; document.head.appendChild(sc);
+  }
+  function tsRender() {
+    const el = document.getElementById("chmTs"); if (!el || tsWidget !== null || !window.turnstile) return;
+    tsWidget = window.turnstile.render(el, { sitekey: TS_KEY, appearance: "interaction-only", action: "homes",
+      callback: (t) => { tsTok = t; }, "expired-callback": () => { tsTok = ""; }, "error-callback": () => { tsTok = ""; } });
+  }
+  async function waitHuman() { for (let i = 0; i < 60 && !pubVerified && !tsTok; i++) await new Promise((ok) => setTimeout(ok, 250)); }
+  async function pubPost(payload) {
+    await waitHuman();
+    const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
+      body: JSON.stringify({ mode: "listing", public: true, session: pubSession, turnstile: pubVerified ? "" : tsTok, ...payload }) });
+    const j = await r.json().catch(() => ({ error: "server" }));
+    if (j && j.home) pubVerified = true;
+    if (j && j.error === "human_check") { pubVerified = false; tsTok = ""; try { if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); } catch (e) { /* fine */ } }
+    return j;
+  }
+  // The first read of a visit carries the check; pictures picked together wait for it, then go at once
+  async function pubCall(payload) {
+    if (!pubVerified && pubFirst) await pubFirst.catch(() => null);
+    if (!pubVerified) { const p = pubPost(payload); pubFirst = p; return p; }
+    return pubPost(payload);
+  }
   async function callReader(payload) {
+    if (isPub()) return pubCall(payload);
     if (isClient()) {
       const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
         body: JSON.stringify({ mode: "listing", token: token(), visitor: ls.get("tmc_v") || null, staff_device: staffDev(), ...payload }) });
@@ -167,7 +224,7 @@
     return data || { error: "server" };
   }
   const ERR = { limit: "That's all the listings we can read here for today. You can still type a home in.", busy: "We're busy right now. Try again in a minute, or type it in.",
-    gone: "This plan isn't shared anymore.", off: "Reading pictures is turned off right now. You can type a home in.", too_big: "That picture is too big. Try a screenshot instead." };
+    gone: "This plan isn't shared anymore.", human_check: "Please finish the quick \"I'm human\" check below, then try this one again.", off: "Reading pictures is turned off right now. You can type a home in.", too_big: "That picture is too big. Try a screenshot instead." };
   async function read(h, payload) {
     h.status = "reading"; draw();
     let j;
@@ -294,6 +351,7 @@
   }
   async function saveNow(send) {
     const res = results(), list = savable(res);
+    if (isPub()) { try { localStorage.setItem("tmc_homes_web", JSON.stringify({ homes: list, pub })); } catch (e) { /* private mode */ } return true; }
     if (isClient()) {
       try {
         const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
@@ -325,12 +383,17 @@
     void r; draw();
   }
   async function loadSaved() {
-    const key = isClient() ? "c:" + token() : isStaff() && typeof current !== "undefined" && current ? "s:" + current.id : "new";
+    const key = isPub() ? "web" : isClient() ? "c:" + token() : isStaff() && typeof current !== "undefined" && current ? "s:" + current.id : "new";
     if (key === loadedFor) return;
     loadedFor = key; homes = []; loan = 0; view = "add"; msg = "";
     let row = null;
     try {
-      if (isClient()) {
+      if (isPub()) {
+        const v = JSON.parse(localStorage.getItem("tmc_homes_web") || "null");
+        if (v && v.pub && PUB_DOWN[v.pub.type] !== undefined) pub = { type: v.pub.type, down: Math.min(100, Math.max(0, +v.pub.down || 0)), rate: +v.pub.rate || 0, rateTyped: !!v.pub.rateTyped };
+        pubScenario();
+        row = v && Array.isArray(v.homes) ? { homes: v.homes.slice(0, MAX_HOMES), loan: 0 } : null;
+      } else if (isClient()) {
         const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY }, body: JSON.stringify({ mode: "homes", action: "load", token: token() }) });
         row = await r.json().catch(() => null);
       } else if (key !== "new") {
@@ -486,6 +549,16 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-3 li { display: inline-flex; align-items: center; gap: 6px; background: #F3EEE8; border-radius: 999px; padding: 4px 10px 4px 4px; font-size: 13.5px; font-weight: 600; color: var(--navy, #1B2A3A) }
 .chm-3 li b { width: 20px; height: 20px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; font-size: 12px }
 .chm-what > p { text-align: center }
+.chm.inline { position: static; display: block !important; inset: auto; background: none; overflow: visible; z-index: auto; padding: 0 }
+.chm.inline .chm-box { width: 100%; min-height: 0; border-radius: 18px; border: 1px solid var(--line, #E6DED1); box-shadow: 0 2px 12px -6px rgba(27,42,58,.3) }
+.chm.inline .chm-head { position: static; border-radius: 18px 18px 0 0 } .chm.inline .chm-x { display: none }
+.chm-ts { padding: 0 16px 12px } .chm-ts:empty { padding: 0 }
+.chm-loan.pub .chm-pt { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 }
+.chm-pf { display: flex; gap: 12px; flex-wrap: wrap }
+.chm-pf label { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; font-weight: 600; color: var(--muted, #55606A) }
+.chm-pf label span { display: inline-flex; align-items: center; gap: 4px; color: var(--navy, #1B2A3A); font-weight: 700 }
+.chm-pf input { width: 92px; font: inherit; font-size: 16px; font-weight: 700; padding: 7px 9px; border: 1px solid var(--line, #E6DED1); border-radius: 10px; background: #fff; color: var(--navy, #1B2A3A) }
+.chm-pnote { margin: 8px 0 0; font-size: 13px; color: var(--muted, #55606A) }
 .chm-th .chm-rm.ask { width: auto; padding: 0 10px; border-radius: 99px; background: #d93025; color: #fff; font-size: 13px; font-weight: 700 }
 .chm-pin { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line, #E3DDD3); background: #fff; color: var(--muted, #55606A); border-radius: 99px; padding: 2px 9px 2px 7px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; margin: 0 auto 5px; white-space: nowrap }
 .chm-t th .chm-pin { display: flex; width: max-content }
@@ -637,20 +710,24 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       rows += row('<span class="chm-nxl">Use it in my whole plan</span>', (x) => x.h.inplan ? '<span class="chm-pre-ok">✓ Your plan uses this home</span>' : `<button type="button" class="chm-useplan" data-plan="${x.h.id}">${HOUSE}<span>Use this home in my plan</span></button>`, "pre nx");
       rows += row('<span class="chm-nxl">Ready to make an offer?</span>', (x) => preSent[homeKey(x.h)] ? '<span class="chm-pre-ok">✓ Sent to Stephanie</span>' : `<button type="button" class="chm-pre" data-pre="${x.h.id}">Get pre-approved for this home</button>`, "pre nx");
     }
-    return `<div class="chm-loan"><div class="chm-lh"><b>Your loan</b><span>Tap a letter to see these homes with another option</span></div><div class="chm-lps">${pills}</div><div class="chm-lname"><span class="tag" style="background:var(${COLORS[loan]})">${LETTERS[loan]}</span>${esc(o.name)}</div></div>
+    return `${isPub() ? pubLoanHtml() : `<div class="chm-loan"><div class="chm-lh"><b>Your loan</b><span>Tap a letter to see these homes with another option</span></div><div class="chm-lps">${pills}</div><div class="chm-lname"><span class="tag" style="background:var(${COLORS[loan]})">${LETTERS[loan]}</span>${esc(o.name)}</div></div>`}
       <div class="chm-show" role="group" aria-label="What to show">${[["both", "Both"], ["monthly", "Monthly"], ["cash", "Cash to close"]].map(([k, t]) => `<button type="button" class="chm-pill" data-show="${k}" aria-pressed="${show === k}">${t}</button>`).join("")}</div>
       ${isClient() && !homes.some((h) => h.inplan) ? `<button type="button" class="chm-tip" data-gonext="1">${HOUSE}<span><b>Like one?</b> Use it in your whole plan: payment, Future Refinance and every calculator.</span><i aria-hidden="true">↓</i></button>` : ""}
       <div class="chm-sw" hidden><span class="chm-swt">Swipe for next home →</span><span class="chm-swc"></span><button type="button" class="chm-btn out sm" data-nexthome="1">Next home ›</button></div>
       <div class="chm-tw"><table class="chm-t"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
-      <p class="chm-fine"><span class="mk">*</span> Our estimate: home insurance ${INS_PCT}% of the price a year${L.some((x) => x.h.est_taxes) ? `, property taxes ${TAX_PCT}% when the listing doesn't show them` : ""}. ${o.type === "conv" && +o.downPct < 20 ? "Mortgage insurance from the same option. " : ""}${anyBd ? "Year 1 is the payment while the seller's buydown lasts. " : ""}Closing costs follow your plan's fees for each price. Estimates only, not a rate quote or a loan offer. Equal Housing Lender.</p>
+      <p class="chm-fine"><span class="mk">*</span> Our estimate: home insurance ${INS_PCT}% of the price a year${L.some((x) => x.h.est_taxes) ? `, property taxes ${TAX_PCT}% when the listing doesn't show them` : ""}. ${o.type === "conv" && +o.downPct < 20 ? (isPub() ? "Mortgage insurance is our estimate for good credit. " : "Mortgage insurance from the same option. ") : ""}${anyBd ? "Year 1 is the payment while the seller's buydown lasts. " : ""}${isPub() ? "Closing costs are our typical purchase fees for each price." : "Closing costs follow your plan's fees for each price."} Estimates only, not a rate quote or a loan offer. Equal Housing Lender.</p>
       ${msg ? `<div class="chm-msg${/^Added|^Sent|^Thanks/.test(msg) ? " good" : ""}">${esc(msg)}</div>` : ""}
-      <div class="chm-foot">${isClient() ? '<button type="button" class="chm-btn navy" data-act="send">Send these to Stephanie</button>' : ""}<button type="button" class="chm-link" data-act="back">‹ Add or change homes</button>${isStaff() && !(typeof current !== "undefined" && current) ? '<span class="chm-left">Save this client to keep these homes.</span>' : ""}</div>`;
+      <div class="chm-foot">${isClient() ? '<button type="button" class="chm-btn navy" data-act="send">Send these to Stephanie</button>' : isPub() ? '<button type="button" class="chm-btn navy" data-act="pubsend">Have Stephanie check these</button>' : ""}<button type="button" class="chm-link" data-act="back">‹ Add or change homes</button>${isStaff() && !(typeof current !== "undefined" && current) ? '<span class="chm-left">Save this client to keep these homes.</span>' : ""}</div>`;
   }
   let drawnView = null;
+  let inline = false;
   function draw() {
-    const el = inEl(); if (!el || !document.body.classList.contains("chm-open")) return;
+    const el = inEl(); if (!el || !(inline || document.body.classList.contains("chm-open"))) return;
     if (view === "found" && !homes.some((h) => h.status === "ok")) view = "add";
-    if (view !== drawnView) { drawnView = view; box.scrollTop = 0; } // a new step starts at its top
+    if (view !== drawnView) { // a new step starts at its top
+      const first = drawnView === null; drawnView = view; box.scrollTop = 0;
+      if (inline && !first) setTimeout(() => { if (window.tmcScrollTo) tmcScrollTo(box); else box.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
+    }
     el.innerHTML = view === "compare" ? drawCompare() : view === "found" ? drawFound() : drawAdd();
     drawSteps();
     if (view === "compare") swipeUi();
@@ -695,13 +772,14 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   /* ---------- Events ---------- */
   box.addEventListener("click", async (e) => {
     if (e.target === box || e.target.closest(".chm-x")) { close(); return; }
-    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-plan],[data-gonext],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
+    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-plan],[data-gonext],[data-ptype],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
     const d = t.dataset;
     if (d.rm) {
       const h = homes.find((x) => String(x.id) === d.rm); if (!h || h.pinned) return;
       if (h.status === "ok" && !h.rmAsk) { homes.forEach((x) => { x.rmAsk = false; }); h.rmAsk = true; draw(); setTimeout(() => { if (h.rmAsk) { h.rmAsk = false; draw(); } }, 4000); return; }
       homes = homes.filter((x) => x !== h); msg = ""; draw(); paintIntro(); queueSave(); return;
     }
+    if (d.ptype) { pub.type = d.ptype; pub.down = PUB_DOWN[d.ptype]; pub.rateTyped = false; pubScenario(); draw(); queueSave(); return; }
     if (d.gonext) { const r = document.getElementById("chmNext"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (d.plan) {
       const h = homes.find((x) => String(x.id) === d.plan); if (!h) return;
@@ -735,6 +813,10 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     else if (a === "next") { view = "found"; draw(); }
     else if (a === "compare") { view = "compare"; msg = ""; draw(); queueSave(); }
     else if (a === "back") { view = view === "compare" ? "found" : "add"; msg = ""; draw(); }
+    else if (a === "pubsend") {
+      clearTimeout(saveTimer); saveNow(false);
+      const b = document.getElementById("talkBtn"); if (b) b.click();
+    }
     else if (a === "send") {
       t.disabled = true; clearTimeout(saveTimer);
       const ok = await saveNow(true);
@@ -751,6 +833,12 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   box.addEventListener("change", (e) => {
     const t = e.target, h = t.dataset && homes.find((x) => String(x.id) === t.dataset.h);
     if (t.id === "chmFile") { addFiles(t.files); t.value = ""; return; }
+    if (t.dataset && (t.dataset.pdown || t.dataset.prate)) {
+      const v = +t.value;
+      if (t.dataset.pdown) pub.down = Math.min(100, Math.max(pub.type === "fha" ? 3.5 : 0, isFinite(v) ? v : PUB_DOWN[pub.type]));
+      else if (v >= 1 && v <= 15) { pub.rate = v; pub.rateTyped = true; } else { pub.rateTyped = false; }
+      pubScenario(); draw(); queueSave(); return;
+    }
     if (!h) return;
     const k = t.dataset.k;
     if (k === "buydown") h.buydown = t.value;
@@ -778,7 +866,30 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     if (homes.some((h) => h.status === "ok")) { clearTimeout(saveTimer); saveNow(false); }
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
-  window.tmcCompareHomes = { open, close };
+  window.tmcCompareHomes = { open, close, mountPublic };
+  if (window.tmcHomesMountTo) { const el = window.tmcHomesMountTo; window.tmcHomesMountTo = null; mountPublic(el); }
+  // The website page shows Compare homes right in the page instead of full screen
+  async function mountPublic(el) {
+    inline = true; box.classList.add("inline"); el.appendChild(box);
+    box.removeAttribute("aria-modal"); box.setAttribute("role", "region");
+    const ts = document.createElement("div"); ts.id = "chmTs"; ts.className = "chm-ts"; box.querySelector(".chm-box").appendChild(ts);
+    pubScenario();
+    await loadSaved(); draw();
+    tsLoad();
+    if (typeof ratesReady !== "undefined" && ratesReady.then) ratesReady.then(() => { if (!pub.rateTyped) { pubScenario(); draw(); } });
+  }
+  // "Talk this over with Stephanie" on the website: the homes and numbers they're sending
+  window.tmcHomesSummary = function () {
+    const res = results(), L = res ? res.list : [], o = res && res.opts[0];
+    const usd = (v) => money(v);
+    const lines = L.map((x, i) => [`${i + 1}) ${x.h.address || "A home (no address)"}: ${usd(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}`,
+      `   Payment about ${usd(x.r.total)}/mo · Cash to close ${usd(x.r.cashToClose)}`,
+      `   Taxes ${usd(x.h.taxes || 0)}/yr${x.h.est_taxes ? " (our estimate)" : ""} · HOA ${x.h.hoa ? usd(x.h.hoa) + "/mo" : "none"}${x.r.credit > 0.5 ? ` · Seller credit ${usd(x.r.credit)}` : ""}`,
+      x.h.seller_offer ? `   Listing says: "${x.h.seller_offer}"` : ""].filter(Boolean).join("\n"));
+    const loanTxt = o ? `${o.name} at ${pubRate()}%${pub.rateTyped ? " (rate they entered)" : " (our estimate)"}` : "";
+    return { title: "Compare homes", text: `Compare homes on the website: ${L.length} home${L.length === 1 ? "" : "s"}${loanTxt ? ", with " + loanTxt : ""}\n\n${lines.join("\n\n")}`,
+      short: `Compared ${L.length} home${L.length === 1 ? "" : "s"} on the website${L[0] ? `: ${shortName(L[0].h, 0)} ${usd(L[0].h.price)}, about ${usd(L[0].r.total)}/mo` : ""}` };
+  };
 
   // Staff: when the client is looking at their plan with one of their homes, say so in the file, with a one-tap switch
   window.tmcHomesStaffNote = async function () {
