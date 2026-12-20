@@ -429,7 +429,7 @@ const HELOC = {
       ${RATE_ASK("which option costs less (type both rates)")}
       <div class="results-head"><h2 id="hcH"></h2><div><span class="seg-label">Over</span>${segIn("years", d, [3, 5, 10, 15], "yrs")}</div></div>
       <div class="highlights" id="hcHl"></div>
-      <div class="table-wrap"><table id="hcTable"></table></div>
+      <div class="table-wrap"><table id="hcTable" class="wordy"></table></div>
       ${EX_BOX}`;
     const compute = () => {
       const n0 = Math.max(1, +d.yrsLeft || 1), cur = +d.curRate || 0, cash = +d.cash || 0, owed = +d.owed || 0, value = +d.value || 0;
