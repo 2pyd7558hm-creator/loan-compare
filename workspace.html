@@ -1439,6 +1439,12 @@ body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .help, body.app .calc-in di
   body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) > .seg, body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) > .seg { flex-wrap: nowrap }
   body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .seg button, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .seg button { white-space: nowrap }
 }
+/* Phones (David 2026-12-20): a row of 4+ pills takes the full width so it stays on one line instead of wrapping inside a stretched oval */
+@media (max-width: 640px) {
+  body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg > :nth-child(4)), body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg > :nth-child(4)) { grid-column: 1 / -1 }
+  body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg > :nth-child(4)) > .seg, body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg > :nth-child(4)) > .seg { flex-wrap: nowrap }
+  body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .seg button, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .seg button { white-space: nowrap }
+}
 body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 .fee-est { font: inherit; font-size: inherit; color: var(--brand-deep, #1B2A3A); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer }
 /* Compact layout for the new-website calculators (compact.js) */
