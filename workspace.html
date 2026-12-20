@@ -981,6 +981,7 @@ body:not(.embed) .intro p { font-size: 16px }
 .staff-meta { display: none }
 body.staff .staff-meta { display: block; text-align: right }
 body.staff #brandMeta { display: none }
+body.staff-tabs .staff-meta { display: block; text-align: right } body.staff-tabs #brandMeta, body.staff-tabs .staff-meta .who, body.staff-tabs #signOutBtn { display: none } /* staff on the Calculators tab (?tool=all): tabs only */
 .staff-meta .sm-in { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 18px; font-size: 14px }
 .staff-meta .btn.link { color: #fff !important; margin: 0 !important; font-size: 14.5px; font-weight: 600; padding: 2px 0 }
 .staff-meta .btn.link:hover { color: var(--teal) !important }
@@ -1493,7 +1494,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
 <header class="brandbar">
   <div class="wrap">
     <div class="logo"><a class="logo-a" href="https://www.thatmortgagecouple.com/" target="_blank" rel="noopener" title="Visit our website (opens a new tab)"><img class="logo-c" src="https://thatmortgagecouple.pages.dev/assets/logo/logo-color.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"><img class="logo-w" src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a></div>
-    <div class="staff-meta" id="staffMeta"><div class="sm-in"><a class="btn link" style="text-decoration:none;margin-right:12px" href="lenders.html" title="Search our lender programs by score, LTV, loan amount and client situation (staff only)">Lender finder</a> <details class="sm-menu" id="chatMenu"><summary class="btn link" title="Website chat: preview it or see its quality tests">Chat <span class="sm-caret" aria-hidden="true">▾</span></summary><div class="sm-drop"><a href="ask.html" title="Try the borrower-facing website assistant (staff preview, nothing saved)">Customer chat preview</a><a href="chat-tests.html" title="Made-up visitors test the website chat; scores and weak answers">Chat quality tests</a><a href="chat-tests.html#real" title="What real visitors asked the website chat and what it answered (contact details removed, kept 90 days)">Real website chats</a></div></details> <a class="btn link" style="text-decoration:none;margin-right:12px" href="preapproval.html" title="Make a pre-approval letter for a client">Pre-Approval Letters</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="leads.html" title="People who asked Stephanie to reach out from the website chat">Website leads</a> <a class="btn link" style="text-decoration:none;margin-right:12px" href="life-events.html" title="What the website chat says about divorce, 1031 exchanges, inheriting a home, trusts and other life events">Life-event answers</a> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div></div>
+    <div class="staff-meta" id="staffMeta"><div class="sm-in"><nav id="tmcTabs" aria-label="Staff pages"></nav> <span class="who" id="whoAmI"></span> <button class="btn link" id="signOutBtn" type="button">Sign out</button></div></div>
     <div class="meta" id="brandMeta">Call or text Stephanie<br><a href="tel:+13039316776">(303) 931-6776</a><span class="ct-btns"><a class="ct-b" href="tel:+13039316776" aria-label="Call Stephanie at (303) 931-6776">Call</a><a class="ct-b" href="sms:+13039316776" aria-label="Text Stephanie at (303) 931-6776">Text</a></span></div>
   </div>
 </header>
@@ -5936,7 +5937,11 @@ function homesPublicView() {
 (async function start() {
   lock(true);
   if (publicTool === "homes") return homesPublicView();
-  if (publicTool && (publicTool === "all" || publicTool === "compare" || CALCS[publicTool])) return publicView();
+  if (publicTool && (publicTool === "all" || publicTool === "compare" || CALCS[publicTool])) {
+    // Staff who open the Calculators tab (signed in, not inside the website) keep the tab row to get back
+    if (!embedded) sb.auth.getSession().then(({ data }) => { if (data && data.session) document.body.classList.add("staff-tabs"); }).catch(() => {});
+    return publicView();
+  }
   if (clientToken) return clientView();
   const { data } = await sb.auth.getSession();
   if (linkType === "invite" || linkType === "recovery") { show("vSetPw"); return; }
@@ -6083,5 +6088,6 @@ onScrollLayout();
 })();
 </script>
 
+<script src="staff-nav.js?v=20261220a"></script>
 </body>
 </html>

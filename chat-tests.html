@@ -48,7 +48,7 @@ tr.pick { cursor: pointer } tr.pick:hover { background: var(--soft) } tr.on { ba
 <body>
 <header class="tmc-head"><div class="in">
   <a href="workspace.html" aria-label="Back to the workspace"><img src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a>
-  <nav aria-label="Staff pages"><a href="workspace.html">Workspace</a><a href="ask.html">Customer chat preview</a><a href="leads.html">Website leads</a><a href="chat-tests.html">Chat tests</a><a href="chat-tests.html#real">Real website chats</a></nav>
+  <nav id="tmcTabs" aria-label="Staff pages"></nav>
 </div></header>
 <div class="wrap">
   <h1>Chat quality <em>tests</em></h1>
@@ -197,5 +197,6 @@ $("startBox").addEventListener("click", async (e) => {
   setInterval(async () => { const r = runs.find((x) => x.id === cur); if (r && r.status !== "done" && r.status !== "stopped") { await loadRuns(); if (open === null) pickRun(cur); } }, 20000);
 })();
 </script>
+<script src="staff-nav.js?v=20261220a"></script>
 </body>
 </html>

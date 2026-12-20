@@ -171,7 +171,7 @@ button.sm, a.sm { font-size: 13.5px; padding: 4px 12px } a.btn { display: inline
 <body>
 <header class="tmc-head"><div class="in">
   <a href="workspace.html" aria-label="Back to the workspace"><img src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a>
-  <nav aria-label="Staff pages"><a href="workspace.html">Workspace</a><a href="lenders.html" aria-current="page">Lender finder</a><a href="ask.html">Customer chat preview</a><a href="leads.html">Website leads</a></nav>
+  <nav id="tmcTabs" aria-label="Staff pages"></nav>
 </div></header>
 <div class="wrap">
   <div class="top"><div><h1>Lender <em>finder</em></h1>
@@ -640,5 +640,6 @@ $("askBox").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shi
   draw();
 })();
 </script>
+<script src="staff-nav.js?v=20261220a"></script>
 </body>
 </html>
