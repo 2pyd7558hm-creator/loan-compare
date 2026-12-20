@@ -52,3 +52,8 @@ Deno.test("cleanHome keeps the buyer's own note, trimmed and capped", () => {
   const lines = homesLines({ homes: [{ ...cleanHome({ address: "1 A St", price: 400000, buyer_note: "Beige paint" }) }] });
   assertEquals(lines.some((l) => l.includes('Their note: "Beige paint"')), true);
 });
+
+Deno.test("reader prompt: 'Tax history is unavailable' never cancels the payment breakdown's property taxes", () => {
+  assert(LISTING_SYSTEM.includes("Tax history is unavailable"));
+  assert(LISTING_SYSTEM.includes("payment breakdown with no photo, address or price"));
+});
