@@ -700,7 +700,12 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
 .am-on { color: var(--fg); font-size: 13.5px }
 .am-round { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; margin-bottom: 12px }
 .am-round p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted) }
-.am-round .am-rbtn { display: flex; gap: 8px }
+.am-round .am-rbtn { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px }
+.am-round .am-rbtn:empty { display: none }
+.am-round .am-rbtn .btn { border-radius: 999px; padding: 6px 14px; min-height: 40px }
+.am-round .am-rbtn .btn small { color: var(--muted); font-weight: 500; margin-left: 4px }
+.am-round .am-rbtn .btn[aria-pressed=true] { background: var(--navy, #1B2A3A); border-color: var(--navy, #1B2A3A); color: #fff }
+.am-round .am-rbtn .btn[aria-pressed=true] small { color: rgba(255,255,255,.8) }
 .am-round .fields { grid-column: 1 / -1; display: block } .am-round .fields .f { max-width: 260px }
 @media (max-width: 560px) { .am-round { grid-template-columns: 1fr } }
 .calc-pane .results-head { margin-top: 18px }

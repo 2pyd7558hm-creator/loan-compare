@@ -1001,8 +1001,8 @@ const AMORT = {
       ${os.length && !ro ? `<div class="am-from"><span>Use a loan from the comparison</span><div class="opt-use" role="group" aria-label="Which option">${os.map((o, i) => `<button type="button" data-use="${i}" aria-pressed="${d.opt === o.letter}" title="${esc(o.name)}" aria-label="Option ${o.letter}: ${esc(o.name)}"><span class="tag" style="background:var(--s${Math.max(0, "ABCD".indexOf(o.letter)) + 1})">${o.letter}</span></button>`).join("")}</div><span class="am-on" id="amOn"></span></div>` : ""}
       <div class="panel am-round">
         <div><b>Round up the payment</b><p id="amNow"></p></div>
-        <div class="am-rbtn">${ro ? "" : `<button type="button" class="btn" data-round="100">Next $100</button><button type="button" class="btn" data-round="500">Next $500</button>`}</div>
         <div class="fields">${numIn("Round the payment up to", "roundTo", d, { pre: "$", step: 50 })}</div>
+        <div class="am-rbtn" id="amRbtn" role="group" aria-label="Quick round-ups"></div>
       </div>
       <div class="panel fields calc-in" id="amIn">
         ${numIn("Loan amount", "loan", d, { pre: "$", step: 1000 })}
@@ -1051,6 +1051,11 @@ const AMORT = {
       // Rounding up: the extra is whatever takes the monthly payment up to the round number
       const now = payNow();
       if (+d.roundTo > 0) { d.extra = Math.max(0, Math.ceil(+d.roundTo - now)); const x = sec.querySelector('[data-k="extra"]'); if (x && document.activeElement !== x) x.value = d.extra; }
+      // Quick round-ups (David 2026-12-20): the next three round numbers above today's payment, one tap each; clients can try them too
+      const up = (st) => Math.ceil((now + 0.01) / st) * st, targets = [...new Set([up(50), up(100), up(100) + 100, up(100) + 200, up(500)])].sort((x, y) => x - y).slice(0, 3);
+      const rb = sec.querySelector("#amRbtn"), rbHtml = targets.map((t) => `<button type="button" class="btn" data-round-to="${t}" aria-pressed="${+d.roundTo === t}">${usd.format(t)} <small>+${usd.format(Math.ceil(t - now))}</small></button>`).join("") +
+        (+d.roundTo > 0 ? `<button type="button" class="btn link" data-round-to="0">No round-up</button>` : "");
+      if (rb && rb.innerHTML !== rbHtml) rb.innerHTML = rbHtml;
       const op = os.find((o) => o.letter === d.opt), on = sec.querySelector("#amOn"); if (on) on.textContent = op ? op.name : "";
       sec.querySelector("#amNow").textContent = `Payment now ${usd2(now)}` + (+d.other ? ` (${ioYrs(d) ? "interest only" : "principal and interest"} ${usd2(now - d.other)}, plus ${usd2(+d.other)} taxes, insurance, MI and HOA)` : ioYrs(d) ? " (interest only)" : " (principal and interest)") +
         (+d.roundTo > 0 ? `. Rounded up to ${usd.format(+d.roundTo)}, that's ${usd.format(d.extra)} extra a month.` : ".") + longNote();
@@ -1073,11 +1078,11 @@ const AMORT = {
     sec.addEventListener("input", sec._amIn, true);
     sec.addEventListener("click", sec._amClick = (e) => {
       if (!sec.querySelector("#amNow")) return;
-      const u = e.target.closest("[data-use]"), r = e.target.closest("[data-round]");
+      const u = e.target.closest("[data-use]"), r = e.target.closest("[data-round-to]");
       if (u && AMORT.useOption(d, +u.dataset.use)) { AMORT.mount(sec, d, changed); changed(); }
       if (r) {
-        const step = +r.dataset.round, now = payNow();
-        d.roundTo = Math.ceil((now + 0.01) / step) * step;
+        d.roundTo = +r.dataset.roundTo;
+        if (!d.roundTo) { d.extra = 0; const x = sec.querySelector('[data-k="extra"]'); if (x) x.value = 0; }
         sec.querySelector('[data-k="roundTo"]').value = d.roundTo; compute(); changed();
       }
     });
