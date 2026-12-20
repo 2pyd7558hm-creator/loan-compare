@@ -12,6 +12,11 @@
    Rules: no rates, no payment amounts, no down payment percents or dollar figures (except a card marked figures: true, which
    states a named public assistance program's published terms), no lender or investor names,
    "for buyers who qualify" where it applies, and every card can hand off to Stephanie. Edit wording here; keep it short. */
+const CHFA_NEW_RULES = Date.now() >= Date.parse("2027-01-19T00:00:00-07:00");
+const CHFA_POINT = CHFA_NEW_RULES
+  ? "CHFA (statewide): a second mortgage with no monthly payment, up to $20,000 (most programs: the lesser of $20,000 or 4% of your loan; more for school employees), repaid when you sell, refinance or pay off."
+  : "CHFA (statewide): a grant of up to 3% of your loan (max $25,000) that you don't pay back, or a second loan of up to 4% (max $25,000) repaid when you sell, refinance or pay off.";
+
 const CARDS = [
   // ---- New site's program pages (thatmortgagecouple.com, 2026-12-13): each leads with what the program allows ----
   { id: "loan-limit-conv", figures: true, m: [/conventional loan limit/], go: "buy",
@@ -81,11 +86,13 @@ const CARDS = [
   { id: "usda", m: [/usda loan work/, /usda loan/], go: "buy",
     h: "USDA needs no down payment if the home is in an eligible rural area.",
     d: ["No down payment for buyers who qualify.", "Household income limits apply, and the address decides eligibility.", "Plenty of towns outside the big cities count, so send us the address."] },
+  // CHFA changes on January 19, 2027 (CHFA notice via Investor Directory note, 2026-12-18): the grant ends, help is a second
+  // mortgage only, capped at the lesser of $20,000 or 4%. The card switches by itself on that date (Mountain time).
   // Named Colorado programs get their key points (David 2026-12-12: lead with what each program offers). Public program terms
   // from chfainfo.com/dpa and the metroDPA administrator guide (2026); they change, so the last point hands off to Stephanie.
   { id: "chfa-metro", figures: true, m: [/\bchfa\b/, /\bmma\b/, /metro ?dpa/, /metro down payment assistance/, /metro mortgage assistance/], go: "buy",
     h: "Yes, both can help, and they work a little differently.",
-    d: ["CHFA (statewide): a grant of up to 3% of your loan (max $25,000) that you don't pay back, or a second loan of up to 4% (max $25,000) repaid when you sell, refinance or pay off.",
+    d: [CHFA_POINT,
       "metroDPA (Metro Down Payment Assistance, formerly called Metro Mortgage Assistance or MMA), sponsored by the City and County of Denver, for many Front Range areas: 3% or 4% of your loan as a 0% interest second loan, repaid when you sell, refinance or pay off.",
       "Both: income and price limits that depend on the county, a homebuyer class, credit scores from about 620, and you don't have to be a first-time buyer.",
       "Program terms and limits are set by each program and can change, so Stephanie checks which one gives you the most for your situation."] },
