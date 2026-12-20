@@ -1188,14 +1188,14 @@ body.app .fr-wrap:not(:empty) { display: block }
 #calcTabs .tab[aria-current=true] .tic { color: var(--teal, #3CC0C1) }
 #calcTabs .tab.fr-tab[aria-current=true] .tic { color: var(--navy, #1B2A3A) }
 /* Compare homes button in the navy header of client links (David 2026-12-19: "this spot", top right) */
-.intro-homes { display: block; float: right; clear: right; width: 360px; margin: 0 0 6px 18px; padding: 4px 6px 6px; border: 0; border-radius: 16px; background: transparent; color: #fff; font: inherit; text-align: center; cursor: pointer; transition: background .15s }
+.intro-homes { display: block; float: right; clear: right; width: 360px; margin: 0 0 6px 18px; padding: 12px 10px 14px; border: 1.5px solid rgba(60,192,193,.55); border-radius: 18px; background: rgba(255,255,255,.05); color: #fff; font: inherit; text-align: center; cursor: pointer; transition: background .15s, border-color .15s }
 .intro-homes[hidden] { display: none }
 /* Website Compare homes: only the intro, the homes box, next steps and the disclosures */
 body.homes-pub #mainCol > :not(.intro):not(#homesPub):not(#nextSteps):not(#exSlot):not(.disclosure) { display: none !important }
 body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #printBtn, body.homes-pub .disclosure .calc-compare { display: none !important }
 .homes-pub-box[hidden] { display: none }
 .homes-pub-box { margin: 0 0 22px }
-.intro-homes:hover { background: rgba(255,255,255,.06) }
+.intro-homes:hover { background: rgba(255,255,255,.1); border-color: var(--teal, #3CC0C1) }
 .intro-homes:focus-visible { outline: 2px solid var(--teal, #3CC0C1); outline-offset: 2px }
 .intro-homes .ih-r { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px }
 .intro-homes .ih-ad { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14px; padding: 2px 4px }
@@ -1206,11 +1206,17 @@ body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #print
 .intro-homes .ih-vs { flex: none; font-size: 12.5px; font-weight: 600; color: #C9D3DC }
 .intro-homes .ih-cap { display: block; margin-top: 4px; font-size: 13.5px; color: #C9D3DC }
 .intro-homes .ih-cap b { color: var(--teal, #3CC0C1) }
+.intro-homes .ih-kick { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--teal, #3CC0C1); margin-bottom: 6px }
+.intro-homes .th-art { padding-top: 46px }
+.intro-homes .ih-r { justify-content: space-around }
+.intro-homes .ih-ad { flex: 0 1 45% }
+.intro-homes .ih-go { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font-weight: 800; font-size: 15px; border-radius: 999px; padding: 9px 18px; box-shadow: 0 0 0 4px rgba(60,192,193,.18) }
+.intro-homes:hover .ih-go { box-shadow: 0 0 0 5px rgba(60,192,193,.3) }
 @media (max-width: 640px) {
   /* Phones: a full-width strip under the title and AI line, above the house art and Print button (David 2026-12-19) */
   body.app .intro:has(.intro-homes:not([hidden])) { display: flex; flex-direction: column; align-items: stretch }
   body.app .intro:has(.intro-homes:not([hidden])) > .sample { align-self: flex-start }
-  body.app .intro .intro-homes { order: 1; float: none; width: auto; margin: 12px -6px 0 }
+  body.app .intro .intro-homes { order: 1; float: none; width: auto; margin: 14px 0 0 }
 }
 @media print { .intro-homes { display: none !important } }
 /* "Want to see more?" on client links (David 2026-12-19) */
@@ -1586,7 +1592,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
     <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
-    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Compare homes: which one? Compare financing on homes you're considering"><span class="th-slot"></span><span class="ih-r"><span class="ih-ad" id="ihA">123 Main St</span><span class="ih-vs">Tap to compare</span><span class="ih-ad" id="ihB">456 Park Ave</span></span><span class="ih-cap">Compare financing on homes you're considering <b aria-hidden="true">›</b></span></button>
+    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Shopping for a home? Compare homes side by side"><span class="ih-kick">Shopping for a home?</span><span class="th-slot"></span><span class="ih-r"><span class="ih-ad" id="ihA">123 Main St</span><span class="ih-ad" id="ihB">456 Park Ave</span></span><span class="ih-go">Compare homes side by side <b aria-hidden="true">›</b></span></button>
     <div class="intro-for" id="introFor" hidden><b id="ifName"></b></div>
     <h1>Compare your loan options <em>side by side</em></h1>
     <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
@@ -3185,7 +3191,7 @@ function drawIntro() {
   if (c.kind === "compare") {
     const frv = state.frefi && state.frefi.on && state.frefi.view === "fr";
     q(".sample").textContent = ro ? "Prepared for" : INTRO0.sample;
-    q("h1").innerHTML = frv ? "What a refinance <em>could save</em> later" : INTRO0.h1h;
+    q("h1").innerHTML = frv ? "What a refinance <em>could save</em> later" : ro ? "Your loan options <em>side by side</em>" : INTRO0.h1h;
     q("p").textContent = frv ? "Each option, refinanced a few years from now if rates come down. Tap a year to see the difference." : ro ? "" : INTRO0.p;
   } else {
     q(".sample").textContent = ro ? "Prepared for" : "Estimates · not a rate quote"; q("h1").textContent = m.title(c.data); q("p").textContent = m.intro(c.data);
@@ -6031,7 +6037,7 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261219a"></script>
-<script src="compare-homes.js?v=20261220c"></script>
+<script src="compare-homes.js?v=20261220d"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
