@@ -1085,6 +1085,9 @@ body.newsite .calc-pane .calc-in + .calc-head, body.newsite .calc-pane .calc-in 
 /* Each box's label, box and help share rows with its neighbors (subgrid): a row is only as tall as its longest label, so boxes line up without extra gaps */
 body.newsite .calc-in label.f, body.app .calc-in label.f { grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; line-height: 1.45 }
 body.newsite .calc-in label.f > .lab, body.app .calc-in label.f > .lab { align-self: end }
+/* A label that wraps keeps its (i) and Estimate right after the words, not pushed to the far edge */
+body.newsite .calc-in label.f > .lab, body.app .calc-in label.f > .lab { display: block }
+body.newsite .calc-in label.f > .lab > .info, body.app .calc-in label.f > .lab > .info, body.newsite .calc-in label.f > .lab > button, body.app .calc-in label.f > .lab > button { margin-left: 6px; vertical-align: 1px }
 body.newsite .calc-in label.f > .hint, body.newsite .calc-in label.f > .help, body.app .calc-in label.f > .hint, body.app .calc-in label.f > .help { grid-row: 3 }
 body.newsite .calc-in label.f > .hint:empty, body.app .calc-in label.f > .hint:empty { display: none }
 .amt-wrap { display: block } body.newsite .calc-in label.f > .amt-wrap { grid-row: 3 } .amt-wrap .amt-eq { display: block } .amt-wrap .amt-eq:empty { display: none }
@@ -1249,6 +1252,11 @@ body.newsite .calc-in label.f:has(> .mi-unit) > .lab, body.app .calc-in label.f:
 body.newsite .calc-in label.f:has(> .mi-unit) > .mi-unit, body.app .calc-in label.f:has(> .mi-unit) > .mi-unit { order: 4; align-self: flex-start }
 body.newsite .calc-in label.f:has(> .mi-unit) > .help, body.app .calc-in label.f:has(> .mi-unit) > .help { order: 5 }
 body.newsite .calc-in label.f[hidden], body.app .calc-in label.f[hidden] { display: none !important }
+/* Lender fees: its note and $ / % switch sit together in the row under the box, so the box lines up with the boxes beside it */
+body.newsite .calc-in label.f > .fee-foot, body.app .calc-in label.f > .fee-foot { grid-row: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 6px }
+.fee-foot .hint:empty { display: none } .fee-foot .mi-unit { margin-top: 0 }
+body.newsite .calc-in label.f > .f-under, body.app .calc-in label.f > .f-under { grid-row: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 6px }
+.f-under:empty, .f-under .hint:empty { display: none } .f-under .mi-unit { margin-top: 0 }
 body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 .fee-est { font: inherit; font-size: inherit; color: var(--brand-deep, #1B2A3A); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer }
 /* Compact layout for the new-website calculators (compact.js) */
@@ -1260,7 +1268,7 @@ body.newsite .compact .c-main.fields { grid-template-columns: repeat(auto-fill, 
 .need-rate .c-in .table-wrap { display: block !important }
 .compact .c-in > .calc-in:not(.c-main) { margin-bottom: 12px }
 body.newsite .apr-h { font-size: 14px; color: var(--muted); font-weight: 600 }
-body.newsite .calc-in label.f:has(.apr-h), body.app .calc-in label.f:has(.apr-h) { display: flex; flex-direction: column; justify-content: flex-start; gap: 6px }
+body.newsite .calc-in label.f:has(> .apr-h), body.app .calc-in label.f:has(> .apr-h) { display: flex; flex-direction: column; justify-content: flex-start; gap: 6px }
 body.newsite .calc-in label.f:has(.apr-h) .chips, body.app .calc-in label.f:has(.apr-h) .chips { order: 3 }
 body.newsite .calc-in label.f:has(.apr-h) > .lab, body.app .calc-in label.f:has(.apr-h) > .lab { align-self: flex-start }
 .compact .c-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 6px }
@@ -3004,7 +3012,7 @@ function showCalc() {
   if (c.kind === "compare") setCompare(c.data);
   else CALCS[c.kind].mount($(c.kind + "Sec"), c.data, calcChanged);
   // New-site calculators: put every plain label in a .lab so all labels sit right above their boxes (see the subgrid rules)
-  if (document.body.classList.contains("newsite")) $(c.kind + "Sec").querySelectorAll(".calc-in label.f").forEach((l) => {
+  if (document.body.classList.contains("newsite") || document.body.classList.contains("app")) $(c.kind + "Sec").querySelectorAll(".calc-in label.f").forEach((l) => {
     const t = l.firstChild; if (!t || t.nodeType !== 3 || !t.textContent.trim()) return;
     const sp = document.createElement("span"); sp.className = "lab"; l.insertBefore(sp, t); sp.appendChild(t);
   });
