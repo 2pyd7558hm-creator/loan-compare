@@ -1088,6 +1088,14 @@ body.readonly .next-tool:not([hidden]) { display: flex; justify-content: flex-en
   .calc-pane .table-wrap > table thead th:not(:first-child) { min-width: 84px }
   .calc-pane .table-wrap > table td[colspan] { white-space: normal }
 }
+/* Tables whose cells are short sentences (HELOC vs cash-out, David 2026-12-20): on a phone they fit the screen and the words wrap,
+   instead of one long line per cell that ran off the right edge (and took the column headings with it) */
+@media screen and (max-width: 640px) {
+  .table-wrap > table.wordy { table-layout: fixed; width: 100%; min-width: 0 }
+  .table-wrap > table.wordy :is(th, td) { white-space: normal !important; overflow-wrap: anywhere; text-align: left; vertical-align: top }
+  .table-wrap > table.wordy :is(th, td):first-child { width: 31%; min-width: 0 }
+  .table-wrap > table.wordy thead th:not(:first-child) { min-width: 0; max-width: none }
+}
 @media print { .sw-dots, .sw-tip-box { display: none !important } .table-wrap.can-swipe { -webkit-mask-image: none; mask-image: none } }
 .top-print { display: none; float: right; align-items: center; gap: 7px; margin: 0 0 8px 12px }
 body.readonly .top-print, body.public .top-print { display: inline-flex }
