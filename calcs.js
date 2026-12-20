@@ -921,9 +921,9 @@ const DEBT = {
       <div class="results-head"><h2>Put the savings to work</h2>
         <div class="seg" id="debtMode" role="group"><button type="button" data-m="payoff">Pay the home off sooner</button><button type="button" data-m="invest">Invest it</button></div></div>
       <div class="highlights" id="debtWork"></div>
-      <div class="panel fields" id="debtInvest" data-show="mode=invest">
+      <div class="panel fields calc-in" id="debtInvest" data-show="mode=invest">
         ${numIn("Assumed return / yr", "investRate", d, { suf: "%", step: 0.5 })}
-        <div><span class="seg-label">Over</span>${segIn("years", d, [5, 10, 15, 20], "yrs")}</div>
+        <div class="f"><span class="lab">Over</span>${segIn("years", d, [5, 10, 15, 20], "yrs")}</div>
       </div>`;
     sec.querySelector("#debtIn").onclick = (e) => {
       const a = e.target.closest("[data-act]"); if (!a) return;
