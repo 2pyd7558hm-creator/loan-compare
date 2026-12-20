@@ -56,7 +56,7 @@ const GUARD_MAX_PCT = { downPct: 100, gainPct: 100, dti: 65, deduct: 50, capLife
 function guardRule(t) {
   if (!t || t.type !== "number" || !t.dataset) return null;
   const k = t.dataset.k, af = t.closest(".affix"), sp = af && af.querySelector("span"), unit = sp ? sp.textContent.trim() : "";
-  if (!af || k === "feePct") return null; // lender fees: a big number in the % box moves to the $ box instead (feeSettle)
+  if (!af || k === "feePct" || k === "mi" || k in PRICE_PCT) return null; // lender fees: a big number in the % box moves to the $ box instead (feeSettle)
   if (af.classList.contains("pre") && unit === "$") return { max: 100000000, kind: "usd" };
   if (unit === "years") return { max: 40, kind: "years" };
   if (unit === "months") return { max: 36, kind: "months" };
@@ -214,6 +214,34 @@ document.addEventListener("keydown", (e) => {
   if (inside) inside.parentElement.querySelector("button.info")?.focus({ preventScroll: true });
 });
 
+/* Dollars or percent, read from the number (David 2026-12-20): "% of price" boxes (closing costs, prepaids) take a big
+   number (over 20) as dollars and turn it into the percent of the price; the PMI box takes over 5 as dollars a month and 5 or
+   less in the $ / mo box as a percent. While typing the math already follows; leaving the box puts it in the right form. */
+const PRICE_PCT = { cc: 1, pp: 1, closingPct: 1, sellPct: 1 };
+const PCT_AS_USD = 20, MI_PCT_MAX = 5;
+const priceFor = (sec, d) => +d.price > 0 ? +d.price : (sec.id === "affSec" && typeof affSolve === "function" ? (() => { try { return affSolve(d).price || 0; } catch (e) { return 0; } })() : 0);
+const round2 = (v) => Math.round(v * 100) / 100;
+// While typing: the value the calculator should use for box t
+function unitLive(sec, d, t, k, val) {
+  t._asUsd = null;
+  if (k in PRICE_PCT && val > PCT_AS_USD) { const p = priceFor(sec, d); if (p > 0) { t._asUsd = val; t._unitNote = true; guardNote(t, `Reading ${usd.format(val)} as dollars: ${round2(val / p * 100)}% of the price.`); return round2(val / p * 100); } }
+  if (k === "mi" || k === "miUsd") {
+    const loan = miLoan.get(d) || 0;
+    if (k === "mi" && val > MI_PCT_MAX && loan > 0) { t._asUsd = val; return round2(val * 1200 / loan * 1000) / 1000; }
+    if (k === "miUsd" && val > 0 && val <= MI_PCT_MAX && loan > 0) { t._asPct = val; d.mi = val; return round2(loan * val / 1200); }
+    t._asPct = null;
+  }
+  if (t._unitNote && t._asUsd == null) { t._unitNote = false; guardNote(t, ""); }
+  return val;
+}
+// Leaving the box: move a dollar amount typed as a percent (or the other way) into the right box. True if anything moved.
+function unitSettle(sec, d, t) {
+  const k = t.dataset.k;
+  if (k in PRICE_PCT && t._asUsd != null) { const was = t._asUsd; t._asUsd = null; t.value = d[k]; guardNote(t, `We changed ${usd.format(was)} to ${d[k]}% of the price. Change it back if that's not right.`); return true; }
+  if (k === "mi" && t._asUsd != null) { d.miUsd = t._asUsd; t._asUsd = null; t.value = d.mi; d.miUnit = "usd"; const b = sec.querySelector('input[data-k="miUsd"]'); if (b) b.value = d.miUsd; return true; }
+  if (k === "miUsd" && t._asPct != null) { d.mi = t._asPct; t._asPct = null; t.value = d.miUsd; d.miUnit = "pct"; const b = sec.querySelector('input[data-k="mi"]'); if (b) b.value = d.mi; return true; }
+  return false;
+}
 /* Line the boxes up (David 2026-12-20): a box with something extra under it (Estimated APR, a % / $ switch, rate chips) keeps
    its box on the same line as its neighbours; the extras stack together in the row under the boxes */
 function lineUpBoxes(sec) {
@@ -274,11 +302,15 @@ function wireCalc(sec, data, compute0, changed) {
       const box = sec.querySelector(`input[data-k="${f}"]`); if (box) box.value = data[f];
     });
     if (t.dataset.term) { data[ioKey(k)] = val === "40io" ? 10 : 0; val = parseInt(val, 10) || 30; }
+    if (t.type === "number" && !t.dataset.list) val = unitLive(sec, data, t, k, +val || 0);
     data[k] = val;
     sync(); compute(); changed();
   };
   // Leaving the lender fees box: 1.5 in the $ box becomes 1.5% of the loan, 3000 in the % box becomes $3,000
-  sec.onchange = (e) => { if (e.target.closest(".fee-f") && typeof feeSettle === "function" && feeSettle(sec, data)) { sync(); compute(); changed(); } };
+  sec.onchange = (e) => {
+    if (e.target.closest(".fee-f") && typeof feeSettle === "function" && feeSettle(sec, data)) { sync(); compute(); changed(); return; }
+    if (e.target.dataset && e.target.dataset.k && !e.target.dataset.list && unitSettle(sec, data, e.target)) { sync(); compute(); changed(); }
+  };
   sec.onclick = (e) => {
     const x = e.target.closest(".help-x");
     if (x) { e.preventDefault(); const i = closeHelp(x.parentElement); if (i) i.focus({ preventScroll: true }); return; }

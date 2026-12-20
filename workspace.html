@@ -1391,11 +1391,11 @@ body.newsite .calc-in label.f > .fee-foot, body.app .calc-in label.f > .fee-foot
 .fee-foot .hint:empty { display: none } .fee-foot .mi-unit { margin-top: 0 }
 body.newsite .calc-in label.f > .f-under, body.app .calc-in label.f > .f-under { grid-row: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 6px }
 .f-under:empty, .f-under .hint:empty { display: none } .f-under .mi-unit { margin-top: 0 }
-body.newsite .calc-in label.f > select, body.app .calc-in label.f > select { align-self: center }
+body.newsite .calc-in label.f > select, body.app .calc-in label.f > select, body.newsite .calc-in label.f > .affix, body.app .calc-in label.f > .affix { align-self: start }
 /* A row of year / step pills (Highlight, Stay in the home, Rate steps) sits on the same line as the boxes beside it */
 body.newsite .calc-in div.f:not(.yn-f):has(> .seg), body.app .calc-in div.f:not(.yn-f):has(> .seg) { grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px }
 body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .lab, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .lab { align-self: end }
-body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .seg, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .seg { grid-row: 2; align-self: center; margin-top: 0; width: fit-content; max-width: 100% }
+body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .seg, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .seg { grid-row: 2; align-self: start; margin-top: 0; width: fit-content; max-width: 100% }
 body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .help, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .help, body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .hint, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .hint { grid-row: 3 }
 @media (min-width: 641px) {
   body.newsite .calc-in div.f:not(.yn-f):has(> .seg > :nth-child(4)), body.app .calc-in div.f:not(.yn-f):has(> .seg > :nth-child(4)) { grid-column: span 2 }
@@ -2394,11 +2394,22 @@ $("cards").addEventListener("input", (e) => {
   else if (k === "mi" && t.disabled) return;
   else if (k === "mi") {
     const v = decIn(t.value), base = Math.max(homeOf(s).price * (1 - s.downPct / 100), 0);
-    if (s.miMode === "usd" && s.type === "conv") { s.miUsd = v; s.mi = base > 0 ? +(v * 1200 / base).toFixed(4) : 0; } else { s.mi = v; delete s.miUsd; }
+    // Dollars or percent, read from the number (David 2026-12-20): over 5 is dollars a month, 5 or less a yearly percent.
+    // The math follows while typing; leaving the box switches the box itself (change listener below).
+    const usd = s.type === "conv" && (s.miMode === "usd" ? !(v > 0 && v <= 5) : v > 5);
+    if (usd) { s.miUsd = v; s.mi = base > 0 ? +(v * 1200 / base).toFixed(4) : 0; } else if (s.miMode === "usd" && s.type === "conv") { s.mi = v; s.miUsd = Math.round(base * v / 1200 * 100) / 100; } else { s.mi = v; delete s.miUsd; }
+    miSwitch = s.type === "conv" && usd !== (s.miMode === "usd") ? { i: +t.dataset.i, to: usd ? "usd" : "pct" } : null;
   }
   else { s[k] = t.type === "number" ? guardVal(t, +t.value || 0) : +t.value || 0; if (k === "downPct" && s.type === "conv" && s.miMode !== "usd") s.mi = miOf(s); }
   render();
   if (k === "type" || k === "term" || k === "arm") autoTitle();
+});
+let miSwitch = null;
+$("cards").addEventListener("change", (e) => {
+  if (!miSwitch || !e.target.id || !/-mi$/.test(e.target.id)) return;
+  const s = state.scenarios[miSwitch.i]; if (!s) { miSwitch = null; return; }
+  s.miMode = miSwitch.to; if (miSwitch.to === "pct") delete s.miUsd;
+  miSwitch = null; syncMI(+e.target.dataset.i); render();
 });
 $("cards").addEventListener("click", (e) => {
   const mu = e.target.closest("[data-miunit]");
