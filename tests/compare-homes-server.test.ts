@@ -44,3 +44,11 @@ Deno.test("the look for the home's drawing is cleaned (only a few known words an
   assertEquals(h.look, { style: "ranch", stories: 1, garage: 1, porch: true, color: "tan" });
   assert(LISTING_SYSTEM.includes("look:"));
 });
+
+Deno.test("cleanHome keeps the buyer's own note, trimmed and capped", () => {
+  const h = cleanHome({ address: "1 A St", price: 400000, buyer_note: "  Strange   hallway " + "x".repeat(400) });
+  assertEquals(h.buyer_note.startsWith("Strange hallway"), true);
+  assertEquals(h.buyer_note.length, 300);
+  const lines = homesLines({ homes: [{ ...cleanHome({ address: "1 A St", price: 400000, buyer_note: "Beige paint" }) }] });
+  assertEquals(lines.some((l) => l.includes('Their note: "Beige paint"')), true);
+});

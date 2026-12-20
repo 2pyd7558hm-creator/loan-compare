@@ -2311,7 +2311,7 @@ export function cleanHome(h: any) {
     buydown: ["1-0", "2-1", "3-2-1"].includes(String(h && h.buydown)) ? String(h.buydown) : "none",
     seller_offer: s(h && h.seller_offer, 160), pay: n(h && h.pay, 1000000), cash: n(h && h.cash, 50000000),
     est_taxes: !!(h && h.est_taxes), pinned: !!(h && h.pinned), inplan: !!(h && h.inplan), beds: Math.min(Math.max(Number(h && h.beds) || 0, 0), 30), baths: Math.min(Math.max(Number(h && h.baths) || 0, 0), 30), sqft: n(h && h.sqft, 100000),
-    look: cleanLook(h && h.look),
+    look: cleanLook(h && h.look), buyer_note: s(h && h.buyer_note, 300),
   };
 }
 // Client links: load or save the homes they're comparing
@@ -2444,7 +2444,7 @@ export function homeBlock(h: any, n: number): string[] {
   const money = [h.pay ? `Payment about ${usd(h.pay)}/mo` : "", h.cash ? `Cash to close ${usd(h.cash)}` : ""].filter(Boolean).join(" · ");
   const costs = [`Taxes ${usd(h.taxes || 0)}/yr${h.est_taxes ? " (our estimate)" : ""}`, `HOA ${h.hoa ? usd(h.hoa) + "/mo" : "none"}`,
     h.credit ? `Seller credit ${usd(h.credit)} ${h.credit_use === "rate" ? "toward a rate buydown" : "toward costs"}` : h.buydown && h.buydown !== "none" ? `Seller ${h.buydown} buydown` : ""].filter(Boolean).join(" · ");
-  return [`  ${n}) ${h.address || "A home (no address)"}${h.pinned ? " (pinned, a favorite)" : ""}${h.inplan ? " (they switched their plan to this home)" : ""}: ${facts}`, money ? `     ${money}` : "", `     ${costs}`, h.seller_offer ? `     Listing says: "${h.seller_offer}"` : ""].filter(Boolean);
+  return [`  ${n}) ${h.address || "A home (no address)"}${h.pinned ? " (pinned, a favorite)" : ""}${h.inplan ? " (they switched their plan to this home)" : ""}: ${facts}`, money ? `     ${money}` : "", `     ${costs}`, h.seller_offer ? `     Listing says: "${h.seller_offer}"` : "", h.buyer_note ? `     Their note: "${h.buyer_note}"` : ""].filter(Boolean);
 }
 // deno-lint-ignore no-explicit-any
 export function homesLines(row: any): string[] {
