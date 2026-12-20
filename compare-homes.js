@@ -316,6 +316,7 @@
     if (!g.thumb) g.thumb = h.thumb;
     const known = (l) => (l && l.style && l.style !== "unknown" ? 2 : 0) + (l && l.color && l.color !== "unknown" ? 1 : 0);
     if (!g.look_fix && known(h.look) > known(g.look)) g.look = h.look;
+    if (h.buyer_note && !(g.buyer_note || "").includes(h.buyer_note)) g.buyer_note = ((g.buyer_note ? g.buyer_note + " · " : "") + h.buyer_note).slice(0, 300);
     g.parts = (g.parts || [snap(g)]).concat(h.parts || [snap(h)]);
   }
   function combine() {
@@ -392,7 +393,7 @@
       const r = by.get(h);
       return { address: h.address || "", price: h.price, taxes: h.taxes || 0, hoa: h.hoa || 0, credit: h.credit || 0, credit_use: h.credit_use === "rate" ? "rate" : "costs",
         buydown: h.buydown || "none", seller_offer: h.seller_offer || "", est_taxes: !!h.est_taxes, beds: h.beds || 0, baths: h.baths || 0, sqft: h.sqft || 0,
-        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan, look: h.look || null };
+        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan, look: h.look || null, buyer_note: (h.buyer_note || "").trim().slice(0, 300) };
     });
   }
   function fromSaved(list) {
@@ -636,6 +637,11 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-lkp { display: inline-flex; gap: 4px; align-items: center }
 .chm-hd .chm-draw { display: block; margin: 0 auto 2px }
 @media print { .chm-look { display: none } }
+.chm-bn { display: block; margin-top: 10px; font-size: 13.5px }
+.chm-bn span { display: block; color: #1f7f80; font-weight: 600; margin-bottom: 4px }
+.chm-bn textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 7px 9px; border: 1px solid var(--line, #E6DED1); border-radius: 8px; background: #FFFDF8; resize: vertical; min-height: 44px }
+.chm-bn textarea:focus { outline: 2px solid var(--teal, #3CC0C1); outline-offset: 1px }
+.chm-hnote { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 400; color: var(--muted, #55606A); margin-top: 3px; line-height: 1.3 }
 .chm-card h3 { margin: 0 0 6px; font-family: Lora, Georgia, serif; font-size: 16px; font-weight: 600 }
 .chm-kv { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 0 } .chm-kv > span:first-child { color: var(--muted, #55606A) }
 .chm-kv label { display: inline-flex; align-items: center; gap: 2px; font-weight: 600 }
@@ -737,7 +743,8 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
         ${h.seller_offer ? `<div class="chm-note">Listing says: “${esc(h.seller_offer)}”</div>` : ""}
         ${h.other_offer ? `<div class="chm-note">The listing mentions a special rate. Ask Stephanie how it compares.</div>` : ""}
         ${h.note ? `<div class="chm-note">${esc(h.note)}</div>` : ""}
-        ${lookEdit(h, i)}</div>`;
+        ${lookEdit(h, i)}
+        <label class="chm-bn"><span>My notes</span><textarea rows="2" maxlength="300" data-h="${h.id}" data-bnote="1" placeholder="Strange hallway, beige paint, great yard…">${esc(h.buyer_note || "")}</textarea></label></div>`;
     }).join("");
     return `<p class="chm-lead">Here's what we found. Tap any number to fix it.</p>
       ${q ? `<div class="chm-q" id="chmQ">${qHtml(q)}</div><p class="chm-left">${qs.length === 1 ? "Last question" : qs.length + " questions left"}</p>` : ""}
@@ -752,7 +759,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const o = res.opts[loan];
     const pills = res.opts.map((x) => `<button type="button" class="chm-lp" data-loan="${x.i}" aria-pressed="${x.i === loan}" aria-label="Option ${LETTERS[x.i]}: ${esc(x.name)}" style="--c:var(${COLORS[x.i]})"><span class="tag">${LETTERS[x.i]}</span><span class="nm">Option ${LETTERS[x.i]}</span></button>`).join("");
     const minPay = Math.min(...L.map((x) => x.r.total)), minCash = Math.min(...L.map((x) => x.r.cashToClose)), many = L.length > 1;
-    const head = `<tr><th></th>${L.map((x) => `<th${x.h.pinned ? ' class="pinned"' : ""}><div class="chm-hd">${pinBtn(x.h)}${houseSvg(x.h, homes.indexOf(x.h), 84)}<span class="chm-hn">${esc(shortName(x.h, homes.indexOf(x.h)))}</span><small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small></div></th>`).join("")}</tr>`;
+    const head = `<tr><th></th>${L.map((x) => `<th${x.h.pinned ? ' class="pinned"' : ""}><div class="chm-hd">${pinBtn(x.h)}${houseSvg(x.h, homes.indexOf(x.h), 84)}<span class="chm-hn">${esc(shortName(x.h, homes.indexOf(x.h)))}</span><small>${money(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}</small>${(x.h.buyer_note || "").trim() ? `<em class="chm-hnote" title="${esc(x.h.buyer_note.trim())}">“${esc(x.h.buyer_note.trim())}”</em>` : ""}</div></th>`).join("")}</tr>`;
     const row = (label, f, cls) => `<tr${cls ? ` class="${cls}"` : ""}><td>${label}</td>${L.map((x) => `<td>${f(x)}</td>`).join("")}</tr>`;
     const grp = (t) => `<tr class="grp"><td colspan="${L.length + 1}">${t}</td></tr>`;
     const anyMI = L.some((x) => x.r.mi > 0.5), anyHoa = L.some((x) => x.h.hoa > 0), anyBd = L.some((x) => x.r.bd > 0), anyCr = L.some((x) => x.r.credit > 0.5);
@@ -896,6 +903,12 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const q = e.target.closest && e.target.closest("[data-qin]");
     if (q && e.key === "Enter") { e.preventDefault(); answer(q.dataset.qin, q.closest(".chm-q")); }
   });
+  // The buyer's own notes on a home (David 2026-12-20: "strange hallway or beige paint"): saved as they type, no redraw
+  box.addEventListener("input", (e) => {
+    const t = e.target; if (!t.dataset || !t.dataset.bnote) return;
+    const h = homes.find((x) => String(x.id) === t.dataset.h); if (!h) return;
+    h.buyer_note = t.value.slice(0, 300); queueSave();
+  });
   // Fixing a number on a home card
   box.addEventListener("change", (e) => {
     const t = e.target, h = t.dataset && homes.find((x) => String(x.id) === t.dataset.h);
@@ -906,7 +919,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       else if (v >= 1 && v <= 15) { pub.rate = v; pub.rateTyped = true; } else { pub.rateTyped = false; }
       pubScenario(); draw(); queueSave(); return;
     }
-    if (!h) return;
+    if (!h || t.dataset.bnote) return;
     if (t.dataset.look) {
       const i = homes.indexOf(h), l = lookOf(h, i), k2 = t.dataset.look;
       l[k2] = k2 === "porch" ? t.checked : k2 === "stories" || k2 === "garage" ? +t.value : t.value;
@@ -957,7 +970,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const lines = L.map((x, i) => [`${i + 1}) ${x.h.address || "A home (no address)"}: ${usd(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}`,
       `   Payment about ${usd(x.r.total)}/mo · Cash to close ${usd(x.r.cashToClose)}`,
       `   Taxes ${usd(x.h.taxes || 0)}/yr${x.h.est_taxes ? " (our estimate)" : ""} · HOA ${x.h.hoa ? usd(x.h.hoa) + "/mo" : "none"}${x.r.credit > 0.5 ? ` · Seller credit ${usd(x.r.credit)}` : ""}`,
-      x.h.seller_offer ? `   Listing says: "${x.h.seller_offer}"` : ""].filter(Boolean).join("\n"));
+      x.h.seller_offer ? `   Listing says: "${x.h.seller_offer}"` : "", (x.h.buyer_note || "").trim() ? `   Their note: "${x.h.buyer_note.trim()}"` : ""].filter(Boolean).join("\n"));
     const loanTxt = o ? `${o.name} at ${pubRate()}%${pub.rateTyped ? " (rate they entered)" : " (our estimate)"}` : "";
     return { title: "Compare homes", text: `Compare homes on the website: ${L.length} home${L.length === 1 ? "" : "s"}${loanTxt ? ", with " + loanTxt : ""}\n\n${lines.join("\n\n")}`,
       short: `Compared ${L.length} home${L.length === 1 ? "" : "s"} on the website${L[0] ? `: ${shortName(L[0].h, 0)} ${usd(L[0].h.price)}, about ${usd(L[0].r.total)}/mo` : ""}` };

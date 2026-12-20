@@ -61,6 +61,7 @@ const LISTINGS = [
   await page.click("#homesPub .chm-card .chm-look summary");
   await page.selectOption("#homesPub .chm-card [data-look='color']", "green"); await page.waitForTimeout(200);
   ok(/green/.test(await page.textContent("#homesPub .chm-card")), "Change the look updates the drawing's color");
+  await page.fill("#homesPub .chm-card [data-bnote]", "Strange hallway, beige paint"); await page.waitForTimeout(100);
   await page.screenshot({ path: path.join(OUT, "web-homes-found.png"), fullPage: true });
   // Go to compare (answer any questions with defaults by clicking next/compare)
   for (let i = 0; i < 6 && !(await page.$("#homesPub .chm-t")); i++) {
@@ -81,6 +82,8 @@ const LISTINGS = [
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("tmc_homes_web") || "null"));
   ok(saved && saved.homes.length === 2 && saved.pub.type === "fha", "homes + loan saved in this browser only");
   ok(saved && saved.homes[0].look && saved.homes[0].look.garage === 2, "the look is saved with the home (no picture)");
+  ok(saved && saved.homes.some((h) => h.buyer_note === "Strange hallway, beige paint"), "My notes saved with the home");
+  ok(/Strange hallway/.test(await page.textContent("#homesPub .chm-t thead")), "and shown under the home in the side by side");
   await page.screenshot({ path: path.join(OUT, "web-homes-compare.png"), fullPage: true });
 
   // Reload: homes come back
@@ -92,7 +95,7 @@ const LISTINGS = [
   await page.click("#homesPub [data-act='pubsend']"); await page.waitForTimeout(400);
   ok(await page.isVisible("#talk"), "Have Stephanie check these opens the talk form");
   const sum = await page.evaluate(() => window.tmcHomesSummary());
-  ok(/2 homes/.test(sum.text) && /Aspen/.test(sum.text) && /6\.25%/.test(sum.text) && /Seller credit/.test(sum.text), "summary lists both homes, rate, seller credit");
+  ok(/2 homes/.test(sum.text) && /Aspen/.test(sum.text) && /6\.25%/.test(sum.text) && /Seller credit/.test(sum.text) && /Their note: "Strange hallway/.test(sum.text), "summary lists both homes, rate, seller credit");
   await page.screenshot({ path: path.join(OUT, "web-homes-talk.png"), fullPage: false });
   // David 2026-12-20: "Add or change homes" from the side by side goes straight to the add step, its top in view
   await page.click("#homesPub [data-act='back']"); await page.waitForTimeout(900);
