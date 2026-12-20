@@ -4739,6 +4739,9 @@ function applyChat(res, msg) {
   const ptsOk = saysPoints(msg), touched = new Set();
   // The new-client sample options (one has 1.5 points) are placeholders: once the assistant works on them, no points unless asked
   if (!ptsOk) sc.forEach((x) => { if (x.sample && (+x.points || 0) > 0) { x.rate = +(+x.rate + 0.25 * x.points).toFixed(3); x.points = 0; x.est = true; } });
+  // Once the assistant has worked on the options they're the loan officer's, not samples: points asked for in one message
+  // stay when a later message (like "Remove option C") doesn't mention points (David 2026-12-20, B lost its 1.5 points)
+  sc.forEach((x) => { delete x.sample; });
   const edit = (x, a) => {
     const was = { type: x.type, term: x.term, down: x.downPct };
     if (a.type && a.type !== "keep") x.type = a.type;
