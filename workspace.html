@@ -428,6 +428,7 @@ body.presenting #table td, body.presenting #table th { cursor: cell }
 .follow input { width: auto; margin: 0 }
 .fee-sum b { font-weight: 600 }
 .fee-empty { margin: 0; font-size: 14px; color: var(--muted) }
+.sp-warn { margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: #fff6e5; color: #8a4b00; font-size: 14px; line-height: 1.4 }
 .quick { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap }
 .quick input { flex: 1 1 320px }
 .quick textarea { flex: 1 1 100%; font: inherit; font-size: 15px; line-height: 1.45; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; min-height: 70px; resize: vertical; width: 100% }
@@ -1651,6 +1652,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <div class="share" id="shareBox" hidden>
         <div class="sp-state"><span class="sp-dot" id="spDot"></span><b id="spStateTxt">Client link is off</b></div>
         <label class="toggle" hidden><input id="shareOn" type="checkbox"> Client can open their tabs with a private link</label>
+        <p class="sp-warn" id="spNoFees" hidden><b>No closing costs yet.</b> The loan comparison has no fees, so cash to close looks too low. Choose a fee template under Closing costs before you send the link.</p>
         <div class="sp-start" id="spStartRow"><button class="btn primary big" id="spStart" type="button">Turn on the client link and copy it</button>
           <span class="status">Your client can then open the tabs marked "Borrower sees this tab". Never your notes.</span></div>
         <div class="share-row" id="shareRow" hidden>
@@ -2774,7 +2776,7 @@ $("frBox").addEventListener("change", (e) => {
 function render() {
   state.scenarios.forEach((s, i) => syncMI(i));
   const res = analyzeAll();
-  renderPicks(); showHome(); scSync();
+  renderPicks(); showHome(); scSync(); noFeesWarn();
   // The fee table shows the picked option (option A for the shared fees), figured on that option's own price
   const fi = Math.max(0, feeEdit), fo = state.scenarios[fi];
   withOpt(feeEdit >= 0 ? fo : fo && { home: fo.home }, () => renderClosing(res[fi]));
@@ -2978,6 +2980,23 @@ function defaultTemplate(refi, condo) {
 function applyDefaultTemplate(refi, condo) {
   const t = defaultTemplate(refi, condo);
   if (t && (!state.closing || state.closing.template !== t.name)) { applyFeeTemplate(t); syncActive(); }
+}
+/* No closing costs at all (David 2026-12-20, John Jones's file): a comparison with no itemized fees, no option's own fees and
+   no lender fees typed on an option gets our default fee template (purchase, or refinance on a refinance file). If someone typed
+   lender fees on an option we leave them alone; the Share box still warns until itemized fees are added. */
+const feesBlank = (d) => !(d.closing && d.closing.items && d.closing.items.length) && !(d.scenarios || []).some((x) => x.closing && x.closing.items && x.closing.items.length);
+let tplLoaded = false;
+function fillMissingFees() {
+  if (!tplLoaded || publicTool || document.body.classList.contains("readonly") || activeCalc().kind !== "compare") return;
+  if (!feesBlank(state) || state.scenarios.some((x) => +x.fees > 0)) return;
+  applyDefaultTemplate(isRefiFile());
+  if (hasClosing()) say("feeStatus", `This file had no closing costs, so we filled them in from “${state.closing.template}”. Change any fee, or pick another template.`);
+}
+// The Share box warns while any shared loan comparison still has no itemized closing costs
+function noFeesWarn() {
+  let miss = false;
+  try { miss = !publicTool && file.calcs.some((c) => c.kind === "compare" && isShared(c) && feesBlank(c.id === file.active ? state : (c.data || {}))); } catch (e) { return; /* the page or file isn't set up yet */ }
+  const w = $("spNoFees"); if (w && w.hidden !== !miss) w.hidden = !miss;
 }
 function applyFeeTemplate(t) {
   state.closing = { template: t.name, items: normFeeItems(JSON.parse(JSON.stringify(t.items)), t.state), open: false };
@@ -3234,7 +3253,7 @@ function showCalc() {
   if (c !== lastShownCalc) { if (lastShownCalc && window.replayHouse) window.replayHouse(); lastShownCalc = c; }
   document.body.dataset.kind = c.kind;
   Object.keys(CALCS).forEach((k) => { $(k + "Sec").hidden = c.kind !== k; });
-  if (c.kind === "compare") setCompare(c.data);
+  if (c.kind === "compare") { setCompare(c.data); fillMissingFees(); }
   else CALCS[c.kind].mount($(c.kind + "Sec"), c.data, calcChanged);
   // New-site calculators: put every plain label in a .lab so all labels sit right above their boxes (see the subgrid rules)
   if ((document.body.classList.contains("newsite") || document.body.classList.contains("app")) && $(c.kind + "Sec")) $(c.kind + "Sec").querySelectorAll(".calc-in label.f").forEach((l) => {
@@ -3243,7 +3262,7 @@ function showCalc() {
   });
   if (document.body.classList.contains("newsite") && typeof compactCalc === "function") compactCalc($(c.kind + "Sec"), c.kind, c.data);
   placeExample(c.kind);
-  drawIntro(); drawTabs(); queueState();
+  drawIntro(); drawTabs(); queueState(); noFeesWarn();
 }
 // New-site calculators: move the calculator's "Example only" box below Next steps and the chat, just above the disclosures
 // (David 2026-12-09). The calculator keeps a handle on it (sec._exBox) so it still fills it in; only the open calculator's box shows.
@@ -3632,6 +3651,7 @@ async function loadFeeTemplates() {
   fillFeeTemplateSelect();
   if (!$("tplManageBox").hidden && !tplEdit) { drawTplList(); if (tplFromDb) say("tplManageStatus", ""); }
   if (!current && !(state.closing && state.closing.template)) applyDefaultTemplate();
+  tplLoaded = true; try { fillMissingFees(); } catch (e) { /* no file open yet */ }
 }
 $("tplSaveOpen").addEventListener("click", () => {
   const cur = feeTemplates.find((t) => t.name === viewClosing().template);
