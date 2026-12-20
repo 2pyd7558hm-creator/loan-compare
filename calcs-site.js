@@ -156,11 +156,17 @@ const FEES_HELP = "Lender fees and any points you pay to get the loan (underwrit
    d.fees (or d.lenderFees) in dollars: with the % switch on, that value is worked out from the loan each time it's read. */
 const FEE_EST = 3000;
 const feeSeg = `<span class="mi-unit fee-unit" role="group" aria-label="Lender fees in dollars or as a percent of the loan"><button type="button" data-feeunit="usd">$</button><button type="button" data-feeunit="pct">% of loan</button></span>`;
+// The grey line and the $ / % switch share the row under the box, so the box itself lines up with its neighbours
+const feeFoot = (k) => `<span class="fee-foot"><span class="hint" data-hint="${k}"></span>${feeSeg}</span>`;
 function feeIn(k, d) {
   const pctOn = d.feeUnit === "pct";
-  return numIn("Lender fees", k, d, { pre: "$", step: 100, help: FEES_HELP, hint: true, after: feeSeg }).replace('<label class="f"', `<label class="f" data-show="feeUnit!=pct"${pctOn ? " hidden" : ""}`) +
-    numIn("Lender fees", "feePct", d, { suf: "% of loan", step: 0.125, help: FEES_HELP, hint: true, after: feeSeg }).replace('<label class="f"', `<label class="f" data-show="feeUnit=pct"${pctOn ? "" : " hidden"}`).replace('data-hint="feePct"', `data-hint="${k}"`);
+  return numIn("Lender fees", k, d, { pre: "$", step: 100, help: FEES_HELP, after: feeFoot(k) }).replace('<label class="f"', `<label class="f fee-f" data-show="feeUnit!=pct"${pctOn ? " hidden" : ""}`) +
+    numIn("Lender fees", "feePct", d, { suf: "% of loan", step: 0.125, help: FEES_HELP, after: feeFoot(k) }).replace('<label class="f"', `<label class="f fee-f" data-show="feeUnit=pct"${pctOn ? "" : " hidden"}`);
 }
+/* Switches by itself (David 2026-12-20): a small number (10 or less) is a percent of the loan, a bigger one is dollars.
+   While typing, the math and the $ / % switch already follow the number; leaving the box moves it into the matching box. */
+const FEE_PCT_MAX = 10;
+const feeAsPct = (d, raw) => d.feeUnit === "pct" ? !(+d.feePct > FEE_PCT_MAX) : +raw > 0 && +raw <= FEE_PCT_MAX;
 const loanDown = (d) => (+d.price || 0) * (1 - (+d.downPct || 0) / 100);
 const FEE_LOAN = {
   cow: ["fees", loanDown], rvb: ["fees", loanDown], equity: ["fees", loanDown], invest: ["fees", loanDown], dscr: ["fees", loanDown], cash: ["lenderFees", loanDown],
@@ -177,8 +183,12 @@ function feeProp(sec, d) {
   if (!cur && !isNewSite()) return; // staff versions without a fees box
   let dollars = cur ? cur.value : FEE_EST;
   Object.defineProperty(d, k, { configurable: true, enumerable: true,
-    get() { return d.feeUnit === "pct" ? Math.round(Math.max(0, loanOf(d)) * (+d.feePct || 0) / 100) : dollars; },
+    get() {
+      const typed = d.feeUnit === "pct" ? +d.feePct || 0 : +dollars || 0; // what's in the box that shows
+      return feeAsPct(d, dollars) ? Math.round(Math.max(0, loanOf(d)) * typed / 100) : typed;
+    },
     set(v) { dollars = v; } });
+  Object.defineProperty(d, "_feeRaw", { configurable: true, enumerable: false, get: () => dollars });
 }
 // The $ / % switch and the "use our estimate" link
 function feeClick(sec, d, e) {
@@ -187,16 +197,31 @@ function feeClick(sec, d, e) {
   const u = e.target.closest("[data-feeunit]"), est = e.target.closest("[data-feeest]");
   if (!u && !est) return false;
   e.preventDefault();
+  feeSettle(sec, d);
   if (est || u.dataset.feeunit === "usd") { const v = est ? FEE_EST : (+d[k] || 0); d.feeUnit = "usd"; d[k] = v; const b = sec.querySelector(`input[data-k="${k}"]`); if (b) b.value = v; }
   else if (d.feeUnit !== "pct") { const L = loanOf(d); d.feePct = L > 0 ? Math.round((+d[k] || 0) / L * 100 * 100) / 100 : 1; d.feeUnit = "pct"; const b = sec.querySelector('input[data-k="feePct"]'); if (b) b.value = d.feePct; }
   return true;
 }
+// Leaving a fees box: a percent typed in the $ box (or dollars in the % box) moves to the right box. True if it moved.
+function feeSettle(sec, d) {
+  const f = FEE_LOAN[feeKind(sec)]; if (!f) return false;
+  const [k] = f, pctNow = d.feeUnit === "pct";
+  if (pctNow && +d.feePct > FEE_PCT_MAX) { const v = +d.feePct; d.feeUnit = "usd"; d[k] = v; d.feePct = 1; }
+  else if (!pctNow && feeAsPct(d, rawFee(d, k))) { d.feePct = +rawFee(d, k); d.feeUnit = "pct"; d[k] = Math.round(Math.max(0, f[1](d)) * d.feePct / 100); }
+  else return false;
+  const b$ = sec.querySelector(`input[data-k="${k}"]`), bp = sec.querySelector('input[data-k="feePct"]');
+  if (d.feeUnit === "pct") { if (bp) bp.value = d.feePct; if (b$) b$.value = d[k]; } else { if (b$) b$.value = d[k]; if (bp) bp.value = d.feePct; }
+  return true;
+}
+// What the $ box holds, before it is read as a percent
+const rawFee = (d, k) => "_feeRaw" in d ? d._feeRaw : d[k];
 // The grey line under the box: what the percent comes to, or that $3,000 is our estimate
 function feeHint(sec, d) {
   const f = FEE_LOAN[feeKind(sec)]; if (!f || !sec.querySelector("[data-feeunit]")) return;
   const [k, loanOf] = f;
-  sec.querySelectorAll("[data-feeunit]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.feeunit === "pct") === (d.feeUnit === "pct"))));
-  setHints(sec, { [k]: d.feeUnit === "pct" ? `About ${usd.format(+d[k] || 0)} on a ${usd.format(Math.max(0, loanOf(d)))} loan`
+  const asPct = feeAsPct(d, rawFee(d, k));
+  sec.querySelectorAll("[data-feeunit]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.feeunit === "pct") === asPct)));
+  setHints(sec, { [k]: asPct ? `About ${usd.format(+d[k] || 0)} on a ${usd.format(Math.max(0, loanOf(d)))} loan`
     : +d[k] === FEE_EST ? "Not sure? This is our estimate." : `Not sure? <button type="button" class="fee-est" data-feeest>Use our ${usd.format(FEE_EST)} estimate</button>` });
 }
 const sgn = (v) => (v < 0 ? "−" : "") + usd.format(Math.abs(v));

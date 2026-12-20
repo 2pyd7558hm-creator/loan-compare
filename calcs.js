@@ -56,7 +56,7 @@ const GUARD_MAX_PCT = { downPct: 100, gainPct: 100, dti: 65, deduct: 50, capLife
 function guardRule(t) {
   if (!t || t.type !== "number" || !t.dataset) return null;
   const k = t.dataset.k, af = t.closest(".affix"), sp = af && af.querySelector("span"), unit = sp ? sp.textContent.trim() : "";
-  if (!af) return null;
+  if (!af || k === "feePct") return null; // lender fees: a big number in the % box moves to the $ box instead (feeSettle)
   if (af.classList.contains("pre") && unit === "$") return { max: 100000000, kind: "usd" };
   if (unit === "years") return { max: 40, kind: "years" };
   if (unit === "months") return { max: 36, kind: "months" };
@@ -72,7 +72,7 @@ function guardNote(t, html) {
   const lab = t.closest("label, td"); if (!lab) return;
   let n = lab.querySelector(".guard-note");
   if (!html) { if (n) n.remove(); t.classList.remove("guard-bad"); return; }
-  if (!n) { n = document.createElement("span"); n.className = "guard-note"; n.setAttribute("role", "status"); (t.closest(".affix") || t).after(n); }
+  if (!n) { n = document.createElement("span"); n.className = "guard-note"; n.setAttribute("role", "status"); const u = lab.querySelector(":scope > .f-under"); if (u) u.prepend(n); else (t.closest(".affix") || t).after(n); }
   n.innerHTML = html;
 }
 // The number to calculate with for box t holding v (and the note under the box)
@@ -214,6 +214,19 @@ document.addEventListener("keydown", (e) => {
   if (inside) inside.parentElement.querySelector("button.info")?.focus({ preventScroll: true });
 });
 
+/* Line the boxes up (David 2026-12-20): a box with something extra under it (Estimated APR, a % / $ switch, rate chips) keeps
+   its box on the same line as its neighbours; the extras stack together in the row under the boxes */
+function lineUpBoxes(sec) {
+  const b = document.body.classList; if (!b.contains("newsite") && !b.contains("app")) return;
+  sec.querySelectorAll(".calc-in label.f").forEach((lab) => {
+    const extra = [...lab.children].filter((c) => c.matches(".apr-h, .mi-unit, .chips"));
+    if (!extra.length) return;
+    let u = [...lab.children].find((c) => c.classList.contains("f-under"));
+    if (!u) { u = document.createElement("span"); u.className = "f-under"; (lab.querySelector(":scope > .affix") || lab.lastElementChild).after(u); }
+    [...lab.children].filter((c) => c.matches(".apr-h, .hint")).concat(extra.filter((c) => !c.matches(".apr-h"))).forEach((c) => u.appendChild(c));
+    const ap = u.querySelector(".apr-h"); if (ap && ap !== u.firstElementChild) u.prepend(ap);
+  });
+}
 // Wire a calculator section: inputs live in .calc-in, results in .calc-out
 function wireCalc(sec, data, compute0, changed) {
   // Results boxes are redrawn on every edit: keep any (i) explanation the person opened open
@@ -221,7 +234,7 @@ function wireCalc(sec, data, compute0, changed) {
   sec.classList.add("help-root"); sec._helpOpen = open;
   if (typeof feeProp === "function") feeProp(sec, data); // lender fees typed as a percent still read in dollars
   const compute = () => {
-    compute0(); guardResults(sec); if (typeof feeHint === "function") feeHint(sec, data);
+    compute0(); guardResults(sec); if (typeof feeHint === "function") feeHint(sec, data); lineUpBoxes(sec);
     sec.querySelectorAll("button.info").forEach((i) => {
       if (!open.has(i.getAttribute("aria-label"))) return;
       const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help");
@@ -264,6 +277,8 @@ function wireCalc(sec, data, compute0, changed) {
     data[k] = val;
     sync(); compute(); changed();
   };
+  // Leaving the lender fees box: 1.5 in the $ box becomes 1.5% of the loan, 3000 in the % box becomes $3,000
+  sec.onchange = (e) => { if (e.target.closest(".fee-f") && typeof feeSettle === "function" && feeSettle(sec, data)) { sync(); compute(); changed(); } };
   sec.onclick = (e) => {
     const x = e.target.closest(".help-x");
     if (x) { e.preventDefault(); const i = closeHelp(x.parentElement); if (i) i.focus({ preventScroll: true }); return; }
