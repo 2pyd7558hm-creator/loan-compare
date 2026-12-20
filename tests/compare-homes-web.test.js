@@ -11,8 +11,8 @@ const OUT = process.env.SHOTS_DIR || "/tmp";
 let fail = 0;
 const ok = (c, m) => { if (!c) { fail++; console.log("FAIL", m); } else console.log("ok  ", m); };
 const LISTINGS = [
-  { is_listing: true, address: "4821 Aspen Ct, Denver, CO", price: 485000, taxes: 3120, taxes_source: "listing", hoa: 0, hoa_source: "none_stated", credit: 0, buydown: "none", offer_choice: false, seller_offer: "", beds: 3, baths: 2, sqft: 1800, note: "" },
-  { is_listing: true, address: "1190 Willow Ln, Denver, CO", price: 510000, taxes: 3480, taxes_source: "listing", hoa: 45, hoa_source: "listing", credit: 10000, buydown: "none", offer_choice: false, seller_offer: "$10,000 toward closing costs", beds: 4, baths: 2.5, sqft: 2100, note: "" },
+  { is_listing: true, address: "4821 Aspen Ct, Denver, CO", price: 485000, taxes: 3120, taxes_source: "listing", hoa: 0, hoa_source: "none_stated", credit: 0, buydown: "none", offer_choice: false, seller_offer: "", beds: 3, baths: 2, sqft: 1800, note: "", look: { style: "house", stories: 2, garage: 2, porch: false, color: "blue" } },
+  { is_listing: true, address: "1190 Willow Ln, Denver, CO", price: 510000, taxes: 3480, taxes_source: "listing", hoa: 45, hoa_source: "listing", credit: 10000, buydown: "none", offer_choice: false, seller_offer: "$10,000 toward closing costs", beds: 4, baths: 2.5, sqft: 2100, note: "", look: { style: "ranch", stories: 1, garage: 1, porch: true, color: "tan" } },
 ];
 (async () => {
   const browser = await chromium.launch();
@@ -54,12 +54,21 @@ const LISTINGS = [
   ok(reads.length === 2 && reads.every((b) => b.public === true && b.session), "reads go as website reads with a session: " + reads.length);
   ok(reads[0].turnstile === "tok-1" && reads[1].turnstile === "", "first read carries the human check, the next one doesn't need it");
 
+  { const nx = await page.$("#homesPub [data-act='next']"); if (nx) await nx.click(); }
+  await page.waitForSelector("#homesPub .chm-card .chm-draw", { timeout: 8000 }).catch(() => {});
+  ok((await page.$$("#homesPub .chm-card .chm-draw")).length === 2, "Check numbers cards show a drawing of each home");
+  ok(/2-car garage/.test(await page.textContent("#homesPub .chm-card")), "and what we noted (2-car garage)");
+  await page.click("#homesPub .chm-card .chm-look summary");
+  await page.selectOption("#homesPub .chm-card [data-look='color']", "green"); await page.waitForTimeout(200);
+  ok(/green/.test(await page.textContent("#homesPub .chm-card")), "Change the look updates the drawing's color");
+  await page.screenshot({ path: path.join(OUT, "web-homes-found.png"), fullPage: true });
   // Go to compare (answer any questions with defaults by clicking next/compare)
   for (let i = 0; i < 6 && !(await page.$("#homesPub .chm-t")); i++) {
     const b = await page.$("#homesPub [data-act='compare'], #homesPub [data-act='next'], #homesPub [data-qa]");
     if (!b) break; await b.click(); await page.waitForTimeout(250);
   }
   ok(await page.$("#homesPub .chm-t"), "side by side shows");
+  ok((await page.$$("#homesPub .chm-t thead .chm-draw")).length === 2, "each home has its drawing at the top of its column");
   ok(await page.$$eval("#homesPub [data-ptype]", (b) => b.map((x) => x.textContent).join("/")) === "Conventional/FHA/VA", "loan type pills Conventional / FHA / VA");
   const pay = async () => page.$eval("#homesPub .chm-t", (t) => [t.innerText.replace(/\s+/g, " ").slice(0, 400)]);
   const p1 = await pay();
@@ -71,6 +80,7 @@ const LISTINGS = [
   await page.fill("#homesPub [data-prate]", "6.25"); await page.dispatchEvent("#homesPub [data-prate]", "change"); await page.waitForTimeout(2000);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("tmc_homes_web") || "null"));
   ok(saved && saved.homes.length === 2 && saved.pub.type === "fha", "homes + loan saved in this browser only");
+  ok(saved && saved.homes[0].look && saved.homes[0].look.garage === 2, "the look is saved with the home (no picture)");
   await page.screenshot({ path: path.join(OUT, "web-homes-compare.png"), fullPage: true });
 
   // Reload: homes come back

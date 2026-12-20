@@ -39,7 +39,7 @@ const LISTINGS = [
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
-  const reads = [], saves = [];
+  const reads = [], saves = [], mores = [];
   let savedRow = null, readN = 0;
   await page.route("https://compare.thatmortgagecouple.com/**", (r) => {
     const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname));
@@ -55,6 +55,7 @@ const LISTINGS = [
   await page.route("**/functions/v1/draft-reader", async (r) => {
     const b = JSON.parse(r.request().postData() || "{}");
     if (b.mode === "listing") { reads.push(b); const x = LISTINGS[readN++ % LISTINGS.length]; await new Promise((ok) => setTimeout(ok, 150)); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ home: x }) }); }
+    if (b.mode === "more") { mores.push(b); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(b.action === "list" ? { kinds: [] } : { ok: true }) }); }
     if (b.mode === "homes" && b.action === "load") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(savedRow || { homes: [], loan: null }) });
     if (b.mode === "homes") { saves.push(b); savedRow = { homes: b.homes, loan: b.loan }; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, saved: b.homes.length }) }); }
     return r.fulfill({ status: 200, contentType: "application/json", body: "{}" }); // view tracking etc.
@@ -250,6 +251,13 @@ const LISTINGS = [
   ok((await page.inputValue("#price")) === price0 && !(await page.isVisible("#planHomeBar")), "Back to Stephanie's plan puts her numbers back");
   ok(String(await page.evaluate(() => file.calcs.find((c) => c.kind === "cow").data.price)) === "499999", "and Cost of waiting is back to Stephanie's price");
   ok(savedRow.homes.every((h) => !h.inplan), "and that's saved too");
+  // "Want to see more?": tools Stephanie didn't include; a tap asks her (David 2026-12-19)
+  const sm = await page.$$eval("#seeMore .sm-t b", (b) => b.map((x) => x.textContent));
+  ok(await page.isVisible("#seeMore") && sm.join("/") === "Future Refinance/Rent vs buy/Extra payments", "Want to see more? lists the tools not in the plan: " + sm.join(" / "));
+  await page.click('#seeMore [data-more-ask="fr"]'); await page.waitForTimeout(400);
+  ok(mores.some((b) => b.action === "ask" && b.kind === "fr" && b.token), "tapping Ask Stephanie sends the ask for Future Refinance");
+  ok(/✓ Asked/.test(await page.textContent('#seeMore [data-more-ask="fr"]')) && /Stephanie will add Future Refinance/.test(await page.textContent("#seeMore")), "it turns to ✓ Asked with a thank-you");
+  await (await page.$("#seeMore")).screenshot({ path: "/tmp/ch-see-more.png" });
   // Stephanie's side: the file shows a note with a one-tap "Use this home in the plan" (page switched to staff mode here)
   const note = await page.evaluate(async () => {
     document.body.classList.remove("readonly"); document.body.classList.add("staff");
@@ -263,6 +271,16 @@ const LISTINGS = [
   });
   ok(note && /John is looking at the plan with 456 Park Ave at \$550,000\. Your plan uses \$499,999/.test(note.t), "Stephanie's note: " + (note && note.t));
   ok(note && note.price === "550000" && /now uses/.test(note.after), "Use this home in the plan switches her plan to $550,000: " + (note && note.price));
+  const mn = await page.evaluate(async () => {
+    let upd = null;
+    sb.from = () => ({ select: () => ({ eq: () => ({ is: async () => ({ data: [{ kind: "rvb", asked_at: "2026-12-19T12:00:00Z" }] }) }) }), update: (v) => ({ eq: () => ({ eq: async () => { upd = v; return {}; } }) }) });
+    await moreStaffNote();
+    const n = document.getElementById("moreNote"); if (!n) return null;
+    const t = n.textContent; n.querySelector("[data-more-add]").click(); await new Promise((r) => setTimeout(r, 100));
+    return { t, has: file.calcs.some((c) => c.kind === "rvb"), upd, gone: !document.getElementById("moreNote") };
+  });
+  ok(mn && /John asked to see Rent vs buy/.test(mn.t), "Stephanie's file says: " + (mn && mn.t));
+  ok(mn && mn.has && mn.upd && mn.upd.added === true && mn.gone, "Add it adds Rent vs buy to the file and marks the ask done");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "/tmp/ch-plan-staff.png" });
 
