@@ -890,19 +890,19 @@ const DEBT = {
             { name: "Personal loan", kind: "installment", bal: 9000, rate: 13.5, pay: 310, payoff: true }] }),
   mount(sec, d, changed) {
     const debtRows = () => d.debts.map((x, i) => `<tr>
-        <td><input type="text" data-list="debts" data-row="${i}" data-k="name" value="${esc(x.name)}" aria-label="Debt name"></td>
-        <td><select data-list="debts" data-row="${i}" data-k="kind" aria-label="Type">${[["revolving", "Card / revolving"], ["installment", "Installment"], ["other", "Other"]].map(([v, t]) => `<option value="${v}"${x.kind === v ? " selected" : ""}>${t}</option>`).join("")}</select></td>
-        <td><div class="affix pre"><span>$</span><input type="number" min="0" step="100" data-list="debts" data-row="${i}" data-k="bal" value="${esc(x.bal)}" aria-label="Balance"></div></td>
-        <td><div class="affix"><span>%</span><input type="number" min="0" step="0.25" data-list="debts" data-row="${i}" data-k="rate" value="${esc(x.rate)}" aria-label="Rate"></div></td>
-        <td><div class="affix pre"><span>$</span><input type="number" min="0" step="10" data-list="debts" data-row="${i}" data-k="pay" value="${esc(x.pay)}" aria-label="Monthly payment"></div></td>
-        <td class="c"><input type="checkbox" data-list="debts" data-row="${i}" data-k="payoff"${x.payoff ? " checked" : ""} aria-label="Pay off with the refinance"></td>
-        <td class="staff-only"><button class="icon-btn" type="button" data-act="del" data-i="${i}" aria-label="Remove debt">×</button></td></tr>`).join("");
+        <td class="dn" data-label="Debt"><input type="text" data-list="debts" data-row="${i}" data-k="name" value="${esc(x.name)}" aria-label="Debt name"></td>
+        <td data-label="Type"><select data-list="debts" data-row="${i}" data-k="kind" aria-label="Type">${[["revolving", "Card / revolving"], ["installment", "Installment"], ["other", "Other"]].map(([v, t]) => `<option value="${v}"${x.kind === v ? " selected" : ""}>${t}</option>`).join("")}</select></td>
+        <td data-label="Balance"><div class="affix pre"><span>$</span><input type="number" min="0" step="100" data-list="debts" data-row="${i}" data-k="bal" value="${esc(x.bal)}" aria-label="Balance"></div></td>
+        <td data-label="Rate"><div class="affix"><span>%</span><input type="number" min="0" step="0.25" data-list="debts" data-row="${i}" data-k="rate" value="${esc(x.rate)}" aria-label="Rate"></div></td>
+        <td data-label="Payment / mo"><div class="affix pre"><span>$</span><input type="number" min="0" step="10" data-list="debts" data-row="${i}" data-k="pay" value="${esc(x.pay)}" aria-label="Monthly payment"></div></td>
+        <td class="c po" data-label="Pay off"><input type="checkbox" data-list="debts" data-row="${i}" data-k="payoff"${x.payoff ? " checked" : ""} aria-label="Pay off with the refinance"></td>
+        <td class="dx"><button class="icon-btn" type="button" data-act="del" data-i="${i}" aria-label="Remove debt">×</button></td></tr>`).join("");
     sec.innerHTML = `
       <div class="calc-head"><h2>Debts</h2></div>
       <div class="panel calc-in" id="debtIn">
-        <div class="table-wrap"><table class="debts" id="debtList"><thead><tr><th>Debt</th><th>Type</th><th>Balance</th><th>Rate</th><th>Payment / mo</th><th class="c">Pay off</th><th class="staff-only"></th></tr></thead>
+        <div class="table-wrap"><table class="debts" id="debtList"><thead><tr><th>Debt</th><th>Type</th><th>Balance</th><th>Rate</th><th>Payment / mo</th><th class="c">Pay off</th><th></th></tr></thead>
           <tbody>${debtRows()}</tbody></table></div>
-        <div class="actions staff-only"><button class="btn" type="button" data-act="add">+ Add a debt</button></div>
+        <div class="actions"><button class="btn" type="button" data-act="add">+ Add a debt</button></div>
       </div>
       <div class="calc-head"><h2>Mortgage and new loan</h2></div>
       <div class="panel fields calc-in" id="debtLoan">
