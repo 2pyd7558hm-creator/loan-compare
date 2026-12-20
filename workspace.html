@@ -1390,6 +1390,18 @@ body.newsite .calc-in label.f > .fee-foot, body.app .calc-in label.f > .fee-foot
 .fee-foot .hint:empty { display: none } .fee-foot .mi-unit { margin-top: 0 }
 body.newsite .calc-in label.f > .f-under, body.app .calc-in label.f > .f-under { grid-row: 3; display: flex; flex-direction: column; align-items: flex-start; gap: 6px }
 .f-under:empty, .f-under .hint:empty { display: none } .f-under .mi-unit { margin-top: 0 }
+body.newsite .calc-in label.f > select, body.app .calc-in label.f > select { align-self: center }
+/* A row of year / step pills (Highlight, Stay in the home, Rate steps) sits on the same line as the boxes beside it */
+body.newsite .calc-in div.f:not(.yn-f):has(> .seg), body.app .calc-in div.f:not(.yn-f):has(> .seg) { grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px }
+body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .lab, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .lab { align-self: end }
+body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .seg, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .seg { grid-row: 2; align-self: center; margin-top: 0; width: fit-content; max-width: 100% }
+body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .help, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .help, body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .hint, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .hint { grid-row: 3 }
+@media (min-width: 641px) {
+  body.newsite .calc-in div.f:not(.yn-f):has(> .seg > :nth-child(4)), body.app .calc-in div.f:not(.yn-f):has(> .seg > :nth-child(4)) { grid-column: span 2 }
+  body.newsite .calc-in div.f.pts-q, body.app .calc-in div.f.pts-q { grid-column: span 3 }
+  body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) > .seg, body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) > .seg { flex-wrap: nowrap }
+  body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .seg button, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .seg button { white-space: nowrap }
+}
 body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 .fee-est { font: inherit; font-size: inherit; color: var(--brand-deep, #1B2A3A); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer }
 /* Compact layout for the new-website calculators (compact.js) */

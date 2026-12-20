@@ -65,7 +65,7 @@ const BAH = {
         ${numIn("Extra you'd add each month", "extra", d, { pre: "$", step: 50, help: "Optional: anything you'd add on top of your BAH for the house payment." })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125 })}
         ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
-        ${selIn("VA funding fee", "fee", d, [[2.15, "2.15% (first use, no money down)"], [3.3, "3.3% (used VA before)"], [0, "None (exempt, like a VA disability rating)"]], "Added to the loan, not paid in cash. Veterans with a VA disability rating and some others don't pay it.")}
+        ${selIn("VA funding fee", "fee", d, [[2.15, "2.15% · first use"], [3.3, "3.3% · used VA before"], [0, "None · exempt"]], "Added to the loan, not paid in cash. 2.15% is the fee the first time you use VA with no money down; 3.3% if you've used it before. Veterans with a VA disability rating and some others are exempt and don't pay it.")}
         ${numIn("Property taxes", "tax", d, { suf: "% / yr", step: 0.05 })}
         ${numIn("Homeowners insurance", "ins", d, { suf: "% / yr", step: 0.05 })}
         ${numIn("HOA", "hoa", d, { pre: "$", step: 25 })}
