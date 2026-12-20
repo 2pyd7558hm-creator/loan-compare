@@ -64,6 +64,7 @@ function siteify(kind, spec) {
         if (lab && !lab.querySelector(".apr-h")) lab.querySelector(".affix")?.insertAdjacentHTML("afterend", `<span class="apr-h">Estimated APR ${aprTxt(L.apr)}</span>`);
       });
       setExample(sec, estLines(d, spec.lines(d, loans)));
+      lineUpBoxes(sec);
     };
     after();
     wireEstimates(sec, d, spec.est, spec.estKeys || spec.rateKeys);

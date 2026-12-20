@@ -224,14 +224,14 @@ const round2 = (v) => Math.round(v * 100) / 100;
 // While typing: the value the calculator should use for box t
 function unitLive(sec, d, t, k, val) {
   t._asUsd = null;
-  if (k in PRICE_PCT && val > PCT_AS_USD) { const p = priceFor(sec, d); if (p > 0) { t._asUsd = val; guardNote(t, `Reading ${usd.format(val)} as dollars: ${round2(val / p * 100)}% of the price.`); return round2(val / p * 100); } }
+  if (k in PRICE_PCT && val > PCT_AS_USD) { const p = priceFor(sec, d); if (p > 0) { t._asUsd = val; t._unitNote = true; guardNote(t, `Reading ${usd.format(val)} as dollars: ${round2(val / p * 100)}% of the price.`); return round2(val / p * 100); } }
   if (k === "mi" || k === "miUsd") {
     const loan = miLoan.get(d) || 0;
     if (k === "mi" && val > MI_PCT_MAX && loan > 0) { t._asUsd = val; return round2(val * 1200 / loan * 1000) / 1000; }
     if (k === "miUsd" && val > 0 && val <= MI_PCT_MAX && loan > 0) { t._asPct = val; d.mi = val; return round2(loan * val / 1200); }
     t._asPct = null;
   }
-  if (t._asUsd == null && !t._fix) guardNote(t, "");
+  if (t._unitNote && t._asUsd == null) { t._unitNote = false; guardNote(t, ""); }
   return val;
 }
 // Leaving the box: move a dollar amount typed as a percent (or the other way) into the right box. True if anything moved.
