@@ -1439,10 +1439,12 @@ body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .help, body.app .calc-in di
   body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) > .seg, body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) > .seg { flex-wrap: nowrap }
   body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .seg button, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .seg button { white-space: nowrap }
 }
-/* Phones (David 2026-12-20): a row of 4+ pills takes the full width so it stays on one line instead of wrapping inside a stretched oval */
+/* Phones: 6 pills in a heading row (ARM "Keep the loan for") get a little tighter so they stay on one line */
+@media (max-width: 640px) { .results-head .seg:has(> :nth-child(6)):not(:has(> :nth-child(8))) { flex-wrap: nowrap } .results-head .seg:has(> :nth-child(6)):not(:has(> :nth-child(8))) > button { padding-left: 8px; padding-right: 8px; white-space: nowrap } }
+/* Phones (David 2026-12-20): every pill row takes the full width so it stays on one line instead of wrapping inside a stretched oval */
 @media (max-width: 640px) {
-  body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg > :nth-child(4)), body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg > :nth-child(4)) { grid-column: 1 / -1 }
-  body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg > :nth-child(4)) > .seg, body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg > :nth-child(4)) > .seg { flex-wrap: nowrap }
+  body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg), body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) { grid-column: 1 / -1 }
+  body.newsite .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) > .seg, body.app .calc-in div.f:not(.yn-f):not(.pts-q):has(> .seg) > .seg { flex-wrap: nowrap }
   body.newsite .calc-in div.f:not(.yn-f):has(> .seg) > .seg button, body.app .calc-in div.f:not(.yn-f):has(> .seg) > .seg button { white-space: nowrap }
 }
 body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
@@ -3343,6 +3345,14 @@ function tabArrows() {
   // once a visit, the right arrow gives a little nudge so it's clear the row slides
   if (more && !w._nudged && w.classList.contains("can-r")) { w._nudged = true; w.classList.add("nudge"); setTimeout(() => w.classList.remove("nudge"), 2400); }
 }
+// The open tab always shows in the tab bar (David 2026-12-20: on Cash to close its tab sat off to the right, under the arrow).
+// Measured on screen, clear of the round arrow buttons, and run again once fonts and the arrows settle.
+function tabInView() {
+  const bar = $("calcTabs"), cur = bar && bar.querySelector('[aria-current="true"]'); if (!cur || !bar.clientWidth) return;
+  const a = bar.getBoundingClientRect(), c = cur.getBoundingClientRect(), pad = bar.scrollWidth > bar.clientWidth + 2 ? 52 : 0;
+  const by = c.left < a.left + pad ? c.left - a.left - pad : c.right > a.right - pad ? c.right - a.right + pad : 0;
+  if (by) bar.scrollTo({ left: bar.scrollLeft + by, behavior: "instant" }); // the bar scrolls smoothly by CSS; a jump here stays put
+}
 function drawTabs() {
   const ro = document.body.classList.contains("readonly"), c = activeCalc();
   const vis = ro ? file.calcs.filter(isShared) : file.calcs;
@@ -3362,8 +3372,7 @@ function drawTabs() {
   if (homesOk && ro && window.tmcHomesPeek) tmcHomesPeek();
   if (homesOk) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close">${tabIcon("homes")}Compare homes</button>`); }
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
-  const bar = $("calcTabs"), cur = bar.querySelector('[aria-current="true"]');
-  if (cur) { const l = cur.offsetLeft - bar.offsetLeft, r = l + cur.offsetWidth; if (l < bar.scrollLeft) bar.scrollLeft = l - 8; else if (r > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = r - bar.clientWidth + 8; }
+  tabInView(); requestAnimationFrame(tabInView); setTimeout(tabInView, 450); setTimeout(tabInView, 1000);
   $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length + extra < 2);
   drawWays(ro && !publicTool);
   drawSeeMore(ro && !publicTool && !!clientToken);

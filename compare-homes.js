@@ -96,10 +96,13 @@
   // Other calculators (Cost of waiting, Rent vs buy...) that have a home price take this home too
   function calcWith(data, h) {
     const d = JSON.parse(JSON.stringify(data)), price = +h.price || 0;
-    if (typeof d.price !== "number" && !(typeof d.price === "string" && d.price !== "")) return d;
+    // A calculator with a home price box gets the home, also when its price was left blank (Cash to close, David 2026-12-20)
+    if (!("price" in d)) return d;
     d.price = price;
-    if ("taxes" in d) d.taxes = +h.taxes || 0;
-    if ("insurance" in d) d.insurance = Math.round(price * INS_PCT / 100);
+    // no taxes on the listing: calculators that estimate from a % of price (taxPct) start blank so they estimate
+    if ("taxes" in d) d.taxes = +h.taxes || ("taxPct" in d ? "" : 0);
+    if ("insurance" in d) d.insurance = "insPct" in d ? Math.round(price * (+d.insPct || INS_PCT / 100)) : Math.round(price * INS_PCT / 100);
+    if ("escAuto" in d && d.escAuto !== false) d.escrow = "";
     if ("hoa" in d) d.hoa = +h.hoa || 0;
     return d;
   }
