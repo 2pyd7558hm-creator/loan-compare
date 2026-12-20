@@ -996,7 +996,7 @@ const AMORT = {
     const ro = document.body.classList.contains("readonly");
     sec.innerHTML = `
       <div class="calc-head"><h2>Loan and extra payments</h2></div>
-      ${os.length && !ro ? `<div class="am-from"><span>Use a loan from the comparison</span><div class="seg" role="group">${os.map((o, i) => `<button type="button" data-use="${i}" aria-pressed="${d.opt === o.letter}" title="${esc(o.name)}">${o.letter}</button>`).join("")}</div><span class="am-on" id="amOn"></span></div>` : ""}
+      ${os.length && !ro ? `<div class="am-from"><span>Use a loan from the comparison</span><div class="opt-use" role="group" aria-label="Which option">${os.map((o, i) => `<button type="button" data-use="${i}" aria-pressed="${d.opt === o.letter}" title="${esc(o.name)}" aria-label="Option ${o.letter}: ${esc(o.name)}"><span class="tag" style="background:var(--s${Math.max(0, "ABCD".indexOf(o.letter)) + 1})">${o.letter}</span></button>`).join("")}</div><span class="am-on" id="amOn"></span></div>` : ""}
       <div class="panel am-round">
         <div><b>Round up the payment</b><p id="amNow"></p></div>
         <div class="am-rbtn">${ro ? "" : `<button type="button" class="btn" data-round="100">Next $100</button><button type="button" class="btn" data-round="500">Next $500</button>`}</div>
