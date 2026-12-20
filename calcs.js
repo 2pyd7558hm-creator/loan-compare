@@ -178,7 +178,9 @@ const hlBox = (k, v, s, cls = "", help = "") => `<div class="hl ${cls}"><div cla
 
 /* (i) on computers (David 2026-12-11): the explanation floats in a small card with an X instead of pushing the boxes around.
    Phones and tablets (no mouse, or narrow) keep it under the box. CSS in workspace.html (body.help-pop). */
-const HELP_POP = matchMedia("(min-width: 700px) and (hover: hover) and (pointer: fine)");
+// Phones too since 2026-12-20 (David: "the Cash to take out field moved when it was clicked on"): an open explanation under the box
+// pushed it into a new row on a phone; now it floats there as well and nothing moves.
+const HELP_POP = matchMedia("all");
 (function helpPopMode() {
   const set = () => { if (document.body) document.body.classList.toggle("help-pop", HELP_POP.matches); };
   if (document.body) set(); else addEventListener("DOMContentLoaded", set);
