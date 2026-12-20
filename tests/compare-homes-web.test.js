@@ -1,0 +1,90 @@
+// Run: node tests/compare-homes-web.test.js   (free: no AI; uses the pre-installed Playwright)
+// Website version of Compare homes (workspace.html?tool=homes, David 2026-12-20): loan type + down payment + estimated rate,
+// screenshots or pasted text go to the listing reader with the human check, homes stay in this browser,
+// "Have Stephanie check these" opens the talk form with the homes in it.
+const { chromium } = require("playwright");
+const fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, "..");
+const SBJS = "/tmp/sbjs/package/dist/umd/supabase.js";
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
+const OUT = process.env.SHOTS_DIR || "/tmp";
+let fail = 0;
+const ok = (c, m) => { if (!c) { fail++; console.log("FAIL", m); } else console.log("ok  ", m); };
+const LISTINGS = [
+  { is_listing: true, address: "4821 Aspen Ct, Denver, CO", price: 485000, taxes: 3120, taxes_source: "listing", hoa: 0, hoa_source: "none_stated", credit: 0, buydown: "none", offer_choice: false, seller_offer: "", beds: 3, baths: 2, sqft: 1800, note: "" },
+  { is_listing: true, address: "1190 Willow Ln, Denver, CO", price: 510000, taxes: 3480, taxes_source: "listing", hoa: 45, hoa_source: "listing", credit: 10000, buydown: "none", offer_choice: false, seller_offer: "$10,000 toward closing costs", beds: 4, baths: 2.5, sqft: 2100, note: "" },
+];
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { window.turnstile = { render: (el, o) => { setTimeout(() => o.callback("tok-1"), 30); return 1; }, reset() {} }; });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+  const reads = [], leads = [];
+  let n = 0;
+  await page.route("https://compare.thatmortgagecouple.com/**", (r) => {
+    const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname));
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" });
+    r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f) });
+  });
+  await page.route("**/cdn.jsdelivr.net/npm/@supabase/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
+  await page.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com/, (r) => r.abort());
+  await page.route("**/rest/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.route("**/functions/v1/draft-reader", async (r) => {
+    const b = JSON.parse(r.request().postData() || "{}");
+    if (b.mode === "listing") { reads.push(b); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ home: LISTINGS[n++ % 2] }) }); }
+    if (b.mode === "lead") { leads.push(b); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }); }
+    return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes");
+  await page.waitForSelector("#homesPub .chm", { timeout: 15000 });
+  ok(/Compare homes/.test(await page.textContent(".intro h1")), "page title says Compare homes");
+  ok(!(await page.isVisible("#hubSec")), "no calculator tabs on this page");
+  ok(await page.isVisible("#homesPub [data-act='paste'], #homesPub [data-act]"), "add step shows in the page (not full screen)");
+  await page.screenshot({ path: path.join(OUT, "web-homes-add.png"), fullPage: false });
+
+  // Paste two listings as text
+  for (const t of ["4821 Aspen Ct, Denver CO. Price $485,000. Taxes $3,120 per year. 3 beds 2 baths.", "1190 Willow Ln, Denver CO. Price $510,000. HOA $45. Seller offers $10,000 toward costs."]) {
+    await page.click("#homesPub [data-act='paste']");
+    await page.fill("#homesPub textarea", t);
+    await page.click("#homesPub [data-act='readpaste']");
+    await page.waitForTimeout(400);
+  }
+  await page.waitForFunction(() => document.querySelectorAll("#homesPub .chm-home, #homesPub [data-rm]").length >= 2, null, { timeout: 8000 }).catch(() => {});
+  ok(reads.length === 2 && reads.every((b) => b.public === true && b.session), "reads go as website reads with a session: " + reads.length);
+  ok(reads[0].turnstile === "tok-1" && reads[1].turnstile === "", "first read carries the human check, the next one doesn't need it");
+
+  // Go to compare (answer any questions with defaults by clicking next/compare)
+  for (let i = 0; i < 6 && !(await page.$("#homesPub .chm-t")); i++) {
+    const b = await page.$("#homesPub [data-act='compare'], #homesPub [data-act='next'], #homesPub [data-qa]");
+    if (!b) break; await b.click(); await page.waitForTimeout(250);
+  }
+  ok(await page.$("#homesPub .chm-t"), "side by side shows");
+  ok(await page.$$eval("#homesPub [data-ptype]", (b) => b.map((x) => x.textContent).join("/")) === "Conventional/FHA/VA", "loan type pills Conventional / FHA / VA");
+  const pay = async () => page.$eval("#homesPub .chm-t", (t) => [t.innerText.replace(/\s+/g, " ").slice(0, 400)]);
+  const p1 = await pay();
+  await page.fill("#homesPub [data-pdown]", "10"); await page.dispatchEvent("#homesPub [data-pdown]", "change"); await page.waitForTimeout(200);
+  const p2 = await pay();
+  ok(JSON.stringify(p1) !== JSON.stringify(p2), "down payment changes the numbers: " + p1.join(" ") + " -> " + p2.join(" "));
+  await page.click("#homesPub [data-ptype='fha']"); await page.waitForTimeout(200);
+  ok(await page.$eval("#homesPub [data-pdown]", (i) => i.value) === "3.5", "FHA starts at 3.5% down");
+  await page.fill("#homesPub [data-prate]", "6.25"); await page.dispatchEvent("#homesPub [data-prate]", "change"); await page.waitForTimeout(2000);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("tmc_homes_web") || "null"));
+  ok(saved && saved.homes.length === 2 && saved.pub.type === "fha", "homes + loan saved in this browser only");
+  await page.screenshot({ path: path.join(OUT, "web-homes-compare.png"), fullPage: true });
+
+  // Reload: homes come back
+  await page.reload(); await page.waitForSelector("#homesPub .chm", { timeout: 15000 }); await page.waitForTimeout(500);
+  ok(await page.$("#homesPub .chm-t"), "a new visit shows the saved homes side by side");
+  ok(await page.$eval("#homesPub [data-prate]", (i) => i.value) === "6.25", "typed rate kept");
+
+  // Have Stephanie check these -> talk form with the homes
+  await page.click("#homesPub [data-act='pubsend']"); await page.waitForTimeout(400);
+  ok(await page.isVisible("#talk"), "Have Stephanie check these opens the talk form");
+  const sum = await page.evaluate(() => window.tmcHomesSummary());
+  ok(/2 homes/.test(sum.text) && /Aspen/.test(sum.text) && /6\.25%/.test(sum.text) && /Seller credit/.test(sum.text), "summary lists both homes, rate, seller credit");
+  await page.screenshot({ path: path.join(OUT, "web-homes-talk.png"), fullPage: false });
+  await browser.close();
+  console.log(fail ? `${fail} FAILED` : "All passed");
+  process.exit(fail ? 1 : 0);
+})();

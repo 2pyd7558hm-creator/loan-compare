@@ -1190,6 +1190,11 @@ body.app .fr-wrap:not(:empty) { display: block }
 /* Compare homes button in the navy header of client links (David 2026-12-19: "this spot", top right) */
 .intro-homes { display: block; float: right; clear: right; width: 350px; margin: 6px 0 10px 18px; padding: 10px 12px 9px; border: 1.5px solid rgba(60,192,193,.7); border-radius: 16px; background: rgba(255,255,255,.06); color: #fff; font: inherit; text-align: center; cursor: pointer; transition: background .15s, border-color .15s }
 .intro-homes[hidden] { display: none }
+/* Website Compare homes: only the intro, the homes box, next steps and the disclosures */
+body.homes-pub #mainCol > :not(.intro):not(#homesPub):not(#nextSteps):not(#exSlot):not(.disclosure) { display: none !important }
+body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #printBtn, body.homes-pub .disclosure .calc-compare { display: none !important }
+.homes-pub-box[hidden] { display: none }
+.homes-pub-box { margin: 0 0 22px }
 .intro-homes:hover { background: rgba(255,255,255,.1); border-color: var(--teal, #3CC0C1) }
 .intro-homes:focus-visible { outline: 2px solid var(--teal, #3CC0C1); outline-offset: 2px }
 .intro-homes .ih-r { display: flex; align-items: center; justify-content: space-between; gap: 6px }
@@ -1556,6 +1561,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <rect class="pane" x="158" y="218" width="11" height="10" fill="#3CC0C1"/><rect class="pane" x="172" y="230" width="11" height="10" fill="#3CC0C1"/></svg>
   </div>
   <!-- Client links on phones: every tool on the link as a card, since the tab row gets cut off (David 2026-12-18) -->
+  <div class="homes-pub-box" id="homesPub" hidden></div>
   <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
   <section id="hubSec" class="hub" hidden>
     <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span></div>
@@ -3086,7 +3092,7 @@ const tabParam = new URLSearchParams(location.search).get("t"); // a link straig
 const publicTool = new URLSearchParams(location.search).get("tool");
 const embedded = new URLSearchParams(location.search).get("embed") === "1";
 // New website calculators (calcs-site.js): keep, dscr, heloc, buydown, or any calculator with &site=new. Previews until compliance signs off.
-const newSite = !!publicTool && (SITE_PREVIEW.includes(publicTool) || new URLSearchParams(location.search).get("site") === "new");
+const newSite = !!publicTool && (SITE_PREVIEW.includes(publicTool) || publicTool === "homes" || new URLSearchParams(location.search).get("site") === "new");
 
 /* ---- Borrower file: several calculators ("tabs"), each with its own inputs. Older saves held one loan comparison. ---- */
 const BLANK_COMPARE = JSON.parse(JSON.stringify({ ...state }));
@@ -5561,6 +5567,7 @@ const LEAD_FN = SUPABASE_URL + "/functions/v1/draft-reader", TS_KEY = "0x4AAAAAA
 const talkSession = crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 let talkTs = "", talkTsWidget = null, talkVerified = false, talkSent = false;
 function calcLink() {
+  if (publicTool === "homes") { const h = new URL(location.href); h.search = "?tool=homes"; h.hash = ""; return h.toString(); }
   const c = activeCalc(), u = new URL(location.href);
   u.search = ""; u.hash = "";
   u.searchParams.set("tool", publicTool === "all" ? "all" : c.kind);
@@ -5571,6 +5578,7 @@ function calcLink() {
 }
 // The calculator's numbers in plain text, read from the page the borrower is looking at: what they typed, then the results
 function calcSummary() {
+  if (publicTool === "homes" && window.tmcHomesSummary) return tmcHomesSummary();
   const c = activeCalc(), sec = c.kind === "compare" ? document.querySelector("main") : $(c.kind + "Sec");
   const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
   const ins = [...sec.querySelectorAll(c.kind === "compare" ? "#homeSec label.f, .card label.f" : ".calc-in label.f, .calc-in div.f")].filter((l) => !l.closest("[hidden]") && l.offsetParent !== null).map((l) => {
@@ -5727,6 +5735,37 @@ function publicView() {
   }
 }
 
+/* ---- Compare homes on the website (tool=homes, David 2026-12-20) ----
+   Visitors screenshot listings (or paste the text); compare-homes.js reads them and lines up payment and cash to close with
+   a loan they pick (type, down payment, our estimated rate). Nothing is saved on our side; their homes stay in this
+   browser. "Have Stephanie check these" uses the same consent form as the other calculators. */
+function homesPublicView() {
+  document.body.classList.add("public", "homes-pub");
+  if (embedded) document.body.classList.add("embed");
+  if (newSite) document.body.classList.add("newsite");
+  const tpl = DEFAULT_FEE_TEMPLATES.find((t) => /^purchase$/i.test(t.name)) || DEFAULT_FEE_TEMPLATES.find((t) => /purchase/i.test(t.name) && !/condo|nh|cash/i.test(t.name)) || DEFAULT_FEE_TEMPLATES[0];
+  const d = JSON.parse(JSON.stringify(BLANK_COMPARE));
+  d.closing = { template: tpl ? tpl.name : "", items: tpl ? JSON.parse(JSON.stringify(tpl.items)) : [] };
+  Object.assign(state, d);
+  file = { v: 2, active: "compare", calcs: [{ id: "compare", kind: "compare", title: "Compare homes", shared: true, data: JSON.parse(JSON.stringify(d)) }] };
+  const q = (s) => document.querySelector(".intro " + s);
+  q(".sample").textContent = "Estimates · not a rate quote";
+  q("h1").innerHTML = "Compare homes <em>side by side</em>";
+  q("p").textContent = "Screenshot the listings you like. We'll line up the monthly payment and cash to close for each home, so you can see which one fits.";
+  const priv = document.querySelector(".disclosure .public-only");
+  if (priv) priv.innerHTML = "<strong>Your privacy.</strong> Your screenshots are read once to pull out the price, taxes, HOA and seller offers, then deleted. We never keep the pictures. The homes you add stay in this browser only. Nothing else is sent to us unless you send the \"Talk this over with Stephanie\" form; then we save the contact details and numbers you send so Stephanie can follow up.";
+  $("hubSec").hidden = true; $("homesPub").hidden = false;
+  lock(false);
+  // compare-homes.js loads after this script: it mounts itself when it arrives (window.tmcHomesMountTo)
+  if (window.tmcCompareHomes && tmcCompareHomes.mountPublic) tmcCompareHomes.mountPublic($("homesPub")); else window.tmcHomesMountTo = $("homesPub");
+  if (embedded && window.parent !== window) {
+    let last = 0;
+    const tell = () => { if (document.documentElement.classList.contains("chat-full")) return; const h = Math.ceil(document.body.getBoundingClientRect().height + parseFloat(getComputedStyle(document.body).marginTop) + parseFloat(getComputedStyle(document.body).marginBottom)); if (Math.abs(h - last) > 2) { last = h; window.parent.postMessage({ tmcHeight: h, tool: publicTool }, "*"); } };
+    new ResizeObserver(tell).observe(document.body); tell();
+    window.tmcTellHeight = () => { last = 0; tell(); };
+  }
+}
+
 /* Click or tap a number box: select the whole sample number so typing replaces it (works on phones too) */
 (function selectNumbersOnFocus() {
   let justFocused = null;
@@ -5749,6 +5788,7 @@ function publicView() {
 /* ---- Start ---- */
 (async function start() {
   lock(true);
+  if (publicTool === "homes") return homesPublicView();
   if (publicTool && (publicTool === "all" || publicTool === "compare" || CALCS[publicTool])) return publicView();
   if (clientToken) return clientView();
   const { data } = await sb.auth.getSession();
@@ -5858,7 +5898,7 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261219a"></script>
-<script src="compare-homes.js?v=20261219g"></script>
+<script src="compare-homes.js?v=20261220a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
