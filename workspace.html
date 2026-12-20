@@ -3237,7 +3237,7 @@ function showCalc() {
   if (c.kind === "compare") setCompare(c.data);
   else CALCS[c.kind].mount($(c.kind + "Sec"), c.data, calcChanged);
   // New-site calculators: put every plain label in a .lab so all labels sit right above their boxes (see the subgrid rules)
-  if (document.body.classList.contains("newsite") || document.body.classList.contains("app")) $(c.kind + "Sec").querySelectorAll(".calc-in label.f").forEach((l) => {
+  if ((document.body.classList.contains("newsite") || document.body.classList.contains("app")) && $(c.kind + "Sec")) $(c.kind + "Sec").querySelectorAll(".calc-in label.f").forEach((l) => {
     const t = l.firstChild; if (!t || t.nodeType !== 3 || !t.textContent.trim()) return;
     const sp = document.createElement("span"); sp.className = "lab"; l.insertBefore(sp, t); sp.appendChild(t);
   });
