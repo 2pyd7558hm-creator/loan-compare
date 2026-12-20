@@ -1248,7 +1248,14 @@ body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #print
 /* Client links: the two homes take the place of the single house */
 body.app .intro:has(.intro-homes:not([hidden])) .house-art { display: none !important }
 body.app:not(.embed) .intro:has(.intro-homes:not([hidden])) { --art-h: 6px }
-@media (max-width: 640px) { body.app:not(.embed) .intro:has(.intro-homes:not([hidden])) { --art-h: 42px } .intro-homes .ih-cap { display: none } }
+@media (max-width: 640px) { body.app:not(.embed) .intro:has(.intro-homes:not([hidden])) { --art-h: 58px } .intro-homes .ih-cap { display: none }
+  /* Smaller on phones (David 2026-12-19): less room, Print sits below the box */
+  body.app .intro .intro-homes { padding: 9px 10px 11px; border-radius: 16px }
+  .intro-homes .ih-kick { font-size: 10.5px; margin-bottom: 3px }
+  .intro-homes .th-art { padding-top: 34px } .intro-homes .th-art svg { max-width: 250px; margin: 0 auto }
+  .intro-homes .th-art .th-bub { font-size: 15px; padding: 6px 12px 7px }
+  .intro-homes .ih-r { margin: 2px auto 0; max-width: 270px } .intro-homes .ih-ad { font-size: 12.5px }
+  .intro-homes .ih-go { margin-top: 7px; font-size: 13.5px; padding: 7px 14px; box-shadow: 0 0 0 3px rgba(60,192,193,.18) } }
 /* Website Compare homes page: the two homes instead of the mountains */
 .th-site { display: none }
 body.homes-pub .intro .th-site { display: block; max-width: 420px; margin: 14px auto 4px }
