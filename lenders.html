@@ -45,6 +45,8 @@ pre.chat { white-space: pre-wrap; font: inherit; font-size: 13.5px; color: var(-
 button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); padding: 6px 14px; cursor: pointer }
 button.danger { color: var(--err) }
 .gtk { margin: 8px 0; font-size: 14px } .gtk ul { margin: 4px 0 0; padding-left: 20px } .gtk li { margin: 2px 0 }
+.star { background: none; border: 0; cursor: pointer; font-size: 22px; line-height: 1; color: #9AA5B1; padding: 0 8px 0 0; vertical-align: -2px; min-width: 30px; min-height: 30px }
+.star.on { color: #E0A800 } .star:hover { color: #E0A800 }
 .from-client { background: #E8F7F7; border: 1px solid #BFE7E7; border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; font-size: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -267,6 +269,31 @@ function dtiText(g) {
   if (g.max_dti == null) return "";
   return g.dti_std != null && g.dti_std < g.max_dti ? `${g.max_dti}% (${g.dti_std}% standard)` : `${g.max_dti}%`;
 }
+/* Stars for the client this page was opened for (workspace "Lenders for <client>", David 2026-12-21): one shared list per
+   client for David and Stephanie, saved to the client file (table client_lender_stars, staff only, never on client links) */
+let CID = null, CWHO = "", STARS = new Set();
+const starKey = (g) => String(g.lender || "") + "|" + String(g.program || "");
+function starBtn(g) { const on = STARS.has(starKey(g)); return `<button type="button" class="star${on ? " on" : ""}" data-star="${escH(starKey(g))}" aria-pressed="${on}" title="${on ? "Starred for " + escH(CWHO) + ". Click to unstar" : "Star for " + escH(CWHO) + " (saved to their file)"}">${on ? "★" : "☆"}</button>`; }
+async function loadStars() {
+  if (!CID) return;
+  const { data, error } = await sb.from("client_lender_stars").select("lender, program").eq("comparison_id", CID);
+  if (error) { CID = null; return; } // table not there yet: no stars
+  STARS = new Set((data || []).map((x) => x.lender + "|" + (x.program || ""))); drawStarNote(); if (typeof draw === "function" && ALL.length) draw();
+}
+function drawStarNote() { const n = document.getElementById("starNote"); if (n) n.textContent = STARS.size ? ` ★ ${STARS.size} starred for ${CWHO}.` : " Tap ☆ to star programs for them."; }
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-star]"); if (!b || !CID) return;
+  const k = b.dataset.star, [lender, program] = [k.split("|")[0], k.split("|").slice(1).join("|")], on = STARS.has(k);
+  b.disabled = true;
+  const u = (await sb.auth.getUser()).data.user;
+  const { error } = on ? await sb.from("client_lender_stars").delete().eq("comparison_id", CID).eq("lender", lender).eq("program", program)
+    : await sb.from("client_lender_stars").insert({ comparison_id: CID, lender, program, starred_by: (u && u.email) || null });
+  b.disabled = false;
+  if (error) { b.title = "Couldn't save the star: " + error.message; return; }
+  if (on) STARS.delete(k); else STARS.add(k);
+  document.querySelectorAll(`[data-star="${CSS.escape(k)}"]`).forEach((x) => { x.outerHTML = starBtn({ lender, program }); });
+  drawStarNote();
+});
 function card(g, r) {
   const st = String(g.status || "");
   const pills = [g.top30 ? `<span class="pill top">Top 30</span>` : "", st ? `<span class="pill ${st === "agency" || st === "verified" ? st : "other"}">${escH(st)}</span>` : "",
@@ -280,7 +307,7 @@ function card(g, r) {
   const tags = (Array.isArray(g.tags) ? g.tags : []).map((t) => TAG_LABEL[t] || t);
   const states = Array.isArray(g.states) ? g.states.join(", ") : g.states;
   return `<div class="panel prog ${r.kind === "fit" ? "" : r.kind}" data-k="${escH(keyOf(g))}">
-    <div class="prog-top"><h3><span class="lender">${escH(g.lender)}</span>${escH(g.program)}</h3><div class="pills">${pills}</div></div>
+    <div class="prog-top"><h3>${CID ? starBtn(g) : ""}<span class="lender">${escH(g.lender)}</span>${escH(g.program)}</h3><div class="pills">${pills}</div></div>
     ${facts.length ? `<div class="facts">${facts.map((x) => `<div><span>${x[0]}</span>${x[0] === "Max LTV" ? x[1] : escH(x[1])}</div>`).join("")}</div>` : ""}
     ${r.dtiWarn ? `<div class="notes">${escH(r.dtiWarn)}${(DETAILS[keyOf(g)] || {}).dti_notes ? ". " + escH(DETAILS[keyOf(g)].dti_notes) : "."}</div>` : ""}
     ${tags.length ? `<div class="tags">${escH(tags.join(" · "))}</div>` : ""}
@@ -617,9 +644,10 @@ function takeHandoff() {
   // From the workspace's "Lenders for <client>" (David 2026-12-21): say whose numbers these are
   if (h.who) {
     const b = document.createElement("div"); b.className = "from-client"; b.id = "fromClient";
-    b.innerHTML = `<span>Filled in from <b>${escH(h.who)}</b>'s file. Add a score or DTI to narrow it down.</span> <button type="button" class="linkbtn" id="fcClear">Clear</button>`;
+    b.innerHTML = `<span>Filled in from <b>${escH(h.who)}</b>'s file. Add a score or DTI to narrow it down.${h.cid ? '<span id="starNote"></span>' : ""}</span> <button type="button" class="linkbtn" id="fcClear">Clear</button>`;
     $("form").before(b);
-    $("fcClear").addEventListener("click", () => { b.remove(); $("clearBtn").click(); });
+    $("fcClear").addEventListener("click", () => { b.remove(); CID = null; STARS = new Set(); $("clearBtn").click(); });
+    if (h.cid) { CID = h.cid; CWHO = h.who; drawStarNote(); loadStars(); }
   }
   CONVO = Array.isArray(h.convo) ? h.convo.slice(-6) : [];
   window.AE_AVOID = Array.isArray(h.avoid) ? h.avoid : [];

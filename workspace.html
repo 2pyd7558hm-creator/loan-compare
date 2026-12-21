@@ -1055,6 +1055,8 @@ body.staff:not(.readonly) .who-bar b { font-size: 21px }
 .who-acts .tb-actions { margin-left: 2px }
 body.ws-has-client #tbSave { display: none }
 body.staff:not(.readonly) .tab-tools .switch { display: none }
+.cf-links { margin: 8px 0 4px; padding: 10px 12px; background: #F7FBFB; border: 1px solid #D5ECEC; border-radius: 10px; font-size: 13.5px; display: grid; gap: 6px }
+.cf-links ul { margin: 4px 0 0; padding-left: 18px } .cf-links li span { color: var(--muted); font-size: 12.5px } .cf-links .btn.link { padding: 0 4px; font-size: 13.5px }
 /* Settings page (?settings=1): only the Settings section in the main column, no client panel */
 body.settings-on #ws, body.settings-on #mainCol > :not(#setSec), body.settings-on #tplManageClose, body.settings-on #otClose, body.settings-on #otFromScreen { display: none !important }
 body.app.staff.settings-on:not(.locked) main { display: block }
@@ -1678,6 +1680,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
         <input id="cName" class="ch-name" type="text" autocomplete="off" aria-label="Client name(s)" placeholder="Client name, e.g. Sam & Alex Ray">
         <div class="arch-box" id="archBox" hidden><span id="archTxt"></span> <button class="btn" id="restoreBtn" type="button">Restore</button></div>
         <div class="arch-box" id="dupBox" hidden></div>
+        <div class="cf-links" id="cfLinks" hidden></div>
         <div class="leave-box" id="leaveBox" hidden><span id="leaveTxt"></span><div class="as-btns"><button class="btn primary" id="leaveStay" type="button">Stay here</button><button class="btn" id="leaveGo" type="button">Leave without saving</button></div></div>
         <details class="file-det" id="fileDet"><summary>File details <span>title, private notes, buyer's agent, archive, delete</span></summary>
         <div id="clientPane">
@@ -4976,7 +4979,7 @@ function lenderMatches(f) {
 }
 function lenderHandoff(filters, run, who) {
   const name = $("cName").value.trim();
-  try { localStorage.setItem("tmcLenderHandoff", JSON.stringify({ t: Date.now(), filters, convo: lenderConvo, avoid: name ? [name] : [], run, who: who || "" })); } catch (e) { /* storage blocked */ }
+  try { localStorage.setItem("tmcLenderHandoff", JSON.stringify({ t: Date.now(), filters, convo: lenderConvo, avoid: name ? [name] : [], run, who: who || "", cid: who && current ? current.id : null })); } catch (e) { /* storage blocked */ }
   window.open("lenders.html", "_blank", "noopener");
 }
 // "Ask Lenders" button (David 2026-12-10): the same check without typing, from the client's numbers alone
@@ -5377,11 +5380,39 @@ function sampleStart() {
 // Future Refinance starts checked on every new client and new Loan comparison tab (David 2026-12-21: "always checked, like
 // Compare homes, and we can uncheck it"). Opens on the Today view; uncheck it in the + menu or with Remove. Older clients keep theirs as saved.
 const frDefault = () => ({ on: true, yr: 3, drop: 1, fixed: false, rate: null, cost: null, roll: true, view: "today" });
-function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(sampleStart()); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); if (window.tmcAgentFill) tmcAgentFill(null); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
+function newComparison() { titleHand = false; stopPresenting(); current = null; $("cfLinks").hidden = true; fillClient(null); setState(sampleStart()); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); if (window.tmcAgentFill) tmcAgentFill(null); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
+/* The client file's links (workspace redesign step 4b, 2026-12-21): lenders starred for this client on the Lender Finder
+   (shared by David and Stephanie) and their pre-approval letters. Staff only; client links never load these. */
+async function drawCfLinks() {
+  const box = $("cfLinks"), id = current && current.id; box.hidden = true; box.innerHTML = "";
+  if (!id || !sb) return;
+  const [st, pb] = await Promise.all([
+    sb.from("client_lender_stars").select("lender, program, starred_by").eq("comparison_id", id).order("created_at"),
+    sb.from("preapproval_borrowers").select("id, name").eq("comparison_id", id)]);
+  if (!current || current.id !== id) return;
+  const stars = st.error ? [] : st.data || [], bors = pb.error ? [] : pb.data || [];
+  let lets = [];
+  if (bors.length) {
+    const ids = bors.map((b) => b.id), r = await sb.from("preapproval_letters").select("data, created_at").in("data->>borrowerId", ids).order("created_at", { ascending: false }).limit(20);
+    lets = r.error ? [] : r.data || [];
+  }
+  if (!current || current.id !== id || (!stars.length && !bors.length)) return;
+  const first = (e) => String(e || "").split("@")[0].replace(/^[a-z]/, (c) => c.toUpperCase());
+  const money0 = (v) => "$" + Math.round(+v || 0).toLocaleString("en-US");
+  let h = "";
+  if (stars.length) h += `<div class="cf-row"><b>★ Starred lenders</b><ul>${stars.map((x) => `<li>${escH(x.lender)}${x.program ? " · " + escH(x.program) : ""}${x.starred_by ? ` <span>${escH(first(x.starred_by).replace(/^Dcramm$/, "David").replace(/^Scramm$/, "Stephanie"))}</span>` : ""}</li>`).join("")}</ul></div>`;
+  if (bors.length) {
+    const l = lets[0] && lets[0].data;
+    h += `<div class="cf-row"><b>Pre-approval</b> ${lets.length ? `${lets.length} letter${lets.length > 1 ? "s" : ""}, latest ${money0(l.price)} on ${new Date(lets[0].created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "set up, no letters yet"} <button type="button" class="btn link" id="cfPre">Open</button></div>`;
+  }
+  box.innerHTML = h; box.hidden = false;
+  const b = $("cfPre"); if (b) b.addEventListener("click", () => $("waPre").click());
+}
+window.addEventListener("focus", () => { if (document.body.classList.contains("staff") && current) drawCfLinks(); });
 async function openComparison(id) {
   const { data, error } = await sb.from("comparisons").select("*").eq("id", id).single();
   if (error) { say("saveStatus", "Couldn't open it: " + error.message, true); return; }
-  asStash(); titleHand = false; stopPresenting(); current = data; setState(data.data); fillClient(data); drawList(); autoMark(); paneShow("client");
+  asStash(); titleHand = false; stopPresenting(); current = data; setState(data.data); fillClient(data); drawList(); autoMark(); paneShow("client"); drawCfLinks();
   // A client Arive just made has no fee template yet: fill in our default one (Save keeps it)
   if (data.data && data.data.ariveSeed && state.closing && !state.closing.template && file.active === activeCalc().id && activeCalc().kind === "compare") {
     applyDefaultTemplate(/^refinance/i.test(data.title || "")); delete file.ariveSeed;
@@ -6205,7 +6236,7 @@ $("waCompare").addEventListener("click", () => { const t = file.calcs.find((c) =
 $("waLenders").addEventListener("click", () => { try { lenderHandoff(clientLenderFilters(), "", $("cName").value.trim() || (current && current.client_name) || ""); } catch (e) { window.open("lenders.html", "_blank", "noopener"); } });
 $("waPre").addEventListener("click", () => {
   const name = $("cName").value.trim() || (current && current.client_name) || "";
-  try { localStorage.setItem("tmcPreHandoff", JSON.stringify({ t: Date.now(), name, arive: (current && current.arive_guid) || "" })); } catch (e) { /* storage blocked */ }
+  try { localStorage.setItem("tmcPreHandoff", JSON.stringify({ t: Date.now(), name, arive: (current && current.arive_guid) || "", cid: current ? current.id : null })); } catch (e) { /* storage blocked */ }
   window.open("preapproval.html", "_blank", "noopener");
 });
 $("waPrint").addEventListener("click", () => $("topPrint").click());

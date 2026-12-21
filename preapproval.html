@@ -781,7 +781,9 @@ function takePreHandoff() {
   if (!h || !h.name || !(Date.now() - (+h.t || 0) < 10 * 60 * 1000)) return;
   const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
   const b = borrowers.find((x) => !x.archived && norm(x.name) === norm(h.name)) || borrowers.find((x) => norm(x.name) === norm(h.name));
-  if (b) return openClient(b.id);
+  // Link this pre-approval client to the workspace client (comparison_id), so its letters show on the client file
+  if (b) { if (h.cid && !b.comparison_id) sb.from("preapproval_borrowers").update({ comparison_id: h.cid }).eq("id", b.id).is("comparison_id", null).then(() => {}); return openClient(b.id); }
+  pendingCid = h.cid || null;
   newClient(); $("bName").value = h.name; formDirty = true; evaluate();
 }
 function renderBorrowers() {
@@ -801,6 +803,7 @@ window.addEventListener("beforeunload", e => { if (formDirty) { e.preventDefault
 const SUPABASE_URL = "https://qrtyewmkarwtphcoqlko.supabase.co";
 const SUPABASE_KEY = "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT"; // publishable key: safe in a browser, data is protected by row-level security
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let pendingCid = null; // workspace client a new pre-approval client is being started for
 const TABLES = { borrowers: "preapproval_borrowers", letters: "preapproval_letters" };
 const subs = {};
 async function refresh(name) { for (const f of subs[name] || []) await f() }
@@ -820,6 +823,7 @@ function makeColl(name) {
     },
     doc(id) { return { id, set: async d => {
         const row = { data: d }; if (name === "borrowers") row.name = d.name;
+        if (name === "borrowers" && !id && pendingCid) { row.comparison_id = pendingCid; pendingCid = null; }
         const t = sb.from(TABLES[name]);
         const { data: out, error } = id ? await t.update(row).eq("id", id).select("id").single() : await t.insert(row).select("id").single();
         if (error) throw new Error(error.message); await refresh(name); return out && out.id } } },
