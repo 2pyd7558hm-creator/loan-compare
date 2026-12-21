@@ -139,13 +139,18 @@ const checkWhy = (page) => page.evaluate(() => {
     ok(await vis("#ideasRow button"), "Show your client ideas are on the page");
     await page.click("#whoBtn"); await page.click("#newBtn"); await page.waitForTimeout(500);
     ok(await page.evaluate(() => document.activeElement.id === "cName") && await vis("#price"), "+ New client: name first, inputs open");
-    await page.click("#backBtn"); await page.waitForTimeout(500); ok(await vis("#list [data-id]") && /Choose a client/.test(await page.textContent("#whoBtn")), "All clients goes back to the start screen with the list open");
-    await page.keyboard.press("Escape"); ok(!(await vis("#savedPane")) && !(await vis("#clientHead")), "start screen: the list tucks away");
-    ok(await page.evaluate(() => { const y = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(y("#whoBtn") - y("#calcTabs")) < 12 && Math.abs(y("#whoBtn") - y("#tbShare")) < 12 && document.documentElement.scrollWidth <= innerWidth; }), "start screen: one row, no side panel");
-    ok(await vis("#quickIn") && await vis("#price") && /Jordan Smith/.test(await page.getAttribute("#quickIn", "placeholder")), "start screen: new client's note waits at the bottom, inputs open");
-    await page.click("#waMore"); await page.click("#waFile"); ok(await vis("#cName"), "start screen: File & notes still names a new client"); await page.keyboard.press("Escape");
-    await page.click("#whoBtn"); await page.click("#list [data-id]"); await page.waitForFunction(() => current && current.id); ok(!(await vis("#savedPane")) && /Jane Sample/.test(await page.textContent("#whoBtn")), "picking a client opens it and closes the list");
-    await page.click(".brandbar .logo-a"); await page.waitForTimeout(500); ok(/Choose a client/.test(await page.textContent("#whoBtn")), "the logo goes home from an open client"); await page.keyboard.press("Escape");
+    // Nothing entered yet: no tiles and no amounts (David 2026-12-21: keep the bar, hide the tiles)
+    await page.keyboard.press("Escape"); const quiet = () => page.evaluate(() => !/\$/.test(document.querySelector("#answerSec").innerText) && ["#highlights", "#resultsSec", "#chartsBox", "#jumpBar", "#optCards .oc"].every((q) => { const e = document.querySelector(q); return !e || !e.getClientRects().length; }));
+    ok(await quiet() && /Let's build your client's options/.test(await page.textContent(".st h2")), "new client: no tiles, cards, table or amounts yet");
+    await page.click('[data-start="home"]'); await page.fill("#price", "520000"); ok(await page.evaluate(() => document.querySelectorAll("#optCards .oc").length === state.scenarios.length && document.querySelectorAll("#highlights .tile").length === 4 && !document.body.classList.contains("ghosted")), "typing the home's price brings the answers in");
+    await page.evaluate(() => { newComparison(); paneShow("client"); }); await page.click('[data-start="sample"]'); ok(await vis("#optCards .oc") && await vis("#resultsSec"), "Use the example numbers shows them");
+    await page.evaluate(() => { newComparison(); paneShow("list"); }); await page.waitForTimeout(300);
+    ok(await quiet() && /^Good (morning|afternoon|evening)/.test(await page.textContent(".st h2")) && await page.evaluate(() => document.querySelectorAll(".st-c").length === 2), "start screen: a greeting and the latest clients, no amounts");
+    ok(await page.evaluate(() => { const y = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(y("#whoBtn") - y("#calcTabs")) < 12 && Math.abs(y("#whoBtn") - y("#tbShare")) < 12; }) && /Choose a client/.test(await page.textContent("#whoBtn")) && !(await vis("#savedPane")), "start screen: the one-row bar, list tucked away");
+    ok(await page.evaluate(() => [...document.querySelectorAll(".fold-sum")].every((e) => !/\$/.test(e.textContent))), "start screen: folded rows show no amounts");
+    await page.click("#whoBtn"); ok(await vis("#list [data-id]") && await vis("#newBtn"), "Choose a client opens the list"); await page.keyboard.press("Escape");
+    await page.click(".st-c"); await page.waitForFunction(() => current && current.id && document.querySelector("#optCards .oc")); ok(/Jane Sample/.test(await page.textContent("#whoBtn")), "a recent client opens in one tap");
+    await page.click(".brandbar .logo-a"); await page.waitForTimeout(500); ok(/Choose a client/.test(await page.textContent("#whoBtn")) && await vis(".st"), "the logo goes home from an open client");
     await page.screenshot({ path: `${OUT}/bar-start.png` }); await ctx.close();
   })(),
   (async () => { const { ctx, page } = await staff(browser, fileOf(["a", "b"]), { width: 390, height: 844 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390 && document.getElementById("cName").getClientRects().length > 0), "staff phone: panel still stacked, no sideways scroll"); await page.screenshot({ path: `${OUT}/bar-phone.png`, fullPage: true }); await ctx.close(); })(),

@@ -1068,6 +1068,16 @@ body:not(.embed) .intro p { font-size: 16px }
   body.app.staff.cl-start:not(.locked):not([data-pop=list]) #vStaff[data-pane=list] #savedPane { display: none }
   body.staff.cl-start[data-pop=file] #vStaff[data-pane=list] #clientHead { display: grid }
 }
+/* Nothing entered yet (David 2026-12-21: numbers with no client open aren't quiet): the tiles, cards, table and charts stay away.
+   No client open: a greeting and the latest clients. A new client: one line on how to start. */
+body.ghosted:not(.readonly):not(.public) :is(#resultsSec, #chartsBox, #jumpBar, #frBox, #frTog, #highlights, #ideasSpot, .sum-strip, #answerSec > .results-head) { display: none !important }
+body.ghosted:not(.readonly):not(.public) #optCards { display: block; margin: 0 }
+.st { padding: 34px 0 30px } .st h2 { font-family: var(--font-display); font-weight: 500; font-size: clamp(29px, 4.2cqi, 46px); line-height: 1.12; letter-spacing: -.01em; color: var(--navy); margin: 0 0 8px } .st > p { font-size: 17px; color: #55606A; margin: 0 0 24px; max-width: 620px }
+.st-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px }
+.st-c { display: flex; flex-direction: column; gap: 5px; min-width: 0; text-align: left; font: inherit; color: var(--navy); background: #fff; border: 0; border-radius: 20px; padding: 18px 20px; cursor: pointer; box-shadow: 0 1px 2px rgba(27,42,58,.05), 0 10px 26px -18px rgba(27,42,58,.28) } .st-c:hover { background: var(--tint) } .st-c:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px }
+.st-c b { font-family: var(--font-display); font-weight: 500; font-size: 19px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .st-c span { font-size: 14px; color: #55606A } .st-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px }
+@media (max-width: 760px) { .st { padding: 18px 0 14px } .st-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } .st-c { padding: 14px } .st-c b { font-size: 17px } }
+@media (max-width: 1099px) { .st-list, .st-act [data-start=new] { display: none } } /* the client list and + New client already sit above it */
 /* Inputs fold to one quiet line each once they're filled in */
 .fold-sum, .fold-btn { display: none }
 @media screen {
@@ -3126,8 +3136,22 @@ function answerHead() {
   if (document.body.classList.contains("public")) return;
   const ro = document.body.classList.contains("readonly"), first = ro ? "you" : ($("cName").value.trim().split(/\s+|&/)[0] || "your client");
   $("answerH").textContent = `What matters most to ${first}?`;
+  if (document.body.classList.contains("ghosted") && !document.body.classList.contains("cl-start") && $("optCards").querySelector(".st h2")) $("optCards").querySelector(".st h2").textContent = `Let's build ${first}'s options`;
+}
+// Staff, nothing typed yet: still the starting price and the starting loan options, so there's no answer to show
+const untouched = () => { const b = document.body.classList; return b.contains("staff") && !b.contains("readonly") && !b.contains("public") && +state.price === +BLANK_COMPARE.price && state.scenarios.length > 0 && state.scenarios.every((x) => x.sample); };
+function renderStart() {
+  const home = document.body.classList.contains("cl-start"), hr = new Date().getHours(), name = presenterName === "Loan officer" ? "" : ", " + presenterName;
+  const recent = home ? [...rows].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 4) : [], who = $("cName").value.trim().split(/\s+|&/)[0];
+  $("highlights").innerHTML = "";
+  $("optCards").innerHTML = `<div class="st"><h2></h2><p>${home ? "Open a client, or type a new client's note to get started." : "Type a note to the assistant, or fill in the home and loan options. The answers show up here."}</p>
+    ${recent.length ? `<div class="st-list">${recent.map((r) => `<button type="button" class="st-c" data-start="${r.id}"><b></b><span>${new Date(r.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${r.shared ? " · Shared" : ""}</span></button>`).join("")}</div>` : ""}
+    <div class="st-act">${home ? '<button type="button" class="btn primary" data-start="new">+ New client</button>' : ""}<button type="button" class="btn${home ? " link" : ""}" data-start="home">Fill in the home</button><button type="button" class="btn link" data-start="sample">Use the example numbers</button></div></div>`;
+  $("optCards").querySelector("h2").textContent = home ? `Good ${hr < 12 ? "morning" : hr < 17 ? "afternoon" : "evening"}${name}` : `Let's build ${who ? who + "'s" : "your client's"} options`;
+  $("optCards").querySelectorAll(".st-c b").forEach((el, i) => { el.textContent = recent[i].client_name; });
 }
 function renderAnswer(res, h, refi) {
+  const blank = untouched(); document.body.classList.toggle("ghosted", blank); if (blank) { answerHead(); return renderStart(); }
   const ro = document.body.classList.contains("readonly"), phone = ocPhone.matches, now = matterNow(), yrs = state.horizon;
   const safe = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;"), n = res.length;
   const had = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#highlights [data-m], #optCards [data-oc]") : null;
@@ -3162,6 +3186,11 @@ $("highlights").addEventListener("click", (e) => {
   state.matter = b.dataset.m; ocOpen = null; setTimeout(render, 0);
 });
 $("optCards").addEventListener("click", (e) => {
+  const st = e.target.closest("[data-start]"), go = st && st.dataset.start;
+  if (go === "new") return $("newBtn").click();
+  if (go === "home") { fold("homeSec", false); $("price").focus({ preventScroll: true }); $("price").select(); return scrollUnder($("homeSec")); }
+  if (go === "sample") { state.scenarios.forEach((x) => { delete x.sample; }); render(); return calcChanged(); }
+  if (go) return leaveClient(() => openComparison(go));
   const t = e.target.closest("[data-oc]"), ed = e.target.closest("[data-edit]");
   if (t) { ocOpen = t.getAttribute("aria-expanded") === "true" ? -1 : +t.dataset.oc; setTimeout(render, 0); }
   else if (ed) { fold("optionsSec", false); scrollUnder($("cards").children[+ed.dataset.edit] || $("optionsSec")); }
@@ -4060,7 +4089,7 @@ async function staffView(session) {
   const { data: ok } = await sb.rpc("is_staff");
   if (!ok) { lock(true); show("vLogin"); say("loginStatus", "This login isn't set up as staff yet. Ask the account owner to add you.", true); return; }
   $("whoAmI").textContent = session.user.email;
-  presenterName = await staffFirstName(session.user);
+  presenterName = await staffFirstName(session.user); if (untouched()) renderStart();
   if (window.tmcMarkStaffDevice) tmcMarkStaffDevice(); // this browser's own visits to client links don't send view alerts
   document.body.classList.add("app", "staff"); lock(false); show("vStaff"); $("hubSec").hidden = false;
   await loadList();
@@ -4839,7 +4868,7 @@ function drawWho() {
   const bar = $("whoBar"); if (!bar) return;
   const who = $("cName").value.trim();
   bar.classList.toggle("new", !current && !who); bar.classList.toggle("arch", !!(current && current.archived));
-  $("whoK").textContent = current ? (current.archived ? "Archived client" : "Working on") : "New client";
+  $("whoK").textContent = current ? (current.archived ? "Archived client" : "Working on") : document.body.classList.contains("cl-start") && !who ? "Clients" : "New client";
   { const first = (who || (current && current.client_name) || "").split(/\s+|&/)[0] || "this client"; document.querySelectorAll("#whoActs .wa-n").forEach((el) => { el.textContent = first; }); }
   document.body.classList.toggle("ws-has-client", !!current); answerHead();
   $("whoName").textContent = who || (current ? current.client_name : document.body.classList.contains("cl-start") ? "Choose a client" : "Not saved yet");
@@ -5477,6 +5506,7 @@ function drawList() {
     if (window.tmcViewChip) b.querySelector(".n").insertAdjacentHTML("beforeend", tmcViewChip(r.id));
     b.querySelector(".m").textContent = (r.client_code ? r.client_code + " · " : "") + (r.title ? r.title + " · " : "") + new Date(r.updated_at).toLocaleDateString("en-US");
   });
+  if (document.body.classList.contains("ghosted")) renderStart(); // the latest clients on the start screen
 }
 function fillClient(r) {
   $("cName").value = r ? r.client_name : "";
@@ -5534,7 +5564,7 @@ function paneShow(p) {
 }
 // "← All clients" is the home button (David 2026-12-17): save first, then clear the screen to the same blank start as signing in,
 // so one client's numbers never linger while you pick (or show) the next. A new client with no name yet asks first (it would be lost).
-$("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); if (wideBar.matches) popOpen("list"); $("search").focus({ preventScroll: true }); }));
+$("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); $("search").focus({ preventScroll: true }); }));
 // Switching clients: save what's waiting first. Only stop when it can't be saved (no name yet, or the save failed).
 async function flushSave() {
   const b = document.body.classList;
@@ -6572,7 +6602,7 @@ function clientBar(on) {
   if (document.body.classList.contains("readonly")) return;
   // The start screen (no client picked yet) uses the same one-row bar, with the client list tucked under "Choose a client" (David 2026-12-21)
   document.body.classList.add("cl-view"); document.body.classList.toggle("cl-start", !on); document.body.classList.remove("as-open"); popOpen("");
-  if (on) foldAll(!!current); else foldAll(false);
+  if (!on) foldAll(true); else foldAll(!!current); if (untouched()) renderStart();
 }
 function popOpen(which) {
   if (which) { document.body.dataset.pop = which; if (which === "list") drawList(); popPlace(); } else delete document.body.dataset.pop;
@@ -6616,6 +6646,7 @@ function fold(id, on) {
 function foldAll(on) { Object.keys(FOLDS || {}).forEach((id) => fold(id, on && (id !== "closingSec" || hasClosing()))); }
 function drawFolds() {
   const put = (id, h) => { $(id).querySelector(".fold-sum").innerHTML = h; }, hm = homeOf(state.scenarios[0] || {}), prices = [...new Set(state.scenarios.map((x) => homeOf(x).price))];
+  if (untouched()) { const t = "Not filled in yet"; put("homeSec", t); put("optionsSec", t); put("closingSec", hasClosing() ? `<b>${escH(state.closing.template || "Itemized")}</b> template` : t); return; }
   put("homeSec", [`<b>${prices.length > 1 ? prices.map((x) => usd.format(x)).join(", ") : usd.format(hm.price || 0)}</b>`, `taxes ${usd.format(hm.taxes || 0)}/yr`, `insurance ${usd.format(hm.insurance || 0)}/yr`, hm.hoa ? `HOA ${usd.format(hm.hoa)}/mo` : "no HOA", `growth ${pct(+state.appreciation || 0)}`].join(" · "));
   const r = analyzeAll()[0], fees = r ? r.pointsCost + r.lenderFees + r.cc.other + r.cc.prepaid : 0;
   put("closingSec", hasClosing() ? `<b>${escH(state.closing.template || "Itemized")}</b> · about ${usd.format(fees)} on option A` : '<span class="need">No fee template yet, so cash to close looks low</span>');
