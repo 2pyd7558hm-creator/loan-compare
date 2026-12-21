@@ -131,6 +131,11 @@ const checkWhy = (page) => page.evaluate(() => {
     await page.click("#waFile"); ok(await vis("#cName") && await vis("#backBtn") && await vis("#fileDet") && !(await vis("#waLenders")), "File & notes opens the client's file");
     await page.click("#fileDet > summary"); ok(await vis("#cNotes") && await vis("#delBtn") && await vis("#archBtn"), "notes, archive and delete are there"); await page.screenshot({ path: `${OUT}/bar-file.png` });
     await page.mouse.click(200, 900); ok(!(await vis("#cName")), "clicking away closes the file");
+    // A fourth option from under the cards (David 2026-12-21)
+    ok(/Add option D/.test(await page.textContent("#ocMore")) && await vis('[data-more="add"]'), "+ Add option D sits under the cards"); await page.locator("#ocMore").scrollIntoViewIfNeeded(); await page.screenshot({ path: `${OUT}/add-d.png` });
+    await page.click('[data-more="add"]'); await page.waitForTimeout(300); ok(await page.evaluate(() => state.scenarios.length === 4 && document.querySelectorAll("#optCards .oc").length === 4 && document.activeElement.id === "s3-name"), "it adds D and goes to its name");
+    ok(/\+ another/.test(await page.textContent("#ocMore")) && !(await vis('[data-more="add"]')), "at four, it says how to compare more"); await page.screenshot({ path: `${OUT}/added-d.png` });
+    await page.evaluate(() => { scrollTo(0, 0); document.querySelector('[data-remove="3"]').click(); fold("optionsSec", true); });
     await page.click("#homeSec .fold-btn"); ok(await vis("#price"), "Edit opens the home"); await page.fill("#price", "500000"); ok(/\$500,000/.test(await page.textContent("#homeSec .fold-sum")), "the line follows the edit");
     await page.screenshot({ path: `${OUT}/bar-edit.png` }); await page.click("#homeSec .fold-btn"); ok(!(await vis("#price")), "Done folds it");
     await page.click('.jump-links [data-to="closingSec"]'); ok(await vis("#feeTpl"), "Jump to opens the section it goes to");

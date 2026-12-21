@@ -1068,6 +1068,9 @@ body:not(.embed) .intro p { font-size: 16px }
   body.app.staff.cl-start:not(.locked):not([data-pop=list]) #vStaff[data-pane=list] #savedPane { display: none }
   body.staff.cl-start[data-pop=file] #vStaff[data-pane=list] #clientHead { display: grid }
 }
+/* Under the cards: the next option, up to four (David 2026-12-21: "Didn't we have ABCD?") */
+.oc-more { display: none } body.staff:not(.readonly):not(.public):not(.ghosted) .oc-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 22px; font-size: 15px; color: #55606A }
+@media print { .oc-more { display: none !important } }
 /* Nothing entered yet (David 2026-12-21: numbers with no client open aren't quiet): the tiles, cards, table and charts stay away.
    No client open: a greeting and the latest clients. A new client: one line on how to start. */
 body.ghosted:not(.readonly):not(.public) :is(#resultsSec, #chartsBox, #jumpBar, #frBox, #frTog, #highlights, #ideasSpot, .sum-strip, #answerSec > .results-head) { display: none !important }
@@ -1966,6 +1969,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     </div>
     <div class="highlights" id="highlights"></div>
     <div class="opt-cards" id="optCards"></div>
+    <div class="oc-more staff-only" id="ocMore"></div>
     <div class="your-nums" id="yourNums"><div><b>Your numbers</b> <span id="ynText"></span></div><button type="button" class="btn" id="ynBtn" aria-expanded="false">See the numbers behind this <span aria-hidden="true">▾</span></button></div>
   </section>
 
@@ -3177,6 +3181,8 @@ function renderAnswer(res, h, refi) {
     ${isOpen ? `<div class="oc-b"><div class="oc-k">${M.row(yrs)}</div><div class="oc-v">${usd.format(R.v[i])}</div>${note ? `<div class="oc-d">${note}</div>` : ""}${why ? `<p class="oc-why">${why}</p>` : ""}
     <div class="oc-rows">${lines.join("")}</div><div class="oc-f"><span>${refi ? usd.format(r.loan) + " loan" : pct(+r.s.downPct || 0, 2) + " down · " + usd.format(r.loan) + " loan"}</span>${ro ? "" : `<button type="button" class="oc-e" data-edit="${i}">Edit option</button>`}</div></div>` : ""}</article>`;
   }).join("");
+  if (!ro) $("ocMore").innerHTML = n < 4 ? `<button type="button" class="btn" data-more="add">+ Add option ${LETTERS[n]}</button><button type="button" class="btn link" data-more="quick">Quick starts</button>`
+    : `<span>Four options is the most on one tab. For more, tap the + in the bar, then "+ another" beside Loan comparison.</span>`;
   answerHead();
   if (had && !had.isConnected) { const el = document.querySelector(had.dataset.m ? `#highlights [data-m="${had.dataset.m}"]` : `#optCards [data-oc="${had.dataset.oc}"]`); if (el) el.focus({ preventScroll: true }); }
 }
@@ -3184,6 +3190,14 @@ function renderAnswer(res, h, refi) {
 $("highlights").addEventListener("click", (e) => {
   const b = e.target.closest("[data-m]"); if (!b) return;
   state.matter = b.dataset.m; ocOpen = null; setTimeout(render, 0);
+});
+$("ocMore").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-more]"); if (!b) return;
+  fold("optionsSec", false);
+  if (b.dataset.more === "quick") { scrollUnder($("optionsSec")); return $("preset").focus({ preventScroll: true }); }
+  $("addBtn").click(); // starts as a copy of the last option, ready to change
+  const i = state.scenarios.length - 1, el = $(`s${i}-name`); scrollUnder($("cards").children[i] || $("optionsSec"));
+  if (el) { el.focus({ preventScroll: true }); if (el.select) el.select(); }
 });
 $("optCards").addEventListener("click", (e) => {
   const st = e.target.closest("[data-start]"), go = st && st.dataset.start;
