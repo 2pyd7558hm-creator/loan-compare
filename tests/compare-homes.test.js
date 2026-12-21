@@ -130,6 +130,20 @@ const LISTINGS = [
   await page.waitForSelector(".chm-t");
   await page.screenshot({ path: "/tmp/ch-5-compare.png", fullPage: false });
 
+  // Homes as cards (David 2026-12-21): one question at a time, right winner, a "why" whose dollars match the table's numbers
+  for (const m of ["price", "cash", "pay"]) {
+    await page.click(`.chc-tiles [data-matter="${m}"]`);
+    const c = await page.evaluate((m) => {
+      const rows = [...document.querySelectorAll(".chm-t tr")].map((tr) => [...tr.children].map((td) => td.innerText.trim())), num = (t) => +(t.match(/\$([\d,]+)/) || [0, "0"])[1].replace(/,/g, "");
+      const get = (l) => rows.find((r) => r[0] === l).slice(1).map(num), pay = get("Total monthly"), cash = get("Cash to close"), price = [...document.querySelectorAll(".chm-t thead small")].map((x) => num(x.textContent));
+      const v = { pay, cash, price }[m], best = Math.min(...v), cards = [...document.querySelectorAll(".chc .oc")], w = cards.findIndex((x) => x.classList.contains("win")), why = (document.querySelector(".chc .oc-why") || {}).textContent || "";
+      const diffs = [pay, cash, price].flatMap((a) => a.map((x) => Math.abs(x - a[w]))), bad = (why.match(/\$[\d,]+/g) || []).map((x) => num(x)).filter((x) => !diffs.some((d) => Math.abs(d - x) <= 1));
+      return { ok: v[w] === best && num(cards[w].querySelector(".oc-v").textContent) === best && !bad.length, open: document.querySelectorAll(".chc .oc.open").length, why, phone: innerWidth <= 760, over: document.querySelector("#chmIn").scrollWidth - document.querySelector("#chmIn").clientWidth };
+    }, m);
+    ok(c.ok && c.over <= 1 && (!c.phone || c.open === 1), `home cards (${m}): ${c.why} ${JSON.stringify(c)}`);
+  }
+  await page.screenshot({ path: "/tmp/ch-5b-cards.png" });
+
   // Same math as the page: each home on option A, checked against analyze()
   const check = await page.evaluate(() => {
     const cells = [...document.querySelectorAll(".chm-t tr")].map((tr) => [...tr.children].map((td) => td.innerText.trim()));
@@ -298,7 +312,7 @@ const LISTINGS = [
   await big.screenshot({ path: "/tmp/ch-8-computer-tabs.png" });
   await big.click("#introHomes");
   await big.waitForSelector(".chm-t");
-  await big.screenshot({ path: "/tmp/ch-9-computer.png" });
+  await big.waitForTimeout(2200); await big.screenshot({ path: "/tmp/ch-9-computer.png" });
 
   // Two screenshots of one home (Redfin: address at the top, taxes/HOA further down) become one home (David 2026-12-19)
   {

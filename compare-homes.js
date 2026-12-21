@@ -700,6 +700,15 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-pill[aria-pressed="true"] { background: var(--navy, #1B2A3A); color: #fff; border-color: var(--navy, #1B2A3A) }
 .chm-pill .tag { width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center }
 .chm-show { display: flex; gap: 6px; margin: 10px 0 8px }
+/* Homes as cards: the tiles and cards share the loan comparison's styles (.tile and .oc in workspace.html) */
+.chc { container-type: inline-size; margin: 18px 0 30px } .chc-q, .chc-every { font-family: Lora, Georgia, serif; font-weight: 500; color: var(--navy, #1B2A3A); margin: 0 0 14px; font-size: 27px; line-height: 1.15 } .chc-every { font-size: 21px; margin-bottom: 4px }
+.chc-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px } .chc-tiles .tile .v { font-size: clamp(20px, 3.8cqi, 34px) }
+.chc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 18px; align-items: start; margin-top: 40px } .chc-tiles + .chc-cards .oc.win { margin-top: -18px }
+.chc .oc { max-width: 460px; border: 1px solid var(--line, #E6DED1) } .chc .oc-top { background: #E6F7F7; color: var(--navy, #1B2A3A); min-height: 88px; padding: 10px 16px } .chc .oc.win .oc-top { background: var(--teal, #3CC0C1) } .chc .oc-top svg { flex: none }
+.chc .oc-v { font-size: 38px } .chc .oc h3 { font-family: inherit }
+.chc-note { margin: 10px 0 0; font-style: italic; font-size: 14px; color: #55606A } .chc-act { border-top: 1px solid var(--line, #E6DED1); padding-top: 12px }
+.chc-use { font: inherit; font-size: 15px; font-weight: 700; width: 100%; padding: 10px 14px; border-radius: 999px; border: 1.5px solid var(--navy, #1B2A3A); background: #fff; color: var(--navy, #1B2A3A); cursor: pointer } .chc-use:hover { background: #E6F7F7 } .chc .oc.win .chc-use { background: var(--teal, #3CC0C1); border-color: var(--teal, #3CC0C1) } .chc-in { color: #1f7f80; font-weight: 700; font-size: 15px }
+@media (max-width: 760px) { .chc-q { font-size: 23px } .chc-tiles { gap: 8px } .chc-tiles .tile { padding: 12px 10px } .chc-tiles .tile .k { font-size: 12.5px } .chc-tiles .tile .v { font-size: 19px } .chc-tiles .tile .s { font-size: 12px } .chc-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 14px } .chc-tiles + .chc-cards .oc.win { margin-top: 0 } .chc .oc { max-width: none } .chc .oc-top { min-height: 72px; padding: 8px 14px } }
 .chm-tw { overflow-x: auto; border: 1px solid var(--line, #E6DED1); border-radius: 14px; background: #fff; -webkit-overflow-scrolling: touch }
 .chm-t { border-collapse: collapse; font-size: 14px; width: 100%; font-variant-numeric: tabular-nums }
 .chm-t th, .chm-t td { padding: 8px 10px; border-bottom: 1px solid var(--line, #E6DED1); text-align: right; white-space: nowrap }
@@ -866,6 +875,53 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       <div class="chm-cards">${cards}</div>
       <div class="chm-foot"><button type="button" class="chm-btn navy" data-act="compare"${q ? " disabled" : ""}>See them side by side</button><button type="button" class="chm-link" data-act="back">Add or remove homes</button></div>`;
   }
+  /* ---------- Homes as cards (The Cards, step 4, David 2026-12-21) ----------
+     The same pattern as the loan comparison: pick what matters, every home answers it, the winner says why. The full table stays
+     below. Client links and staff; the website version keeps the table alone. Only money is ranked, never the home or its area. */
+  let matter = "pay", openId = null; // openId: the card open on a phone (null = the winner, -1 = none)
+  const HOME_MATTERS = {
+    pay: { k: "Lowest monthly payment", row: "Monthly payment", f: (x) => x.r.total },
+    cash: { k: "Least cash to close", row: "Cash to close", f: (x) => x.r.cashToClose },
+    price: { k: "Lowest price", row: "Price", f: (x) => +x.h.price || 0 }
+  };
+  const nameOf = (x) => shortName(x.h, homes.indexOf(x.h));
+  function homeRank(L, m) {
+    const v = L.map(HOME_MATTERS[m].f), best = Math.min(...v), win = v.map((x) => Math.abs(x - best) < 1);
+    const rest = v.map((x, i) => i).filter((i) => !win[i]).sort((a, b) => v[a] - v[b]);
+    return { v, win, first: win.indexOf(true), next: rest.length ? rest[0] : -1, ties: win.filter(Boolean).length };
+  }
+  // The biggest reason home a beats home b on this question, then what it asks for in return
+  function homeWhy(m, a, b) {
+    const B = nameOf(b), top = (list) => list.filter((x) => x[0] > 0.5).sort((x, y) => y[0] - x[0])[0], diff = (x) => money(Math.abs(x));
+    const pay = a.r.total - b.r.total, cash = a.r.cashToClose - b.r.cashToClose, cheaper = a.h.price < b.h.price;
+    const why = m === "pay" ? top([[b.r.pi - a.r.pi, cheaper ? "the price is lower" : "the loan is smaller"], [(b.h.taxes - a.h.taxes) / 12, "the property taxes are lower"], [b.h.hoa - a.h.hoa, a.h.hoa ? "the HOA is lower" : "there's no HOA"], [b.r.mi - a.r.mi, "the mortgage insurance is lower"]])
+      : m === "cash" ? top([[a.r.credit - b.r.credit, "the seller is helping more with your costs"], [(b.r.down - b.r.amt2) - (a.r.down - a.r.amt2), "the price is lower, so the down payment is too"], [(b.r.cashToClose + b.r.credit - b.r.down) - (a.r.cashToClose + a.r.credit - a.r.down), "the closing costs are lower"]]) : null;
+    const lead = { pay: "Lowest payment", cash: "Least cash up front", price: `Priced ${diff(b.h.price - a.h.price)} under ${B}` }[m] + (why ? ` because ${why[1]}.` : ".");
+    const trade = m !== "pay" && pay > 1 ? ` The trade: a payment ${diff(pay)} a month higher than ${B}.` : m !== "cash" && cash > 1 ? ` The trade: ${diff(cash)} more at closing than ${B}.`
+      : m === "price" && pay < -1 ? ` The payment is ${diff(pay)} a month lower, too.` : "";
+    return lead + trade;
+  }
+  function homeCards(L) {
+    if (isPub()) return "";
+    const n = L.length, phone = matchMedia("(max-width: 760px)").matches, keys = Object.keys(HOME_MATTERS), rank = {};
+    keys.forEach((m) => { rank[m] = homeRank(L, m); });
+    const R = rank[matter], M = HOME_MATTERS[matter], all = n > 1 && R.ties === n, open = openId === null ? (all ? L[0].h.id : L[R.first].h.id) : openId;
+    const tiles = n < 2 ? "" : `<h3 class="chc-q">What matters most to you?</h3><div class="chc-tiles">${keys.map((m) => { const k = rank[m];
+      return `<button type="button" class="hl tile" data-matter="${m}" aria-pressed="${m === matter}"><span class="k">${HOME_MATTERS[m].k}</span><span class="v">${money(k.v[k.first])}</span><span class="s"><span class="nm">${k.ties === n ? "The same for every home" : k.ties > 1 ? "A tie" : esc(nameOf(L[k.first]))}</span></span></button>`; }).join("")}</div>`;
+    const cards = L.map((x, i) => {
+      const h = x.h, win = n > 1 && R.win[i] && !all, isOpen = !phone || h.id === open;
+      const note = n < 2 ? "" : all ? "The same for every home" : win ? (R.ties > 1 ? "Tied for the best here" : `${money(R.v[R.next] - R.v[i])} less than the next one`) : `${money(R.v[i] - R.v[R.first])} more than ${esc(nameOf(L[R.first]))}`;
+      const facts = [matter === "price" ? "" : money(h.price), h.beds ? `${h.beds} bd` : "", h.baths ? `${h.baths} ba` : "", h.new_build ? "new build" : ""].filter(Boolean).join(" · ");
+      const top = `${houseSvg(h, homes.indexOf(h), phone ? 56 : 78)}<span class="oc-n"><b>${esc(nameOf(x))}</b><small>${facts}</small></span>${phone ? `<span class="oc-q">${money(R.v[i])}</span>` : ""}`;
+      const lines = keys.filter((m) => m !== matter).map((m) => { const w = n > 1 && rank[m].win[i] && rank[m].ties < n; return `<div class="oc-r${w ? " best" : ""}"><span>${HOME_MATTERS[m].row}</span><b>${money(rank[m].v[i])}</b></div>`; });
+      if (x.r.bd) lines.push(`<div class="oc-r"><span>Payment in year 1</span><b>${money(x.r.pay1)}</b></div>`);
+      lines.push(`<div class="oc-r"><span>Taxes${h.est_taxes ? " (our estimate)" : ""}</span><b>${money(h.taxes / 12)}/mo</b></div>`);
+      if (L.some((y) => y.h.hoa > 0)) lines.push(`<div class="oc-r"><span>HOA</span><b>${h.hoa ? money(h.hoa) + "/mo" : "None"}</b></div>`);
+      const act = isStaff() ? `<button type="button" class="chc-use" data-mkopt="${h.id}">Make this an option</button>` : h.inplan ? '<span class="chc-in">✓ Your plan uses this home</span>' : `<button type="button" class="chc-use" data-plan="${h.id}">Use this home in my plan</button>`;
+      return `<article class="oc${win ? " win" : ""}${isOpen ? " open" : ""}"><h3>${phone ? `<button type="button" class="oc-top" data-ohome="${h.id}" aria-expanded="${isOpen}">${top}</button>` : `<span class="oc-top">${top}</span>`}</h3>${isOpen ? `<div class="oc-b"><div class="oc-k">${M.row}</div><div class="oc-v">${money(R.v[i])}</div>${note ? `<div class="oc-d">${note}</div>` : ""}${win && R.ties === 1 && R.next >= 0 ? `<p class="oc-why">${esc(homeWhy(matter, x, L[R.next]))}</p>` : ""}
+        <div class="oc-rows">${lines.join("")}</div>${(h.buyer_note || "").trim() ? `<p class="chc-note">“${esc(h.buyer_note.trim())}”</p>` : ""}<div class="chc-act">${act}</div></div>` : ""}</article>`; }).join("");
+    return `<div class="chc">${tiles}<div class="chc-cards">${cards}</div></div>`;
+  }
   function drawCompare() {
     const res = results();
     if (!res) return `<p class="chm-lead">Compare homes needs a loan comparison to work from. Ask Stephanie to add one.</p>`;
@@ -900,6 +956,8 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       rows += row('<span class="chm-nxl">Ready to make an offer?</span>', (x) => preSent[homeKey(x.h)] ? '<span class="chm-pre-ok">✓ Sent to Stephanie</span>' : `<button type="button" class="chm-pre" data-pre="${x.h.id}">Get pre-approved for this home</button>`, "pre nx");
     }
     return `${isPub() ? pubLoanHtml() : `<div class="chm-loan"><div class="chm-lh"><b>Your loan</b><span>Tap a letter to see these homes with another option</span></div><div class="chm-lps">${pills}</div><div class="chm-lname"><span class="tag" style="background:var(${COLORS[loan]})">${LETTERS[loan]}</span>${esc(o.name)}</div></div>`}
+      ${homeCards(L)}
+      ${isPub() ? "" : '<h3 class="chc-every">Every line, side by side</h3>'}
       <div class="chm-show" role="group" aria-label="What to show">${[["both", "Both"], ["monthly", "Monthly"], ["cash", "Cash to close"]].map(([k, t]) => `<button type="button" class="chm-pill" data-show="${k}" aria-pressed="${show === k}">${t}</button>`).join("")}</div>
       ${isClient() && !homes.some((h) => h.inplan) ? `<button type="button" class="chm-tip" data-gonext="1">${HOUSE}<span><b>Like one?</b> Use it in your whole plan: payment, Future Refinance and every calculator.</span><i aria-hidden="true">↓</i></button>` : ""}
       <div class="chm-sw" hidden><span class="chm-swt">Swipe for next home →</span><span class="chm-swc"></span><button type="button" class="chm-btn out sm" data-nexthome="1">Next home ›</button></div>
@@ -962,8 +1020,10 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   /* ---------- Events ---------- */
   box.addEventListener("click", async (e) => {
     if (e.target === box || e.target.closest(".chm-x")) { close(); return; }
-    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-plan],[data-gonext],[data-ptype],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre]"); if (!t) return;
+    const t = e.target.closest("[data-act],[data-rm],[data-pin],[data-plan],[data-gonext],[data-ptype],[data-qa],[data-loan],[data-show],[data-mkopt],[data-more],[data-split],[data-step],[data-nexthome],[data-pre],[data-matter],[data-ohome]"); if (!t) return;
     const d = t.dataset;
+    if (d.matter) { matter = d.matter; openId = null; draw(); const b = box.querySelector(`[data-matter="${matter}"]`); if (b) b.focus({ preventScroll: true }); return; }
+    if (d.ohome) { openId = t.getAttribute("aria-expanded") === "true" ? -1 : +d.ohome; draw(); const b = box.querySelector(`[data-ohome="${d.ohome}"]`); if (b) b.focus({ preventScroll: true }); return; }
     if (d.rm) {
       const h = homes.find((x) => String(x.id) === d.rm); if (!h || h.pinned) return;
       if (h.status === "ok" && !h.rmAsk) { homes.forEach((x) => { x.rmAsk = false; }); h.rmAsk = true; draw(); setTimeout(() => { if (h.rmAsk) { h.rmAsk = false; draw(); } }, 4000); return; }
