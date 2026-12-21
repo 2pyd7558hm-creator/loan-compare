@@ -1058,7 +1058,7 @@ body.staff:not(.readonly) .tab-tools .switch { display: none }
 .tab .eye-t { display: inline-flex; align-items: center; gap: 3px; margin-left: 7px; padding: 2px 5px; border-radius: 999px; color: var(--teal-d); font-size: 12px; font-weight: 600; cursor: pointer }
 .tab .eye-t:hover { background: var(--tint) } .tab .eye-t.off { color: #8a8f96 }
 .tab[aria-current="true"] .eye-t { color: #9fe3e3 } .tab[aria-current="true"] .eye-t.off { color: #c9d3dc }
-@media (max-width: 760px) { #waCompare, #waLenders { display: none } body.staff:not(.readonly) .who-bar b { font-size: 18px } }
+@media (max-width: 760px) { #waCompare, #waLenders, #waPre { display: none } body.staff:not(.readonly) .who-bar b { font-size: 18px } }
 /* Chat dropdown in the staff header: Customer chat preview + Chat quality tests */
 body.staff .brandbar { overflow-x: clip; overflow-y: visible; z-index: 50 }
 .sm-menu { position: relative; display: inline-block }
@@ -1726,7 +1726,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <div class="homes-pub-box" id="homesPub" hidden></div>
   <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
   <section id="hubSec" class="hub" hidden>
-    <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span><div class="who-acts" id="whoActs"><button type="button" class="who-chip" id="waCompare" title="Go to the loan comparison">Compare loans</button><button type="button" class="who-chip" id="waLenders" title="Which lender programs fit this client, from our lender list (answers in the assistant)">Lenders for <span id="waName">this client</span></button><button type="button" class="who-chip icon" id="waPrint" title="Print or save as PDF" aria-label="Print or save as PDF"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div></div>
+    <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span><div class="who-acts" id="whoActs"><button type="button" class="who-chip" id="waCompare" title="Go to the loan comparison">Compare loans</button><button type="button" class="who-chip" id="waLenders" title="Open the Lender Finder (new tab) already filled in with this client's numbers">Lenders for <span class="wa-n">this client</span></button><button type="button" class="who-chip" id="waPre" title="Open Pre-Approvals (new tab) with this client picked">Pre-approval for <span class="wa-n">this client</span></button><button type="button" class="who-chip icon" id="waPrint" title="Print or save as PDF" aria-label="Print or save as PDF"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div></div>
     <div class="tabbar">
       <div class="tabwrap" id="tabWrap"><button type="button" class="tab-arr l" data-arr="-1" aria-label="Earlier tabs" tabindex="-1">‹</button><div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div><button type="button" class="tab-arr r" data-arr="1" aria-label="More tabs" tabindex="-1">›</button></div>
       <span class="tab-count" id="tabCount" hidden></span>
@@ -4535,7 +4535,7 @@ function drawWho() {
   const who = $("cName").value.trim();
   bar.classList.toggle("new", !current && !who);
   $("whoK").textContent = current ? (current.archived ? "Archived client" : "Working on") : "New client";
-  $("waName").textContent = (who || (current && current.client_name) || "").split(/\s+|&/)[0] || "this client";
+  { const first = (who || (current && current.client_name) || "").split(/\s+|&/)[0] || "this client"; document.querySelectorAll("#whoActs .wa-n").forEach((el) => { el.textContent = first; }); }
   document.body.classList.toggle("ws-has-client", !!current);
   $("whoName").textContent = who || (current ? current.client_name : "Not saved yet");
   const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : "";
@@ -4931,9 +4931,9 @@ function lenderMatches(f) {
   res.sort((x, y) => (x[1].kind === "fit" ? 0 : 1) - (y[1].kind === "fit" ? 0 : 1) || (y[0].top30 ? 1 : 0) - (x[0].top30 ? 1 : 0) || String(x[0].lender).localeCompare(String(y[0].lender)));
   return res;
 }
-function lenderHandoff(filters, run) {
+function lenderHandoff(filters, run, who) {
   const name = $("cName").value.trim();
-  try { localStorage.setItem("tmcLenderHandoff", JSON.stringify({ t: Date.now(), filters, convo: lenderConvo, avoid: name ? [name] : [], run })); } catch (e) { /* storage blocked */ }
+  try { localStorage.setItem("tmcLenderHandoff", JSON.stringify({ t: Date.now(), filters, convo: lenderConvo, avoid: name ? [name] : [], run, who: who || "" })); } catch (e) { /* storage blocked */ }
   window.open("lenders.html", "_blank", "noopener");
 }
 // "Ask Lenders" button (David 2026-12-10): the same check without typing, from the client's numbers alone
@@ -6154,7 +6154,13 @@ $("ynBtn").addEventListener("click", () => {
 // The client's actions live in the "Working on" bar (staff only; the bar is hidden on client links and public tools)
 $("whoActs").appendChild($("tbActions"));
 $("waCompare").addEventListener("click", () => { const t = file.calcs.find((c) => c.kind === "compare"); const b = t && document.querySelector(`#calcTabs [data-t="${t.id}"]`); if (b) b.click(); });
-$("waLenders").addEventListener("click", () => $("lenderBtn").click());
+// Lenders for <client> / Pre-approval for <client> (step 4): the other staff pages open in a new tab with this client already in
+$("waLenders").addEventListener("click", () => { try { lenderHandoff(clientLenderFilters(), "", $("cName").value.trim() || (current && current.client_name) || ""); } catch (e) { window.open("lenders.html", "_blank", "noopener"); } });
+$("waPre").addEventListener("click", () => {
+  const name = $("cName").value.trim() || (current && current.client_name) || "";
+  try { localStorage.setItem("tmcPreHandoff", JSON.stringify({ t: Date.now(), name, arive: (current && current.arive_guid) || "" })); } catch (e) { /* storage blocked */ }
+  window.open("preapproval.html", "_blank", "noopener");
+});
 $("waPrint").addEventListener("click", () => $("topPrint").click());
 $("calcTabs").addEventListener("click", (e) => {
   const eye = e.target.closest("[data-eye]"); if (!eye) return;
