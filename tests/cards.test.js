@@ -1,0 +1,131 @@
+// Run: node tests/cards.test.js   (free: no AI, no database; uses the pre-installed Playwright)
+// The Cards (David 2026-12-21): the loan comparison leads with "What matters most", on staff and client links:
+//   1. Four tiles pick the question; every option's card leads with that number and the winner is raised.
+//   2. The winner says why in one sentence whose numbers match the comparison table.
+//   3. APR sits beside every rate; phones show stacked cards with one open; refinances, ties and 1 to 4 options work.
+//   4. calcSummary (lead forms, chat) still reads the four answers; public calculators are unchanged.
+// Needs supabase-js UMD at /tmp/sbjs/package/dist/umd/supabase.js (see tests/compare-homes.test.js).
+const { chromium } = require("playwright");
+const fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, ".."), SBJS = "/tmp/sbjs/package/dist/umd/supabase.js", OUT = process.env.SHOTS || "/tmp/cards";
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
+let fail = 0;
+const ok = (c, m) => { if (!c) { fail++; console.log("FAIL", m); } else console.log("ok  ", m); };
+const S = {
+  /* a long name, like real files */ a: { name: "30 Yr Fixed - 0 Points, 10% Down", type: "conv", term: 30, rate: 6.875, points: 0, fees: 1495, downPct: 10, mi: 0.45 },
+  b: { name: "30-year, buy down", type: "conv", term: 30, rate: 6.375, points: 1.5, fees: 1495, downPct: 10, mi: 0.45 },
+  c: { name: "15-year fixed", type: "conv", term: 15, rate: 6.125, points: 0, fees: 1495, downPct: 10, mi: 0.3 },
+  d: { name: "FHA 30-year fixed", type: "fha", term: 30, rate: 6.25, points: 0, fees: 1495, downPct: 3.5, mi: 0.55 }
+};
+const fileOf = (list, extra, title) => ({ v: 2, active: "t1", calcs: [{ id: "t1", kind: "compare", title: title || "Loan comparison", shared: true, data: { price: 450000, taxes: 3600, insurance: 2480, hoa: 0, appreciation: 3, cashReturn: 6, horizon: 7, taxPct: 0.8, insPct: 0.55, scAll: null, closing: { template: "Purchase", items: [] }, scenarios: list.map((k) => ({ ...S[k] })), ...extra } }] });
+
+async function serve(page) {
+  await page.route("https://compare.thatmortgagecouple.com/**", (r) => {
+    const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname));
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" });
+    r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f) });
+  });
+  await page.route("**/cdn.jsdelivr.net/npm/@supabase/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
+  await page.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com/, (r) => r.abort());
+  await page.route("**/rest/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.route("**/functions/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+}
+async function clientLink(browser, data, vp, title) {
+  const phone = vp.width < 700, ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: phone ? 3 : 2, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
+  const page = await ctx.newPage(); page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+  await serve(page);
+  await page.route("**/rest/v1/rpc/get_shared_comparison", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ client_name: "Jane Sample", title: title || "Purchase Options", data, updated_at: "2026-12-20T12:00:00Z" }]) }));
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1");
+  await page.waitForSelector("#optCards .oc", { timeout: 15000 });
+  return { ctx, page };
+}
+async function staff(browser, data, vp, title) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2 });
+  const page = await ctx.newPage(); page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+  const user = { id: "00000000-0000-4000-8000-000000000001", email: "staff@example.com", aud: "authenticated", role: "authenticated" };
+  const row = { id: "aaaaaaaa-0000-4000-8000-000000000001", client_name: "Jane Sample", client_code: "TMC-1042", title: title || "Purchase Options", notes: null, shared: true, share_token: "11111111-2222-4333-8444-555555555555", updated_at: "2026-12-20T12:00:00Z", data };
+  const updates = [];
+  await serve(page);
+  await page.route("**/auth/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) }));
+  await page.route("**/rest/v1/rpc/is_staff", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "true" }));
+  await page.route("**/rest/v1/comparisons**", (r) => {
+    const req = r.request(), J = (x) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(x) });
+    if (req.method() === "PATCH") { const b = JSON.parse(req.postData() || "{}"); updates.push(b); return J({ ...row, ...b }); }
+    return /id=eq\./.test(req.url()) ? J(row) : J([{ ...row, data: undefined }, { ...row, id: "aaaaaaaa-0000-4000-8000-000000000002", client_name: "Sam Example", client_code: "TMC-1043", data: undefined }]);
+  });
+  await page.addInitScript((user) => { localStorage.setItem("sb-qrtyewmkarwtphcoqlko-auth-token", JSON.stringify({ access_token: "x.y.z", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })); }, user);
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html");
+  await page.waitForSelector("#list [data-id]", { timeout: 15000 });
+  await page.click("#list [data-id]");
+  await page.waitForFunction(() => typeof current !== "undefined" && current && current.id && document.querySelector("#optCards .oc"));
+  return { ctx, page, updates };
+}
+module.exports = { S, fileOf, clientLink, staff, serve, ok, OUT, failed: () => fail };
+if (require.main !== module) return;
+
+const pick = async (page, m) => { await page.click(`#highlights [data-m="${m}"]`); await page.waitForFunction((m) => document.querySelector(`#highlights [data-m="${m}"]`).getAttribute("aria-pressed") === "true", m); };
+// The sentence's dollar amounts must be real differences between the winner and the option it names
+const checkWhy = (page) => page.evaluate(() => {
+  const res = analyzeAll(), h = state.horizon * 12, out = [], txt = (document.querySelector(".oc-why") || {}).textContent || "";
+  const w = [...document.querySelectorAll("#optCards .oc")].findIndex((x) => x.classList.contains("win")); if (w < 0) return { txt, bad: ["no winner"] };
+  const amts = txt.match(/\$[\d,]+/g) || [], ok = new Set();
+  res.forEach((r) => { [r.total, r.cashToClose, r.cost[h], r.loan].forEach((v, k) => ok.add(usd.format(Math.abs([res[w].total, res[w].cashToClose, res[w].cost[h], res[w].loan][k] - v)))); });
+  return { txt, bad: amts.filter((a) => !ok.has(a)) };
+});
+(async () => {
+  if (!fs.existsSync(SBJS)) { console.log("Missing " + SBJS); process.exit(1); }
+  fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  await Promise.all([
+  (async () => { // Staff, 3 options
+    const { ctx, page, updates } = await staff(browser, fileOf(["a", "b", "c"]), { width: 1440, height: 1100 });
+    ok((await page.textContent("#answerH")) === "What matters most to Jane?", "staff: heading uses the client's first name");
+    ok(await page.$$eval("#highlights .tile", (t) => t.length) === 4, "staff: four tiles");
+    for (const m of ["cost", "pay", "cash", "eq"]) {
+      await pick(page, m);
+      const r = await page.evaluate((m) => { const res = analyzeAll(), h = state.horizon * 12, v = res.map((r) => MATTERS[m].f(r, h)); const b = MATTERS[m].up ? Math.max(...v) : Math.min(...v);
+        const c = [...document.querySelectorAll("#optCards .oc")]; return { nums: c.every((x, i) => x.querySelector(".oc-v").textContent === usd.format(v[i])), win: c.every((x, i) => x.classList.contains("win") === (Math.abs(v[i] - b) < 1 && !v.every((y) => Math.abs(y - b) < 1))) }; }, m);
+      ok(r.nums && r.win, `staff: ${m} leads every card, right winner`);
+      const y = await checkWhy(page); if (await page.$(".oc-why")) ok(!y.bad.length, `staff: why (${m}): ${y.txt}`);
+      await page.screenshot({ path: `${OUT}/staff-${m}.png` });
+    }
+    ok((await page.$$eval("#optCards .oc-n small", (x) => x.map((y) => y.textContent))).every((t) => /% rate · [\d.]+% APR/.test(t)), "APR beside every rate");
+    ok(await page.evaluate(() => /Lowest cost over 7 yrs: \$[\d,]+ \(/.test(calcSummary().text)), "calcSummary still reads the answers");
+    await page.waitForTimeout(6500);
+    ok(updates.some((u) => u.data && u.data.calcs[0].data.matter === "eq"), "staff: the picked question is saved, so the client link opens on it");
+    await page.click('#optCards [data-edit="1"]'); await page.waitForTimeout(900);
+    ok(await page.evaluate(() => { const r = document.getElementById("cards").children[1].getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }), "staff: Edit option scrolls to that option");
+    await ctx.close();
+  })(),
+  (async () => { const { ctx, page } = await staff(browser, fileOf(["a", "b", "c", "d"]), { width: 1366, height: 1100 }); await page.screenshot({ path: `${OUT}/staff-4.png`, fullPage: false });
+    ok(await page.evaluate(() => [...document.querySelectorAll("#optCards .oc-v, #highlights .v")].every((x) => x.scrollWidth <= x.clientWidth + 1)), "staff: 4 options, no number spills"); await ctx.close(); })(),
+  ... [[{ width: 390, height: 844 }, "phone"], [{ width: 1280, height: 900 }, "computer"]].map(async ([vp, tag]) => {
+    const { ctx, page } = await clientLink(browser, fileOf(["a", "b", "c"], { matter: "pay" }), vp);
+    ok((await page.textContent("#answerH")) === "What matters most to you?", `${tag}: client heading`);
+    ok(await page.$eval('#highlights [data-m="pay"]', (x) => x.getAttribute("aria-pressed")) === "true", `${tag}: opens on the question staff picked`);
+    ok(!(await page.$(".oc-e")), `${tag}: no Edit button for clients`);
+    ok(await page.evaluate((w) => document.documentElement.scrollWidth <= w, vp.width), `${tag}: no sideways scroll`);
+    await page.screenshot({ path: `${OUT}/client-${tag}.png`, fullPage: true });
+    if (tag === "phone") {
+      ok(await page.$$eval(".oc.open", (x) => x.length) === 1 && await page.$(".oc.open.win"), "phone: only the winner is open");
+      await page.click('[data-oc="2"]'); await page.waitForTimeout(80);
+      ok(await page.evaluate(() => document.querySelectorAll(".oc")[2].classList.contains("open") && document.querySelectorAll(".oc.open").length === 1), "phone: tapping a card opens it");
+      await page.click('[data-oc="2"]'); await page.waitForTimeout(80);
+      ok(await page.$$eval(".oc.open", (x) => x.length) === 0, "phone: tapping again closes it");
+    } else { await page.emulateMedia({ media: "print" }); await page.screenshot({ path: `${OUT}/client-print.png` }); }
+    await ctx.close();
+  }),
+  (async () => { // Refinance with cash back, two identical options (all tied), one option
+    let x = await clientLink(browser, fileOf(["a", "c"], { payoff: 350000, closing: { template: "Xpert Refinance", items: [] } }), { width: 1280, height: 900 }, "Refinance Options");
+    ok(/Cash back to you/.test(await x.page.textContent("#optCards")) && /loan/.test(await x.page.textContent(".oc-f")) && !/down/.test(await x.page.textContent("#optCards")), "refinance: cash back and loan amount, no down payment"); await x.page.screenshot({ path: `${OUT}/client-refi.png` }); await x.ctx.close();
+    x = await clientLink(browser, fileOf(["a", "a"]), { width: 1280, height: 900 }); ok(!(await x.page.$(".oc.win")) && /same for every option/.test(await x.page.textContent("#optCards")), "ties: no winner"); await x.ctx.close();
+    x = await clientLink(browser, fileOf(["a"]), { width: 1280, height: 900 }); ok(!(await x.page.$(".oc.win")) && !(await x.page.$(".oc-d")), "one option: plain card"); await x.ctx.close();
+  })(),
+  ...["compare", "rvb"].map(async (tool) => { const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } }), page = await ctx.newPage(); await serve(page); await page.goto(`https://compare.thatmortgagecouple.com/workspace.html?tool=${tool}&embed=1`); await page.waitForFunction(() => document.body.classList.contains("public")); await page.waitForTimeout(800);
+    ok(await page.evaluate(() => !document.querySelector(".tile, .oc") || ![...document.querySelectorAll(".tile, .oc")].some((x) => x.offsetParent)), `public ${tool}: no cards`);
+    ok(await page.evaluate(() => [...document.querySelectorAll(".hl")].some((x) => x.offsetParent)), `public ${tool}: plain boxes still show`);
+    if (tool === "compare") ok((await page.textContent("#answerH")) === "How they compare", "public compare: heading unchanged"); await ctx.close(); })
+  ]);
+  await browser.close();
+  console.log(fail ? `\n${fail} FAILED` : "\nall passed"); process.exit(fail ? 1 : 0);
+})();
