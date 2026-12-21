@@ -87,7 +87,7 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
         if (!(b.contains("staff") || b.contains("staff-tabs")) || b.contains("readonly") || b.contains("embed")) return;
         e.preventDefault();
         const back = document.getElementById("backBtn");
-        if (!new URLSearchParams(location.search).has("tool") && back && back.offsetParent !== null) back.click();
+        if (!new URLSearchParams(location.search).has("tool") && back && (document.getElementById("vStaff") || { dataset: {} }).dataset.pane === "client") back.click(); // the button itself sits inside the closed File panel
         else if (new URLSearchParams(location.search).has("tool")) location.href = "workspace.html";
         else window.scrollTo({ top: 0, behavior: "smooth" });
       });
