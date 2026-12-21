@@ -1028,6 +1028,23 @@ body.staff-tabs .staff-meta { display: block; text-align: right } body.staff-tab
 .staff-meta .btn.link:hover { color: var(--teal) !important }
 .staff-meta .who { color: var(--on-navy); font-size: 13.5px }
 .staff-meta #signOutBtn { border: 1.5px solid var(--teal) !important; border-radius: 999px; padding: 5px 14px !important; color: var(--tint) !important }
+/* "Working on" bar (David 2026-12-21, workspace redesign step 2): who's open + the actions for the whole client in one white bar.
+   Save goes away once the client exists (it auto-saves); the marketing banner is for clients and visitors, not staff. */
+body.staff:not(.readonly) .intro { display: none }
+body.staff:not(.readonly) .who-bar { display: flex; align-items: center; gap: 6px 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px 9px 16px; margin: 0 0 10px; box-shadow: 0 1px 2px rgba(27,42,58,.04) }
+body.staff:not(.readonly) .who-bar .who-k { letter-spacing: .12em }
+body.staff:not(.readonly) .who-bar b { font-size: 21px }
+.who-acts { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px }
+.who-chip { border: 1.5px solid var(--navy); background: #fff; color: var(--navy); border-radius: 999px; padding: 6px 13px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; white-space: nowrap; line-height: 1.2 }
+.who-chip:hover { background: var(--tint) } .who-chip.on { background: var(--navy); color: #fff }
+.who-chip.icon { padding: 6px 9px; display: inline-flex; align-items: center }
+.who-acts .tb-actions { margin-left: 2px }
+body.ws-has-client #tbSave { display: none }
+body.staff:not(.readonly) .tab-tools .switch { display: none }
+.tab .eye-t { display: inline-flex; align-items: center; gap: 3px; margin-left: 7px; padding: 2px 5px; border-radius: 999px; color: var(--teal-d); font-size: 12px; font-weight: 600; cursor: pointer }
+.tab .eye-t:hover { background: var(--tint) } .tab .eye-t.off { color: #8a8f96 }
+.tab[aria-current="true"] .eye-t { color: #9fe3e3 } .tab[aria-current="true"] .eye-t.off { color: #c9d3dc }
+@media (max-width: 760px) { #waCompare, #waLenders { display: none } body.staff:not(.readonly) .who-bar b { font-size: 18px } }
 /* Chat dropdown in the staff header: Customer chat preview + Chat quality tests */
 body.staff .brandbar { overflow-x: clip; overflow-y: visible; z-index: 50 }
 .sm-menu { position: relative; display: inline-block }
@@ -1695,7 +1712,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <div class="homes-pub-box" id="homesPub" hidden></div>
   <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
   <section id="hubSec" class="hub" hidden>
-    <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span></div>
+    <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span><div class="who-acts" id="whoActs"><button type="button" class="who-chip" id="waCompare" title="Go to the loan comparison">Compare loans</button><button type="button" class="who-chip" id="waLenders" title="Which lender programs fit this client, from our lender list (answers in the assistant)">Lenders for <span id="waName">this client</span></button><button type="button" class="who-chip icon" id="waPrint" title="Print or save as PDF" aria-label="Print or save as PDF"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div></div>
     <div class="tabbar">
       <div class="tabwrap" id="tabWrap"><button type="button" class="tab-arr l" data-arr="-1" aria-label="Earlier tabs" tabindex="-1">‹</button><div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div><button type="button" class="tab-arr r" data-arr="1" aria-label="More tabs" tabindex="-1">›</button></div>
       <span class="tab-count" id="tabCount" hidden></span>
@@ -3365,6 +3382,13 @@ function tabInView() {
   const by = c.left < a.left + pad ? c.left - a.left - pad : c.right > a.right - pad ? c.right - a.right + pad : 0;
   if (by) bar.scrollTo({ left: bar.scrollLeft + by, behavior: "instant" }); // the bar scrolls smoothly by CSS; a jump here stays put
 }
+// The eye on each staff tab (David 2026-12-21): open = the borrower sees this tab on their link, crossed out = staff only. Tap to switch.
+const EYE_ON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+function eyeHTML(t) {
+  const on = isShared(t);
+  return `<span class="eye-t${on ? "" : " off"}" data-eye="${t.id}" role="switch" aria-checked="${on}" title="${on ? "Your client sees this tab on their link. Tap to hide it." : "Hidden from your client. Tap to show it on their link."}">${on ? EYE_ON : EYE_OFF + "Hidden"}</span>`;
+}
 function drawTabs() {
   const ro = document.body.classList.contains("readonly"), c = activeCalc();
   const vis = ro ? file.calcs.filter(isShared) : file.calcs;
@@ -3375,7 +3399,7 @@ function drawTabs() {
   $("calcTabs").innerHTML = vis.map((t) => {
     const fr = frOf(t), act = t.id === file.active, frView = !!(fr && fr.view === "fr");
     if (fr) extra++;
-    return `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${act && !frView}">${tabIcon(t.kind)}${escH(t.title)}${!ro && !isShared(t) ? '<span class="eye">Hidden</span>' : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>` +
+    return `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${act && !frView}">${tabIcon(t.kind)}${escH(t.title)}${!ro && !publicTool ? eyeHTML(t) : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>` +
       (fr ? `<button type="button" role="tab" class="tab fr-tab" data-frt="${t.id}" aria-current="${act && frView}" title="What each option could look like refinanced a few years from now">${tabIcon("fr")}Future Refinance</button>` : "");
   }).join("");
   // Compare homes (David 2026-12-19, compare-homes.js): opens a full screen of its own, so it's never the "current" tab
@@ -4477,7 +4501,9 @@ function drawWho() {
   const bar = $("whoBar"); if (!bar) return;
   const who = $("cName").value.trim();
   bar.classList.toggle("new", !current && !who);
-  $("whoK").textContent = current ? (current.archived ? "Archived client" : "Client") : "New client";
+  $("whoK").textContent = current ? (current.archived ? "Archived client" : "Working on") : "New client";
+  $("waName").textContent = (who || (current && current.client_name) || "").split(/\s+|&/)[0] || "this client";
+  document.body.classList.toggle("ws-has-client", !!current);
   $("whoName").textContent = who || (current ? current.client_name : "Not saved yet");
   const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : "";
   $("whoMeta").textContent = meta;
@@ -6086,6 +6112,17 @@ function tmcContentTop() { return Math.max(0, $("mainCol").getBoundingClientRect
 
 // Save and Present live in the toolbar do exactly what the buttons in File details do
 $("tbSave").addEventListener("click", () => $("saveBtn").click());
+// The client's actions live in the "Working on" bar (staff only; the bar is hidden on client links and public tools)
+$("whoActs").appendChild($("tbActions"));
+$("waCompare").addEventListener("click", () => { const t = file.calcs.find((c) => c.kind === "compare"); const b = t && document.querySelector(`#calcTabs [data-t="${t.id}"]`); if (b) b.click(); });
+$("waLenders").addEventListener("click", () => $("lenderBtn").click());
+$("waPrint").addEventListener("click", () => $("topPrint").click());
+$("calcTabs").addEventListener("click", (e) => {
+  const eye = e.target.closest("[data-eye]"); if (!eye) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const c = file.calcs.find((x) => x.id === eye.dataset.eye); if (!c) return;
+  c.shared = !isShared(c); drawTabs(); queueState();
+}, true);
 $("tbPresent").addEventListener("click", () => $("presentBtn").click());
 // Share & present: one box for the client link (turn on + copy, email, text, one tab), Present live and Stop sharing
 function tbSync() {
