@@ -27,6 +27,7 @@
   const isStaff = () => document.body.classList.contains("staff") && !document.body.classList.contains("readonly");
   const staffDev = () => ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1";
 
+  let agentOn = false, agentBusy = false, addrOn = null, addrOpen = false, addrBusy = false;
   let homes = [], loan = 0, view = "add", show = "both", loadedFor = null, saveTimer = null, msg = "", pasteOpen = false, nextId = 1, batchNo = 0, addTo = null, preSent = {};
 
   /* ---------- Where the loan options come from ---------- */
@@ -400,7 +401,7 @@
       const r = by.get(h);
       return { address: h.address || "", price: h.price, taxes: h.taxes || 0, hoa: h.hoa || 0, credit: h.credit || 0, credit_use: h.credit_use === "rate" ? "rate" : "costs",
         buydown: h.buydown || "none", seller_offer: h.seller_offer || "", est_taxes: !!h.est_taxes, beds: h.beds || 0, baths: h.baths || 0, sqft: h.sqft || 0,
-        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan, look: h.look || null, buyer_note: (h.buyer_note || "").trim().slice(0, 300) };
+        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan, look: h.look || null, buyer_note: (h.buyer_note || "").trim().slice(0, 300), new_build: !!h.new_build };
     });
   }
   function fromSaved(list) {
@@ -462,6 +463,7 @@
         row = data;
       }
     } catch (e) { row = null; }
+    agentOn = !!(row && row.agent_on);
     if (row && Array.isArray(row.homes) && row.homes.length) { homes = fromSaved(row.homes); loan = Number.isInteger(row.loan) ? row.loan : 0; view = "compare"; }
     paintIntro(); syncPlan();
   }
@@ -554,6 +556,25 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-link { background: none; border: 0; padding: 6px 4px; font: inherit; font-weight: 700; color: #1f7f80; cursor: pointer; text-decoration: underline; text-underline-offset: 3px }
 .chm-add { display: grid; gap: 6px; max-width: 520px }
 .chm-alt { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center }
+.chm-addr label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px }
+.chm-addr-r { display: flex; gap: 8px } .chm-addr-r input { flex: 1; min-width: 0; border: 1px solid var(--line, #E6DED1); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 16px }
+.chm-addr-r .chm-btn { width: auto; white-space: nowrap; padding-left: 16px; padding-right: 16px }
+.chm-ag { background: #fff; border: 2px solid #3CC0C1; box-shadow: 0 0 0 4px rgba(60,192,193,.13); border-radius: 16px; padding: 12px 14px; margin: 14px 0 }
+.chm-ag.on { border: 1px solid var(--line, #E6DED1); box-shadow: none; display: flex; gap: 10px; align-items: center; padding: 10px 12px }
+.chm-agr { display: flex; gap: 10px; align-items: center }
+.chm-agav { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #C9D3DC; color: #1B2A3A; font: 600 15px var(--font-display, Lora, Georgia, serif); border: 2px solid #3CC0C1; overflow: hidden }
+.chm-agav img { width: 100%; height: 100%; object-fit: cover }
+.chm-agt { flex: 1; font-size: 14px; line-height: 1.35; color: var(--muted, #55606A) } .chm-agt b { display: block; color: var(--navy, #1B2A3A); font-size: 15.5px }
+.chm-ag.on .chm-agt b { display: inline; font-size: 14px }
+.chm-sw2 { width: 52px; height: 30px; border-radius: 99px; background: #cfc8bc; border: 0; position: relative; flex: none; cursor: pointer; padding: 0; transition: background .15s }
+.chm-sw2 i { position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: left .15s }
+.chm-sw2.on { background: #3CC0C1 } .chm-sw2.on i { left: 25px } .chm-sw2:disabled { opacity: .6 }
+.chm-sw2:focus-visible { outline: 3px solid #1f7f80; outline-offset: 2px }
+.chm-agl { list-style: none; margin: 10px 0 0; padding: 0; font-size: 14px }
+.chm-agl li { padding: 2px 0 2px 22px; position: relative } .chm-agl li::before { position: absolute; left: 2px; font-weight: 700 }
+.chm-agl li.y::before { content: "✓"; color: #1f7f80 } .chm-agl li.n::before { content: "✕"; color: #a0522d }
+.chm-agf { font-size: 13px; color: var(--muted, #55606A); margin: 8px 0 0; line-height: 1.4 } .chm-agf b { color: var(--navy, #1B2A3A) }
+@media (prefers-reduced-motion: reduce) { .chm-sw2, .chm-sw2 i { transition: none } }
 .chm-paste textarea { width: 100%; min-height: 120px; border: 1px solid var(--line, #E6DED1); border-radius: 12px; padding: 10px; font: inherit; font-size: 16px; box-sizing: border-box }
 .chm-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 }
 .chm-th { background: #fff; border: 1px solid var(--line, #E6DED1); border-radius: 12px; padding: 8px; font-size: 13px; position: relative; min-width: 0 }
@@ -716,6 +737,86 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const more = h.status === "ok" ? `${n > 1 ? `<span class="chm-pics">${n} screenshots put together</span><button type="button" class="chm-link sm" data-split="${h.id}">Not the same home? Split</button>` : ""}<button type="button" class="chm-link sm" data-more="${h.id}">+ Another screenshot of this home</button>` : "";
     return `<div class="chm-th">${pic}${st}${more}${h.status === "ok" ? pinBtn(h, true) : ""}${h.status === "reading" || h.pinned ? "" : h.rmAsk ? `<button type="button" class="chm-rm ask" data-rm="${h.id}" aria-label="Yes, remove this home">Remove?</button>` : `<button type="button" class="chm-rm" data-rm="${h.id}" aria-label="Remove this home">×</button>`}</div>`;
   }
+  /* ---------- The buyer's agent (David 2026-12-21; agent-cobrand.js, draft-reader agentFlush) ----------
+     Client links only: once a home is in, the buyer can choose to keep their agent posted. Off until they turn it on. */
+  const agentNow = () => (isClient() && window.tmcAgent ? window.tmcAgent() : null);
+  function agentHtml() {
+    const a = agentNow(); if (!a || !homes.some((h) => h.status === "ok")) return "";
+    const first = esc(String(a.name).split(" ")[0]);
+    const av = a.photo && /^data:image\/(jpeg|png|webp);base64,/.test(a.photo) ? `<img src="${a.photo}" alt="">` : esc(String(a.name).split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase());
+    const sw = `<button type="button" class="chm-sw2${agentOn ? " on" : ""}" data-act="agent" role="switch" aria-checked="${agentOn}" aria-label="Keep ${first} in the loop"${agentBusy ? " disabled" : ""}><i></i></button>`;
+    if (agentOn) return `<div class="chm-ag on"><span class="chm-agav">${av}</span><span class="chm-agt"><b>${first} is in the loop.</b> ${first} gets a short email when you add or pin a home, never your loan numbers.</span>${sw}</div>`;
+    const nb = homes.some((h) => h.status === "ok" && h.new_build);
+    return `<div class="chm-ag"><div class="chm-agr"><span class="chm-agav">${av}</span><span class="chm-agt"><b>Keep ${first} in the loop?</b> ${first} gets a short email when you add or pin a home.</span>${sw}</div>
+      <ul class="chm-agl"><li class="y">The home's address, price and size</li><li class="y">Whether you pinned it or asked to get pre-approved for it</li><li class="n">Never your income, credit, savings or loan numbers</li></ul>
+      <p class="chm-agf">Off until you turn it on. Turn it off any time here.${nb ? ` <b>New builds:</b> many builders only pay your agent if the agent is named before your first visit, so a heads-up helps.` : ""}</p></div>`;
+  }
+  async function agentSet(on) {
+    agentBusy = true; draw();
+    let ok = false;
+    try {
+      const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
+        body: JSON.stringify({ mode: "homes", action: "agent", on, token: token(), staff_device: staffDev() }) });
+      const j = await r.json().catch(() => ({})); ok = !!j.ok;
+      if (j.error === "staff") msg = "Only your client can turn this on, from their own phone or computer.";
+    } catch (e) { ok = false; }
+    agentBusy = false;
+    if (ok) agentOn = on; else if (!msg) msg = "Couldn't change that just now. Please try again.";
+    draw();
+  }
+  /* ---------- Look a home up by its address (RentCast, David 2026-12-21) ----------
+     Client links and staff only. Price, HOA, size and new build from the listing; property taxes from the county record.
+     Seller credits and buydowns aren't in public records, so a screenshot or the buyer still adds those. */
+  async function addrPost(payload) {
+    if (isClient()) {
+      const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
+        body: JSON.stringify({ mode: "address", token: token(), staff_device: staffDev(), ...payload }) });
+      return r.json().catch(() => ({ error: "server" }));
+    }
+    const { data, error } = await sb.functions.invoke("draft-reader", { body: { mode: "address", ...payload } });
+    if (error) { let j = null; try { j = await error.context.json(); } catch (e) { /* no body */ } return j || { error: "server" }; }
+    return data || { error: "server" };
+  }
+  async function addrCheck() {
+    if (addrOn !== null || isPub() || !(isClient() || isStaff())) return;
+    addrOn = false;
+    try { const j = await addrPost({ action: "check" }); addrOn = !!(j && j.on); } catch (e) { addrOn = false; }
+    if (addrOn && view === "add") draw();
+  }
+  const ADDR_ERR = { not_found: "We couldn't find that address. Check the spelling, or add a screenshot instead.", bad_address: "Type the full address, like 1190 Willow Ln, Erie, CO.",
+    month_limit: "Address lookups are used up for this month. Add a screenshot instead.", limit: "That's all the lookups for today. Add a screenshot instead.", off: "Address lookup is off right now. Add a screenshot instead." };
+  async function addrLookup() {
+    const inp = document.getElementById("chmAddr"); const v = inp ? inp.value.trim() : "";
+    if (v.length < 8) { if (inp) inp.focus(); return; }
+    if (homes.length >= MAX_HOMES) { msg = `Up to ${MAX_HOMES} homes at a time. Remove one to add another.`; draw(); return; }
+    addrBusy = true; msg = ""; draw();
+    let j;
+    try { j = await addrPost({ action: "lookup", address: v }); } catch (e) { j = { error: "server" }; }
+    addrBusy = false;
+    if (!j || !j.home) { msg = ADDR_ERR[j && j.error] || "We couldn't look that up just now. Try again, or add a screenshot."; draw(); return; }
+    const x = j.home;
+    const facts = { address: x.address, price: x.price || 0, taxes: x.taxes || 0, taxes_source: x.taxes ? "listing" : "none", hoa: x.hoa || 0, hoa_source: x.hoa ? "listing" : "not_shown",
+      beds: x.beds || 0, baths: x.baths || 0, sqft: x.sqft || 0, new_build: !!x.new_build, est_taxes: false,
+      note: x.lot_only_tax ? "New build: the county tax record is only the lot so far." : !x.listed ? "Not listed for sale right now, so add the asking price." : "" };
+    const same = homes.find((h) => h.status === "ok" && street(h.address) && street(h.address) === street(x.address));
+    if (same) { // fill what the screenshot didn't show
+      if (!(same.price > 0) && facts.price) same.price = facts.price;
+      if (same.taxes_source !== "listing" && !same.ans_taxes && facts.taxes) { same.taxes = facts.taxes; same.taxes_source = "listing"; same.est_taxes = false; }
+      if (same.hoa_source === "not_shown" && !same.ans_hoa && facts.hoa) { same.hoa = facts.hoa; same.hoa_source = "listing"; }
+      ["beds", "baths", "sqft"].forEach((k) => { if (!(same[k] > 0) && facts[k]) same[k] = facts[k]; });
+      same.new_build = !!(same.new_build || facts.new_build);
+      msg = `Added the public record to ${shortName(same, homes.indexOf(same))}.`;
+    } else {
+      homes.push({ id: nextId++, status: "ok", ...facts, credit: 0, credit_use: "costs", buydown: "none", seller_offer: "", looked_up: true });
+      msg = `Found ${shortName(facts, homes.length - 1)}. Seller credits and buydowns aren't in public records: add a screenshot of the listing if it has one.`;
+    }
+    addrOpen = false; draw(); queueSave();
+  }
+  function addrHtml() {
+    if (!addrOn) return "";
+    return addrOpen ? `<div class="chm-paste chm-addr"><label for="chmAddr">Home address</label><div class="chm-addr-r"><input id="chmAddr" type="text" autocomplete="street-address" maxlength="160" placeholder="1190 Willow Ln, Erie, CO"><button type="button" class="chm-btn navy" data-act="lookup"${addrBusy ? " disabled" : ""}>${addrBusy ? "Looking…" : "Look it up"}</button></div>
+      <p class="chm-agf">Fills in the price, taxes, HOA and size from the listing and county records.</p></div>` : "";
+  }
   function drawAdd() {
     const ok = homes.filter((h) => h.status === "ok").length, reading = homes.some((h) => h.status === "reading");
     return `<p class="chm-lead">Screenshot the listings you like (up to ${MAX_HOMES} homes). We'll line up payment and cash to close for each one.</p>
@@ -726,10 +827,12 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
         <ol class="chm-3"><li><b>1</b>Address &amp; price</li><li><b>2</b>Monthly payment</li><li><b>3</b>Seller offers</li></ol>
         <p>Take as many screenshots as it takes. We'll put each home together.</p></div>
       <div class="chm-add"><button type="button" class="chm-btn teal" data-act="pick"${homes.length >= MAX_HOMES ? " disabled" : ""}>📷 Add screenshots or photos</button>
-      <div class="chm-alt"><button type="button" class="chm-link" data-act="paste">Paste listing text</button><button type="button" class="chm-link" data-act="type">Type a home in</button></div></div>
+      <div class="chm-alt">${addrOn ? '<button type="button" class="chm-link" data-act="addr">Look up an address</button>' : ""}<button type="button" class="chm-link" data-act="paste">Paste listing text</button><button type="button" class="chm-link" data-act="type">Type a home in</button></div></div>
+      ${addrHtml()}
       ${pasteOpen ? `<div class="chm-paste"><textarea id="chmPaste" maxlength="6000" placeholder="Copy the listing's details (price, taxes, HOA...) and paste them here"></textarea><button type="button" class="chm-btn navy" data-act="readpaste">Read it</button></div>` : ""}
-      ${msg ? `<div class="chm-msg">${esc(msg)}</div>` : ""}
+      ${msg ? `<div class="chm-msg${/^(Found|Added)/.test(msg) ? " good" : ""}">${esc(msg)}</div>` : ""}
       ${homes.length ? `<div class="chm-thumbs">${homes.map(thumbHtml).join("")}</div>` : ""}
+      ${agentHtml()}
       <p class="chm-priv">🔒 Your screenshots are read once and then deleted. We only keep the numbers, never the pictures.</p>
       <div class="chm-foot"><button type="button" class="chm-btn navy" data-act="next"${!ok || reading ? " disabled" : ""}>${reading ? "Reading…" : "Next"}</button></div>`;
   }
@@ -803,6 +906,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       <div class="chm-tw"><table class="chm-t"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
       <p class="chm-fine"><span class="mk">*</span> Our estimate: home insurance ${INS_PCT}% of the price a year${L.some((x) => x.h.est_taxes) ? `, property taxes ${TAX_PCT}% when the listing doesn't show them${L.some((x) => x.h.est_taxes && taxPct(x.h) !== TAX_PCT) ? ` (${NEW_CO_TAX_PCT}% for new construction in Colorado)` : ""}` : ""}. ${o.type === "conv" && +o.downPct < 20 ? (isPub() ? "Mortgage insurance is our estimate for good credit. " : "Mortgage insurance from the same option. ") : ""}${anyBd ? "Year 1 is the payment while the seller's buydown lasts. " : ""}${isPub() ? "Closing costs are our typical purchase fees for each price." : "Closing costs follow your plan's fees for each price."} Estimates only, not a rate quote or a loan offer. Equal Housing Lender.</p>
       ${msg ? `<div class="chm-msg${/^Added|^Sent|^Thanks/.test(msg) ? " good" : ""}">${esc(msg)}</div>` : ""}
+      ${agentHtml()}
       <div class="chm-foot">${isClient() ? '<button type="button" class="chm-btn navy" data-act="send">Send these to Stephanie</button>' : isPub() ? '<button type="button" class="chm-btn navy" data-act="pubsend">Have Stephanie check these</button>' : ""}<button type="button" class="chm-link" data-act="back">‹ Add or change homes</button>${isStaff() && !(typeof current !== "undefined" && current) ? '<span class="chm-left">Save this client to keep these homes.</span>' : ""}</div>`;
   }
   let drawnView = null;
@@ -885,6 +989,9 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     if (d.mkopt) { const h = homes.find((x) => String(x.id) === d.mkopt); if (h) makeOption(h); return; }
     const a = d.act;
     if (a === "pick") { addTo = null; $("chmFile").click(); }
+    else if (a === "agent") { if (!agentBusy) agentSet(!agentOn); }
+    else if (a === "addr") { addrOpen = !addrOpen; pasteOpen = false; draw(); if (addrOpen) document.getElementById("chmAddr").focus(); }
+    else if (a === "lookup") addrLookup();
     else if (a === "paste") { pasteOpen = !pasteOpen; draw(); if (pasteOpen) $("chmPaste").focus(); }
     else if (a === "readpaste") {
       const v = ($("chmPaste").value || "").trim(); if (v.length < 15) return;
@@ -914,6 +1021,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     if (e.key === "Escape") { close(); return; }
     const q = e.target.closest && e.target.closest("[data-qin]");
     if (q && e.key === "Enter") { e.preventDefault(); answer(q.dataset.qin, q.closest(".chm-q")); }
+    if (e.target.id === "chmAddr" && e.key === "Enter") { e.preventDefault(); addrLookup(); }
   });
   // The buyer's own notes on a home (David 2026-12-20: "strange hallway or beige paint"): saved as they type, no redraw
   box.addEventListener("input", (e) => {
@@ -956,6 +1064,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     inEl().innerHTML = `<p class="chm-lead">Loading…</p>`;
     await loadSaved();
     draw();
+    addrCheck();
     box.querySelector(".chm-x").focus();
   }
   function close() {

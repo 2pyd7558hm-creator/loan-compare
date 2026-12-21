@@ -1628,7 +1628,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
         <div class="arch-box" id="archBox" hidden><span id="archTxt"></span> <button class="btn" id="restoreBtn" type="button">Restore</button></div>
         <div class="arch-box" id="dupBox" hidden></div>
         <div class="leave-box" id="leaveBox" hidden><span id="leaveTxt"></span><div class="as-btns"><button class="btn primary" id="leaveStay" type="button">Stay here</button><button class="btn" id="leaveGo" type="button">Leave without saving</button></div></div>
-        <details class="file-det" id="fileDet"><summary>File details <span>title, private notes, archive, delete</span></summary>
+        <details class="file-det" id="fileDet"><summary>File details <span>title, private notes, buyer's agent, archive, delete</span></summary>
         <div id="clientPane">
           <div class="client-fields">
             <div class="f wide arive-box" id="ariveBox" hidden></div>
@@ -3688,6 +3688,7 @@ async function clientView() {
   $("ifName").textContent = c.client_name || "";
   $("ifDate").textContent = [c.title, "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), "Estimates, not a rate quote"].filter(Boolean).join(" · ");
   $("introFor").hidden = !c.client_name; $("introMeta").hidden = false;
+  if (window.tmcAgentIntro) tmcAgentIntro(); // "Your home team": Stephanie + the buyer's agent (agent-cobrand.js)
   lock(false); show("vClient");
   followPresenter();
   // View alerts for Stephanie (view-tracker.js) and "Ask about your plan" (plan-chat.js); if those files are still
@@ -5122,6 +5123,7 @@ function fillClient(r) {
   if (r) { $("shareOn").checked = r.shared; $("shareUrl").value = location.origin + location.pathname + "?c=" + r.share_token; $("shareRow").hidden = !r.shared; $("presentRow").hidden = !r.shared; }
   if (!r || !r.shared) stopPresenting();
   if (window.tmcShowVisits) tmcShowVisits(r);
+  if (window.tmcAgentFill) tmcAgentFill(r); // buyer's agent (agent-cobrand.js)
   say("saveStatus", "");
 }
 /* Title lists the loan types, like "Purchase Options: 7/6 ARM, 30 Yr Fixed, 15 Yr Fixed", until the loan officer types their own */
@@ -5269,7 +5271,7 @@ function sampleStart() {
   fix(d); if (b.calcs) b.calcs.forEach((c) => fix(c.data));
   return b;
 }
-function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(sampleStart()); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
+function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(sampleStart()); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); if (window.tmcAgentFill) tmcAgentFill(null); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
 async function openComparison(id) {
   const { data, error } = await sb.from("comparisons").select("*").eq("id", id).single();
   if (error) { say("saveStatus", "Couldn't open it: " + error.message, true); return; }
@@ -6170,7 +6172,8 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261219a"></script>
-<script src="compare-homes.js?v=20261220h"></script>
+<script src="agent-cobrand.js?v=20261221a"></script>
+<script src="compare-homes.js?v=20261221a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.

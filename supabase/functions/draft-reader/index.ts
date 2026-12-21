@@ -216,6 +216,9 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   // The website's Compare homes (workspace.html?tool=homes): anyone, with the "I'm human" check and per-visitor limits
   if (body && body.mode === "listing" && body.public === true) return listingTurn(req, origin, body, reply, false, true);
   if (body && body.mode === "homes") return homesTurn(origin, body, reply);
+  // Client links: look a home up by its address (RentCast: listing + county tax record); the agent's "already seen" link
+  if (body && body.mode === "address" && (body as { token?: unknown }).token) return addressTurn(origin, body, reply, false);
+  if (body && body.mode === "agent_seen") return agentSeenTurn(origin, body, reply);
   if (body && body.mode === "more") return moreTurn(origin, body, reply);
 
   // Everything else: signed-in staff only
@@ -231,6 +234,7 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   if (!key) return reply({ error: "not_configured" }, 503);
 
   if (body.mode === "listing") return listingTurn(req, origin, body, reply, true);
+  if (body.mode === "address") return addressTurn(origin, body, reply, true);
   if (body.mode === "chat") return chatTurn(key, body, reply);
   if (body.mode === "grade") return gradeTurn(key, body, reply);
   if (body.mode === "persona") return personaTurn(key, body, reply);
@@ -2052,7 +2056,9 @@ async function viewFlush(reply: (b: unknown, status?: number) => Response) {
       await mark(ids, "failed: " + String(e).slice(0, 80));
     }
   }
-  return reply({ ok: true, visits: (due || []).length, emails: sent });
+  let agentEmails = 0;
+  try { agentEmails = await agentFlush(admin); } catch (e) { console.error("agent flush failed", String(e).slice(0, 200)); }
+  return reply({ ok: true, visits: (due || []).length, emails: sent, agent_emails: agentEmails });
 }
 
 // ---- "Ask about your plan" (David 2026-12-16): on a client's private link, the client asks about the plan on their
@@ -2312,7 +2318,7 @@ export function cleanHome(h: any) {
     buydown: ["1-0", "2-1", "3-2-1"].includes(String(h && h.buydown)) ? String(h.buydown) : "none",
     seller_offer: s(h && h.seller_offer, 160), pay: n(h && h.pay, 1000000), cash: n(h && h.cash, 50000000),
     est_taxes: !!(h && h.est_taxes), pinned: !!(h && h.pinned), inplan: !!(h && h.inplan), beds: Math.min(Math.max(Number(h && h.beds) || 0, 0), 30), baths: Math.min(Math.max(Number(h && h.baths) || 0, 0), 30), sqft: n(h && h.sqft, 100000),
-    look: cleanLook(h && h.look), buyer_note: s(h && h.buyer_note, 300),
+    look: cleanLook(h && h.look), buyer_note: s(h && h.buyer_note, 300), new_build: !!(h && h.new_build),
   };
 }
 // Client links: load or save the homes they're comparing
@@ -2323,12 +2329,26 @@ async function homesTurn(origin: string | null, body: any, reply: (b: unknown, s
   const token = String(body.token || "");
   if (!UUID.test(token) || /^[0-]+$/.test(token)) return reply({ error: "gone" }, 404);
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const { data: cmp } = await admin.from("comparisons").select("id").eq("share_token", token).eq("shared", true).maybeSingle();
+  const { data: cmp } = await admin.from("comparisons").select("id, agent:data->agent").eq("share_token", token).eq("shared", true).maybeSingle();
   if (!cmp) return reply({ error: "gone" }, 404);
   if (body.action === "load") {
     const { data, error } = await admin.from("compare_homes").select("homes, loan").eq("comparison_id", cmp.id).maybeSingle();
     if (error) return reply({ error: "not_set_up" }, 503);
-    return reply({ homes: data ? data.homes : [], loan: data ? data.loan : null });
+    const { data: ag } = await admin.from("compare_homes").select("agent_on").eq("comparison_id", cmp.id).maybeSingle(); // 027 not run yet = off
+    return reply({ homes: data ? data.homes : [], loan: data ? data.loan : null, agent_on: !!(ag && ag.agent_on) });
+  }
+  // The buyer's "Keep <agent> in the loop?" switch (only the buyer can turn it on; staff devices can't)
+  if (body.action === "agent") {
+    if (body.staff_device === true) return reply({ error: "staff" }, 403);
+    if (!agentOf(cmp)) return reply({ error: "no_agent" }, 400);
+    const on = body.on === true, now = new Date().toISOString();
+    const { data: cur } = await admin.from("compare_homes").select("agent_log, agent_on").eq("comparison_id", cmp.id).maybeSingle();
+    const log = agentLog(cur && cur.agent_log, on ? "Updates turned on by the buyer" : "Updates turned off by the buyer");
+    const row: Record<string, unknown> = { comparison_id: cmp.id, agent_on: on, agent_on_at: now, agent_log: log, ...(on ? { agent_dirty_at: now } : {}) };
+    if (!cur) Object.assign(row, { homes: [], updated_at: now });
+    const { error } = await admin.from("compare_homes").upsert(row, { onConflict: "comparison_id" });
+    if (error) return reply({ error: "not_set_up" }, 503);
+    return reply({ ok: true, agent_on: on });
   }
   const homes = (Array.isArray(body.homes) ? body.homes.slice(0, 6) : []).map(cleanHome).filter((h: { price: number }) => h.price > 0);
   const staff = body.staff_device === true;
@@ -2340,6 +2360,7 @@ async function homesTurn(origin: string | null, body: any, reply: (b: unknown, s
     const { data: last } = await admin.from("compare_homes").select("preapprove_at").eq("comparison_id", cmp.id).maybeSingle();
     if (last && last.preapprove_at && Date.now() - Date.parse(last.preapprove_at) < 60_000) return reply({ ok: true, repeat: true });
     if (!staff) { const sent = await homesEmail(admin, cmp.id, "preapprove", homes, loanIx, home); if (!sent) return reply({ error: "email" }, 503); }
+    if (!staff) await agentMark(admin, cmp.id, homeKeyOf(home));
     await admin.from("compare_homes").upsert({ comparison_id: cmp.id, homes, loan: loanIx, updated_at: new Date().toISOString(), visitor: staff ? "staff" : null,
       notified_at: new Date(Date.now() + 1000).toISOString(), preapprove_at: new Date().toISOString(), ...(staff ? {} : { sent_at: new Date().toISOString() }) }, { onConflict: "comparison_id" });
     return reply({ ok: true });
@@ -2356,7 +2377,226 @@ async function homesTurn(origin: string | null, body: any, reply: (b: unknown, s
   }
   const { error } = await admin.from("compare_homes").upsert(row, { onConflict: "comparison_id" });
   if (error) return reply({ error: "not_set_up" }, 503);
+  if (!staff) await agentMark(admin, cmp.id, null);
   return reply({ ok: true, saved: homes.length });
+}
+/* ---------- The buyer's agent (David 2026-12-21, plan https://claude.ai/artifact/NoyUCPQKDeTNNiVCWt7Xzx) ----------
+   Staff put the buyer's agent on the client file (comparisons.data.agent: name, brokerage, email, phone, license, photo,
+   show). The client link shows them next to Stephanie. Only when the BUYER turns on "Keep <agent> in the loop?" does the
+   agent get an email, at most one an hour, when the buyer adds a home, pins one or asks to get pre-approved for one. Copy
+   to Stephanie (HOMES_EMAIL_TO). The email has the home's address, price, beds/baths, new build or not, and what the
+   buyer did: never payment, loan, credit, income or savings numbers. "We've already seen these" (agent.html) marks homes
+   the agent toured with the buyer, so they aren't flagged again. Off switch: AGENT_UPDATES_ON=false. Columns: 027_agent_updates.sql. */
+// deno-lint-ignore no-explicit-any
+export function agentOf(c: any) {
+  const a = c && (c.agent || (c.data && c.data.agent));
+  if (!a || typeof a !== "object" || a.show === false) return null;
+  const s = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  const name = s(a.name, 80), email = s(a.email, 120).toLowerCase();
+  if (!name) return null;
+  return { name, first: name.split(" ")[0], email: /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email) ? email : "", broker: s(a.broker, 100), phone: s(a.phone, 30), license: s(a.license, 40) };
+}
+// One home = its street address (so a price cut isn't a "new" home), or its price when there's no address
+// deno-lint-ignore no-explicit-any
+export function homeKeyOf(h: any): string {
+  const st = String((h && h.address) || "").split(",")[0].toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  return st ? "a:" + st : "p:" + Math.round(Number(h && h.price) || 0);
+}
+// deno-lint-ignore no-explicit-any
+const agentLog = (old: any, what: string) => [{ at: new Date().toISOString(), what }, ...(Array.isArray(old) ? old : [])].slice(0, 20);
+// Something changed on a client link: the timer looks at it (only matters when the buyer's switch is on)
+// deno-lint-ignore no-explicit-any
+async function agentMark(admin: any, cid: string, preKey: string | null) {
+  try {
+    const { data: r, error } = await admin.from("compare_homes").select("agent_on, agent_pre").eq("comparison_id", cid).maybeSingle();
+    if (error || !r) return;
+    const upd: Record<string, unknown> = {};
+    if (preKey) { const pre = Array.isArray(r.agent_pre) ? r.agent_pre : []; if (!pre.includes(preKey)) upd.agent_pre = [...pre, preKey].slice(-20); }
+    if (r.agent_on) upd.agent_dirty_at = new Date().toISOString();
+    if (Object.keys(upd).length) await admin.from("compare_homes").update(upd).eq("comparison_id", cid);
+  } catch (_e) { /* 027 not run yet */ }
+}
+// What the agent hasn't heard yet: new homes (not marked "already seen"), newly pinned, newly asked for pre-approval
+// deno-lint-ignore no-explicit-any
+export function agentNews(row: any) {
+  const sent = (row && row.agent_sent && typeof row.agent_sent === "object") ? row.agent_sent : {};
+  const seen: string[] = Array.isArray(row && row.agent_seen) ? row.agent_seen : [], pre: string[] = Array.isArray(row && row.agent_pre) ? row.agent_pre : [];
+  // deno-lint-ignore no-explicit-any
+  const out: { h: any; key: string; what: string[] }[] = [];
+  for (const h of (Array.isArray(row && row.homes) ? row.homes : []).slice(0, 6)) {
+    if (!h || !(h.price > 0)) continue;
+    const key = homeKeyOf(h), was = sent[key], what: string[] = [];
+    if (!was && !seen.includes(key)) what.push(h.new_build ? "added a new build" : "added this home");
+    if (h.pinned && !(was && was.pinned)) what.push("pinned it as a favorite");
+    if (pre.includes(key) && !(was && was.pre)) what.push("asked Stephanie to get pre-approved for it");
+    if (what.length) out.push({ h, key, what });
+  }
+  return out;
+}
+// deno-lint-ignore no-explicit-any
+const escHtml = (x: unknown) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// deno-lint-ignore no-explicit-any
+export function agentEmail(agent: any, buyer: string, news: { h: any; key: string; what: string[] }[], seenUrl: string) {
+  const usd = (v: number) => "$" + commas(v);
+  const first = buyer.split(/[ &,]/)[0] || buyer;
+  const nb = news.find((n) => n.h.new_build && n.what.some((w) => /added/.test(w)));
+  const lead = news[0];
+  const subject = nb ? `${first} added a new build: ${(nb.h.address || "").split(",")[0] || usd(nb.h.price)}`
+    : news.length === 1 ? `${first} ${lead.what[0].replace(/ it as a favorite| for it/, "")}: ${(lead.h.address || "").split(",")[0] || usd(lead.h.price)}`
+    : `${first} has ${news.length} homes updates for you`;
+  const facts = (h: any) => [usd(h.price), [h.beds ? `${h.beds} bd` : "", h.baths ? `${h.baths} ba` : ""].filter(Boolean).join(" "), h.sqft ? `${commas(h.sqft)} sq ft` : ""].filter(Boolean).join(" · ");
+  const text = [`Hi ${agent.first}, your buyer ${buyer} is looking at homes on their That Mortgage Couple plan and asked us to keep you posted.`, "",
+    ...news.flatMap((n) => [`${n.h.address || "A home (no address)"}${n.h.new_build ? " (NEW BUILD)" : ""}`, `  ${facts(n.h)}`, `  ${buyer.split(" ")[0]} ${n.what.join(", ")}.`,
+      n.h.new_build && n.what.some((w) => /added/.test(w)) ? `  New build: if you haven't registered ${buyer.split(" ")[0]} with this builder yet, now's the time.` : "", ""]),
+    `Already toured these together? Mark them so we don't flag them again: ${seenUrl}`, "",
+    `Questions about their financing? Reply to this email to reach Stephanie.`, "",
+    `You're getting this because ${buyer.split(" ")[0]} turned on updates for you. No loan, credit or income details are shared.`,
+    "Stephanie Cramm NMLS #243972 · That Mortgage Couple, powered by Xpert Home Lending NMLS #2179191 · Equal Housing Lender"].filter((x, i, a) => x !== "" || a[i - 1] !== "").join("\n");
+  const card = (n: { h: any; what: string[] }) => `<div style="border:1px solid #E6DED1;border-radius:12px;padding:12px 14px;margin:10px 0;background:#FBF8F3">
+    <div style="font-weight:700;font-size:15px">${escHtml(n.h.address || "A home (no address)")}${n.h.new_build ? ' <span style="font-size:11px;font-weight:700;background:#E6F7F7;color:#1f7f80;border-radius:99px;padding:2px 7px">NEW BUILD</span>' : ""}</div>
+    <div style="color:#55606A;font-size:14px;margin-top:2px">${escHtml(facts(n.h))}</div>
+    <div style="font-size:14px;margin-top:6px">${escHtml(buyer.split(" ")[0])} ${escHtml(n.what.join(", "))}.</div>
+    ${n.h.new_build && n.what.some((w) => /added/.test(w)) ? `<div style="background:#FFF4E5;border:1px solid #F0C98A;border-radius:10px;padding:8px 10px;font-size:13.5px;margin-top:8px">New build: if you haven't registered ${escHtml(buyer.split(" ")[0])} with this builder yet, now's the time.</div>` : ""}</div>`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#1B2A3A;max-width:560px;font-size:15px;line-height:1.45">
+  <div style="background:#1B2A3A;color:#fff;border-radius:12px;padding:12px 16px;font-family:Georgia,serif;font-size:17px">That Mortgage Couple <span style="float:right;font-family:Arial,sans-serif;font-size:12px;color:#C9D3DC;padding-top:3px">Homes update</span></div>
+  <p>Hi ${escHtml(agent.first)}, your buyer <b>${escHtml(buyer)}</b> is looking at homes on their That Mortgage Couple plan and asked us to keep you posted.</p>
+  ${news.map(card).join("")}
+  <p style="margin:16px 0"><a href="${escHtml(seenUrl)}" style="display:inline-block;border:1.5px solid #1B2A3A;color:#1B2A3A;border-radius:99px;padding:9px 14px;font-weight:700;text-decoration:none">We've already seen these</a>
+  &nbsp;<span style="color:#55606A;font-size:13px">Questions about their financing? Just reply to reach Stephanie.</span></p>
+  <p style="font-size:11.5px;color:#777">You're getting this because ${escHtml(buyer.split(" ")[0])} turned on updates for you. No loan, credit or income details are shared.<br>Stephanie Cramm NMLS #243972 · That Mortgage Couple, powered by Xpert Home Lending NMLS #2179191 · Equal Housing Lender</p></div>`;
+  return { subject, text, html };
+}
+// Runs on the view-alert timer (every 5 minutes): one bundled email per buyer once they've held still 3 minutes, at most one an hour
+// deno-lint-ignore no-explicit-any
+async function agentFlush(admin: any): Promise<number> {
+  if (Deno.env.get("AGENT_UPDATES_ON") === "false") return 0;
+  const now = Date.now();
+  const { data: due, error } = await admin.from("compare_homes").select("comparison_id, homes, agent_token, agent_sent, agent_seen, agent_pre, agent_notified_at, agent_dirty_at, agent_log")
+    .eq("agent_on", true).not("agent_dirty_at", "is", null).lt("agent_dirty_at", new Date(now - 3 * 60e3).toISOString()).limit(20);
+  if (error || !due) return 0;
+  let n = 0;
+  for (const r of due) {
+    if (r.agent_notified_at && now - Date.parse(r.agent_notified_at) < 60 * 60e3) continue; // wait for the hour; still dirty
+    const news = agentNews(r);
+    const { data: c } = await admin.from("comparisons").select("client_name, agent:data->agent, shared, archived").eq("id", r.comparison_id).maybeSingle();
+    const agent = agentOf(c);
+    if (!news.length || !agent || !agent.email || !c || !c.shared || c.archived) { await admin.from("compare_homes").update({ agent_dirty_at: null }).eq("comparison_id", r.comparison_id); continue; }
+    const buyer = String(c.client_name || "Your buyer").trim();
+    const mail = agentEmail(agent, buyer, news, `https://compare.thatmortgagecouple.com/agent.html?k=${r.agent_token}&h=${encodeURIComponent(news.map((x) => x.key).join("~"))}`);
+    const ok = await sendMail(agent.email, mail, true);
+    if (!ok) continue;
+    const sent = { ...(r.agent_sent || {}) };
+    for (const x of news) sent[x.key] = { pinned: !!x.h.pinned || !!(sent[x.key] && sent[x.key].pinned), pre: x.what.some((w) => /pre-approved/.test(w)) || !!(sent[x.key] && sent[x.key].pre) };
+    await admin.from("compare_homes").update({ agent_sent: sent, agent_notified_at: new Date().toISOString(), agent_dirty_at: null,
+      agent_log: agentLog(r.agent_log, `Emailed ${agent.first}: ${news.map((x) => `${(x.h.address || "").split(",")[0] || "a home"} (${x.what.join(", ")})`).join("; ")}`) }).eq("comparison_id", r.comparison_id);
+    n++;
+  }
+  return n;
+}
+// deno-lint-ignore no-explicit-any
+async function sendMail(to: string, m: { subject: string; text: string; html?: string }, ccStephanie: boolean): Promise<boolean> {
+  const pass = Deno.env.get("GMAIL_APP_PASSWORD");
+  if (!pass) return false;
+  try {
+    const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
+    const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
+    const steph = Deno.env.get("HOMES_EMAIL_TO") || "scramm@thatmortgagecouple.com";
+    const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
+    await tx.sendMail({ from: `That Mortgage Couple <${from}>`, to, ...(ccStephanie ? { cc: steph } : {}), replyTo: steph, subject: m.subject, text: m.text, ...(m.html ? { html: m.html } : {}) });
+    return true;
+  } catch (e) { console.error("agent email failed", String(e).slice(0, 200)); return false; }
+}
+// agent.html: "We've already seen these" from the agent's email (the link carries the file's agent_token and the homes)
+// deno-lint-ignore no-explicit-any
+async function agentSeenTurn(origin: string | null, body: any, reply: (b: unknown, status?: number) => Response) {
+  if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
+  const k = String(body.k || "");
+  if (!UUID.test(k)) return reply({ error: "gone" }, 404);
+  const keys = (Array.isArray(body.keys) ? body.keys : []).map((x: unknown) => String(x).slice(0, 140)).filter((x: string) => /^(a|p):/.test(x)).slice(0, 6);
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data: r } = await admin.from("compare_homes").select("comparison_id, homes, agent_seen, agent_log").eq("agent_token", k).maybeSingle();
+  if (!r) return reply({ error: "gone" }, 404);
+  const { data: c } = await admin.from("comparisons").select("client_name, agent:data->agent").eq("id", r.comparison_id).maybeSingle();
+  const agent = agentOf(c), buyer = String((c && c.client_name) || "your buyer").split(" ")[0];
+  // deno-lint-ignore no-explicit-any
+  const names = (r.homes || []).filter((h: any) => keys.includes(homeKeyOf(h))).map((h: any) => (h.address || "").split(",")[0] || "$" + commas(h.price));
+  if (body.action === "look") return reply({ buyer, agent: agent ? agent.first : "", homes: names });
+  const seen: string[] = Array.isArray(r.agent_seen) ? r.agent_seen : [];
+  const add = keys.filter((x: string) => !seen.includes(x));
+  if (add.length) await admin.from("compare_homes").update({ agent_seen: [...seen, ...add].slice(-40), agent_log: agentLog(r.agent_log, `${agent ? agent.first : "The agent"} marked "already seen": ${names.join(", ")}`) }).eq("comparison_id", r.comparison_id);
+  return reply({ ok: true, buyer, homes: names });
+}
+
+/* ---------- Look a home up by its address (RentCast, David 2026-12-21) ----------
+   Two RentCast lookups per home: the sale listing (price, HOA, beds/baths, new build) and the county property record
+   (the latest year's property tax). Seller credits and buydowns aren't in any data service: those still come from a
+   screenshot or the buyer. Key: RENTCAST_API_KEY (Supabase secret). Cap: RENTCAST_MAX_MONTH lookups a calendar month
+   (default 50, the free plan; each home uses 2). action "check" says whether it's on, without using a lookup. */
+async function rentcast(path: string, q: Record<string, string>, key: string) {
+  const r = await fetch("https://api.rentcast.io/v1/" + path + "?" + new URLSearchParams(q), { headers: { "X-Api-Key": key, Accept: "application/json" } });
+  if (r.status === 404) return [];
+  if (!r.ok) throw new Error("rentcast " + r.status);
+  const j = await r.json();
+  return Array.isArray(j) ? j : j ? [j] : [];
+}
+// deno-lint-ignore no-explicit-any
+export function fromRentcast(listing: any, prop: any, typed: string) {
+  const num = (v: unknown, lo: number, hi: number) => { const n = Math.round(Number(v) || 0); return n >= lo && n <= hi ? n : 0; };
+  const taxesBy = (prop && prop.propertyTaxes) || {};
+  const years = Object.keys(taxesBy).filter((y) => /^\d{4}$/.test(y)).sort().reverse();
+  const taxYear = years.find((y) => num(taxesBy[y] && taxesBy[y].total, 50, 500000)) || "";
+  const taxes = taxYear ? num(taxesBy[taxYear].total, 50, 500000) : 0;
+  const L = listing || {}, P = prop || {};
+  const newBuild = /new\s*construction/i.test(String(L.listingType || "")) || !!(L.builder && (L.builder.name || L.builder.development)) || (num(L.yearBuilt || P.yearBuilt, 1800, 2100) >= new Date().getFullYear());
+  const hoa = num((L.hoa && L.hoa.fee) || (P.hoa && P.hoa.fee), 1, 20000);
+  // A new build's tax record is often just the empty lot: don't trust a tiny bill
+  const price = num(L.price, 10000, 50000000);
+  const lotOnly = newBuild && taxes && price && taxes < price * 0.003;
+  return {
+    found: !!(listing || prop), listed: !!(listing && price), address: String(L.formattedAddress || P.formattedAddress || typed).slice(0, 120),
+    price, taxes: lotOnly ? 0 : taxes, tax_year: lotOnly ? "" : taxYear, hoa, hoa_known: !!hoa,
+    beds: num(L.bedrooms || P.bedrooms, 0, 30), baths: Math.min(Math.max(Number(L.bathrooms || P.bathrooms) || 0, 0), 30), sqft: num(L.squareFootage || P.squareFootage, 100, 100000),
+    new_build: newBuild, builder: String((L.builder && (L.builder.development || L.builder.name)) || "").slice(0, 80), lot_only_tax: !!lotOnly,
+  };
+}
+// deno-lint-ignore no-explicit-any
+async function addressTurn(origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, staff: boolean) {
+  const key = Deno.env.get("RENTCAST_API_KEY");
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  let cid: string | null = null;
+  if (!staff) {
+    if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
+    const token = String(body.token || "");
+    if (!UUID.test(token) || /^[0-]+$/.test(token)) return reply({ error: "gone" }, 404);
+    const { data: cmp } = await admin.from("comparisons").select("id").eq("share_token", token).eq("shared", true).maybeSingle();
+    if (!cmp) return reply({ error: "gone" }, 404);
+    cid = cmp.id;
+  }
+  const month = new Date(); month.setUTCDate(1); month.setUTCHours(0, 0, 0, 0);
+  const cap = envInt("RENTCAST_MAX_MONTH", 50);
+  const { count, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").gte("created_at", month.toISOString());
+  const left = cErr ? 0 : Math.max(0, cap - (count || 0));
+  if (body.action === "check") return reply({ on: !!key && !cErr && left >= 2 });
+  if (!key || cErr) return reply({ error: "off" }, 503);
+  if (left < 2) return reply({ error: "month_limit" }, 429);
+  const typed = String(body.address || "").replace(/\s+/g, " ").trim().slice(0, 160);
+  if (typed.length < 8 || !/\d/.test(typed)) return reply({ error: "bad_address" }, 400);
+  if (cid) {
+    const { count: mine } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("comparison_id", cid).eq("kind", "address").gte("created_at", new Date(Date.now() - 864e5).toISOString());
+    if ((mine || 0) >= envInt("ADDRESS_MAX_PER_LINK_DAY", 12)) return reply({ error: "limit" }, 429);
+  }
+  const who = staff ? "staff" : body.staff_device === true ? "staff" : null;
+  let listing = null, prop = null;
+  try {
+    const ls = await rentcast("listings/sale", { address: typed, limit: "1" }, key);
+    await admin.from("listing_reads").insert({ comparison_id: cid, visitor: who, kind: "address" });
+    listing = ls[0] || null;
+    const ps = await rentcast("properties", { address: (listing && listing.formattedAddress) || typed, limit: "1" }, key);
+    await admin.from("listing_reads").insert({ comparison_id: cid, visitor: who, kind: "address" });
+    prop = ps[0] || null;
+  } catch (e) { console.error("rentcast failed", String(e).slice(0, 200)); return reply({ error: "lookup_failed" }, 502); }
+  if (!listing && !prop) return reply({ error: "not_found" }, 404);
+  return reply({ home: fromRentcast(listing, prop, typed) });
 }
 // "Want to see more?" on client links (David 2026-12-19): the client asks Stephanie to add a tool to their plan.
 // Saved in more_asks (one row per tool per file, so a second tap does nothing) and emailed to HOMES_EMAIL_TO right away.
