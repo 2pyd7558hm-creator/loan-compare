@@ -55,7 +55,7 @@ async function staff(browser, data, vp, title) {
   });
   await page.addInitScript((user) => { localStorage.setItem("sb-qrtyewmkarwtphcoqlko-auth-token", JSON.stringify({ access_token: "x.y.z", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })); }, user);
   await page.goto("https://compare.thatmortgagecouple.com/workspace.html");
-  await page.waitForSelector("#list [data-id]", { state: "attached", timeout: 15000 }); if (await page.evaluate(() => innerWidth >= 1100)) await page.click("#whoBtn");
+  await page.waitForSelector("#list [data-id]", { state: "attached", timeout: 15000 }); 
   await page.click("#list [data-id]");
   await page.waitForFunction(() => typeof current !== "undefined" && current && current.id && document.querySelector("#optCards .oc"));
   return { ctx, page, updates };
@@ -139,13 +139,16 @@ const checkWhy = (page) => page.evaluate(() => {
     ok(await vis("#ideasRow button"), "Show your client ideas are on the page");
     await page.click("#whoBtn"); await page.click("#newBtn"); await page.waitForTimeout(500);
     ok(await page.evaluate(() => document.activeElement.id === "cName") && await vis("#price"), "+ New client: name first, inputs open");
-    await page.click("#backBtn"); await page.waitForTimeout(500); ok(await vis("#list [data-id]") && /Choose a client/.test(await page.textContent("#whoBtn")), "All clients goes back to the start screen with the list open");
-    await page.keyboard.press("Escape"); ok(!(await vis("#savedPane")) && !(await vis("#clientHead")), "start screen: the list tucks away");
-    ok(await page.evaluate(() => { const y = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(y("#whoBtn") - y("#calcTabs")) < 12 && Math.abs(y("#whoBtn") - y("#tbShare")) < 12 && document.documentElement.scrollWidth <= innerWidth; }), "start screen: one row, no side panel");
-    ok(await vis("#quickIn") && await vis("#price") && /Jordan Smith/.test(await page.getAttribute("#quickIn", "placeholder")), "start screen: new client's note waits at the bottom, inputs open");
-    await page.click("#waMore"); await page.click("#waFile"); ok(await vis("#cName"), "start screen: File & notes still names a new client"); await page.keyboard.press("Escape");
-    await page.click("#whoBtn"); await page.click("#list [data-id]"); await page.waitForFunction(() => current && current.id); ok(!(await vis("#savedPane")) && /Jane Sample/.test(await page.textContent("#whoBtn")), "picking a client opens it and closes the list");
-    await page.click(".brandbar .logo-a"); await page.waitForTimeout(500); ok(/Choose a client/.test(await page.textContent("#whoBtn")), "the logo goes home from an open client"); await page.keyboard.press("Escape");
+    // A brand new client shows outlines, not sample answers (David 2026-12-21)
+    await page.keyboard.press("Escape");
+    ok(await page.evaluate(() => document.querySelectorAll(".tile.ghost").length === 4 && !/\$/.test(document.querySelector("#answerSec").innerText) && !document.querySelector("#resultsSec").getClientRects().length), "new client: blank tiles, no dollar amounts, no table");
+    await page.click('[data-ghost="home"]'); await page.fill("#price", "520000"); ok(await page.evaluate(() => document.querySelectorAll("#optCards .oc").length === state.scenarios.length && !document.body.classList.contains("ghosted")), "typing the home's price brings the answers in");
+    await page.fill("#price", "450000"); await page.evaluate(() => { newComparison(); paneShow("client"); }); await page.click('[data-ghost="sample"]'); ok(await vis("#optCards .oc") && await vis("#resultsSec"), "Use the example numbers shows them");
+    await page.evaluate(() => { newComparison(); paneShow("list"); }); await page.waitForTimeout(300);
+    ok(await vis("#list [data-id]") && await vis("#search") && await vis("#newBtn") && await vis("#quickIn") && !(await vis("#mainCol")) && !(await vis("#clientHead")), "home page: clients, search, + New client and the note box, no calculator");
+    ok(/^Good (morning|afternoon|evening)/.test(await page.textContent("#hsHi")) && await page.evaluate(() => !/\$[\d,]{4,}/.test(document.querySelector("#vStaff").innerText)), "home page: a greeting and no amounts");
+    await page.click("#list [data-id]"); await page.waitForFunction(() => current && current.id && document.querySelector("#optCards .oc")); ok(!(await vis("#savedPane")) && /Jane Sample/.test(await page.textContent("#whoBtn")), "picking a client opens it full width");
+    await page.click(".brandbar .logo-a"); await page.waitForTimeout(500); ok(await vis("#list [data-id]") && !(await vis("#mainCol")), "the logo goes home from an open client");
     await page.screenshot({ path: `${OUT}/bar-start.png` }); await ctx.close();
   })(),
   (async () => { const { ctx, page } = await staff(browser, fileOf(["a", "b"]), { width: 390, height: 844 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390 && document.getElementById("cName").getClientRects().length > 0), "staff phone: panel still stacked, no sideways scroll"); await page.screenshot({ path: `${OUT}/bar-phone.png`, fullPage: true }); await ctx.close(); })(),

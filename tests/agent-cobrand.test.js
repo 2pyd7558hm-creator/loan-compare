@@ -122,7 +122,7 @@ function sampleFile(agent) {
     });
     await page.addInitScript(([REF, user]) => { localStorage.setItem(`sb-${REF}-auth-token`, JSON.stringify({ access_token: "x.y.z", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })); }, [REF, user]);
     await page.goto("https://compare.thatmortgagecouple.com/workspace.html");
-    await page.waitForSelector("#list [data-id]", { state: "attached", timeout: 15000 }); if (await page.evaluate(() => innerWidth >= 1100)) await page.click("#whoBtn");
+    await page.waitForSelector("#list [data-id]", { state: "attached", timeout: 15000 });
     await page.click("#list [data-id]");
     await page.waitForFunction(() => typeof current !== "undefined" && current && current.id);
     await page.click("#waMore"); await page.click("#waFile"); // File & notes opens from the client bar

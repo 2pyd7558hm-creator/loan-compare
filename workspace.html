@@ -1063,11 +1063,42 @@ body:not(.embed) .intro p { font-size: 16px }
   body.staff.cl-view.as-open #assist > .as-head { display: flex; padding: 6px 10px 0 } body.staff.cl-view.as-open .as-hide { display: inline-block; margin-left: auto; order: 2 }
   body.staff.cl-view.as-open #assist > .quick-help, body.staff.cl-view.as-open #assist > .ai-note { display: block; padding: 4px 14px 2px }
   body.app.staff.cl-view.as-open:not(.locked) #assist .as-log { display: grid; max-height: min(46vh, 480px); overflow-y: auto; padding: 8px 10px; margin-bottom: 8px }
-  body.staff.cl-view.as-open .as-show, body.staff.cl-start #assist .as-show { display: none }
-  body.staff.cl-start #vStaff #assist::before { display: none }
-  body.app.staff.cl-start:not(.locked):not([data-pop=list]) #vStaff[data-pane=list] #savedPane { display: none }
-  body.staff.cl-start[data-pop=file] #vStaff[data-pane=list] #clientHead { display: grid }
+  body.staff.cl-view.as-open .as-show { display: none }
 }
+/* Home page: no client open. Your clients on the left; a note for a new one on the right. */
+.hs-hi { display: none }
+body.staff.cl-start #assist .as-show { display: none }
+@media screen {
+  body.app.staff.cl-start:not(.locked):not(.settings-on) main { display: block }
+  body.app.staff.cl-start:not(.locked):not(.settings-on) #mainCol { display: none }
+  body.app.staff.cl-start:not(.locked):not(.settings-on) #ws { position: static; display: block; height: auto !important; min-height: 0; max-width: 1080px; margin: 0 auto }
+  body.app.staff.cl-start:not(.locked):not(.settings-on) #vStaff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); grid-template-rows: auto auto 1fr; gap: 22px; align-items: start; margin: 26px 0 60px }
+  body.app.staff.cl-start:not(.locked) #vStaff[hidden] { display: none }
+  body.staff.cl-start .hs-hi { display: block; grid-column: 1 / -1; margin-bottom: 6px }
+  .hs-hi h1 { font-family: var(--font-display); font-weight: 500; font-size: clamp(29px, 4vw, 44px); line-height: 1.12; letter-spacing: -.01em; color: var(--navy); margin: 0 0 6px } .hs-hi p { font-size: 17px; color: #55606A; margin: 0 }
+  body.app.staff.cl-start:not(.locked) #vStaff[data-pane=list] #savedPane { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; grid-column: 1; grid-row: 2 / span 2; padding: 26px; border: 0; border-radius: 22px; margin: 0 }
+  body.staff.cl-start #savedPane > .sp-title { font-size: 24px; font-weight: 500; margin: 0; align-self: center }
+  body.staff.cl-start #savedPane .new-client { grid-row: 1; grid-column: 2; margin: 0; width: auto }
+  body.staff.cl-start #savedPane :is(#search, .list-tools, .list) { grid-column: 1 / -1; margin: 0 } body.staff.cl-start #savedPane #search { font-size: 16px; padding: 12px 14px }
+  body.app.staff.cl-start:not(.locked) #vStaff[data-pane=list] #savedPane .list { max-height: min(620px, 70vh); min-height: 0; gap: 0 }
+  body.staff.cl-start #savedPane .list button { padding: 14px 10px; border-radius: 0; gap: 4px; border-top: 1px solid var(--line) } body.staff.cl-start #savedPane .list button:first-child { border-top-color: transparent }
+  body.staff.cl-start #savedPane .list-tools label { display: flex; align-items: center; gap: 8px; color: #55606A } body.staff.cl-start #savedPane .list-tools select { width: auto }
+  body.app.staff.cl-start .brandbar .wrap { max-width: 1320px }
+  body.staff.cl-start #savedPane .list .n { font-size: 16px } body.staff.cl-start #savedPane .list .m { font-size: 13.5px }
+  body.app.staff.cl-start:not(.locked) #vStaff[data-pane=list] #assist { display: block; grid-column: 2; grid-row: 2; padding: 24px; border: 0; border-radius: 22px; margin: 0; background: #fff }
+  body.app.staff.cl-start #vStaff[data-pane=list] #assist::before { content: "New client from a note"; font: 500 20px/1.2 var(--font-display); letter-spacing: 0; text-transform: none; color: var(--navy); margin-bottom: 12px }
+  body.app.staff.cl-start #assist .quick textarea { min-height: 116px; width: 100% }
+}
+@media screen and (max-width: 899px) {
+  body.app.staff.cl-start:not(.locked):not(.settings-on) #vStaff { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px; margin-top: 8px }
+  body.app.staff.cl-start:not(.locked) #vStaff[data-pane=list] :is(#savedPane, #assist) { grid-column: 1; grid-row: auto }
+  body.app.staff.cl-start:not(.locked) #vStaff[data-pane=list] #savedPane { padding: 18px }
+}
+/* A new client with nothing entered yet: outlines instead of sample answers */
+.hl.tile.ghost { cursor: default; background: none; border: 1.5px dashed #CFC5B5; box-shadow: none } .hl.tile.ghost:hover { transform: none; box-shadow: none } .hl.tile.ghost .v { color: #B9AF9F }
+.ghost-box { grid-column: 1 / -1; border: 1.5px dashed #CFC5B5; border-radius: 22px; padding: 34px 28px; text-align: center } .ghost-box b { display: block; font-family: var(--font-display); font-weight: 500; font-size: 24px; color: var(--navy) } .ghost-box p { font-size: 16px; color: #55606A; margin: 8px auto 18px; max-width: 560px }
+.ghost-box .btn { margin: 0 6px 6px }
+body.ghosted:not(.readonly):not(.public) :is(#resultsSec, #chartsBox, #jumpBar, #frBox, #frTog, #horizon, #ideasSpot, .sum-strip) { display: none !important } body.ghosted:not(.readonly):not(.public) #answerSec .seg-label { display: none }
 /* Inputs fold to one quiet line each once they're filled in */
 .fold-sum, .fold-btn { display: none }
 @media screen {
@@ -1816,6 +1847,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     </div>
     <!-- Staff workspace -->
     <div id="vStaff" hidden data-pane="list">
+      <div class="hs-hi"><h1 id="hsHi">Welcome back</h1><p>Open a client, or start a new one.</p></div>
       <!-- One client panel (David 2026-12-08): the client list until a client is open, then everything for that client in one place -->
       <div class="panel" id="savedPane">
         <h3 class="sp-title">Your clients</h3>
@@ -3127,7 +3159,15 @@ function answerHead() {
   const ro = document.body.classList.contains("readonly"), first = ro ? "you" : ($("cName").value.trim().split(/\s+|&/)[0] || "your client");
   $("answerH").textContent = `What matters most to ${first}?`;
 }
+// Staff, new client, nothing typed yet: still the starting price and the starting loan options, so there's no answer to show
+const untouched = () => { const b = document.body.classList; return b.contains("staff") && !b.contains("readonly") && !b.contains("public") && +state.price === +BLANK_COMPARE.price && state.scenarios.length > 0 && state.scenarios.every((x) => x.sample); };
+function renderGhost() {
+  $("highlights").innerHTML = Object.keys(MATTERS).map((m) => `<div class="hl tile ghost"><span class="k">${MATTERS[m].k(state.horizon)}</span><span class="v" aria-label="Nothing yet">–</span><span class="s">&nbsp;</span></div>`).join("");
+  $("optCards").innerHTML = `<div class="ghost-box"><b>The answers show up here</b><p>Type a note to the assistant, or fill in the home and loan options below.</p><button type="button" class="btn" data-ghost="home">Fill in the home</button><button type="button" class="btn link" data-ghost="sample">Use the example numbers</button></div>`;
+  answerHead();
+}
 function renderAnswer(res, h, refi) {
+  const blank = untouched(); document.body.classList.toggle("ghosted", blank); if (blank) return renderGhost();
   const ro = document.body.classList.contains("readonly"), phone = ocPhone.matches, now = matterNow(), yrs = state.horizon;
   const safe = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;"), n = res.length;
   const had = document.activeElement && document.activeElement.closest ? document.activeElement.closest("#highlights [data-m], #optCards [data-oc]") : null;
@@ -3162,6 +3202,9 @@ $("highlights").addEventListener("click", (e) => {
   state.matter = b.dataset.m; ocOpen = null; setTimeout(render, 0);
 });
 $("optCards").addEventListener("click", (e) => {
+  const gh = e.target.closest("[data-ghost]");
+  if (gh && gh.dataset.ghost === "home") { fold("homeSec", false); $("price").focus({ preventScroll: true }); $("price").select(); return scrollUnder($("homeSec")); }
+  if (gh) { state.scenarios.forEach((x) => { delete x.sample; }); render(); return calcChanged(); }
   const t = e.target.closest("[data-oc]"), ed = e.target.closest("[data-edit]");
   if (t) { ocOpen = t.getAttribute("aria-expanded") === "true" ? -1 : +t.dataset.oc; setTimeout(render, 0); }
   else if (ed) { fold("optionsSec", false); scrollUnder($("cards").children[+ed.dataset.edit] || $("optionsSec")); }
@@ -4060,7 +4103,7 @@ async function staffView(session) {
   const { data: ok } = await sb.rpc("is_staff");
   if (!ok) { lock(true); show("vLogin"); say("loginStatus", "This login isn't set up as staff yet. Ask the account owner to add you.", true); return; }
   $("whoAmI").textContent = session.user.email;
-  presenterName = await staffFirstName(session.user);
+  presenterName = await staffFirstName(session.user); drawHi();
   if (window.tmcMarkStaffDevice) tmcMarkStaffDevice(); // this browser's own visits to client links don't send view alerts
   document.body.classList.add("app", "staff"); lock(false); show("vStaff"); $("hubSec").hidden = false;
   await loadList();
@@ -4842,8 +4885,8 @@ function drawWho() {
   $("whoK").textContent = current ? (current.archived ? "Archived client" : "Working on") : "New client";
   { const first = (who || (current && current.client_name) || "").split(/\s+|&/)[0] || "this client"; document.querySelectorAll("#whoActs .wa-n").forEach((el) => { el.textContent = first; }); }
   document.body.classList.toggle("ws-has-client", !!current); answerHead();
-  $("whoName").textContent = who || (current ? current.client_name : document.body.classList.contains("cl-start") ? "Choose a client" : "Not saved yet");
-  const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : "", !current.archived && dupsOf(current).length ? "Possible duplicate" : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : document.body.classList.contains("cl-start") ? "or start a new one" : "";
+  $("whoName").textContent = who || (current ? current.client_name : "Not saved yet");
+  const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : "", !current.archived && dupsOf(current).length ? "Possible duplicate" : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : "";
   $("whoMeta").textContent = meta;
   // The panel header: what kind of file this is, its code and Arive status
   $("chK").textContent = current ? [current.archived ? "Archived client" : "Client", current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : ""].filter(Boolean).join(" · ") : who ? "New client · saves once it has a name" : "New client";
@@ -5534,7 +5577,7 @@ function paneShow(p) {
 }
 // "← All clients" is the home button (David 2026-12-17): save first, then clear the screen to the same blank start as signing in,
 // so one client's numbers never linger while you pick (or show) the next. A new client with no name yet asks first (it would be lost).
-$("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); if (wideBar.matches) popOpen("list"); $("search").focus({ preventScroll: true }); }));
+$("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); $("search").focus({ preventScroll: true }); }));
 // Switching clients: save what's waiting first. Only stop when it can't be saved (no name yet, or the save failed).
 async function flushSave() {
   const b = document.body.classList;
@@ -6567,11 +6610,15 @@ function railFit() {
 }
 /* The client bar (The Cards, step 2). Computers: the client list and the file open from the bar, the assistant sits at the bottom.
    Smaller screens keep the stacked panel, so there the name and "File & notes" just go to it. */
+function drawHi() {
+  const h = new Date().getHours(), n = typeof presenterName === "string" && presenterName !== "Loan officer" ? ", " + presenterName : "";
+  $("hsHi").textContent = `Good ${h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"}${n}`;
+}
 const wideBar = matchMedia("(min-width: 1100px)");
 function clientBar(on) {
   if (document.body.classList.contains("readonly")) return;
-  // The start screen (no client picked yet) uses the same one-row bar, with the client list tucked under "Choose a client" (David 2026-12-21)
-  document.body.classList.add("cl-view"); document.body.classList.toggle("cl-start", !on); document.body.classList.remove("as-open"); popOpen("");
+  // No client open: a quiet home page with your clients and the note box, no calculator and no numbers (David 2026-12-21)
+  document.body.classList.toggle("cl-view", on); document.body.classList.toggle("cl-start", !on); if (!on) drawHi(); document.body.classList.remove("as-open"); popOpen("");
   if (on) foldAll(!!current); else foldAll(false);
 }
 function popOpen(which) {
