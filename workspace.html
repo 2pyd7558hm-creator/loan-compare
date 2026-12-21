@@ -1063,7 +1063,10 @@ body:not(.embed) .intro p { font-size: 16px }
   body.staff.cl-view.as-open #assist > .as-head { display: flex; padding: 6px 10px 0 } body.staff.cl-view.as-open .as-hide { display: inline-block; margin-left: auto; order: 2 }
   body.staff.cl-view.as-open #assist > .quick-help, body.staff.cl-view.as-open #assist > .ai-note { display: block; padding: 4px 14px 2px }
   body.app.staff.cl-view.as-open:not(.locked) #assist .as-log { display: grid; max-height: min(46vh, 480px); overflow-y: auto; padding: 8px 10px; margin-bottom: 8px }
-  body.staff.cl-view.as-open .as-show { display: none }
+  body.staff.cl-view.as-open .as-show, body.staff.cl-start #assist .as-show { display: none }
+  body.staff.cl-start #vStaff #assist::before { display: none }
+  body.app.staff.cl-start:not(.locked):not([data-pop=list]) #vStaff[data-pane=list] #savedPane { display: none }
+  body.staff.cl-start[data-pop=file] #vStaff[data-pane=list] #clientHead { display: grid }
 }
 /* Inputs fold to one quiet line each once they're filled in */
 .fold-sum, .fold-btn { display: none }
@@ -4839,8 +4842,8 @@ function drawWho() {
   $("whoK").textContent = current ? (current.archived ? "Archived client" : "Working on") : "New client";
   { const first = (who || (current && current.client_name) || "").split(/\s+|&/)[0] || "this client"; document.querySelectorAll("#whoActs .wa-n").forEach((el) => { el.textContent = first; }); }
   document.body.classList.toggle("ws-has-client", !!current); answerHead();
-  $("whoName").textContent = who || (current ? current.client_name : "Not saved yet");
-  const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : "", !current.archived && dupsOf(current).length ? "Possible duplicate" : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : "";
+  $("whoName").textContent = who || (current ? current.client_name : document.body.classList.contains("cl-start") ? "Choose a client" : "Not saved yet");
+  const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : "", !current.archived && dupsOf(current).length ? "Possible duplicate" : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : document.body.classList.contains("cl-start") ? "or start a new one" : "";
   $("whoMeta").textContent = meta;
   // The panel header: what kind of file this is, its code and Arive status
   $("chK").textContent = current ? [current.archived ? "Archived client" : "Client", current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : ""].filter(Boolean).join(" · ") : who ? "New client · saves once it has a name" : "New client";
@@ -5523,15 +5526,15 @@ setInterval(async () => {
 }, 2500);
 /* ---- One client panel (David 2026-12-08): the client list, or one client with its own assistant conversation ---- */
 function paneShow(p) {
-  $("vStaff").dataset.pane = p; clientBar(p === "client");
+  $("vStaff").dataset.pane = p; clientBar(p === "client"); drawWho();
   const inp = $("quickIn");
-  inp.dataset.ph = p === "list" ? 'e.g. Jordan Smith, $450,000, Eagle County CO, conv 5% down at 6.5% vs FHA 3.5% down. Or "open Jordan Smith".' : "Tell me what to change, e.g. make B 10% down, add a 15 yr at 5.875, round up A to $3,000";
+  inp.dataset.ph = p === "list" ? 'New client note, e.g. Jordan Smith, $450,000, Eagle County CO, conv 5% down vs FHA. Or "open Jordan Smith"' : "Tell me what to change, e.g. make B 10% down, add a 15 yr at 5.875, round up A to $3,000";
   $("leaveBox").hidden = true;
   if (p === "list") { inp.placeholder = inp.dataset.ph; drawList(); } else asRender();
 }
 // "← All clients" is the home button (David 2026-12-17): save first, then clear the screen to the same blank start as signing in,
 // so one client's numbers never linger while you pick (or show) the next. A new client with no name yet asks first (it would be lost).
-$("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); $("search").focus(); }));
+$("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); if (wideBar.matches) popOpen("list"); $("search").focus({ preventScroll: true }); }));
 // Switching clients: save what's waiting first. Only stop when it can't be saved (no name yet, or the save failed).
 async function flushSave() {
   const b = document.body.classList;
@@ -6567,7 +6570,8 @@ function railFit() {
 const wideBar = matchMedia("(min-width: 1100px)");
 function clientBar(on) {
   if (document.body.classList.contains("readonly")) return;
-  document.body.classList.toggle("cl-view", on); document.body.classList.remove("as-open"); popOpen("");
+  // The start screen (no client picked yet) uses the same one-row bar, with the client list tucked under "Choose a client" (David 2026-12-21)
+  document.body.classList.add("cl-view"); document.body.classList.toggle("cl-start", !on); document.body.classList.remove("as-open"); popOpen("");
   if (on) foldAll(!!current); else foldAll(false);
 }
 function popOpen(which) {
@@ -6683,6 +6687,6 @@ onScrollLayout();
 })();
 </script>
 
-<script src="staff-nav.js?v=20261221b"></script>
+<script src="staff-nav.js?v=20261221c"></script>
 </body>
 </html>
