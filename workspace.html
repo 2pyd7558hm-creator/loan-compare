@@ -1438,9 +1438,6 @@ body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #print
 .intro-homes:hover .ih-go { box-shadow: 0 0 0 5px rgba(60,192,193,.3) }
 @media (max-width: 640px) {
   /* Phones: a full-width strip under the title and AI line, above the house art and Print button (David 2026-12-19) */
-  body.app .intro:has(.intro-homes:not([hidden])) { display: flex; flex-direction: column; align-items: stretch }
-  body.app .intro:has(.intro-homes:not([hidden])) > .sample { align-self: flex-start }
-  body.app .intro .intro-homes { order: 1; float: none; width: auto; margin: 14px 0 0 }
 }
 @media print { .intro-homes { display: none !important } }
 /* "Want to see more?" on client links (David 2026-12-19) */
@@ -1469,18 +1466,35 @@ body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #print
 .th-art .th-bub { animation: thPop .45s cubic-bezier(.3,1.5,.6,1) 2.6s both }
 @keyframes thPop { from { opacity: 0; transform: translateX(-50%) scale(.6) } to { opacity: 1; transform: translateX(-50%) scale(1) } }
 @media (prefers-reduced-motion: reduce) { .th-art .ln, .th-art .pane, .th-art .th-bub { animation: none; stroke-dashoffset: 0; opacity: 1 } }
-/* Client links: the two homes take the place of the single house */
-body.app .intro:has(.intro-homes:not([hidden])) .house-art { display: none !important }
-body.app:not(.embed) .intro:has(.intro-homes:not([hidden])) { --art-h: 6px }
-@media (max-width: 640px) { body.app:not(.embed) .intro:has(.intro-homes:not([hidden])) { --art-h: 54px } .intro-homes .ih-cap { display: none }
+@media (max-width: 640px) { .intro-homes .ih-cap { display: none }
   /* About half the size on phones (David 2026-12-19): homes on the left, question + button on the right; Print below the box */
-  body.app .intro .intro-homes { display: grid; grid-template-columns: 50% 1fr; grid-template-areas: "art kick" "art go" "ad go"; column-gap: 10px; align-items: center; text-align: left; padding: 8px 12px 8px 8px; border-radius: 16px }
+  .next-look .intro-homes:not([hidden]) { display: grid; grid-template-columns: 50% 1fr; grid-template-areas: "art kick" "art go" "ad go"; column-gap: 10px; align-items: center; text-align: left; padding: 8px 12px 8px 8px; border-radius: 16px }
   .intro-homes .th-art { grid-area: art; padding-top: 26px } .intro-homes .th-art svg { max-width: 100% }
   .intro-homes .th-art .th-bub { font-size: 13px; padding: 5px 10px 6px } .intro-homes .th-art .th-bub::after { bottom: -5px; margin-left: -5px; border-width: 5px }
   .intro-homes .ih-kick { grid-area: kick; align-self: end; font-size: 10px; letter-spacing: .03em; line-height: 1.3; margin: 0 0 6px }
   .intro-homes .ih-r { grid-area: ad; margin: 1px 0 0; gap: 4px } .intro-homes .ih-ad { font-size: 11px; padding: 0; white-space: normal; line-height: 1.15; text-align: center; overflow: visible }
   .intro-homes .ih-go { grid-area: go; align-self: start; justify-self: start; margin: 0; white-space: nowrap; font-size: 13.5px; padding: 8px 11px; box-shadow: 0 0 0 3px rgba(60,192,193,.18) }
   .intro-homes .ih-sbs { display: none } }
+/* Client link welcome (The Cards, step 3, David 2026-12-21): edge-to-edge navy that carries on from the header, the client's name,
+   the home team beside it, and our roofline along the bottom. The Compare homes box sits under the answer. */
+.next-look { display: contents }
+@media screen {
+  body.readonly .next-look { display: grid; gap: 18px } body.readonly .next-look:not(:has(> :not([hidden]))) { display: none }
+  .next-look .intro-homes { float: none; margin: 0; width: 100%; background: var(--navy); border: 0; border-radius: 22px; box-shadow: 0 12px 30px -16px rgba(27,42,58,.5) } .next-look .intro-homes:hover { background: #22344a }
+  body.readonly:not(.embed) .intro { --art-h: 104px; border-radius: 0; margin-top: var(--up, -57px); padding: 26px 0 calc(var(--art-h) + 14px); overflow: visible; box-shadow: 0 0 0 100vmax var(--navy); clip-path: inset(0 -100vmax) }
+  body.readonly .intro .top-print { display: none }
+  body.readonly .intro-for { margin: 6px 0 4px } body.readonly .intro-for b { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.08; letter-spacing: -.015em; font-weight: 500; overflow-wrap: anywhere }
+  body.app.readonly:not(.embed) .intro h1 { font-size: clamp(19px, 2vw, 23px); font-weight: 500; line-height: 1.3; margin: 0 }
+  body.readonly .intro-meta { margin-top: 16px }
+  body.readonly .intro-team { margin: 18px 0 0; max-width: none; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); border-radius: 20px; padding: 18px 20px }
+}
+@media screen and (min-width: 900px) {
+  body.readonly:not(.embed) .intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); column-gap: 48px; align-content: center } body.readonly .intro > * { grid-column: 1 }
+  body.readonly .intro .house-art { grid-column: auto } body.readonly .intro > .intro-team { margin: 0; grid-column: 2; grid-row: 1 / span 6; align-self: center } body.readonly .intro > .intro-team.solo { justify-self: end; width: 330px }
+  .next-look .intro-homes:not([hidden]) { display: grid; grid-template-columns: 380px minmax(0, 1fr); grid-template-rows: 1fr 1fr auto; grid-template-areas: "art kick" "art go" "ad ."; column-gap: 40px; align-items: center; text-align: left; padding: 14px 34px 18px 24px }
+  .next-look .intro-homes .th-art { grid-area: art } .next-look .intro-homes .ih-r { grid-area: ad } .next-look .intro-homes .ih-kick { grid-area: kick; align-self: end; margin: 0; font-family: var(--font-display); font-size: 27px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #fff } .next-look .intro-homes .ih-go { grid-area: go; justify-self: start; align-self: start }
+}
+@media screen and (max-width: 760px) { body.app.readonly:not(.embed) .intro { --art-h: 74px; padding: 14px 0 calc(var(--art-h) + 10px); border-radius: 0; margin-top: var(--up, -57px) } body.readonly .intro-team { padding: 14px 14px 14px 16px } .intro-team .it-p { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "av who ct" } .intro-team .it-av { align-self: center } .intro-team .it-ct a { padding: 7px 11px } }
 /* Website Compare homes page: the two homes instead of the mountains */
 .th-site { display: none }
 body.homes-pub .intro .th-site { display: block; max-width: 420px; margin: 14px auto 4px }
@@ -1851,7 +1865,6 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <div class="intro">
     <span class="sample">Sample scenarios · not a rate quote</span>
     <button class="btn top-print" id="topPrint" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
-    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Shopping for a home? Compare homes side by side"><span class="ih-kick">Shopping for a home?</span><span class="th-slot"></span><span class="ih-r"><span class="ih-ad" id="ihA">123 Main St</span><span class="ih-ad" id="ihB">456 Park Ave</span></span><span class="ih-go">Compare homes<span class="ih-sbs"> side by side</span> <b aria-hidden="true">›</b></span></button>
     <div class="intro-for" id="introFor" hidden><b id="ifName"></b></div>
     <h1>Compare your loan options <em>side by side</em></h1>
     <p>Enter up to four loan options. See the monthly payment, cash needed at closing, and what each option really costs over the time you expect to keep it.</p>
@@ -1864,9 +1877,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <path class="ln l4" pathLength="1" d="M128,302 V264 H150 V302 M176,262 H212 V286 H176 Z M194,262 V286"/></g>
       <rect class="pane" x="158" y="218" width="11" height="10" fill="#3CC0C1"/><rect class="pane" x="172" y="230" width="11" height="10" fill="#3CC0C1"/></svg>
   </div>
-  <!-- Client links on phones: every tool on the link as a card, since the tab row gets cut off (David 2026-12-18) -->
   <div class="homes-pub-box" id="homesPub" hidden></div>
-  <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
   <!-- Settings (workspace redesign step 5, 2026-12-21): things set up once, reached from the account menu (workspace.html?settings=1).
        The fee template and Quick start editors move in here; their "Manage" links stay where they're used. -->
   <section id="setSec" class="set-sec staff-only" hidden>
@@ -1929,6 +1940,12 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <div class="your-nums" id="yourNums"><div><b>Your numbers</b> <span id="ynText"></span></div><button type="button" class="btn" id="ynBtn" aria-expanded="false">See the numbers behind this <span aria-hidden="true">▾</span></button></div>
   </section>
 
+  <!-- Client links: what to look at next, under the answer. The Compare homes box, then on phones every tool on the link as a card,
+       since the tab row gets cut off (David 2026-12-18) -->
+  <div class="next-look" id="nextLook">
+    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Shopping for a home? Compare homes side by side"><span class="ih-kick">Shopping for a home?</span><span class="th-slot"></span><span class="ih-r"><span class="ih-ad" id="ihA">123 Main St</span><span class="ih-ad" id="ihB">456 Park Ave</span></span><span class="ih-go">Compare homes<span class="ih-sbs"> side by side</span> <b aria-hidden="true">›</b></span></button>
+    <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
+  </div>
   <div class="ideas-spot" id="ideasSpot"></div>
   <section id="homeSec" class="calc-compare">
     <div class="opts-head pick-head"><h2>The home</h2><div class="opt-pick" id="homePick" role="group" aria-label="Which option's home"></div></div>
@@ -3831,6 +3848,7 @@ function drawWays(on) {
   const ways = on ? wayTabs() : [], n = ways.length, cur = Math.max(0, ways.findIndex((w) => w.on));
   const pw = $("planWays"), cnt = $("tabCount"), nx = $("nextTool");
   pw.hidden = cnt.hidden = nx.hidden = n < 2;
+  if (n === 2 && ways.some((w) => w.kind === "homes")) pw.hidden = true; // the Compare homes box above already says it
   if (n < 2) return;
   const icon = (k) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON[k] || WAY_ICON.other}</svg>`;
   pw.innerHTML = `<h2>${WAY_WORDS[n] || n} ways to look at your plan</h2>` + ways.map((w, i) => `<button type="button" class="pw" data-way="${i}" aria-current="${i === cur}">
@@ -6609,7 +6627,7 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
 <script src="plan-chat.js?v=20261219a"></script>
-<script src="agent-cobrand.js?v=20261221a"></script>
+<script src="agent-cobrand.js?v=20261221b"></script>
 <script src="compare-homes.js?v=20261221a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----

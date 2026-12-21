@@ -106,6 +106,8 @@ const checkWhy = (page) => page.evaluate(() => {
     ok(!(await page.$(".oc-e")), `${tag}: no Edit button for clients`);
     ok(await page.evaluate((w) => document.documentElement.scrollWidth <= w, vp.width), `${tag}: no sideways scroll`);
     await page.screenshot({ path: `${OUT}/client-${tag}.png`, fullPage: true });
+    ok(/Jane Sample/.test(await page.textContent("#introFor")) && /Stephanie Cramm/.test(await page.textContent("#introTeam.solo")) && /243972/.test(await page.textContent("#introTeam")), `${tag}: welcome names the client and Stephanie`);
+    ok(await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect().top; return y("#introTeam") < y("#answerH") && y("#introHomes") > y("#optCards"); }), `${tag}: Compare homes box sits under the answer`);
     if (tag === "phone") {
       ok(await page.$$eval(".oc.open", (x) => x.length) === 1 && await page.$(".oc.open.win"), "phone: only the winner is open");
       await page.click('[data-oc="2"]'); await page.waitForTimeout(80);

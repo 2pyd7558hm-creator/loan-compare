@@ -38,7 +38,7 @@
   /* Client links: Your home team, in the navy header */
   .intro-team { display: flow-root; position: relative; z-index: 1; margin: 14px 0 0; max-width: 560px; border: 1px solid rgba(60,192,193,.4); border-radius: 16px; padding: 12px 14px; background: rgba(255,255,255,.05) }
   .intro-team .it-k { font-size: 11px; letter-spacing: .12em; font-weight: 700; color: #3CC0C1; margin-bottom: 8px }
-  .intro-team .it-pp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+  .intro-team .it-pp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px } .intro-team.solo .it-pp { grid-template-columns: 1fr }
   .it-p { display: grid; grid-template-columns: 46px 1fr; grid-template-areas: "av who" "av ct"; column-gap: 10px; row-gap: 6px; align-items: center; min-width: 0 }
   .it-av { grid-area: av; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: 600 16px var(--font-display, Lora, Georgia, serif); border: 2px solid #3CC0C1; overflow: hidden; align-self: start }
   .it-av.s { background: #E6F7F7; color: #1f7f80 } .it-av.a { background: #C9D3DC; color: #1B2A3A } .it-av img { width: 100%; height: 100%; object-fit: cover }
@@ -55,17 +55,17 @@
   /* ---------- Client links: Your home team ---------- */
   window.tmcAgentIntro = function () {
     const old = document.getElementById("introTeam"); if (old) old.remove();
-    const a = window.tmcAgent(); if (!a) return;
+    const a = window.tmcAgent(); // no agent on the file: Stephanie on her own
     const intro = document.querySelector(".intro"); if (!intro) return;
-    const ap = digits(a.phone);
+    const ap = a ? digits(a.phone) : "";
     const div = document.createElement("div");
-    div.className = "intro-team"; div.id = "introTeam";
-    div.innerHTML = `<div class="it-k">YOUR HOME TEAM</div><div class="it-pp">
+    div.className = "intro-team" + (a ? "" : " solo"); div.id = "introTeam";
+    div.innerHTML = `<div class="it-k">${a ? "YOUR HOME TEAM" : "HERE WHEN YOU NEED US"}</div><div class="it-pp">
       <div class="it-p"><span class="it-av s" aria-hidden="true">SC</span><span class="it-who"><b>Stephanie Cramm</b><small>Your loan officer</small><i>NMLS #243972</i></span>
-        <span class="it-ct"><a href="tel:+13039316776" aria-label="Call Stephanie">Call</a><a href="sms:+13039316776" aria-label="Text Stephanie">Text</a></span></div>
+        <span class="it-ct"><a href="tel:+13039316776" aria-label="Call Stephanie">Call</a><a href="sms:+13039316776" aria-label="Text Stephanie">Text</a></span></div>${!a ? "" : `
       <div class="it-p"><span class="it-av a" aria-hidden="true">${a.photo && /^data:image\/(jpeg|png|webp);base64,/.test(a.photo) ? `<img src="${a.photo}" alt="">` : esc(initials(a.name))}</span>
         <span class="it-who"><b>${esc(a.name)}</b><small>Your agent${a.broker ? " · " + esc(a.broker) : ""}</small>${a.license ? `<i>License #${esc(a.license)}</i>` : ""}</span>
-        ${ap.length === 10 ? `<span class="it-ct"><a href="tel:+1${ap}" aria-label="Call ${esc(a.name)}">Call</a><a href="sms:+1${ap}" aria-label="Text ${esc(a.name)}">Text</a></span>` : ""}</div></div>`;
+        ${ap.length === 10 ? `<span class="it-ct"><a href="tel:+1${ap}" aria-label="Call ${esc(a.name)}">Call</a><a href="sms:+1${ap}" aria-label="Text ${esc(a.name)}">Text</a></span>` : ""}</div>`}</div>`;
     const meta = document.getElementById("introMeta");
     if (meta && meta.parentNode === intro) meta.after(div); else intro.appendChild(div);
   };
