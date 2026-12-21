@@ -125,6 +125,7 @@ function sampleFile(agent) {
     await page.waitForSelector("#list [data-id]", { timeout: 15000 });
     await page.click("#list [data-id]");
     await page.waitForFunction(() => typeof current !== "undefined" && current && current.id);
+    await page.click("#waMore"); await page.click("#waFile"); // File & notes opens from the client bar
     await page.evaluate(() => { document.getElementById("fileDet").open = true; });
     await page.waitForSelector("#agUseArive");
     ok(/Jenna Ruiz/.test(await page.textContent("#agSug")), "staff: Arive's agent offered");
