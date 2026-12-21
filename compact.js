@@ -217,7 +217,7 @@ function compactCalc(sec, kind, d) {
   const ans = (cfg.answer && sec.querySelector(cfg.answer)) || sec.querySelector(".highlights");
   if (ans) {
     ans.classList.add("c-answer");
-    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>${cfg.chatTitle || "Keep going in our chat"}</h3><div class="c-chips"></div><div class="c-links"><button type="button" class="c-back">Change my answers</button>${full ? '<button type="button" class="c-back c-simple">Back to the simple view</button>' : '<button type="button" class="c-back c-more">Adjust loan details</button>'}</div></div>`);
+    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>${cfg.chatTitle || "Keep going in our chat"}</h3><div class="c-chips"></div></div>`); // "Change my answers" / second "Adjust loan details" links dropped (plan 2026-12-21): the boxes sit right above
     // Answer first: the rate prompt (if any), the answer's heading, the answer and the chat questions sit right under the questions
     const head = ans.previousElementSibling && ans.previousElementSibling.classList.contains("results-head") ? ans.previousElementSibling : null;
     const ask = sec.querySelector("[data-rateask]");
@@ -267,17 +267,6 @@ function compactCalc(sec, kind, d) {
   sec.addEventListener("click", (e) => {
     const a = e.target.closest(".c-chip[data-q]"); if (!a || typeof window.tmcOpenChat !== "function" || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault(); window.tmcOpenChat(a.dataset.q);
-  }, sig);
-  // "Change my answers": back up to the questions, with the first box ready to type in (David 2026-12-11: on a computer it
-  // stopped short of the boxes, on a phone nothing happened). Inside the website the website page does the scrolling;
-  // if it can't, a phone moves to the box it puts the cursor in.
-  sec.addEventListener("click", (e) => {
-    if (!e.target.closest(".c-back") || e.target.closest(".c-more, .c-simple")) return;
-    e.preventDefault();
-    const handled = showSpot(box), first = main.querySelector("input, select");
-    if (!first) return;
-    if (handled || !window.matchMedia("(pointer: coarse)").matches) first.focus({ preventScroll: true });
-    else first.focus(); // a phone scrolls to the box it puts the cursor in
   }, sig);
   // Enter in a main box works like the button
   box.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); reveal(); } });

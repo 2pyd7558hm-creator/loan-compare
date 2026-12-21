@@ -1164,7 +1164,15 @@ body.readonly .next-tool:not([hidden]) { display: flex; justify-content: flex-en
 }
 @media print { .sw-dots, .sw-tip-box { display: none !important } .table-wrap.can-swipe { -webkit-mask-image: none; mask-image: none } }
 .top-print { display: none; float: right; align-items: center; gap: 7px; margin: 0 0 8px 12px }
-body.readonly .top-print, body.public .top-print { display: inline-flex }
+/* One Print button per page (plan 2026-12-21): the one in Next steps. The top one stays only as the target of staff's Print chip */
+/* Next steps on public calculators (plan 2026-12-21): one big chat button, Copy link and Print as small round icons beside it;
+   on the new website "Talk this over with Stephanie" (the contact form) becomes a quiet text link under them */
+body.public #linkBtn .bt, body.public #printBtn .bt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+body.public #linkBtn, body.public #printBtn { width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 50%; border-width: 1.5px; border-color: #C9CFD6; position: relative }
+body.public #linkBtn:hover, body.public #printBtn:hover { border-color: var(--brand-deep) }
+body.newsite.public #talkBtn { order: 9; flex-basis: 100%; justify-content: flex-start; background: none !important; border: 0 !important; padding: 2px 0; min-height: 44px; font-size: 15px; color: #167f80 !important; text-decoration: underline; box-shadow: none }
+body.newsite.public #talkBtn svg { display: none }
+body.newsite.public #talkBtn .bt::before { content: "Prefer a call back? " ; color: var(--muted); text-decoration: none; display: inline-block; margin-right: 4px }
 body:not(.embed) .intro .top-print { background: transparent; border-color: var(--teal); color: #fff }
 body:not(.embed) .intro .top-print:hover { background: rgba(60,192,193,.18) }
 @media (max-width: 560px) { .top-print { float: none; margin: 0 0 12px } }
@@ -1903,9 +1911,9 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
     <div class="ns-btns">
       <button class="btn primary big newsite-only" id="askBtn" type="button" aria-expanded="false" aria-controls="chatBox"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Let's chat about it</button>
-      <button class="btn primary big public-btn" id="talkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Talk this over with Stephanie</button>
-      <button class="btn outline big public-btn" id="linkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Copy a link to my numbers</button>
-      <button class="btn outline big" id="printBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Print or save as PDF</button>
+      <button class="btn primary big public-btn" id="talkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="bt">Talk this over with Stephanie</span></button>
+      <button class="btn outline big public-btn" id="linkBtn" type="button" title="Copy a link to my numbers"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="bt">Copy a link to my numbers</span></button>
+      <button class="btn outline big" id="printBtn" type="button" title="Print or save as PDF"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="bt">Print or save as PDF</span></button>
     </div>
     <span class="status" id="linkStatus"></span><input type="text" id="linkOut" readonly hidden aria-label="Link to your numbers">
     <div class="talk chat-box" id="chatBox" hidden>
@@ -3279,7 +3287,7 @@ render();
 <script src="calcs-site.js?v=20261218b"></script>
 <script src="calcs-site2.js?v=20261218b"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261213b"></script>
+<script src="compact.js?v=20261221a"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
