@@ -774,8 +774,19 @@ function renderLetters(rows) {
 $("lRows").addEventListener("click", e => { const t = e.target.closest("button[data-id]"); if (t) openClient(t.dataset.id) });
 
 // Fresh data in: redraw the list, and refresh the open client unless they're mid-edit
+// From the workspace's "Pre-approval for <client>" (David 2026-12-21): open that client here, or start a new one with the name
+function takePreHandoff() {
+  let h = null;
+  try { h = JSON.parse(localStorage.getItem("tmcPreHandoff") || "null"); localStorage.removeItem("tmcPreHandoff"); } catch (e) { h = null; }
+  if (!h || !h.name || !(Date.now() - (+h.t || 0) < 10 * 60 * 1000)) return;
+  const norm = (x) => String(x || "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+  const b = borrowers.find((x) => !x.archived && norm(x.name) === norm(h.name)) || borrowers.find((x) => norm(x.name) === norm(h.name));
+  if (b) return openClient(b.id);
+  newClient(); $("bName").value = h.name; formDirty = true; evaluate();
+}
 function renderBorrowers() {
   renderList(); renderHome(); renderLetters(letters);
+  if (!renderBorrowers.took) { renderBorrowers.took = 1; setTimeout(takePreHandoff); }
   if (selectedId) {
     const b = borrowers.find(x => x.id === selectedId);
     if (b && $("client").hidden) openClient(selectedId);           // a new client just saved
