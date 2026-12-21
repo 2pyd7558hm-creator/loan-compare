@@ -7,7 +7,7 @@
 (function () {
   const CRM_ON = false;
   const TABS = [
-    { href: "workspace.html", label: "Clients", title: "Your clients, their loan comparisons and shared client links", match: (p, q) => p === "workspace.html" && !q.has("tool") },
+    { href: "workspace.html", label: "Clients", title: "Your clients, their loan comparisons and shared client links", match: (p, q) => p === "workspace.html" && !q.has("tool") && !q.has("settings") },
     { href: "crm.html", label: "CRM", title: "Contacts, follow-ups and campaigns", hide: !CRM_ON },
     { href: "lenders.html", label: "Lender Finder", title: "Search our lender programs by score, LTV, loan amount and client situation" },
     { href: "preapproval.html", label: "Pre-Approvals", title: "Make a pre-approval letter for a client" },
@@ -117,6 +117,7 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
       CHAT.map((t) => `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}><span>${esc(t.label)}</span>${t.leads ? '<span class="tt-badge" data-leads-row hidden></span>' : ""}</a>`).join("") + `</div></details>` +
       `<details class="tt-menu tt-me"><summary title="${esc(email ? "Signed in as " + email : "Your account")}" aria-label="Your account">${esc(initials(email))}</summary><div class="tt-drop">` +
       (email ? `<div class="tt-who">Signed in as<b>${esc(email)}</b></div>` : "") +
+      `<a href="workspace.html?settings=1"${page === "workspace.html" && q.has("settings") ? ' aria-current="page"' : ""} title="Fee templates and Quick starts: things you set up once">Settings</a>` +
       `<button type="button" data-signout>Sign out</button></div></details>` +
       `</div>`;
     // The page's own email + Sign out now live in the account menu

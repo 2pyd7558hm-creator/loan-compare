@@ -1055,6 +1055,15 @@ body.staff:not(.readonly) .who-bar b { font-size: 21px }
 .who-acts .tb-actions { margin-left: 2px }
 body.ws-has-client #tbSave { display: none }
 body.staff:not(.readonly) .tab-tools .switch { display: none }
+/* Settings page (?settings=1): only the Settings section in the main column, no client panel */
+body.settings-on #ws, body.settings-on #mainCol > :not(#setSec), body.settings-on #tplManageClose, body.settings-on #otClose, body.settings-on #otFromScreen { display: none !important }
+body.app.staff.settings-on:not(.locked) main { display: block }
+.set-sec h1 { font-family: var(--font-display, Lora, serif); font-size: 30px; margin: 8px 0 2px }
+.set-sec { max-width: 1100px; margin: 0 auto }
+.set-sub { color: var(--muted); margin: 0 0 18px } .set-sub a { margin-left: 8px; font-weight: 600; color: #167f80 }
+.set-grid { display: grid; gap: 18px }
+.set-grid > .tpl-manage { display: block; margin: 0 }
+.set-grid > .tpl-manage .ws-top b { font-family: var(--font-display, Lora, serif); font-size: 20px }
 /* The tab name box shows only while renaming (David 2026-12-21 asked what the lone "Loan comparison" box was): double-click a tab */
 body.staff:not(.readonly) #tabTools:not(.renaming) { display: none }
 body.staff:not(.readonly) #tabTools.renaming { margin: 6px 0 10px }
@@ -1736,6 +1745,13 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <!-- Client links on phones: every tool on the link as a card, since the tab row gets cut off (David 2026-12-18) -->
   <div class="homes-pub-box" id="homesPub" hidden></div>
   <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
+  <!-- Settings (workspace redesign step 5, 2026-12-21): things set up once, reached from the account menu (workspace.html?settings=1).
+       The fee template and Quick start editors move in here; their "Manage" links stay where they're used. -->
+  <section id="setSec" class="set-sec staff-only" hidden>
+    <h1>Settings</h1>
+    <p class="set-sub">Things you set up once. Changes are shared with Stephanie and show up in every client file. <a href="workspace.html">← Back to your clients</a></p>
+    <div class="set-grid" id="setGrid"></div>
+  </section>
   <section id="hubSec" class="hub" hidden>
     <div class="who-bar staff-only" id="whoBar"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span><div class="who-acts" id="whoActs"><button type="button" class="who-chip" id="waCompare" title="Go to the loan comparison">Compare loans</button><button type="button" class="who-chip" id="waLenders" title="Open the Lender Finder (new tab) already filled in with this client's numbers">Lenders for <span class="wa-n">this client</span></button><button type="button" class="who-chip" id="waPre" title="Open Pre-Approvals (new tab) with this client picked">Pre-approval for <span class="wa-n">this client</span></button><button type="button" class="who-chip icon" id="waPrint" title="Print or save as PDF" aria-label="Print or save as PDF"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div></div>
     <div class="tabbar">
@@ -3789,6 +3805,14 @@ async function staffView(session) {
   newComparison(); paneShow("list");
   loadFeeTemplates();
   loadOptTemplates();
+  if (new URLSearchParams(location.search).has("settings")) openSettings();
+}
+function openSettings() {
+  document.body.classList.add("settings-on"); document.title = "Settings · That Mortgage Couple";
+  const g = $("setGrid"); g.appendChild($("tplManageBox")); g.appendChild($("otBox"));
+  $("setSec").hidden = false; $("hubSec").hidden = true;
+  tplEdit = null; $("tplManageBox").hidden = false; drawTplList();
+  otOpen(null);
 }
 
 /* ---- Fee templates (shared by staff, stored in Supabase) ---- */
@@ -6316,6 +6340,6 @@ onScrollLayout();
 })();
 </script>
 
-<script src="staff-nav.js?v=20261221a"></script>
+<script src="staff-nav.js?v=20261221b"></script>
 </body>
 </html>
