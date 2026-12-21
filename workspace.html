@@ -1028,6 +1028,20 @@ body.staff-tabs .staff-meta { display: block; text-align: right } body.staff-tab
 .staff-meta .btn.link:hover { color: var(--teal) !important }
 .staff-meta .who { color: var(--on-navy); font-size: 13.5px }
 .staff-meta #signOutBtn { border: 1.5px solid var(--teal) !important; border-radius: 999px; padding: 5px 14px !important; color: var(--tint) !important }
+/* Answer first (workspace redesign step 3): option cards + "Your numbers" only on client links; there the input sections fold away */
+.opt-cards, .your-nums { display: none }
+body.readonly .opt-cards { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 14px; margin-top: 14px }
+.oc { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px }
+.oc h3 { font-family: var(--font-display); font-size: 18px; font-weight: 600; margin: 0 0 8px; display: flex; align-items: center; gap: 8px }
+.oc-r { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14.5px }
+.oc-r > span:first-child { color: var(--muted) } .oc-pay b { font-family: var(--font-display); font-size: 26px; font-weight: 600; color: var(--navy) }
+body.readonly .your-nums { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-top: 14px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; font-size: 14.5px; color: var(--muted) }
+.your-nums b { font-family: var(--font-display); font-size: 18px; color: var(--navy); font-weight: 600; margin-right: 6px }
+.your-nums .btn { margin-left: auto }
+@media screen { body.readonly:not(.nums-open) #homeSec, body.readonly:not(.nums-open) #closingSec, body.readonly:not(.nums-open) #optionsSec { display: none !important } }
+body.readonly #jumpBar { display: none }
+@media (max-width: 760px) { body.readonly .opt-cards { grid-template-columns: 1fr } .your-nums .btn { margin-left: 0 } }
+@media print { .opt-cards, .your-nums { display: none !important } }
 /* "Working on" bar (David 2026-12-21, workspace redesign step 2): who's open + the actions for the whole client in one white bar.
    Save goes away once the client exists (it auto-saves); the marketing banner is for clients and visitors, not staff. */
 body.staff:not(.readonly) .intro { display: none }
@@ -1744,7 +1758,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       </div>
     </div>
     <div class="jump calc-compare" id="jumpBar">
-      <div class="jump-nav"><span class="jump-lbl">Jump to</span><nav class="jump-links" aria-label="Jump to"><a href="#homeSec" data-to="homeSec">The home</a><a href="#closingSec" data-to="closingSec">Closing costs</a><a href="#optionsSec" data-to="optionsSec">Loan options</a><a href="#resultsSec" data-to="resultsSec">How they compare</a><a href="#chartsBox" data-to="chartsBox">Charts</a></nav></div>
+      <div class="jump-nav"><span class="jump-lbl">Jump to</span><nav class="jump-links" aria-label="Jump to"><a href="#answerSec" data-to="answerSec">Answer</a><a href="#homeSec" data-to="homeSec">The home</a><a href="#closingSec" data-to="closingSec">Closing costs</a><a href="#optionsSec" data-to="optionsSec">Loan options</a><a href="#resultsSec" data-to="resultsSec">Side by side</a><a href="#chartsBox" data-to="chartsBox">Charts</a></nav></div>
       <div class="sum-strip" id="sumStrip" aria-label="Quick summary"></div>
     </div>
     <div class="add-menu staff-only" id="bubbles" hidden></div>
@@ -1753,6 +1767,18 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <label class="switch"><input type="checkbox" id="tabShared"><span class="sw" aria-hidden="true"></span>Borrower sees this tab</label>
       <input type="text" id="tabTitle" class="quiet-input" aria-label="Tab name" placeholder="Tab name" title="Rename this tab">
   </div>
+
+  <!-- The answer first (David 2026-12-21, workspace redesign step 3): best-of cards on top; on client links also each option
+       as a card, with the numbers behind them folded under "Your numbers" -->
+  <section id="answerSec" class="calc-compare">
+    <div class="results-head">
+      <h2>How they compare</h2>
+      <div><span class="seg-label">Keep the loan for</span><div class="seg" id="horizon" role="group" aria-label="Years you expect to keep the loan"></div></div>
+    </div>
+    <div class="highlights" id="highlights"></div>
+    <div class="opt-cards" id="optCards"></div>
+    <div class="your-nums" id="yourNums"><div><b>Your numbers</b> <span id="ynText"></span></div><button type="button" class="btn" id="ynBtn" aria-expanded="false">See the numbers behind this <span aria-hidden="true">▾</span></button></div>
+  </section>
 
   <section id="homeSec" class="calc-compare">
     <div class="opts-head pick-head"><h2>The home</h2><div class="opt-pick" id="homePick" role="group" aria-label="Which option's home"></div></div>
@@ -1837,11 +1863,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   </section>
 
   <section id="resultsSec" class="calc-compare">
-    <div class="results-head">
-      <h2>How they compare</h2>
-      <div><span class="seg-label">Keep the loan for</span><div class="seg" id="horizon" role="group" aria-label="Years you expect to keep the loan"></div></div>
-    </div>
-    <div class="highlights" id="highlights"></div>
+    <div class="results-head"><h2>Side by side</h2></div>
     <div class="fr-tog" id="frTog"></div>
     <div class="table-wrap"><table id="table"></table></div>
     <div class="fr-wrap" id="frBox" aria-label="Future Refinance"></div>
@@ -2881,6 +2903,17 @@ function render() {
     hl("Lowest monthly payment", bPay, usd.format(res[bPay].total), "per month") +
     hl("Least cash to close", bCash, usd.format(res[bCash].cashToClose), "") +
     hl(`Most equity at ${state.horizon} yrs`, maxEq, usd.format(res[maxEq].equity[h]), "");
+  // Each option as a card (client links): payment first, then cash to close and rate + down payment (or loan amount on a refinance)
+  $("optCards").innerHTML = res.map((r, i) => `<div class="oc"><h3>${tagOf(i)}${String(state.scenarios[i].name || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</h3>
+    <div class="oc-r oc-pay"><span>Monthly payment</span><b>${usd.format(r.total)}</b></div>
+    <div class="oc-r"><span>Cash to close</span><span>${usd.format(r.cashToClose)}</span></div>
+    <div class="oc-r"><span>${refiNow ? "Rate · loan" : "Rate · down"}</span><span>${pct(r.s.rate)} · ${refiNow ? usd.format(r.loan) : (+r.s.downPct || 0) + "%"}</span></div></div>`).join("");
+  $("optCards").style.setProperty("--n", res.length);
+  { const hm = homeOf(state.scenarios[0] || {});
+    const prices = [...new Set(state.scenarios.map((x) => homeOf(x).price))];
+    $("ynText").textContent = [ (refiNow ? "Home value " : "Price ") + (prices.length > 1 ? "varies by option" : usd.format(hm.price || 0)),
+      "Taxes " + usd.format(hm.taxes || 0) + "/yr", "Insurance " + usd.format(hm.insurance || 0) + "/yr",
+      hasClosing() ? "Closing costs: our estimate" : "" ].filter(Boolean).join(" · "); }
 
   const row = (label, f, best, cls = "") => `<tr class="${cls}"><td>${label}</td>${res.map((r, i) => `<td class="${best === i ? "best" : ""}">${f(r, i)}</td>`).join("")}</tr>`;
   const group = (t) => `<tr class="group"><td colspan="${res.length + 1}"><span class="g-l">${t}</span></td></tr>`;
@@ -6112,6 +6145,12 @@ function tmcContentTop() { return Math.max(0, $("mainCol").getBoundingClientRect
 
 // Save and Present live in the toolbar do exactly what the buttons in File details do
 $("tbSave").addEventListener("click", () => $("saveBtn").click());
+$("ynBtn").addEventListener("click", () => {
+  const open = !document.body.classList.contains("nums-open");
+  document.body.classList.toggle("nums-open", open); $("ynBtn").setAttribute("aria-expanded", String(open));
+  $("ynBtn").firstChild.textContent = open ? "Hide the numbers " : "See the numbers behind this ";
+  if (open) scrollUnder($("homeSec"));
+});
 // The client's actions live in the "Working on" bar (staff only; the bar is hidden on client links and public tools)
 $("whoActs").appendChild($("tbActions"));
 $("waCompare").addEventListener("click", () => { const t = file.calcs.find((c) => c.kind === "compare"); const b = t && document.querySelector(`#calcTabs [data-t="${t.id}"]`); if (b) b.click(); });
@@ -6183,7 +6222,7 @@ function railFit() {
   const top = Math.max(12, $("calc").getBoundingClientRect().top + 28);
   ws.style.height = Math.max(420, innerHeight - top - 12) + "px";
 }
-const JUMPS = ["homeSec", "closingSec", "optionsSec", "resultsSec", "chartsBox"];
+const JUMPS = ["answerSec", "homeSec", "closingSec", "optionsSec", "resultsSec", "chartsBox"];
 function onScrollLayout() {
   railFit();
   const h = $("hubSec"); h.classList.toggle("stuck", scrollY > 0 && tmcStickyH() > 0 && h.getBoundingClientRect().top <= 1);
