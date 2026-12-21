@@ -1158,6 +1158,22 @@ body.readonly #jumpBar { display: none }
   .your-nums .btn { margin-left: 0 }
 }
 @media (prefers-reduced-motion: reduce) { .hl.tile { transition: none } .hl.tile:hover { transform: none } }
+/* The Cards on Cost of waiting and Rent vs buy: answer, two cards, details. The inputs fold to one line. */
+.pair-w { grid-column: 1 / -1; container-type: inline-size; margin: 8px 0 }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch } .pair .oc.win { margin-top: 0 } .pair .oc { display: flex; flex-direction: column } .pair .oc-b { flex: 1; display: flex; flex-direction: column } .pair .oc-rows { margin-top: auto; padding-top: 16px }
+.pair .oc-top { box-sizing: border-box; cursor: default } .pair .oc-n b { font-size: 21px; font-family: var(--font-display); font-weight: 600 } .pair .oc-n small { font-size: 14.5px } .pair .oc-v { font-size: clamp(34px, 6.4cqi, 56px) }
+@container (max-width: 560px) { .pair { grid-template-columns: minmax(0, 1fr); gap: 12px } .pair .oc-v { font-size: 42px } }
+body:not(.public) :is(#cowSec, #rvbSec) .hl.rvb-hero { border: 0; border-radius: 22px; padding: 24px 26px; box-shadow: 0 1px 2px rgba(27,42,58,.05), 0 12px 30px -16px rgba(27,42,58,.28) }
+body:not(.public) :is(#cowSec, #rvbSec) .hl.rvb-hero > .v { font-size: clamp(24px, 3vw, 34px); line-height: 1.2; letter-spacing: -.01em; text-wrap: balance }
+@media (min-width: 761px) { body:not(.public) :is(#cowSec, #rvbSec) .highlights { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px } }
+.in-bar { display: flex; align-items: center; gap: 8px 14px; background: #fff; border-radius: 16px; padding: 12px 20px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(27,42,58,.05) } .in-fold .in-bar { cursor: pointer }
+.in-bar > b { font-family: var(--font-display); font-size: 20px; font-weight: 500; color: var(--navy); flex: none }
+.in-sum { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 1.4; color: #55606A } .in-sum b { color: var(--navy); font-weight: 600 } section:not(.in-fold) > .in-bar .in-sum { visibility: hidden; height: 0; overflow: hidden }
+.in-btn { flex: none; margin-left: auto; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--brand-deep, #1f7f80); padding: 8px 4px; cursor: pointer } .in-btn:hover { text-decoration: underline } .in-btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px }
+.in-bar + .calc-head > h2 { display: none }
+@media screen { .in-fold > .calc-head, .in-fold > .calc-in, .in-fold > .fill-note { display: none !important } }
+@media (max-width: 760px) { .in-btn .wide { display: none } .in-bar { flex-wrap: wrap; padding: 12px 16px } .in-bar .in-sum { order: 3; flex-basis: 100% } section:not(.in-fold) > .in-bar .in-sum { display: none } .in-btn { font-size: 14.5px } body:not(.public) :is(#cowSec, #rvbSec) .hl.rvb-hero { padding: 18px 18px } }
+@media print { .in-bar { display: none } .in-bar + .calc-head > h2 { display: block } .pair-w { margin: 4px 0 } .pair { gap: 8px } .pair .oc { break-inside: avoid; box-shadow: none; border: 1px solid #ccc; border-radius: 10px } .pair .oc-top { min-height: 0; padding: 6px 11px; background: #fff !important; color: #1B2A3A !important; border-bottom: 1px solid #ccc } .pair .oc-b { padding: 8px 11px } .pair .oc-v { font-size: 22px } .pair .oc-why, .pair .oc-d, .pair .oc-k, .pair .oc-r, .pair .oc-r b { font-size: 11.5px } .pair .oc-r { padding: 3px 0 } }
 @media print { .opt-cards, .your-nums { display: none !important }
   .hl.tile, .hl.tile[aria-pressed=true] { background: #fff !important; color: #1B2A3A !important; border: 1px solid #ccc !important; border-radius: 10px; padding: 9px 11px; gap: 3px } .hl.tile .v { font-size: 20px } .hl.tile .k, .hl.tile .s, .hl.tile[aria-pressed=true] .k, .hl.tile[aria-pressed=true] .s { color: #55606A !important; font-size: 11.5px } }
 /* "Working on" bar (David 2026-12-21, workspace redesign step 2): who's open + the actions for the whole client in one white bar.
@@ -3542,7 +3558,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261218a"></script>
+<script src="calcs.js?v=20261221a"></script>
 <script src="calcs-site.js?v=20261218b"></script>
 <script src="calcs-site2.js?v=20261218b"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
@@ -3894,6 +3910,7 @@ function addCalc(kind, extra, silent) {
   Object.assign(data, extra || {});
   const t = { id: uid(), kind, title: KIND_LABEL[kind] + (n ? " " + (n + 1) : ""), shared: true, data };
   file.calcs.push(t);
+  if (!silent && kind !== "compare" && typeof calcFold !== "undefined") calcFold.set(data, false); // just added: its inputs start open
   if (!silent) { file.active = t.id; showCalc(); say("tabStatus", "Added. Save to keep it."); }
   return t;
 }
@@ -6226,7 +6243,7 @@ function calcSummary() {
   if (publicTool === "homes" && window.tmcHomesSummary) return tmcHomesSummary();
   const c = activeCalc(), sec = c.kind === "compare" ? document.querySelector("main") : $(c.kind + "Sec");
   const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
-  const ins = [...sec.querySelectorAll(c.kind === "compare" ? "#homeSec label.f, .card label.f" : ".calc-in label.f, .calc-in div.f")].filter((l) => !l.closest("[hidden]") && l.offsetParent !== null).map((l) => {
+  const ins = [...sec.querySelectorAll(c.kind === "compare" ? "#homeSec label.f, .card label.f" : ".calc-in label.f, .calc-in div.f")].filter((l) => !l.closest("[hidden]") && (l.offsetParent !== null || sec.classList.contains("in-fold"))).map((l) => {
     const name = clean((l.querySelector(".lab") || l).childNodes[0].textContent), el = l.querySelector("input, select"); if (!el || !name) return "";
     const tap = l.querySelector(".calc-in > div.f [aria-pressed=true], div.f > .seg [aria-pressed=true]"); if (tap) return `  ${name} ${clean(tap.textContent)}`;
     if (l.classList.contains("mi-none")) return `  ${name}: none (20% or more down)`;
@@ -6236,7 +6253,7 @@ function calcSummary() {
     return `  ${name}: ${aff && aff.closest(".pre") ? aff.textContent + v : v + (aff && aff.textContent ? " " + aff.textContent : "")}${eq ? " (" + eq + ")" : ""}`;
   }).filter(Boolean);
   const kText = (el) => { const x = el.cloneNode(true); x.querySelectorAll("button, .help").forEach((n) => n.remove()); return x.textContent; };
-  const outs = [...sec.querySelectorAll(c.kind === "compare" ? "#highlights .hl" : ".highlights .hl")].map((h) => `  ${clean(kText(h.querySelector(".k")))}: ${clean(h.querySelector(".v").textContent)} (${clean(h.querySelector(".s").innerText || h.querySelector(".s").textContent)})`);
+  const outs = [...sec.querySelectorAll(c.kind === "compare" ? "#highlights .hl" : ".highlights .hl")].map((h) => `  ${clean(kText(h.querySelector(".k")))}: ${clean(h.querySelector(".v").textContent)}${((x) => x ? ` (${x})` : "")(clean((h.querySelector(".s") || {}).innerText || (h.querySelector(".s") || {}).textContent))}`);
   const head = clean(document.querySelector(".intro h1").textContent), when = clean((sec.querySelector(".results-head h2") || {}).textContent);
   return { title: KIND_LABEL[c.kind] || head, text: `Calculator: ${KIND_LABEL[c.kind] || head} (${head})\n\nWhat they entered:\n${ins.join("\n")}\n\nResults${when ? " – " + when : ""}:\n${outs.join("\n")}`,
     short: `Used the ${KIND_LABEL[c.kind] || head} calculator. ${outs.slice(0, 2).map((x) => x.trim()).join(" · ")}` };

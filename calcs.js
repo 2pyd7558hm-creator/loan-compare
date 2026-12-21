@@ -257,6 +257,27 @@ function lineUpBoxes(sec) {
     const ap = u.querySelector(".apr-h"); if (ap && ap !== u.firstElementChild) u.prepend(ap);
   });
 }
+/* The Cards on the other calculators (David 2026-12-21): staff and client links lead with the answer, then one card per choice
+   with a plain reason. The inputs fold to one line. Public calculators keep their own layout, so every helper returns "" there. */
+const cardsOn = () => !document.body.classList.contains("public");
+const calcFold = new WeakMap(); // calculator data -> inputs folded? (loaded calculators start folded, just-added ones open)
+const foldBar = (title) => cardsOn() ? `<div class="in-bar"><b>${title}</b><span class="in-sum"></span><button type="button" class="in-btn"></button></div>` : "";
+function foldCalc(sec, d) {
+  const bar = sec.querySelector(".in-bar"); if (!bar) { sec.classList.remove("in-fold"); return; }
+  const b = bar.querySelector(".in-btn"), draw = () => {
+    const on = calcFold.get(d) !== false; sec.classList.toggle("in-fold", on);
+    b.innerHTML = on ? `Change<span class="wide"> the numbers</span>` : "Done"; b.setAttribute("aria-expanded", String(!on));
+    if (!on) lineUpBoxes(sec);
+  };
+  bar.onclick = (e) => { const on = calcFold.get(d) !== false; if (!on && !e.target.closest(".in-btn")) return; calcFold.set(d, !on); draw(); };
+  draw();
+}
+const foldLine = (sec, parts) => { const el = sec.querySelector(".in-sum"); if (el) el.innerHTML = parts.filter(Boolean).join(" · "); };
+// One choice as a card: colored top, the number that answers the question, why, then a few rows
+const choiceCard = (c) => `<article class="oc open ${c.cls}${c.win ? " win" : ""}"><h3 class="oc-top"><span class="oc-n"><b>${c.name}</b>${c.sub ? `<small>${c.sub}</small>` : ""}</span></h3>
+  <div class="oc-b"><div class="oc-k">${c.k}</div><div class="oc-v">${c.v}</div>${c.d ? `<div class="oc-d">${c.d}</div>` : ""}${c.why ? `<p class="oc-why">${c.why}</p>` : ""}
+  <div class="oc-rows">${c.rows.map(([l, v]) => `<div class="oc-r"><span>${l}</span><b>${v}</b></div>`).join("")}</div></div></article>`;
+const choicePair = (a, b) => cardsOn() ? `<div class="pair-w"><div class="pair" style="--n:2">${choiceCard(a)}${choiceCard(b)}</div></div>` : "";
 // Wire a calculator section: inputs live in .calc-in, results in .calc-out
 function wireCalc(sec, data, compute0, changed) {
   // Results boxes are redrawn on every edit: keep any (i) explanation the person opened open
@@ -350,6 +371,7 @@ function wireCalc(sec, data, compute0, changed) {
     sync(); compute(); changed();
   };
   sync(); guardAll(sec); compute();
+  foldCalc(sec, data);
 }
 
 /* Plain-words help for the (i) buttons, shared by the borrower calculators */
@@ -409,7 +431,7 @@ const COW = {
   mount(sec, d, changed) {
     const purchase = d.mode !== "refi";
     sec.innerHTML = `
-      <div class="calc-head"><h2>${purchase ? "Buying now vs later" : "Refinancing now vs later"}</h2>
+      ${foldBar(purchase ? "Buying now vs later" : "Refinancing now vs later")}<div class="calc-head"><h2>${purchase ? "Buying now vs later" : "Refinancing now vs later"}</h2>
         <div class="seg staff-only" id="cowMode" role="group"><button type="button" data-m="purchase" aria-pressed="${purchase}">Purchase</button><button type="button" data-m="refi" aria-pressed="${!purchase}">Refinance</button></div></div>
       ${purchase ? FILL_NOTE : ""}<div class="panel fields calc-in" id="cowIn">${purchase ? `
         ${numIn("Home price today", "price", d, { pre: "$", step: 1000 })}
@@ -444,8 +466,17 @@ const COW = {
         const nio = ioYrs(d, "newTerm"), cur = pmt(d.curBal, d.curRate, d.curYears), now = payFirst(d.newAmt, d.rateNow, d.newTerm, nio), later = payFirst(d.newAmt, d.rateHope, d.newTerm, nio);
         const sNow = cur - now, sLater = cur - later, cost = Math.max(0, sNow) * d.wait, gain = sLater - sNow;
         const back = gain > 0 ? Math.ceil(cost / gain) : null;
-        sec.querySelector("#cowHl").innerHTML =
-          hlBox("Cost of waiting", usd.format(cost), `${usd.format(Math.max(0, sNow))}/mo savings you'd skip for ${d.wait} months`) +
+        const moLater = `${d.wait} month${+d.wait === 1 ? "" : "s"}`, helps = sNow > 0;
+        foldLine(sec, [`<b>${usd.format(+d.newAmt)}</b> new loan`, `${pct(+d.rateNow || 0)} today`, `hoping for ${pct(+d.rateHope || 0)}`]);
+        sec.querySelector("#cowHl").innerHTML = (cardsOn()
+          ? `<div class="hl rvb-hero own"><div class="k">Cost of waiting</div><div class="v">${helps ? `Waiting ${moLater} would cost <em>${usd.format(cost)}</em> in savings you could have now.` : `Refinancing at today's rate wouldn't lower your payment yet.`}</div><div class="s">${!helps ? "Waiting costs nothing here. A lower rate is what would make this work." : back === null ? "The rate you're hoping for doesn't save more than today's." : `At the lower rate, it would take ${back} month${back === 1 ? "" : "s"} after refinancing to make that back.`}</div></div>` +
+            choicePair({ cls: "c2", win: helps, name: "Refinance now", sub: "Savings start right away", k: "Payment change", v: (sNow >= 0 ? "−" : "+") + usd.format(Math.abs(sNow)) + "/mo",
+              why: helps ? `Every month you wait, ${usd.format(sNow)} stays with your current loan. If rates drop later, you can look at refinancing again, though that has closing costs too.` : "",
+              rows: [[nio ? "Payment (interest only at first)" : "Principal &amp; interest", usd.format(now)], [`Saved in the first ${moLater}`, usd.format(cost)]] },
+            { cls: "c1", name: `Wait ${moLater}`, sub: "If the lower rate shows up", k: "Payment change", v: (sLater >= 0 ? "−" : "+") + usd.format(Math.abs(sLater)) + "/mo",
+              why: gain > 0 ? `${usd.format(gain)}/mo better than refinancing today, but only if rates fall as far as you're hoping. No one knows if they will.` : "",
+              rows: [[nio ? "Payment (interest only at first)" : "Principal &amp; interest", usd.format(later)], [`Saved in the first ${moLater}`, "$0"]] })
+          : hlBox("Cost of waiting", usd.format(cost), `${usd.format(Math.max(0, sNow))}/mo savings you'd skip for ${d.wait} months`)) +
           hlBox("Time to make it back", back === null ? "Never" : back < 12 ? back + " months" : `${Math.floor(back / 12)} yr ${back % 12 ? (back % 12) + " mo" : ""}`, back === null ? "the hoped-for rate doesn't save more than today's" : `after the refinance, at ${usd.format(gain)}/mo extra savings`) +
           hlBox("Save by refinancing now", usd.format(sNow * 12), "per year, starting now") +
           hlBox("If rates don't drop", usd.format(Math.max(0, sNow) * 12), "lost for each year you wait");
@@ -471,9 +502,18 @@ const COW = {
       const extra = b.total - a.total, gTxt = pct(apprOf(d), 2), mTxt = `${m} month${m === 1 ? "" : "s"}`, dpTxt = pct(+d.downPct, 2);
       setHints(sec, { downPct: usd.format(a.down) + " on this price", taxes: `${perMo(d.taxes)} · ${pct(d.price ? d.taxes / d.price * 100 : 0, 2)} of the price`,
         insurance: perMo(d.insurance), mi: miHint(a.loan, dp, d) }); miLoan.set(d, a.loan); miNone(sec, dp >= 0.2);
-      sec.querySelector("#cowHl").innerHTML =
-        hlBox("Equity you'd give up", usd.format(rise + paid), `${usd.format(rise)} price growth + ${usd.format(paid)} loan paid down, by buying now`, "",
-          `Equity is the part of the home you own: its value minus what you still owe. Buying now, you'd build it two ways during the ${mTxt} you'd otherwise wait. The home's value would rise about ${usd.format(rise)} (${usd.format(+d.price)} → ${usd.format(pLater)} at ${gTxt} a year), and your payments would pay ${usd.format(paid)} off the loan. Wait, and you miss both.`) +
+      const equityHelp = `Equity is the part of the home you own: its value minus what you still owe. Buying now, you'd build it two ways during the ${mTxt} you'd otherwise wait. The home's value would rise about ${usd.format(rise)} (${usd.format(+d.price)} → ${usd.format(pLater)} at ${gTxt} a year), and your payments would pay ${usd.format(paid)} off the loan. Wait, and you miss both.`;
+      const gives = rise + paid, up = gives > 0;
+      foldLine(sec, [`<b>${usd.format(+d.price)}</b> home`, `${dpTxt} down`, `${pct(+d.rate || 0)} today`, `${pct(+d.rateLater || 0)} if you wait`, `values ${gTxt} a year`]);
+      sec.querySelector("#cowHl").innerHTML = (cardsOn()
+        ? `<div class="hl rvb-hero own"><div class="k">Equity you'd give up${infoBtn("Equity you'd give up")}</div><div class="v">${up ? `Waiting ${mTxt} could cost you <em>${usd.format(gives)}</em> in equity.` : `With these numbers, waiting ${mTxt} wouldn't cost you equity.`}</div><div class="s">${rise >= 0 ? `${usd.format(rise)} of price growth + ${usd.format(paid)} of loan paid down` : `The price would be ${usd.format(-rise)} lower, and you'd have paid ${usd.format(paid)} off the loan`}</div>${helpBox(equityHelp)}</div>` +
+          choicePair({ cls: "c2", win: up, name: "Buy now", sub: `A ${usd.format(a.price)} home`, k: `Equity gained in ${mTxt}`, v: (up ? "+" : "−") + usd.format(Math.abs(gives)), d: a.down > 0 ? `on top of your ${usd.format(a.down)} down payment` : "",
+            why: up ? `The home's growth and the loan you pay down are yours from day one.${extra < 0 ? " If rates do drop, you can look at refinancing. That has closing costs, and no one knows where rates will go." : ""}` : "",
+            rows: [["Down payment", usd.format(a.down)], ["Total monthly payment", usd.format(a.total)]] },
+          { cls: "c1", name: `Wait ${mTxt}`, sub: `The same home at ${usd.format(b.price)}`, k: `Equity gained in ${mTxt}`, v: "$0", d: rise > 0 ? `and the home costs ${usd.format(rise)} more` : "",
+            why: extra < 0 ? `Your payment would be ${usd.format(-extra)}/mo lower, but only if rates fall to what you entered.` : extra > 0 ? `Your payment would be ${usd.format(extra)}/mo higher${+d.rateLater < +d.rate ? ", even at the lower rate you entered" : ""}.` : "",
+            rows: [["Down payment", usd.format(b.down)], ["Total monthly payment", usd.format(b.total)]] })
+        : hlBox("Equity you'd give up", usd.format(rise + paid), `${usd.format(rise)} price growth + ${usd.format(paid)} loan paid down, by buying now`, "", equityHelp)) +
         hlBox("Payment change", (extra >= 0 ? "+" : "−") + usd.format(Math.abs(extra)) + "/mo", `${usd.format(a.total)} now vs ${usd.format(b.total)} later`, "",
           `Your whole monthly payment (principal, interest, mortgage insurance, taxes, insurance and HOA) if you buy now, compared with buying in ${mTxt}. It changes because the home would cost ${usd.format(rise)} more${+d.rateLater !== +d.rate ? ` and the rate would be ${pct(+d.rateLater)} instead of ${pct(+d.rate)}` : ""}.`) +
         // David 2026-12-11: "Extra paid over 3/5/7 yrs" next to "Waiting 12 months" was confusing; the buttons now pick how long
@@ -512,7 +552,7 @@ const RVB = {
     hoa: b.hoa || 0, mi: b.mi ?? 0.55, closingPct: 3, maint: 1, years: 7, ...followPct(b) }),
   mount(sec, d, changed) {
     sec.innerHTML = `
-      <div class="calc-head"><h2>Rent and home</h2></div>
+      ${foldBar("Rent and home")}<div class="calc-head"><h2>Rent and home</h2></div>
       ${FILL_NOTE}<div class="panel fields calc-in" id="rvbIn">
         ${numIn("Rent / mo", "rent", d, { pre: "$", step: 50 })}
         ${numIn("Rent increase / yr", "rentGrowth", d, { suf: "%", step: 0.5, hint: 1, help: HELP.rentGrowth })}
@@ -570,7 +610,7 @@ const RVB = {
       const rentIn = (y) => d.rent * Math.pow(1 + d.rentGrowth / 100, y - 1), rent10 = rentIn(10);
       const rentWins = diff < 0, lead10 = leadAt(10);
       const head = gain > 0
-        ? `Owning builds <em>${usd.format(gain)}</em> in equity gain over ${Y}.<br>` + (!rentWins ? `That puts you ${usd.format(diff)} ahead of renting, after every cost.`
+        ? `Owning builds <em>${usd.format(gain)}</em> in equity gain over ${Y}. <br>` + (!rentWins ? `That puts you ${usd.format(diff)} ahead of renting, after every cost.`
           : be !== null && be > h ? `It pulls ahead of renting at about ${beTxt}${h < 120 && lead10 > 0 ? `, and is ${usd.format(lead10)} ahead by 10 years` : ""}.`
           : `With these numbers, renting still costs ${usd.format(-diff)} less, even counting that equity.`)
         : (rentWins ? `Renting comes out <em>${usd.format(-diff)}</em> ahead, after counting your equity.` : `Buying comes out <em>${usd.format(diff)} ahead</em>.`);
@@ -579,11 +619,12 @@ const RVB = {
         ? (rentWins ? `Early on, closing costs and interest make owning cost more. Over ${Y}, owning takes ${usd.format(extra)} more out of pocket than renting and <b>${usd.format(Math.max(eq, 0))} comes back to you as equity</b>, so owning is ${usd.format(-diff)} behind for now. After that, your equity keeps growing while your principal &amp; interest stays the same.`
           : `Owning takes ${usd.format(extra)} more out of pocket than renting over ${Y}. <b>${usd.format(Math.max(eq, 0))} comes back to you as equity</b>, so owning ends up ${usd.format(diff)} ahead.`)
         : `Owning costs ${usd.format(-extra)} less out of pocket than renting over ${Y}, and you'd keep ${usd.format(Math.max(eq, 0))} of equity on top.`;
+      foldLine(sec, [`<b>${usd.format(+d.rent)}</b> rent`, `<b>${usd.format(+d.price)}</b> home`, `${pct(+d.downPct || 0, 2)} down`, `${pct(+d.rate || 0)} rate`, `rent up ${pct(+d.rentGrowth || 0, 2)} a year`, `values ${pct(apprOf(d), 2)} a year`]);
       const miniVals = [d.rent, rentIn(3), rentIn(7), rent10, first.pi], miniMax = Math.max(...miniVals, 1);
       const firstPrin = io ? 0 : Math.round((first.pi - Math.round(loan * r * 100) / 100) * 100) / 100;
       sec.querySelector("#rvbHl").innerHTML =
         `<div class="hl rvb-hero ${rentWins ? "build" : "own"}"><div class="k">After ${Y}${infoBtn("After " + Y)}</div><div class="v">${head}</div>${sub ? `<div class="s">${sub}</div>` : ""}
-          <div class="rvb-why"><div><span>Equity gain</span><b>+${usd.format(Math.max(gain, 0))}</b><small>loan paid down + value growth</small></div><div><span>Rent keeps rising</span><b>${usd.format(+d.rent)} → ${usd.format(rentIn(d.years + 1))}</b><small>rent after ${Y}</small></div><div><span>Your principal &amp; interest</span><b>${usd.format(io ? piAm : first.pi)}</b><small>${io ? `after ${io} interest-only years, then` : ""} stays the same${io ? "" : ` for ${d.term} years`}</small></div></div>
+          ${cardsOn() ? "" : `<div class="rvb-why"><div><span>Equity gain</span><b>+${usd.format(Math.max(gain, 0))}</b><small>loan paid down + value growth</small></div><div><span>Rent keeps rising</span><b>${usd.format(+d.rent)} → ${usd.format(rentIn(d.years + 1))}</b><small>rent after ${Y}</small></div><div><span>Your principal &amp; interest</span><b>${usd.format(io ? piAm : first.pi)}</b><small>${io ? `after ${io} interest-only years, then` : ""} stays the same${io ? "" : ` for ${d.term} years`}</small></div></div>`}
           ${helpBox(`Over ${Y}, renting costs ${usd.format(rentCum[h])} (all the rent you'd pay). Owning costs ${usd.format(ownPaid)} in total, but you'd keep ${usd.format(eq)} of home equity, so its real cost is ${usd.format(ownPaid)} − ${usd.format(eq)} = ${usd.format(ownNet[h])}. The difference is ${usd.format(Math.abs(diff))} in favor of ${diff >= 0 ? "buying" : "renting"}. The table below shows each piece.`)}
           <div class="rvb-bars">
             <div class="rvb-bar"><div class="lab"><span>Renting</span><b>${usd.format(rentCum[h])} spent · $0 back</b></div>
@@ -593,6 +634,12 @@ const RVB = {
               <div class="rvb-key"><span><i class="rv-cost"></i>Real cost ${usd.format(ownNet[h])}</span><span><i class="rv-dp"></i>Your down payment back ${usd.format(ownSeg.dp)}</span><span><i class="rv-gain"></i>Gain in equity ${usd.format(gain)}</span></div></div>
           </div>
           <div class="rvb-net">${net}</div></div>` +
+        choicePair({ cls: "c2", win: gain > 0, name: "Owning", sub: `A ${usd.format(+d.price)} home`, k: `Equity you'd have after ${Y}`, v: (eq < 0 ? "−" : "") + usd.format(Math.abs(eq)), d: gain > 0 ? `${usd.format(gain)} more than you put down` : "",
+          why: gain > 0 ? `Part of every payment comes back to you${growth > 0 ? ", and the home's growth is yours" : ""}. Your principal &amp; interest ${io ? `is ${usd.format(piAm)} after the ${io} interest-only years` : `stays ${usd.format(first.pi)} for ${d.term} years`}.` : "",
+          rows: [["Per month today, everything", usd.format(first.own)], [`Spent over ${Y}`, usd.format(ownPaid)], ["Comes back as equity", usd.format(Math.max(eq, 0))]] },
+        { cls: "c4", name: "Renting", sub: `${usd.format(+d.rent)} a month today`, k: `Equity you'd have after ${Y}`, v: "$0", d: "rent isn't paid back",
+          why: +d.rentGrowth > 0 ? `Rent keeps rising: about ${usd.format(rentIn(+d.years + 1))} a month after ${Y}, at ${pct(+d.rentGrowth, 2)} a year.` : "",
+          rows: [["Per month today", usd.format(first.rent)], [`Spent over ${Y}`, usd.format(rentCum[h])], ["Comes back as equity", "$0"]] }) +
         hlBox("Where your equity comes from", usd.format(eq), `<ul class="rvb-eq"><li><span>Your down payment</span><span>${usd.format(down)}</span></li><li><span>Loan paid down</span><span>${usd.format(paidDown)}</span></li><li><span>Value ${growth >= 0 ? "growth" : "change"} (${pct(apprOf(d), 2)}/yr)</span><span>${growth < 0 ? "−" : ""}${usd.format(Math.abs(growth))}</span></li><li><b>Gain in equity</b><b>${gain < 0 ? "−" : ""}${usd.format(Math.abs(gain))}</b></li></ul>`, "",
           `Equity is what you'd own outright: the home's value minus what you still owe. The loan starts at ${usd.format(loan)} (the ${usd.format(+d.price)} price minus your ${pct(+d.downPct, 2)} down payment). After ${Y} of payments you'd still owe ${usd.format(bal[h])}. If the home's value grows ${pct(apprOf(d), 2)} a year, it would be worth about ${usd.format(value[h])}. The gain is your equity minus the down payment you put in. If you sold, selling costs would come out of this.`) +
         hlBox("Rent vs your payment, 10 years", `${usd.format(+d.rent)} → ${usd.format(rent10)}`,
