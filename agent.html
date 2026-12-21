@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<title>Homes update · That Mortgage Couple</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Source+Sans+3:wght@400;600;700&display=swap">
+<!-- "We've already seen these" from the homes-update email a buyer's agent gets (David 2026-12-21; draft-reader mode agent_seen).
+     The link carries the file's agent_token (k) and the homes in that email (h, "~"-separated). Marked homes aren't flagged again. -->
+<style>
+  :root { --navy: #1B2A3A; --teal: #3CC0C1; --deep: #1f7f80; --sand: #F5F0E8; --line: #E6DED1; --muted: #55606A }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--sand); color: var(--navy); font: 17px/1.5 "Source Sans 3", system-ui, sans-serif }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px }
+  .bar { background: var(--navy); color: #fff; border-radius: 16px; padding: 14px 18px; font: 600 18px Lora, Georgia, serif; display: flex; justify-content: space-between; align-items: center }
+  .bar small { font: 400 13px "Source Sans 3", sans-serif; color: #C9D3DC }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-top: 14px }
+  h1 { font: 600 22px Lora, Georgia, serif; margin: 0 0 8px }
+  ul { padding-left: 20px; margin: 10px 0 }
+  button { font: 700 16px "Source Sans 3", sans-serif; border: 0; border-radius: 99px; padding: 12px 20px; background: var(--navy); color: #fff; cursor: pointer; width: 100% }
+  button:disabled { opacity: .6 }
+  .ok { color: var(--deep); font-weight: 700 }
+  .fine { font-size: 12px; color: var(--muted); margin-top: 18px }
+</style></head>
+<body><main>
+  <div class="bar">That Mortgage Couple <small>Homes update</small></div>
+  <div class="card" id="box"><p>Loading…</p></div>
+  <p class="fine">Stephanie Cramm NMLS #243972 · That Mortgage Couple, powered by Xpert Home Lending NMLS #2179191 · Equal Housing Lender</p>
+</main>
+<script>
+const FN = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
+const KEY = "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT";
+const q = new URLSearchParams(location.search), k = q.get("k") || "", keys = (q.get("h") || "").split("~").filter(Boolean);
+const box = document.getElementById("box");
+const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const call = (action) => fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY },
+  body: JSON.stringify({ mode: "agent_seen", action, k, keys }) }).then((r) => r.json()).catch(() => ({ error: "net" }));
+const gone = () => { box.innerHTML = "<h1>This link has expired</h1><p>Questions? Call or text Stephanie at <a href=\"tel:+13039316776\">(303) 931-6776</a>.</p>"; };
+(async () => {
+  if (!k || !keys.length) return gone();
+  const j = await call("look");
+  if (j.error || !j.homes || !j.homes.length) return gone();
+  box.innerHTML = `<h1>Already toured these with ${esc(j.buyer)}?</h1>
+    <ul>${j.homes.map((h) => `<li>${esc(h)}</li>`).join("")}</ul>
+    <p>Mark them and we won't flag them to you again. New homes ${esc(j.buyer)} adds will still come through.</p>
+    <button type="button" id="mark">Yes, we've seen ${j.homes.length === 1 ? "it" : "these"}</button>`;
+  document.getElementById("mark").addEventListener("click", async (e) => {
+    e.target.disabled = true; e.target.textContent = "Saving…";
+    const r = await call("mark");
+    if (r.ok) box.innerHTML = `<p class="ok">✓ Done. We won't flag ${r.homes.length === 1 ? "that home" : "those homes"} again.</p><p>Thanks for keeping ${esc(r.buyer)} moving. Questions about their financing? Call or text Stephanie at <a href="tel:+13039316776">(303) 931-6776</a>.</p>`;
+    else { e.target.disabled = false; e.target.textContent = "Try again"; }
+  });
+})();
+</script>
+</body></html>
