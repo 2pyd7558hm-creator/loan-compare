@@ -1055,6 +1055,9 @@ body.staff:not(.readonly) .who-bar b { font-size: 21px }
 .who-acts .tb-actions { margin-left: 2px }
 body.ws-has-client #tbSave { display: none }
 body.staff:not(.readonly) .tab-tools .switch { display: none }
+/* The tab name box shows only while renaming (David 2026-12-21 asked what the lone "Loan comparison" box was): double-click a tab */
+body.staff:not(.readonly) #tabTools:not(.renaming) { display: none }
+body.staff:not(.readonly) #tabTools.renaming { margin: 6px 0 10px }
 .tab .eye-t { display: inline-flex; align-items: center; gap: 3px; margin-left: 7px; padding: 2px 5px; border-radius: 999px; color: var(--teal-d); font-size: 12px; font-weight: 600; cursor: pointer }
 .tab .eye-t:hover { background: var(--tint) } .tab .eye-t.off { color: #8a8f96 }
 .tab[aria-current="true"] .eye-t { color: #9fe3e3 } .tab[aria-current="true"] .eye-t.off { color: #c9d3dc }
@@ -3440,7 +3443,7 @@ function drawTabs() {
   $("calcTabs").innerHTML = vis.map((t) => {
     const fr = frOf(t), act = t.id === file.active, frView = !!(fr && fr.view === "fr");
     if (fr) extra++;
-    return `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}" aria-current="${act && !frView}">${tabIcon(t.kind)}${escH(t.title)}${!ro && !publicTool ? eyeHTML(t) : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>` +
+    return `<button type="button" role="tab" class="tab${isShared(t) ? "" : " hidden-tab"}${t.id === removeAsk ? " confirm" : ""}" data-t="${t.id}"${!ro && !publicTool ? ' title="Double-click to rename"' : ""} aria-current="${act && !frView}">${tabIcon(t.kind)}${escH(t.title)}${!ro && !publicTool ? eyeHTML(t) : ""}${canX ? `<span class="x" data-x="${t.id}" role="button" tabindex="0" aria-label="Remove ${escH(t.title)}" title="Remove this tab">${t.id === removeAsk ? "Remove?" : "×"}</span>` : ""}</button>` +
       (fr ? `<button type="button" role="tab" class="tab fr-tab" data-frt="${t.id}" aria-current="${act && frView}" title="What each option could look like refinanced a few years from now">${tabIcon("fr")}Future Refinance</button>` : "");
   }).join("");
   // Compare homes (David 2026-12-19, compare-homes.js): opens a full screen of its own, so it's never the "current" tab
@@ -3720,6 +3723,14 @@ $("addTabBtn").addEventListener("click", (e) => { e.stopPropagation(); addMenu($
 document.addEventListener("click", (e) => { if (!$("bubbles").hidden && !e.composedPath().includes($("bubbles"))) addMenu(false); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("bubbles").hidden) { addMenu(false); $("addTabBtn").focus(); } });
 $("tabShared").addEventListener("change", (e) => { activeCalc().shared = e.target.checked; drawTabs(); queueState(); say("tabStatus", (e.target.checked ? "The borrower will see this tab" : "Hidden from the borrower") + " once you save."); });
+// Rename a tab: double-click it, type, Enter (or click away) to finish
+$("calcTabs").addEventListener("dblclick", (e) => {
+  const t = e.target.closest(".tab[data-t]"); if (!t || document.body.classList.contains("readonly") || publicTool || e.target.closest("[data-x], [data-eye]")) return;
+  if (file.active !== t.dataset.t) activate(t.dataset.t);
+  const box = $("tabTitle"); box.value = activeCalc().title; $("tabTools").classList.add("renaming"); box.focus(); box.select();
+});
+$("tabTitle").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "Escape") e.target.blur(); });
+$("tabTitle").addEventListener("blur", () => $("tabTools").classList.remove("renaming"));
 $("tabTitle").addEventListener("input", (e) => { activeCalc().title = e.target.value || KIND_LABEL[activeCalc().kind]; drawTabs(); queueState(); });
 $("tabLink").addEventListener("click", async () => {
   const c = activeCalc();
