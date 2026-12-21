@@ -3628,7 +3628,7 @@ function addCalc(kind, extra, silent) {
   syncActive();
   const b = basicsOf(), n = file.calcs.filter((c) => c.kind === kind).length;
   let data;
-  if (kind === "compare") { data = JSON.parse(JSON.stringify(BLANK_COMPARE)); if (b.price) data.price = b.price; if (b.taxes) data.taxes = b.taxes; if (b.insurance) data.insurance = b.insurance; }
+  if (kind === "compare") { data = JSON.parse(JSON.stringify(BLANK_COMPARE)); data.frefi = frDefault(); if (b.price) data.price = b.price; if (b.taxes) data.taxes = b.taxes; if (b.insurance) data.insurance = b.insurance; }
   else data = CALCS[kind].blank(b);
   Object.assign(data, extra || {});
   const t = { id: uid(), kind, title: KIND_LABEL[kind] + (n ? " " + (n + 1) : ""), shared: true, data };
@@ -5336,8 +5336,12 @@ function sampleStart() {
   const b = JSON.parse(JSON.stringify(BLANK)), d = b.v === 2 ? null : b;
   const fix = (o) => { if (!o || !Array.isArray(o.scenarios)) return; o.scenarios = o.scenarios.filter((x) => !(+x.points > 0)); o.scenarios.forEach((x) => { x.name = String(x.name).replace(/\s*-\s*no points$/i, ""); }); };
   fix(d); if (b.calcs) b.calcs.forEach((c) => fix(c.data));
+  if (d) d.frefi = frDefault(); if (b.calcs) b.calcs.forEach((c) => { if (c.kind === "compare") c.data.frefi = frDefault(); });
   return b;
 }
+// Future Refinance starts checked on every new client and new Loan comparison tab (David 2026-12-21: "always checked, like
+// Compare homes, and we can uncheck it"). Opens on the Today view; uncheck it in the + menu or with Remove. Older clients keep theirs as saved.
+const frDefault = () => ({ on: true, yr: 3, drop: 1, fixed: false, rate: null, cost: null, roll: true, view: "today" });
 function newComparison() { titleHand = false; stopPresenting(); current = null; fillClient(null); setState(sampleStart()); state.scenarios.forEach((x) => { x.sample = true; }); applyDefaultTemplate(); if (window.tmcAgentFill) tmcAgentFill(null); drawList(); autoMark(); } // title cleared first, so the blank form isn't drawn as the last client's refinance
 async function openComparison(id) {
   const { data, error } = await sb.from("comparisons").select("*").eq("id", id).single();
