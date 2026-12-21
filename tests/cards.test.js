@@ -32,7 +32,7 @@ async function serve(page) {
 }
 async function clientLink(browser, data, vp, title) {
   const phone = vp.width < 700, ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: phone ? 3 : 2, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
-  const page = await ctx.newPage(); page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+  const page = await ctx.newPage(); page.setDefaultTimeout(9000); page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
   await serve(page);
   await page.route("**/rest/v1/rpc/get_shared_comparison", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ client_name: "Jane Sample", title: title || "Purchase Options", data, updated_at: "2026-12-20T12:00:00Z" }]) }));
   await page.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1");
@@ -41,7 +41,7 @@ async function clientLink(browser, data, vp, title) {
 }
 async function staff(browser, data, vp, title) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2 });
-  const page = await ctx.newPage(); page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+  const page = await ctx.newPage(); page.setDefaultTimeout(9000); page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
   const user = { id: "00000000-0000-4000-8000-000000000001", email: "staff@example.com", aud: "authenticated", role: "authenticated" };
   const row = { id: "aaaaaaaa-0000-4000-8000-000000000001", client_name: "Jane Sample", client_code: "TMC-1042", title: title || "Purchase Options", notes: null, shared: true, share_token: "11111111-2222-4333-8444-555555555555", updated_at: "2026-12-20T12:00:00Z", data };
   const updates = [];
@@ -115,6 +115,32 @@ const checkWhy = (page) => page.evaluate(() => {
     } else { await page.emulateMedia({ media: "print" }); await page.screenshot({ path: `${OUT}/client-print.png` }); }
     await ctx.close();
   }),
+  (async () => { // Staff bar, client list, file, assistant and folded inputs (step 2)
+    const { ctx, page } = await staff(browser, fileOf(["a", "b", "c"], { closing: { template: "Xpert Purchase", items: [{ name: "Underwriting Fee", amt: 1295, pct: 0, by: "B", apr: true }] } }), { width: 1440, height: 1000 });
+    const vis = (q) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"; }, q);
+    ok(await page.evaluate(() => { const y = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(y("#whoBtn") - y("#calcTabs")) < 12 && Math.abs(y("#whoBtn") - y("#tbShare")) < 12; }), "bar: client, tabs and Share sit on one row");
+    ok(await page.evaluate(() => ["homeSec", "closingSec", "optionsSec"].every((id) => document.getElementById(id).classList.contains("folded"))), "a saved client opens with inputs folded");
+    ok(/\$450,000.*taxes \$3,600\/yr/.test(await page.textContent("#homeSec .fold-sum")) && /Xpert Purchase/.test(await page.textContent("#closingSec .fold-sum")), "folded rows say what's in them");
+    await page.screenshot({ path: `${OUT}/bar-closed.png`, fullPage: true });
+    await page.click("#whoBtn"); ok(await vis("#search") && await vis("#newBtn") && await vis("#list [data-id]"), "client name opens the list, search and + New client");
+    await page.screenshot({ path: `${OUT}/bar-list.png` });
+    await page.keyboard.press("Escape"); ok(!(await vis("#search")), "Escape closes the list");
+    await page.click("#waMore"); ok(await vis("#waLenders") && await vis("#waPre") && await vis("#waPrint") && await vis("#waCompare"), "For Jane: lenders, pre-approval, print, compare"); await page.screenshot({ path: `${OUT}/bar-menu.png` });
+    await page.click("#waFile"); ok(await vis("#cName") && await vis("#backBtn") && await vis("#fileDet") && !(await vis("#waLenders")), "File & notes opens the client's file");
+    await page.click("#fileDet > summary"); ok(await vis("#cNotes") && await vis("#delBtn") && await vis("#archBtn"), "notes, archive and delete are there"); await page.screenshot({ path: `${OUT}/bar-file.png` });
+    await page.mouse.click(200, 900); ok(!(await vis("#cName")), "clicking away closes the file");
+    await page.click("#homeSec .fold-btn"); ok(await vis("#price"), "Edit opens the home"); await page.fill("#price", "500000"); ok(/\$500,000/.test(await page.textContent("#homeSec .fold-sum")), "the line follows the edit");
+    await page.screenshot({ path: `${OUT}/bar-edit.png` }); await page.click("#homeSec .fold-btn"); ok(!(await vis("#price")), "Done folds it");
+    await page.click('.jump-links [data-to="closingSec"]'); ok(await vis("#feeTpl"), "Jump to opens the section it goes to");
+    ok(!(await vis("#asLog")) && await vis("#quickIn") && await vis("#lenderBtn"), "assistant waits as one bar"); await page.fill("#quickIn", "make B 10% down"); await page.click("#quickBtn");
+    ok(await vis("#asLog"), "asking opens the conversation"); await page.waitForTimeout(600); await page.screenshot({ path: `${OUT}/bar-assistant.png` }); await page.click("#asHide"); ok(!(await vis("#asLog")), "Hide tucks it away");
+    ok(await vis("#ideasRow button"), "Show your client ideas are on the page");
+    await page.click("#whoBtn"); await page.click("#newBtn"); await page.waitForTimeout(500);
+    ok(await page.evaluate(() => document.activeElement.id === "cName") && await vis("#price"), "+ New client: name first, inputs open");
+    await page.click("#backBtn"); await page.waitForTimeout(500); ok(await vis("#list [data-id]") && !(await page.evaluate(() => document.body.classList.contains("cl-view"))), "All clients goes back to the start screen");
+    await page.screenshot({ path: `${OUT}/bar-start.png` }); await ctx.close();
+  })(),
+  (async () => { const { ctx, page } = await staff(browser, fileOf(["a", "b"]), { width: 390, height: 844 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390 && document.getElementById("cName").getClientRects().length > 0), "staff phone: panel still stacked, no sideways scroll"); await page.screenshot({ path: `${OUT}/bar-phone.png`, fullPage: true }); await ctx.close(); })(),
   (async () => { // Refinance with cash back, two identical options (all tied), one option
     let x = await clientLink(browser, fileOf(["a", "c"], { payoff: 350000, closing: { template: "Xpert Refinance", items: [] } }), { width: 1280, height: 900 }, "Refinance Options");
     ok(/Cash back to you/.test(await x.page.textContent("#optCards")) && /loan/.test(await x.page.textContent(".oc-f")) && !/down/.test(await x.page.textContent("#optCards")), "refinance: cash back and loan amount, no down payment"); await x.page.screenshot({ path: `${OUT}/client-refi.png` }); await x.ctx.close();
