@@ -7,7 +7,7 @@
 (function () {
   const CRM_ON = false;
   const TABS = [
-    { href: "workspace.html", label: "Clients", title: "Your clients, their loan comparisons and shared client links", match: (p, q) => p === "workspace.html" && !q.has("tool") && !q.has("settings") },
+    { href: "workspace.html?clients=1", label: "Clients", title: "Your clients, their loan comparisons and shared client links", match: (p, q) => p === "workspace.html" && !q.has("tool") && !q.has("settings") },
     { href: "crm.html", label: "CRM", title: "Contacts, follow-ups and campaigns", hide: !CRM_ON },
     { href: "lenders.html", label: "Lender Finder", title: "Search our lender programs by score, LTV, loan amount and client situation" },
     { href: "preapproval.html", label: "Pre-Approvals", title: "Make a pre-approval letter for a client" },
@@ -86,6 +86,7 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
         const b = document.body.classList;
         if (!(b.contains("staff") || b.contains("staff-tabs")) || b.contains("readonly") || b.contains("embed")) return;
         e.preventDefault();
+        if (new URLSearchParams(location.search).has("settings")) { location.href = "workspace.html"; return; }
         const back = document.getElementById("backBtn");
         if (!new URLSearchParams(location.search).has("tool") && back && (document.getElementById("vStaff") || { dataset: {} }).dataset.pane === "client") back.click(); // the button itself sits inside the closed File panel
         else if (new URLSearchParams(location.search).has("tool")) location.href = "workspace.html";
@@ -128,6 +129,12 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
     document.addEventListener("click", (e) => menus.forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; }));
     document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; menus.forEach((m) => { if (m.open) { m.open = false; m.querySelector("summary").focus(); } }); });
     homeLogo(page);
+    // On the workspace: save the open client before going anywhere, and Clients opens the client list right here (no reload)
+    if (page === "workspace.html") nav.addEventListener("click", (e) => {
+      const a = e.target.closest("a[href]");
+      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || typeof window.tmcLeaveTo !== "function") return;
+      if (window.tmcLeaveTo(a.getAttribute("href"))) { e.preventDefault(); menus.forEach((m) => { m.open = false; }); }
+    });
     // The page's Supabase client may still be starting: count new leads once the page has settled
     if (me) setTimeout(() => countLeads(nav), 1200);
   }

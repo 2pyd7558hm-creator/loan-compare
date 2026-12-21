@@ -4111,6 +4111,7 @@ async function staffView(session) {
   loadFeeTemplates();
   loadOptTemplates();
   if (new URLSearchParams(location.search).has("settings")) openSettings();
+  else if (new URLSearchParams(location.search).has("clients")) { history.replaceState(null, "", location.pathname); showClientList(); }
 }
 function openSettings() {
   document.body.classList.add("settings-on"); document.title = "Settings · That Mortgage Couple";
@@ -5579,6 +5580,16 @@ function paneShow(p) {
 // "← All clients" is the home button (David 2026-12-17): save first, then clear the screen to the same blank start as signing in,
 // so one client's numbers never linger while you pick (or show) the next. A new client with no name yet asks first (it would be lost).
 $("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); $("search").focus({ preventScroll: true }); }));
+// "Clients" in the header always shows the client list; the other header links save the open client before leaving (staff-nav.js).
+// Returns false when the plain link should just work (public calculators, not signed in).
+function showClientList() { if (wideBar.matches) { popOpen("list"); $("search").focus({ preventScroll: true }); } else scrollTo({ top: Math.max(0, $("ws").getBoundingClientRect().top + scrollY - 12), behavior: "smooth" }); }
+window.tmcLeaveTo = (href) => {
+  const b = document.body.classList;
+  if (!b.contains("staff") || b.contains("locked") || b.contains("readonly")) return false;
+  const clients = /[?&]clients=1/.test(href) && !b.contains("settings-on");
+  leaveClient(clients ? () => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); showClientList(); } : () => { asStash(); autoMark(); location.href = href; });
+  return true;
+};
 // Switching clients: save what's waiting first. Only stop when it can't be saved (no name yet, or the save failed).
 async function flushSave() {
   const b = document.body.classList;
@@ -6732,6 +6743,6 @@ onScrollLayout();
 })();
 </script>
 
-<script src="staff-nav.js?v=20261221c"></script>
+<script src="staff-nav.js?v=20261221d"></script>
 </body>
 </html>
