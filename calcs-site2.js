@@ -11,7 +11,7 @@ function miMonthsConv(loan, rate, term, price) {
   let t = 0; while (t < term * 12 && balAfter(loan, rate, term, t) > price * 0.78) t++;
   return t;
 }
-const termKind = (term) => +term === 40 ? "none" : +term === 15 ? "conv15" : "conv30"; // no estimate for 40-year loans: their rates run higher
+const termKind = (term) => +term === 40 ? "conv40" : +term === 15 ? "conv15" : "conv30"; // 40-year: Stephanie's 40-year pricing (Dec 14 2026)
 // One loan described in words for the Example only box
 function loanLine(lead, L, rate) {
   const pay = L.io ? `Interest only ${usd2(Math.round(L.loan * rate / 1200 * 100) / 100)}/mo for ${L.io * 12} months, then principal and interest ${usd2(pmtC(L.loan, +rate, L.term - L.io))}/mo for ${(L.term - L.io) * 12} months` : `Principal and interest ${usd2(pmtC(L.loan, +rate, L.term))}/mo for ${L.term * 12} months`;
@@ -171,7 +171,7 @@ siteify("equity", {
 /* Investment property */
 siteify("invest", {
   rateKeys: ["rate"], what: "the cash flow and return",
-  est: (d) => +d.term === 40 ? "none" : "dscr",
+  est: (d) => +d.term === 40 ? "dscr40" : "dscr",
   loans: (d) => { const dp = (+d.downPct || 0) / 100; return [{ k: "rate", loan: (+d.price || 0) * (1 - dp), term: +d.term || 30, what: `on a ${usd.format(+d.price || 0)} rental with ${pct(dp * 100, 1)} down` }]; },
   lines: (d, loans) => [...loans.map((L) => loanLine("Investment property loan", L, d.rate)), feesLine(d, "fees", d.est && d.est.rate && d.est.rate.points ? ` and ${d.est.rate.points} points` : "")]
 });
