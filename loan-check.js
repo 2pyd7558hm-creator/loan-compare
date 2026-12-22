@@ -195,6 +195,7 @@
     let miM = 0; if (n.mi > 0) { if (fha) miM = down >= 9.95 ? 132 : N; else for (miM = 1; miM < N && bal(n.loan, rate, N, miM) > 0.78 * n.price; miM++); }
     return aprOf(n.loan, rate, N, charges + (fha ? n.loan - n.loan / 1.0175 : 0) + n.loan * rate / 36500 * 15, n.mi || 0, miM);
   }
+  const span = (m) => { const y = Math.floor(m / 12), r = m % 12; return [y ? `${y} year${y > 1 ? "s" : ""}` : "", r ? `${r} month${r > 1 ? "s" : ""}` : ""].filter(Boolean).join(", "); };
   // Works with whatever we have: a number they never gave stays null, and we only say who's cheaper when we can tell
   function theirs(n, years) {
     const N = n.term * 12, whole = n.loan && n.rate && n.term, has = (v) => v !== null && v !== undefined, fees = has(n.fees) ? n.fees - (n.credits || 0) : null;
@@ -207,8 +208,17 @@
     const ours = { rate: a.rate, apr: a.apr, fees, pi: pmt(n.loan, a.rate, N), cost: costOver(n.loan, a.rate, N, fees, years) };
     const gap = yours.cost === null ? null : yours.cost - ours.cost;
     const auto = gap === null ? (n.odd ? "look" : "part") : gap > 100 * years ? "less" : gap < -100 * years ? "keep" : "same";
-    return { yours, ours, gap, years, auto, kind: { ours: "less", same: "same", theirs: "keep" }[a.call] || auto };
+    return { yours, ours, gap, years, auto, kind: { ours: "less", same: "same", theirs: "keep", upfront: "upfront" }[a.call] || auto, front: trade(n, a, yours, ours) };
   }
+  // Ours needs less in points and lender fees but has the higher rate (David 2026-12-22: "a higher rate but we're overall cheaper on cost").
+  // less: how much less up front. until: the last month ours has still cost less in all (null = the whole loan). null when it isn't that trade.
+  function trade(n, a, yours, ours) {
+    if (yours.cost === null || !(a.rate > n.rate) || !(yours.fees > ours.fees)) return null;
+    const N = n.term * 12, at = (r, f, m) => f + interest(n.loan, r, N, m); let m = 1; while (m <= N && at(a.rate, ours.fees, m) <= at(n.rate, yours.fees, m)) m++;
+    return { less: yours.fees - ours.fees, until: m > N ? null : m - 1 };
+  }
+  // The honest fourth answer: clearly less up front, though it costs more over the years they'll keep it
+  const lessUpFront = (c) => c.gap !== null && c.gap < 0 && !!c.front && c.front.less >= 500 && c.front.until >= 1;
   // How the average moved between two days, for this loan (null when we can't tell)
   /* ---- "Open as a client" (David 2026-12-22): the request becomes a client page, theirs beside ours ---- */
   // n: their numbers (plus any Stephanie filled in); a: her price. Returns the loan comparison tab and what staff should know, or null without a price and loan.
@@ -264,6 +274,6 @@
     return `She looks up the rate for you herself. Lenders post new ones on weekday mornings, so she’ll price yours once they’re out ${end ? "Monday" : h < 8 ? "this morning" : "tomorrow"}.`;
   }
 
-  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, clientTab, addTab, sameAs, whenShe };
+  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, lessUpFront, span, clientTab, addTab, sameAs, whenShe };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LoanCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);

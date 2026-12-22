@@ -94,7 +94,7 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
 <div class="pre" id="pre" hidden>Preview. Not public yet, and Send doesn’t send.</div>
 <div id="app"></div>
 <noscript><main><p>This page needs JavaScript. You can call or text Stephanie at (303) 931-6776.</p></main></noscript>
-<script src="loan-check.js?v=20261222d"></script>
+<script src="loan-check.js?v=20261222e"></script>
 <script>
 (function () {
   const LC = window.LoanCheck, $ = (s, r) => (r || document).querySelector(s), app = $("#app");
@@ -229,13 +229,14 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   V.wait = () => '<main><p class="mid">One moment…</p></main>';
   V.gone = () => `<main><h1 tabindex="-1">This link isn’t open anymore</h1><p>Prices go stale, so these links close after 30 days. Call or text Stephanie at <a href="sms:+13039316776">(303) 931-6776</a> for a fresh one.</p><a class="btn" href="loan-check.html">Check a Loan Estimate</a>${FOOT}</main>`;
   V.priced = () => {
-    const { numbers: n, answer: a, first_name, created_at } = S.r, c = LC.priced(n, a), at = new Date(created_at), y = c.yours, o = c.ours, w = c.kind === "less" ? 1 : c.kind === "keep" ? 0 : -1;
+    const { numbers: n, answer: a, first_name, created_at } = S.r, c = LC.priced(n, a), at = new Date(created_at), y = c.yours, o = c.ours, up = c.kind === "upfront" && c.front, side = c.kind === "less" ? 1 : c.kind === "keep" ? 0 : -1, lost = c.front ? -1 : undefined; // a higher rate is never shaded as a win
     const time = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), old = Date.now() - at > 864e5;
-    const r = (l, x, z) => `<tr><th scope="row">${l}</th><td${w === 0 ? ' class="win"' : ""}>${x}</td><td${w === 1 ? ' class="win"' : ""}>${z}</td></tr>`, g = usd(Math.round(Math.abs(c.gap || 0) / 100) * 100), hi = first_name ? esc(LC.firstNames(first_name)) + ", " : "";
-    const T = { less: [hi ? hi + "this could cost you less." : "This could cost you less.", `Stephanie’s price costs about ${g} less over ${c.years} years.`], part: ["Here’s today’s price.", "We don’t have all of your lender’s numbers, so compare it with your own form."],
+    const r = (l, x, z, v) => { const w = v === undefined ? side : v; return `<tr><th scope="row">${l}</th><td${w === 0 ? ' class="win"' : ""}>${x}</td><td${w === 1 ? ' class="win"' : ""}>${z}</td></tr>`; }, g = usd(Math.round(Math.abs(c.gap || 0) / 100) * 100), hi = first_name ? esc(LC.firstNames(first_name)) + ", " : "";
+    const T = { less: [hi ? hi + "this could cost you less." : "This could cost you less.", `Stephanie’s price costs about ${g} less over ${c.years} years.${c.front && c.gap > 0 ? ` The rate is higher, but you’d pay about ${near(c.front.less)} less in points and lender fees, and that outweighs the extra interest${c.front.until === null ? "" : ` for about ${span(c.front.until)}`}.` : ""}`], upfront: ["Less up front, or less over time?", up ? `Stephanie’s takes about ${near(up.less)} less in points and lender fees at closing. It has a higher rate, so it costs about ${g} more over ${c.years} years.` : ""], part: ["Here’s today’s price.", "We don’t have all of your lender’s numbers, so compare it with your own form."],
       same: ["They’re about the same.", `${Math.abs(c.gap || 0) >= 50 ? `${c.gap > 0 ? "Stephanie’s" : "Yours"} costs about ${g} less over ${c.years} years. ` : ""}Go with the lender you’re comfortable with.`], look: ["Here are both, side by side.", "They’re different kinds of loans, so talk it through with Stephanie before you pick."] }[c.kind];
-    return `<main>${MUST}${hero("Priced by Stephanie", T[0], T[1])}<div class="card"><table><thead><tr><td></td><th scope="col">Yours</th><th scope="col">Stephanie’s</th></tr></thead><tbody>${r("Rate", y.rate ? pct(y.rate) : NONE, pct(o.rate))}${r("APR", y.apr ? y.apr.toFixed(3) + "%" : NONE, o.apr.toFixed(3) + "%")}${r("Payment", y.pi ? usd(y.pi) : NONE, usd(o.pi))}${r("Points and fees", y.fees !== null ? usd(y.fees) : NONE, usd(o.fees))}${c.gap === null ? "" : r(`Cost over ${c.years} years`, usd(y.cost), usd(o.cost))}</tbody></table>
+    return `<main>${MUST}${hero("Priced by Stephanie", T[0], T[1])}<div class="card"><table><thead><tr><td></td><th scope="col">Yours</th><th scope="col">Stephanie’s</th></tr></thead><tbody>${r("Rate", y.rate ? pct(y.rate) : NONE, pct(o.rate), lost)}${r("APR", y.apr ? y.apr.toFixed(3) + "%" : NONE, o.apr.toFixed(3) + "%", lost)}${r("Payment", y.pi ? usd(y.pi) : NONE, usd(o.pi), lost)}${r("Points and fees", y.fees !== null ? usd(y.fees) : NONE, usd(o.fees), up ? 1 : undefined)}${c.gap === null ? "" : r(`Cost over ${c.years} years`, usd(y.cost), usd(o.cost), up ? 0 : undefined)}</tbody></table>
       <p class="small">Stephanie’s: ${n.term}-year fixed${!n.type || n.type === "Other" ? "" : " " + esc(n.type)}, ${n.term * 12} payments, ${usd(n.loan)} loan, ${usd(a.points)} in points, ${usd(a.fees)} in lender fees. Not locked. Payment is principal and interest; taxes, insurance and mortgage insurance are extra. Cost is points, lender fees and interest.</p></div>
+      ${up ? `<div class="card"><h2>When the saving runs out</h2><div class="gain"><b>About ${span(up.until)}</b>Until then, Stephanie’s has cost less in all. After that, yours has.</div><p>Think you’ll move or pay it off sooner? Hers may fit. Planning to stay longer? Keep yours.</p></div>` : ""}
       ${a.note ? `<div class="card"><div class="steph"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><p>${esc(a.note)}</p></div></div>` : ""}
       <div class="card"><h2>Rates change all the time</h2><p>${n.issued ? `Yours was written ${day(n.issued)}. ` : ""}Stephanie’s is from ${time}.${n.issued ? " So part of the difference can be the market, not the lender." : ""}${old ? " <b>Ask her for today’s before you decide.</b>" : ""}</p></div>
       ${plain(n) || y.pi ? `<h2 class="sec">Your lender’s offer, laid out</h2>${LAID(n)}${TOOLS(n)}` : ""}
@@ -243,7 +244,7 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   };
   /* ---- Their offer beats ours (David 2026-12-22): say so, never show our higher rate, and give them their own loan back, clearer than
      the form, with things that help. Every number here is theirs or worked out from theirs; what we don't have is left out. ---- */
-  const span = (m) => { const y = Math.floor(m / 12), r = m % 12; return [y ? `${y} year${y > 1 ? "s" : ""}` : "", r ? `${r} month${r > 1 ? "s" : ""}` : ""].filter(Boolean).join(", "); };
+  const span = LC.span;
   const near = (v) => usd(Math.round(v / 100) * 100);
   const plain = (n) => !!(n.loan && n.rate && n.term && !n.odd);
   function saved(n, x) {

@@ -118,7 +118,7 @@ a { color: var(--brand-deep) }
   <div id="list"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="loan-check.js?v=20261222d"></script>
+<script src="loan-check.js?v=20261222e"></script>
 <script>
 // Staff page (David 2026-12-22: "we won't know the interest rates until Stephanie puts them in at that moment in time").
 // Requests are website leads with profile.loan_check; prices are saved in loan_check_answers (SQL 033). She sends the link from her own phone.
@@ -152,20 +152,21 @@ function box(r) {
     <div class="res" role="status"></div><fieldset class="calls" hidden><legend>What should we tell them?</legend>${CALLS.map(([v, t, d]) => `<label><input type="radio" name="call" value="${v}"><span><b>${t} <i hidden>Suggested</i></b><small>${d}</small></span></label>`).join("")}</fieldset><div class="msg err" role="alert"></div><button class="primary go">Make their page</button></form>`}</div>`;
 }
 // What Stephanie tells them. The math suggests one, she decides, but never the opposite of what the numbers say.
-const CALLS = [["ours", "Ours is better", "They see both, side by side."], ["same", "Too close to call", "They see both and how small the gap is."], ["theirs", "Theirs is better", "They see their own loan with helpful tools. Our price stays off the page."],
+const CALLS = [["ours", "Ours is better", "They see both, side by side."], ["same", "Too close to call", "They see both and how small the gap is."], ["upfront", "Ours takes less up front", "They see what they'd save at closing, what it costs over time, and when that runs out."], ["theirs", "Theirs is better", "They see their own loan with helpful tools. Our price stays off the page."],
   ["", "Show both, don't pick", "Some of their numbers are missing, so we don't say who's cheaper."]];
 const AUTO = { less: "ours", same: "same", keep: "theirs", part: "", look: "" }, OFF = { less: ["theirs", ""], same: [""], keep: ["ours", ""], part: ["ours", "same"], look: ["ours", "same"] };
-function calls(f, k, auto) {
-  const box = f.querySelector(".calls"); box.hidden = !auto; if (!auto) return AUTO.part;
-  if (k.call === undefined || OFF[auto].includes(k.call)) k.call = undefined; const on = k.call === undefined ? AUTO[auto] : k.call;
-  box.querySelectorAll("label").forEach((l) => { const i = l.querySelector("input"); l.hidden = OFF[auto].includes(i.value); i.checked = i.value === on; l.querySelector("i").hidden = i.value !== AUTO[auto]; });
+function calls(f, k, c) {
+  const box = f.querySelector(".calls"), auto = c && c.auto, off = c ? [...OFF[auto], ...(LC.lessUpFront(c) ? [] : ["upfront"])] : []; box.hidden = !auto; if (!auto) return AUTO.part;
+  if (k.call === undefined || off.includes(k.call)) k.call = undefined; const on = k.call === undefined ? AUTO[auto] : k.call;
+  box.querySelectorAll("label").forEach((l) => { const i = l.querySelector("input"); l.hidden = off.includes(i.value); i.checked = i.value === on; l.querySelector("i").hidden = i.value !== AUTO[auto]; });
   return on;
 }
 // Points make a lower rate win only if they keep the loan long enough: say so when another length of time changes the answer
 function flips(n, a) {
-  const w = (y) => LC.priced(n, { ...a, years: y, call: undefined }), now = w(a.years).auto;
-  const x = SPANS.map((y) => [y, w(y)]).filter(([, c]) => c.gap !== null && (c.auto === "less" || c.auto === "keep") && c.auto !== now).sort((p, q) => Math.abs(p[0] - a.years) - Math.abs(q[0] - a.years))[0];
-  return x ? ` At ${x[0]} years, ${x[1].auto === "less" ? "yours" : "theirs"} would cost ${usd(Math.abs(x[1].gap))} less.` : "";
+  const w = (y) => LC.priced(n, { ...a, years: y, call: undefined }), now = w(a.years);
+  const x = SPANS.map((y) => [y, w(y)]).filter(([, c]) => c.gap !== null && (c.auto === "less" || c.auto === "keep") && c.auto !== now.auto).sort((p, q) => Math.abs(p[0] - a.years) - Math.abs(q[0] - a.years))[0];
+  const t = LC.lessUpFront(now) ? ` Yours takes ${usd(now.front.less)} less up front. That runs out in about ${LC.span(now.front.until)}.` : now.front && now.gap > 0 ? ` Your rate is higher, but you charge ${usd(now.front.less)} less in points and fees.${n.apr ? "" : " Add their APR above so the page shows both."}` : "";
+  return t + (x ? ` At ${x[0]} years, ${x[1].auto === "less" ? "yours" : "theirs"} would cost ${usd(Math.abs(x[1].gap))} less.` : "");
 }
 function done(r, a) {
   const url = new URL("loan-check.html?k=" + a.id, location.href).href, hi = r.first_name ? "Hi " + LC.firstNames(r.first_name) + ", it's" : "Hi, it's";
@@ -234,7 +235,7 @@ async function makeClient(r, to) {
   await sb.from("web_leads").update({ profile: { ...r.profile, loan_client: l } }).eq("id", id); location.href = openUrl(l);
 }
 const say = (c) => ({ less: `Yours costs ${usd(c.gap)} less over ${c.years} years.`, keep: `Theirs costs ${usd(-c.gap)} less over ${c.years} years.`, same: `About the same over ${c.years} years: ${c.gap > 0 ? "yours" : "theirs"} costs ${usd(Math.abs(c.gap || 0))} less.`, part: "We don't have all their numbers, so we can't say who's cheaper.", look: "Theirs isn't a plain fixed loan, so the costs don't compare." })[c.auto];
-const told = (c, a) => a.call === "theirs" ? " Their page says to keep it." : a.call === "same" ? " Their page says it's too close to call." : "";
+const told = (c, a) => a.call === "theirs" ? " Their page says to keep it." : a.call === "same" ? " Their page says it's too close to call." : a.call === "upfront" ? " Their page shows ours takes less up front, and what it costs over time." : "";
 function draw() { asks(); $("list").innerHTML = rows.length ? rows.map(box).join("") : '<div class="panel">No Loan Estimate checks yet.</div>'; document.querySelectorAll(".req form").forEach((f) => check(f)); }
 const num = (v) => { const t = String(v).replace(/[$,%\s]/g, ""); return /^\d*\.?\d+$/.test(t) ? +t : NaN; };
 // Reads her boxes, fills the APR while she hasn't typed one, and says how it compares
@@ -246,7 +247,7 @@ function check(f) {
   k.years = +f.elements.years.value || 5;
   const rate = num(k.rate), points = num(k.points || "0"), fees = num(k.fees || "0"), good = n.loan >= 5000 && n.term >= 5 && n.term <= 50 && rate >= 2 && rate <= 15 && points >= 0 && fees >= 0;
   if (!k.own) { const auto = good ? LC.ourApr(n, rate, points + fees) : null; k.apr = f.elements.apr.value = auto ? auto.toFixed(3) : ""; }
-  const apr = num(k.apr), aprOk = apr >= rate - 0.01 && apr <= rate + 5, c = good ? LC.priced(n, { rate, points, fees, years: k.years }) : null, call = calls(f, k, c && c.auto);
+  const apr = num(k.apr), aprOk = apr >= rate - 0.01 && apr <= rate + 5, c = good ? LC.priced(n, { rate, points, fees, years: k.years }) : null, call = calls(f, k, c);
   // Our APR shows only where our price does, so it isn't needed when we send them their own loan
   const a = good && (aprOk || call === "theirs") ? { rate, points, fees, ...(aprOk ? { apr } : {}), note: k.note.trim(), day: today(), years: k.years, ...(call ? { call } : {}) } : null;
   f.querySelector(".res").textContent = c ? say(c) + flips(n, { rate, points, fees, years: k.years }) : ""; return a;
