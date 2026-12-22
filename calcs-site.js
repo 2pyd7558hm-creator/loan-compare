@@ -652,7 +652,7 @@ AFF.ask = (d) => {
         ${feeIn("fees", d)}
       </div>
       ${RATE_ASK("your price range")}
-      <div class="results-head"><h2>What you can afford</h2></div>
+      <div class="results-head"><h2>The most you may qualify for</h2></div>
       <div class="highlights" id="affHl"></div>
       <div class="charts"><div class="chart"><h3>Monthly payment</h3><div id="affPay"></div><span class="help" data-helpid="affMi" hidden></span></div>
         <div class="chart"><h3>Cash to close</h3><div id="affCash"></div></div></div>

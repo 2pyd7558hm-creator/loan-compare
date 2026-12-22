@@ -860,7 +860,7 @@ function usualDti(program) {
 }
 const AFF = {
   label: "Affordability", tag: "Affordability",
-  title: () => "How much home you can afford",
+  title: () => "How much home you may qualify for",
   intro: () => "Starts from income, monthly debts and the cash you have for a down payment, and works out the price that keeps your total debt payments at the target share of income.",
   note: "Affordability starts with FHA at the most debt-to-income the loan type usually allows under loan guidelines (you can choose another loan type or type a lower target). Conventional mortgage insurance is an estimate and applies above 80% loan-to-value; FHA adds a 1.75% upfront premium to the loan and annual MIP from HUD's current table; VA adds the funding fee for first use (2.15% with less than 5% down, 1.5% with 5% or more, 1.25% with 10% or more) to the loan. Jumbo assumes at least 10% down and no mortgage insurance. Doctor, pilot or professional assumes up to 100% financing, no monthly mortgage insurance and loans up to $2 million. Closing costs and prepaids are estimated as a percent of price.",
   blank: (b) => ({ income: 95000, debts: 500, down: b.price ? Math.round(b.price * (b.downPct ?? 5) / 100) : 25000, program: "fha", rate: b.rate || 6.5, term: 30,
@@ -884,7 +884,7 @@ const AFF = {
         ${numIn("Prepaids &amp; escrows", "pp", d, { suf: "% of price", step: 0.25, help: "Money paid at closing to start your escrow account: the first year of homeowners insurance, a few months of property taxes and insurance held for future bills, and interest until your first payment." })}
         <label class="f wide staff-only">Realtor partner shown on this tab (optional)<input type="text" data-k="realtor" value="${esc(d.realtor)}" placeholder="e.g. Jane Doe, Modern Real Estate"></label>
       </div>
-      <div class="results-head"><h2>What you can afford</h2></div>
+      <div class="results-head"><h2>The most you may qualify for</h2></div>
       <div class="highlights" id="affHl"></div>
       <div class="charts"><div class="chart"><h3>Monthly payment</h3><div id="affPay"></div></div>
         <div class="chart"><h3>Cash to close</h3><div id="affCash"></div></div></div>
