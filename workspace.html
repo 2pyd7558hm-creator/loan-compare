@@ -6495,7 +6495,8 @@ $("talk").addEventListener("submit", async (e) => {
       body: JSON.stringify({ public: true, session: talkSession, mode: "lead", source: "calculator", calculator: sm.title, turnstile: talkVerified ? "" : talkTs,
         first_name: $("tName").value.trim(), phone, email, best_time: $("tTime").value.trim(),
         summary: (note ? `Their question: ${note}\n` : "") + sm.short, conversation: (note ? `Their question: ${note}\n\n` : "") + sm.text + "\n\nOpen their numbers: " + link,
-        profile: null, consent: true, consent_text: $("tText").textContent.replace(/\s+/g, " ").trim(), page_url: link }) });
+        profile: null, consent: true, consent_text: $("tText").textContent.replace(/\s+/g, " ").trim(), page_url: link,
+        partner: window.tmcPartner ? window.tmcPartner.slug : "", partner_tell: !!(window.tmcPartner && $("tPartner") && $("tPartner").checked) }) });
     try { data = await r.json(); } catch (er) { data = {}; }
   } catch (er) { data = { error: "network" }; }
   if (data.ok) {
@@ -6849,7 +6850,8 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261222a"></script>
 <script src="plan-chat.js?v=20261222b"></script>
-<script src="agent-cobrand.js?v=20261222b"></script>
+<script src="partner-strip.js?v=20261222a"></script>
+<script src="agent-cobrand.js?v=20261222c"></script>
 <script src="my-version.js?v=20261222a"></script>
 <script src="compare-homes.js?v=20261222c"></script>
 <script>
