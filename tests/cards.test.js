@@ -113,8 +113,14 @@ const checkWhy = (page) => page.evaluate(() => {
     ok(!/rate quote/.test(await page.innerText(".intro")) && /Estimates, not a rate quote/.test(await page.innerText("footer.disclosure")), `${tag}: "Estimates, not a rate quote" sits in the footer`);
     await page.evaluate(() => { ["cow", "rvb", "aff", "debt", "amort", "arm", "equity", "invest", "cash"].forEach((k) => addCalc(k, null, true)); drawTabs(); });
     if (vp.width < 700) {
-      await page.click("#toolMenu"); ok(await page.$$eval("#planWays .pw", (b) => b.filter((x) => x.offsetParent).length) === 6, "phone: the menu starts with a short set");
-      await page.click("#planWays .pw-more"); ok(await page.$$eval("#planWays .pw", (b) => b.length === 11 && b.every((x) => x.offsetParent)), "phone: More tools shows every tool");
+      await page.click("#toolMenu"); ok(await page.$$eval("#planWays .pw", (b) => b.length === 11 && b.every((x) => x.offsetParent && x.scrollWidth <= x.clientWidth)) && !(await page.$(".pw-more")), "phone: the menu opens with every tool listed");
+      await page.setViewportSize({ width: vp.width, height: 560 }); await page.click("#toolMenu"); await page.click("#toolMenu");
+      const bar = () => page.evaluate(() => { const b = document.querySelector(".pw-bar b").getBoundingClientRect(), p = document.querySelector("#planWays").getBoundingClientRect(); return { y: b.top, x: b.left + 2, h: b.height, in: b.height > 20 && b.top >= p.top && b.bottom <= p.bottom && b.right <= p.right }; });
+      await page.$eval("#planWays", (p) => { p.scrollTop = 0; }); await page.waitForTimeout(100); const b0 = await bar();
+      await page.mouse.move(b0.x, b0.y + b0.h / 2); await page.mouse.down(); await page.mouse.move(b0.x, b0.y + b0.h / 2 + 400); await page.mouse.up(); await page.waitForTimeout(100); const b1 = await bar();
+      ok(b0.in && b1.in && b1.y > b0.y && await page.$eval("#planWays", (p) => p.scrollTop + p.clientHeight >= p.scrollHeight - 2), "phone: a scroll bar shows, follows the list and can be dragged");
+      await page.setViewportSize(vp);
+      ok(await page.$$eval("#planWays .pw svg", (v) => new Set(v.map((x) => x.innerHTML)).size === v.length), "phone: every tool has its own icon");
       await page.click('#planWays .pw:has-text("Paying cash")').catch(() => page.click("#planWays .pw >> nth=9")); await page.waitForTimeout(500);
       ok(await page.evaluate(() => document.body.dataset.kind) === "cash" && !(await page.isVisible("#planWays")), "phone: picking one opens it and closes the menu");
     } else await page.evaluate(() => activate(file.calcs.find((c) => c.kind === "cash").id));
