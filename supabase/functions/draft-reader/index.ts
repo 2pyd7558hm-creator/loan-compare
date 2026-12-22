@@ -233,6 +233,8 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, publicKey, { global: { headers: { Authorization: auth } } });
   const { data: staff, error: staffErr } = await sb.rpc("is_staff");
   if (staffErr || staff !== true) return reply({ error: "not_staff" }, 403);
+  // Agent pages (partners.html): find a headshot on the agent's own website or brokerage page (see agentPhotoTurn)
+  if (body.mode === "agent_photo") return agentPhotoTurn(body, reply);
 
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return reply({ error: "not_configured" }, 503);
@@ -2992,4 +2994,85 @@ export function homesLines(row: any): string[] {
   const sentNew = row.sent_at && (!row.notified_at || Date.parse(row.sent_at) > Date.parse(row.notified_at));
   if (sentNew) out.push("", "They tapped \"Send these to Stephanie\", so they'd like you to look at them.");
   return out;
+}
+
+
+// ===== Agent photo from a link (staff only, partners.html, David 2026-12-22) =====
+// Staff paste the agent's own website or brokerage profile page; we list the pictures on it that look like a headshot,
+// staff pick one and tick "Agent OK'd this photo", then we fetch just that picture so the page can crop it to 160 px.
+// Sites whose terms forbid copying (listing portals, social networks) are refused. Nothing is stored here.
+const PHOTO_BLOCKED = ["zillow.com", "trulia.com", "realtor.com", "redfin.com", "homes.com", "homesnap.com", "zillowstatic.com", "rdcpix.com", "redfin-cdn.com", "fbcdn.net", "cdninstagram.com", "licdn.com", "facebook.com", "instagram.com", "linkedin.com", "x.com", "twitter.com", "tiktok.com"];
+export function photoUrlCheck(raw: string): { url?: URL; error?: string } {
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : "https://" + raw.trim()); } catch { return { error: "bad_link" }; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || (u.port && u.port !== "443" && u.port !== "80")) return { error: "bad_link" };
+  const h = u.hostname.toLowerCase().replace(/\.$/, "");
+  if (!h.includes(".") || /^[\d.]+$/.test(h) || h.includes(":") || /(^|\.)(localhost|local|internal|lan|home|arpa)$/.test(h)) return { error: "bad_link" };
+  if (PHOTO_BLOCKED.some((d) => h === d || h.endsWith("." + d))) return { error: "blocked_site" };
+  return { url: u };
+}
+const decodeEnt = (t: string) => t.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+// The pictures on a page, most headshot-like first (social preview image, then <img> tags scored by their alt/class/file name)
+export function findPhotos(html: string, base: string, name = ""): string[] {
+  const out: { u: string; s: number }[] = [];
+  const words = String(name).toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+  const add = (src: string, score: number) => {
+    src = decodeEnt(String(src || "").trim().split(/\s+/)[0]);
+    if (!src || /^data:|\.svg(\?|$)|\.ico(\?|$)/i.test(src)) return;
+    let abs: string; try { abs = new URL(src, base).href; } catch { return; }
+    if (!/^https?:/.test(abs) || photoUrlCheck(abs).error) return;
+    const have = out.find((x) => x.u === abs); if (have) { have.s = Math.max(have.s, score); return; } out.push({ u: abs, s: score });
+  };
+  const attr = (tag: string, a: string) => { const m = tag.match(new RegExp(`\\s${a}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i")); return m ? (m[2] ?? m[3] ?? m[4] ?? "") : ""; };
+  for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
+    const k = (attr(tag, "property") || attr(tag, "name")).toLowerCase();
+    if (k === "og:image" || k === "og:image:url" || k === "twitter:image") add(attr(tag, "content"), 3);
+  }
+  for (const tag of html.match(/<img\b[^>]*>/gi) || []) {
+    const src = attr(tag, "data-src") || attr(tag, "data-lazy-src") || attr(tag, "src") || attr(tag, "srcset");
+    const hint = (attr(tag, "alt") + " " + attr(tag, "class") + " " + attr(tag, "id") + " " + src).toLowerCase();
+    let s = 1;
+    if (/head ?shot|portrait|profile|agent|realtor|broker|team|bio|about|avatar|photo/.test(hint)) s += 3;
+    if (words.length && words.some((w) => hint.includes(w))) s += 4;
+    if (/logo|icon|sprite|banner|badge|seal|equal.?housing|mls|listing|property|house|home-|map|arrow|button|social|pixel|spacer/.test(hint)) s -= 4;
+    const w = parseInt(attr(tag, "width"), 10); if (w && w < 60) s -= 3;
+    add(src, s);
+  }
+  return out.filter((x) => x.s > -2).sort((a, b) => b.s - a.s).slice(0, 12).map((x) => x.u);
+}
+async function fetchCapped(u: URL, accept: string, cap: number): Promise<{ res: Response; bytes: Uint8Array; final: URL }> {
+  let url = u;
+  for (let hop = 0; hop < 4; hop++) {
+    const res = await fetch(url.href, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { Accept: accept, "User-Agent": "Mozilla/5.0 (compatible; TMC-AgentPages/1.0)" } });
+    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
+      const next = photoUrlCheck(new URL(res.headers.get("location")!, url).href); if (!next.url) throw new Error(next.error);
+      url = next.url; continue;
+    }
+    if (!res.ok || !res.body) throw new Error("fetch_" + res.status);
+    const reader = res.body.getReader(), parts: Uint8Array[] = []; let n = 0;
+    while (true) { const { done, value } = await reader.read(); if (done) break; n += value.length; if (n > cap) { reader.cancel(); throw new Error("too_big"); } parts.push(value); }
+    const bytes = new Uint8Array(n); let o = 0; for (const p of parts) { bytes.set(p, o); o += p.length; }
+    return { res, bytes, final: url };
+  }
+  throw new Error("redirects");
+}
+async function agentPhotoTurn(body: any, reply: (b: unknown, status?: number) => Response) {
+  const chk = photoUrlCheck(String(body.url || "").slice(0, 500));
+  if (!chk.url) return reply({ error: chk.error }, 400);
+  try {
+    if (body.action === "get") {
+      const { res, bytes } = await fetchCapped(chk.url, "image/*", 5_000_000);
+      const type = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      if (!/^image\/(jpeg|png|webp|gif)$/.test(type)) return reply({ error: "not_image" }, 400);
+      let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return reply({ data: `data:${type};base64,${btoa(bin)}` });
+    }
+    const { res, bytes, final } = await fetchCapped(chk.url, "text/html", 2_000_000);
+    if (!/html/i.test(res.headers.get("content-type") || "html")) return reply({ error: "not_page" }, 400);
+    const photos = findPhotos(new TextDecoder().decode(bytes), final.href, String(body.name || "").slice(0, 80));
+    return reply({ photos });
+  } catch (e) {
+    const m = String((e as Error)?.message || e);
+    return reply({ error: m === "blocked_site" ? "blocked_site" : m === "too_big" ? "too_big" : "fetch_failed" }, 502);
+  }
 }
