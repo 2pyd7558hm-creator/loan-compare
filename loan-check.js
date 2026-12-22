@@ -271,30 +271,24 @@
     }
     return out;
   }
-  // What taxes and insurance usually run, so Stephanie can see when a form's numbers look low (David 2026-12-22). A guide, never a fact about one home.
-  // Each state: effective property tax rate on owner-occupied homes, 2024 (Tax Foundation) and yearly home insurance for $400,000 of coverage, 2026 (NerdWallet). Refresh yearly.
-  const USUAL = Object.fromEntries("AL Alabama .37 4285,AK Alaska .94 1385,AZ Arizona .48 3415,AR Arkansas .56 4955,CA California .70 1820,CO Colorado .50 3910,CT Connecticut 1.54 2135,DE Delaware .54 1365,DC Washington DC 0 1645,FL Florida .78 2845,GA Georgia .79 3225,HI Hawaii .29 900,ID Idaho .50 2195,IL Illinois 1.88 3240,IN Indiana .76 2985,IA Iowa 1.33 3765,KS Kansas 1.21 5455,KY Kentucky .74 3795,LA Louisiana .55 2020,ME Maine .98 1525,MD Maryland .92 2375,MA Massachusetts 1.00 1645,MI Michigan 1.19 2415,MN Minnesota 1.00 3615,MS Mississippi .58 4445,MO Missouri .89 3805,MT Montana .61 3765,NE Nebraska 1.44 6015,NV Nevada .50 1635,NH New Hampshire 1.50 1500,NJ New Jersey 1.88 1480,NM New Mexico .63 2800,NY New York 1.30 1710,NC North Carolina .66 3025,ND North Dakota .92 3510,OH Ohio 1.36 2080,OK Oklahoma .79 7255,OR Oregon .81 1705,PA Pennsylvania 1.26 1720,RI Rhode Island 1.12 2230,SC South Carolina .49 3205,SD South Dakota 1.00 3965,TN Tennessee .52 4220,TX Texas 1.40 4915,UT Utah .48 1810,VT Vermont 1.51 1170,VA Virginia .78 2265,WA Washington .75 1880,WV West Virginia .51 2465,WI Wisconsin 1.32 2175,WY Wyoming .53 1805".split(",").map((s) => { const r = /^(\w\w) (.+) (\S+) (\S+)$/.exec(s); return [r[1], { name: r[2], tax: +r[3], ins: +r[4] }]; }));
-  const stateName = (st) => USUAL[st] ? USUAL[st].name : "";
-  // Their form has a condo or HOA certification fee. The building often carries its own policy, so a house's insurance is no guide, whatever kind of home they tapped
+  const NAMES = Object.fromEntries("AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DE Delaware,DC Washington DC,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming".split(",").map((s) => [s.slice(0, 2), s.slice(3)]));
+  const stateName = (st) => NAMES[st] || "";
+  // Their form has a condo or HOA certification fee
   const condoFee = (n) => ((n.form || {}).lines || []).some((l) => l[0] === "condo");
-  // Dollars a month for this price and state, or null. Insurance is sized to 80% of the price (the land isn't insured) with NerdWallet's cost by coverage; a condo's own policy is much smaller, so no figure.
-  function typical(n) {
-    const s = USUAL[n.state]; if (!s || !(n.price > 0)) return null; const cover = Math.min(800, Math.max(150, n.price * 0.0008));
-    const tax = s.tax ? n.price * s.tax / 1200 : null, condo = (n.q || {}).home === "condo" || condoFee(n), ins = condo ? null : s.ins * (465 + 5.06 * cover) / 2490 / 12;
-    return { tax, ins, both: tax === null ? null : tax + (ins || 0), name: s.name };
-  }
   const near5 = (v) => Math.round(v / 5) * 5, FIXABLE = { tax: "Property taxes", ins: "Home insurance", both: "Taxes and insurance", F: "Prepaids (F)", G: "Starting the escrow account (G)" };
-  // The lines to confirm or correct before we use them for both lenders (David 2026-12-22: only "so long as the other lender shows their accurate escrows").
-  // [{ k, label, said (null = not on the form), usual, why }]. n.fix answers them: a better number, or "ok".
+  // The home's monthly costs we were told: their form's, Stephanie's own numbers, and an HOA they told her. Never our estimates.
+  function knownCosts(n, raw) {
+    const h = homeCosts(n, raw), parts = h.parts.filter((p) => h.real || p.length > 3 || p[2] === "other");
+    return { ...h, parts, sum: parts.reduce((s, p) => s + p[1], 0) };
+  }
+  // "tax" and "ins" when they aren't in those costs
+  function notKnown(n, raw) { const has = knownCosts(n, raw).parts.map((p) => p[2]); return has.includes("both") || has.includes("all") ? [] : ["tax", "ins"].filter((k) => !has.includes(k)); }
+  // What the form itself shows is short: the year of insurance paid up front, and the start of the escrow account. She confirms or corrects these, since both lenders get the same figure.
+  // Whether taxes and insurance look right is Stephanie's call, from experience (David 2026-12-22): we show what's on the form and compare it to nothing.
+  // [{ k, label, said, usual, why }]. n.fix answers them: a better number, or "ok".
   function review(n) {
-    const t = typical(n), raw = homeCosts(n, true), out = [], f = n.form, h = n.home, purchase = n.purpose !== "Refinance" && n.purpose !== "Home Equity Loan";
-    const has = (k) => raw.real && raw.parts.find((p) => p[2] === k), put = (k, said, usual, why) => out.push({ k, label: FIXABLE[k], said, usual: usual === null ? null : near5(usual), why });
-    const whole = has("both") || has("all"), tax = has("tax"), ins = has("ins"), read = !!(h || f); // typed by hand: there was no form to be missing it
-    if (t && whole) { if (t.both && whole[1] < 0.7 * t.both) put("both", whole[1], t.both, "low"); }
-    else if (t) {
-      if (tax ? t.tax && tax[1] < 0.7 * t.tax : read && t.tax) put("tax", tax ? tax[1] : null, t.tax, tax ? "low" : "missing");
-      if (ins ? t.ins && ins[1] < 0.65 * t.ins : read && t.ins) put("ins", ins ? ins[1] : null, t.ins, ins ? "low" : "missing");
-    }
+    const raw = homeCosts(n, true), out = [], f = n.form, h = n.home, purchase = n.purpose !== "Refinance" && n.purpose !== "Home Equity Loan", ins = raw.real && raw.parts.find((p) => p[2] === "ins");
+    const put = (k, said, usual, why) => out.push({ k, label: FIXABLE[k], said, usual: near5(usual), why });
     if (f && f.F !== null && f.F !== undefined && purchase) {
       const at = moved({ ...n, fix: { ...n.fix, F: undefined } }), yr = at.ins * 12, had = f.insMonths !== null && f.insMonths !== undefined ? f.insMonths : ins && ins[1] ? Math.min(12, f.F / ins[1]) : f.F === 0 ? 0 : 12;
       if (had < 11 && yr > 0) put("F", f.F, at.F + (12 - had) * at.ins, "low");
@@ -315,19 +309,23 @@
     if (!(n.cash > 0)) return null; const by = moved(n).cash, k = checks(n), back = k.toYou === true, v = back ? n.cash - by : n.cash + by;
     return v > 0 ? { v, said: n.cash, more: by, toYou: back } : { v: n.cash, said: n.cash, more: 0, toYou: back };
   }
+  // Which of taxes and insurance she put higher than their form
+  const raised = (n) => ["tax", "ins", "both"].filter((k) => typeof (n.fix || {})[k] === "number" && n.fix[k] > (onForm(n, k) || 0));
+  // Dollars a month on their form, or null
+  function onForm(n, k) { const raw = homeCosts(n, true), p = raw.real && raw.parts.find((q) => q[2] === k || k === "both" && q[2] === "all"); return p ? p[1] : null; }
   // A note she can edit, never sent unless she picks it. Helpful, never that anyone did it on purpose.
   function draftNote(n, keys) {
-    const $ = (v) => "$" + Math.round(v).toLocaleString("en-US"), t = typical(n), x = n.fix || {}, r = review({ ...n, fix: {} }), st = t ? ` in ${t.name}` : "";
+    const $ = (v) => "$" + Math.round(v).toLocaleString("en-US"), x = n.fix || {};
     return keys.map((k) => {
-      const i = r.find((y) => y.k === k), raw = homeCosts(n, true).parts.find((p) => p[2] === k || k === "both" && p[2] === "all"), said = i ? i.said : homeCosts(n, true).real && raw ? raw[1] : null, to = typeof x[k] === "number" ? x[k] : i ? i.usual : t && t[k] ? near5(t[k]) : null, more = to && to > (said || 0) ? to : null;
-      if (k === "tax") return said === null ? `I don’t see property taxes in the payment on your form.${more ? ` For a home at this price${st}, I’d plan on about ${$(more)} a month.` : ""} It’s worth asking your lender about.` : `The property taxes on your form look low to me: ${$(said)} a month.${more ? ` For a home at this price${st}, I’d plan on something closer to ${$(more)}.` : ""} New homes are sometimes taxed on just the land at first, so it’s worth asking about.`;
-      if (k === "ins") return said === null ? `I don’t see home insurance in the payment on your form.${more ? ` I’d plan on about ${$(more)} a month.` : ""} A quick quote will tell you for sure.` : `The home insurance on your form looks low to me: ${$(said)} a month.${more ? ` I’d plan on something closer to ${$(more)}.` : ""} A quick quote will tell you for sure.`;
-      if (k === "both") return `The taxes and insurance on your form look low to me: ${said === null ? "" : $(said) + " a month."}${more ? ` For a home at this price${st}, I’d plan on something closer to ${$(more)}.` : ""} New homes are sometimes taxed on just the land at first, so it’s worth asking about.`;
+      const said = onForm(n, k), more = typeof x[k] === "number" && x[k] > (said || 0) ? x[k] : null, plan = more ? said === null ? ` I’d plan on about ${$(more)} a month.` : ` I’d plan on something closer to ${$(more)}.` : "";
+      if (k === "tax") return said === null ? `I don’t see property taxes in the payment on your form.${plan} It’s worth asking your lender about.` : `The property taxes on your form look low to me: ${$(said)} a month.${plan} New homes are sometimes taxed on just the land at first, so it’s worth asking about.`;
+      if (k === "ins") return (said === null ? "I don’t see home insurance in the payment on your form." : `The home insurance on your form looks low to me: ${$(said)} a month.`) + `${plan} A quick quote will tell you for sure.`;
+      if (k === "both") return `The taxes and insurance on your form look low to me: ${$(said || 0)} a month.${plan} New homes are sometimes taxed on just the land at first, so it’s worth asking about.`;
       if (k === "F") return "Most buyers pay a full year of home insurance at closing, and your form shows less than that. You may need a little more cash at closing, so it’s worth asking about.";
       return "The amount to start your escrow account looks low to me. You may need a little more cash at closing, so it’s worth asking about.";
     }).join("\n\n");
   }
-  // For Stephanie: other costs no lender controls that look low. Rules of thumb, not facts. Taxes, insurance, prepaids and escrow are in review().
+  // For Stephanie: other costs no lender controls that look low. Rules of thumb, not facts. Prepaids and escrow are in review().
   function lows(n) {
     const f = n.form, out = [], buy = n.purpose === "Purchase", $ = (v) => "$" + Math.round(v).toLocaleString("en-US"); if (!f) return out;
     if (f.days !== null && f.days <= 3) out.push(`Only ${f.days} day${f.days === 1 ? "" : "s"} of prepaid interest`);
@@ -604,6 +602,6 @@
     return `She looks up the rate for you herself. Lenders post new ones on weekday mornings, so she’ll price yours once they’re out ${end ? "Monday" : h < 8 ? "this morning" : "tomorrow"}.`;
   }
 
-  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, lessUpFront, span, homeCosts, stateName, typical, condoFee, review, moved, theirCash, draftNote, implied, impliedRaw, aprFits, feeTemplate, feeLines, feeSum, feeKind, linesOn, loanFees, feeTable, slimList, fullList, theirApr, KIND, checks, lows, restOf, ourCash, clientTab, addTab, sameAs, whenShe };
+  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, lessUpFront, span, homeCosts, knownCosts, notKnown, onForm, raised, stateName, condoFee, review, moved, theirCash, draftNote, implied, impliedRaw, aprFits, feeTemplate, feeLines, feeSum, feeKind, linesOn, loanFees, feeTable, slimList, fullList, theirApr, KIND, checks, lows, restOf, ourCash, clientTab, addTab, sameAs, whenShe };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LoanCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);
