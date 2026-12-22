@@ -9,7 +9,13 @@
   const pmt = (L, r, n) => { const i = r / 1200; return Math.round((i ? L * i / (1 - Math.pow(1 + i, -n)) : L / n) * 100) / 100; };
   const bal = (L, r, n, m) => { const i = r / 1200, p = pmt(L, r, n); return i ? L * Math.pow(1 + i, m) - p * (Math.pow(1 + i, m) - 1) / i : L - p * m; };
   const interest = (L, r, n, m) => pmt(L, r, n) * m - (L - bal(L, r, n, m));
-  const cost5 = (L, r, n, fees) => fees + interest(L, r, n, 60);
+  const costOver = (L, r, n, fees, years) => fees + interest(L, r, n, Math.min(n, years * 12));
+  // Paying x extra a month: how many months until it's gone, all the interest, and the first month the balance is down to `line`
+  function payoff(L, r, n, x, line) {
+    const i = r / 1200, p = pmt(L, r, n) + (x || 0); let b = L, int = 0, m = 0, hit = null;
+    while (b > 0.005 && m < n) { const z = b * i; int += z; b = Math.max(0, b + z - p); m++; if (hit === null && b <= line) hit = m; }
+    return { months: m, interest: int, hit };
+  }
   const aprOf = (L, r, n, charges, mi, miMonths) => {
     const p = pmt(L, r, n); let lo = 0, hi = 30;
     for (let k = 0; k < 60; k++) { const a = (lo + hi) / 2, i = a / 1200; let v = 0; for (let m = 1; m <= n; m++) v += (p + (m <= miMonths ? mi : 0)) / Math.pow(1 + i, m); if (v > L - charges) lo = a; else hi = a; }
@@ -132,7 +138,7 @@
       ok: true, issued: m(/DATE ISSUED\s+(\d{1,2}\/\d{1,2}\/\d{2,4})/i), term: between(+m(/LOAN TERM\s+(\d+)\s*(?:years|yrs?)/i), 5, 50),
       price: between(R(/^SALE PRICE$|^Appraised Value$|^Appraised Prop\S* Value$|^Estimated Prop\S* Value$|^Prop\S* Value$/i, p1), 10000, 50e6),
       purpose: m(/PURPOSE\s+(Purchase|Refinance|Construction|Home Equity Loan)/i), product: m(/PRODUCT\s+([^\n]*?(?:Fixed Rate|Adjustable Rate|Step Rate))/i),
-      type: types.length === 1 ? types[0] : null, locked: yes === no ? null : yes,
+      type: types.length === 1 ? types[0] : null, locked: yes === no ? null : yes, lockedTo: yes && !no ? m(/YES,?\s*until\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i) : null,
       state: states.length ? states[states.length - 1] : null,
       loan, rate: between(R(/^Interest Rate$/i, p1), 0.5, 25), pi: between(R(/^Monthly Principal (?:&|and) Interest$/i, p1), 20, 200000),
       mi: between(R(/^Mortgage Insurance$/i, p1), 0, 20000) || 0, doc: p1 >= 0 && (/statement of final loan terms/i.test(t1) || !/Loan Estimate/i.test(t1)) ? "Closing Disclosure" : "", A, points: A === null ? null : ptLine ? between(ptLine, 0, A) || 0 : 0,
@@ -190,21 +196,26 @@
     return aprOf(n.loan, rate, N, charges + (fha ? n.loan - n.loan / 1.0175 : 0) + n.loan * rate / 36500 * 15, n.mi || 0, miM);
   }
   // Works with whatever we have: a number they never gave stays null, and we only say who's cheaper when we can tell
-  function theirs(n) {
+  function theirs(n, years) {
     const N = n.term * 12, whole = n.loan && n.rate && n.term, has = (v) => v !== null && v !== undefined, fees = has(n.fees) ? n.fees - (n.credits || 0) : null;
-    return { rate: n.rate || null, apr: n.apr || null, fees, pi: n.pi || (whole && !n.odd ? pmt(n.loan, n.rate, N) : null), cost: whole && !n.odd && fees !== null ? cost5(n.loan, n.rate, N, fees) : null };
+    return { rate: n.rate || null, apr: n.apr || null, fees, pi: n.pi || (whole && !n.odd ? pmt(n.loan, n.rate, N) : null), cost: whole && !n.odd && fees !== null ? costOver(n.loan, n.rate, N, fees, years || 5) : null };
   }
+  // a.years: how long they'll keep it (5 when nobody said). a.call: what Stephanie picked, ours / same / theirs; without one, the math says.
+  // auto is what the math says: within about $100 a year is too close to call.
   function priced(n, a) {
-    const N = n.term * 12, fees = a.points + a.fees, yours = theirs(n);
-    const ours = { rate: a.rate, apr: a.apr, fees, pi: pmt(n.loan, a.rate, N), cost: cost5(n.loan, a.rate, N, fees) };
+    const N = n.term * 12, years = a.years || 5, fees = a.points + a.fees, yours = theirs(n, years);
+    const ours = { rate: a.rate, apr: a.apr, fees, pi: pmt(n.loan, a.rate, N), cost: costOver(n.loan, a.rate, N, fees, years) };
     const gap = yours.cost === null ? null : yours.cost - ours.cost;
-    return { yours, ours, gap, kind: gap === null ? (n.odd ? "look" : "part") : gap > 500 ? "less" : gap < -500 ? "keep" : "same" };
+    const auto = gap === null ? (n.odd ? "look" : "part") : gap > 100 * years ? "less" : gap < -100 * years ? "keep" : "same";
+    return { yours, ours, gap, years, auto, kind: { ours: "less", same: "same", theirs: "keep" }[a.call] || auto };
   }
   // How the average moved between two days, for this loan (null when we can't tell)
   /* ---- "Open as a client" (David 2026-12-22): the request becomes a client page, theirs beside ours ---- */
   // n: their numbers (plus any Stephanie filled in); a: her price. Returns the loan comparison tab and what staff should know, or null without a price and loan.
+  // When she picked "Theirs is better" the page is their loan only, with tools that help them with it, and nothing of ours (tabs = all of them).
   function clientTab(n, a, id) {
-    if (!(n.price > 0) || !(n.loan > 0) || !(n.term > 0) || !a || !(a.rate > 0)) return null;
+    const keep = !!a && a.call === "theirs"; if (keep && (n.odd || !n.rate)) return null;
+    if (!(n.price > 0) || !(n.loan > 0) || !(n.term > 0) || !a || !keep && !(a.rate > 0)) return null;
     const refi = /^(refinance|home equity)/i.test(n.purpose || ""), type = { FHA: "fha", VA: "va" }[n.type] || "conv", say = [];
     // The form's loan amount already has FHA's 1.75% (or the VA fee) in it; the workspace adds that by itself
     const base = type === "fha" ? n.loan / 1.0175 : Math.min(n.loan, type === "va" ? n.price : n.loan), p10 = type === "fha" ? 100 : 1000, down = Math.round((100 - base / n.price * 100) * p10) / p10;
@@ -212,15 +223,22 @@
     const pmi = down >= 20 ? 0 : n.term <= 15 ? 0.3 : down < 5 ? 0.45 : down < 10 ? 0.47 : down < 15 ? 0.45 : 0.3; // the workspace's own starting rates
     const mi = type === "conv" ? down < 20 && n.mi > 0 ? { mi: +(n.mi * 1200 / base).toFixed(4), miMode: "usd", miUsd: n.mi } : { mi: pmi } : { mi: type === "fha" ? 0.55 : 0 };
     const opt = (name, rate, points, fees) => { let left = fees; if (left < 0) { points += left; left = 0; } return { name, type, term: n.term, rate, points: +(points / n.loan * 100).toFixed(3) || 0, fees: Math.round(left), downPct: down, ...mi }; };
-    const ours = opt(`With us, ${n.term} Yr Fixed`, a.rate, a.points, a.fees), list = [ours];
+    const list = keep ? [] : [opt(`With us, ${n.term} Yr Fixed`, a.rate, a.points, a.fees)];
     if (n.odd) say.push("Their loan isn't a plain fixed loan, so only ours is in. Add theirs by hand.");
     else if (!n.rate) say.push("We don't have their rate, so only ours is in.");
     else { const pts = n.points || 0, has = n.fees !== null && n.fees !== undefined; list.unshift(opt("Your other offer", n.rate, has ? pts : 0, has ? n.fees - pts - (n.credits || 0) : 0)); if (!has) say.push("We don't have their lender fees, so option A shows $0 for them. Add them before you share it."); }
     if (!["Conventional", "FHA", "VA"].includes(n.type)) say.push("We couldn't tell the loan type, so it's set up as conventional.");
     if (type === "va") say.push("Check the VA funding fee.");
     if (type === "conv" && down < 20 && !(n.mi > 0)) say.push("Mortgage insurance is an estimate.");
+    const taxes = Math.round(n.price * 0.008), insurance = Math.round(n.price * 0.0055), more = [];
+    if (keep) {
+      const rest = Math.round(((taxes + insurance) / 12 + (type === "conv" ? n.mi || base * (mi.mi || 0) / 1200 : base * (mi.mi || 0) / 1200)) * 100) / 100;
+      more.push({ id: id + "x", kind: "amort", title: "Pay less interest", shared: true, theirs: true, data: { loan: Math.round(n.loan), rate: n.rate, term: n.term, extra: 200, lump: 0, lumpYear: 5, yearly: 0, schedule: false, opt: "", other: rest, roundTo: 0 } },
+        { id: id + "e", kind: "equity", title: "Your equity", shared: true, theirs: true, data: { mode: "equity", st: n.state || "CO", apprSrc: "custom", appr: 3, price: n.price, downPct: down, rate: n.rate, term: n.term, years: 10, asking: n.price, over: 15000, value: n.price } });
+    }
     const title = `${refi ? "Refinance" : "Purchase"} Options: ${type === "conv" ? "" : n.type + " "}${n.term} Yr Fixed`;
-    return { refi, title, say, tab: { id, kind: "compare", title: "Your other offer", shared: true, needFees: refi ? "refi" : "purchase", data: { price: n.price, taxes: Math.round(n.price * 0.008), insurance: Math.round(n.price * 0.0055), hoa: 0, appreciation: 3, horizon: 7, taxPct: 0.8, insPct: 0.55, payoff: null, irrrl: false, closing: { template: "", items: [] }, scenarios: list } } };
+    const tab = { id, kind: "compare", title: keep ? "Your loan" : "Your other offer", shared: true, ...(keep ? { theirs: true } : {}), needFees: refi ? "refi" : "purchase", data: { price: n.price, taxes, insurance, hoa: 0, appreciation: 3, horizon: a.years || 7, ...(keep && !refi ? { frefi: { on: true, yr: 3, drop: 1, fixed: false, rate: null, cost: null, roll: true, view: "today" } } : {}), taxPct: 0.8, insPct: 0.55, payoff: null, irrrl: false, closing: { template: "", items: [] }, scenarios: list } };
+    return { refi, title, say, tab, tabs: [tab, ...more] };
   }
   // A client's saved tabs plus this one. Everything already there stays exactly as it was; older files held one comparison without tabs.
   function addTab(data, tab, id) {
@@ -246,6 +264,6 @@
     return `She looks up the rate for you herself. Lenders post new ones on weekday mornings, so she’ll price yours once they’re out ${end ? "Monday" : h < 8 ? "this morning" : "tomorrow"}.`;
   }
 
-  const api = { STATES, pmt, bal, interest, cost5, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, clientTab, addTab, sameAs, whenShe };
+  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, clientTab, addTab, sameAs, whenShe };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LoanCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);

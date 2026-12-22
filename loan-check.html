@@ -61,6 +61,11 @@ th, td { padding: 10px 8px; text-align: right; font-weight: 700 } tbody th { tex
 .ok { display: flex; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--muted) } .ok input { width: 22px; height: 22px; flex: none; accent-color: var(--deep); margin: 0 }
 footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(--muted); display: grid; gap: 8px }
 .ehl { display: flex; gap: 8px; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: .04em }
+.gain { background: var(--tint); border-radius: 12px; padding: 12px 14px } .gain b { display: block; font: 600 25px/1.15 Lora, Georgia, serif; margin-bottom: 2px }
+.big { font: 600 44px/1 Lora, Georgia, serif } .bar { display: flex; gap: 2px; height: 14px; border-radius: 9px; overflow: hidden } .ky { display: grid; grid-template-columns: 14px 1fr auto; gap: 5px 9px; align-items: center } .ky i { width: 12px; height: 12px; border-radius: 4px } .ky b { text-align: right }
+.tk { display: grid; grid-template-columns: 24px 1fr; gap: 10px; cursor: pointer } .tk input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--deep) } .tk small { display: block; font-size: 15px; color: var(--muted) } .tk input:checked + span b { color: var(--muted) }
+.back { background: var(--navy); color: #fff } .back .btn.o { background: none; color: #fff; border-color: #fff } .back .call { color: #fff } .back .two { align-items: stretch }
+[hidden] { display: none !important }
 .done { text-align: center; justify-items: center; padding-top: 40px } .done img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover }
 @media (max-width: 350px) { th, td { padding: 9px 5px; font-size: 15px } .two { grid-template-columns: 1fr } }
 </style>
@@ -70,7 +75,7 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
 <div class="pre" id="pre" hidden>Preview. Not public yet, and Send doesn’t send.</div>
 <div id="app"></div>
 <noscript><main><p>This page needs JavaScript. You can call or text Stephanie at (303) 931-6776.</p></main></noscript>
-<script src="loan-check.js?v=20261222c"></script>
+<script src="loan-check.js?v=20261222d"></script>
 <script>
 (function () {
   const LC = window.LoanCheck, $ = (s, r) => (r || document).querySelector(s), app = $("#app");
@@ -82,7 +87,7 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   const SCORES = [["740", "740+"], ["680", "680 to 739"], ["620", "620 to 679"], ["500", "Under 620"], ["0", "Not sure"]], LIVES = [["yes", "Yes"], ["second", "Second home"], ["no", "No, a rental"]];
   const TYPES = [["Conventional", "Conventional"], ["FHA", "FHA"], ["VA", "VA"], ["Other", "Other or not sure"]];
   const HOMES = [["house", "House or townhome"], ["condo", "Condo"], ["units", "2 to 4 units"], ["manufactured", "Manufactured"]], YN = [["yes", "Yes"], ["no", "No"]];
-  const CLOSES = [["soon", "Under 3 weeks"], ["ok", "3 weeks or more"], ["none", "No date yet"]], label = (l, v) => (l.find((x) => x[0] === v) || ["", ""])[1];
+  const CLOSES = [["soon", "Under 3 weeks"], ["ok", "3 weeks or more"], ["none", "No date yet"]], KEEPS = [["3", "About 3 years"], ["5", "About 5"], ["7", "About 7"], ["10", "10 or more"], ["0", "Not sure"]], label = (l, v) => (l.find((x) => x[0] === v) || ["", ""])[1];
   let S, cfg = { live: false }, lic = null, tsToken = "", tsId = null, verified = false;
   const fresh = () => ({ at: "add", n: null, q: {}, err: "", warned: "", byHand: false });
   S = fresh();
@@ -127,7 +132,7 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     return `<main>${hero("Your offer", none ? "No numbers yet. That’s okay." : big, none ? "Stephanie can start with a few quick answers." : say)}
       ${none ? "" : `<div class="card rows">${rows.map(([a, b]) => row(a, b || LATER)).join("")}<button type="button" class="btn q" data-go="fix">Fix or add a number</button></div>`}
       ${n.odd && n.pi && n.rate ? '<p class="note">The payment doesn’t match a plain fixed loan at that rate. If a number looks wrong, fix it. If not, carry on and Stephanie will look.</p>' : ""}
-      ${away ? AWAY() : `<div class="card"><div class="steph"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><p>Rates change all the time. Stephanie will pull today’s and send you both, side by side.</p></div><button type="button" class="btn" data-go="taps">Let us run today’s rates</button><a class="call" href="tel:+13039316776">Or call (303) 931-6776</a></div>`}${again}${FOOT}</main>`;
+      ${away ? AWAY() : `<div class="card"><div class="steph"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><p>Rates change all the time. Stephanie will pull today’s, compare them with yours, and send you what she finds.</p></div><button type="button" class="btn" data-go="taps">Let us run today’s rates</button><a class="call" href="tel:+13039316776">Or call (303) 931-6776</a></div>`}${again}${FOOT}</main>`;
   };
   const where = () => whereIs(S.n && S.n.state);
   const AWAY = () => `<div class="card"><h2>We don’t lend in ${esc(S.n.state)}</h2><p>We can’t price this one, but these are good to ask your lender.</p>${[S.n.points > 0 ? "What’s my rate with no points?" : "", S.n.locked === false ? "When can we lock it?" : "", "Which lender fees can come down?"].filter(Boolean).map((x) => `<p class="say">“${x}”</p>`).join("")}</div>`;
@@ -158,18 +163,18 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     return `<main><h1 tabindex="-1">A few quick taps</h1><p>They help Stephanie price it right. Skip any you like.</p><form id="taps" class="card" style="gap:18px" novalidate>
       ${has(n.loan) ? "" : money("loan", "About how much is the loan?")}${has(n.price) ? "" : money("price", ref ? "About what is the home worth?" : "About what is the home price?")}
       ${pick("score", "Rough credit score", SCORES, q.score)}${has(n.purpose) && n.purpose !== "Construction" ? "" : pick("purpose", "What’s it for?", [["Purchase", "Buying"], ["Refinance", "Refinancing"]], n.purpose)}${ref ? pick("cashout", "Taking cash out?", YN, q.cashout) : ""}
-      ${has(n.type) ? "" : pick("type", "What kind of loan?", TYPES, n.type)}${pick("live", "Will you live there?", LIVES, q.live)}${pick("home", "What kind of home?", HOMES, q.home)}${pick("close", "When do you close?", CLOSES, q.close)}
+      ${has(n.type) ? "" : pick("type", "What kind of loan?", TYPES, n.type)}${pick("live", "Will you live there?", LIVES, q.live)}${pick("home", "What kind of home?", HOMES, q.home)}${pick("close", "When do you close?", CLOSES, q.close)}${pick("keep", "How long do you plan to keep this loan?", KEEPS, q.keep)}
       ${has(n.state) ? "" : sel("state", "Which state is it in?", states())}
       <button class="btn">Next</button></form><button type="button" class="btn q" data-go="back">Back</button>${FOOT}</main>`;
   };
   // The words by the box must match draft-reader's CONSENT_TEXT exactly, or the request is refused
-  V.send = () => `<main><h1 tabindex="-1">Where should Stephanie send it?</h1><p>${LC.whenShe(new Date())}${whereIs(S.n.state) === "teammate" ? " A teammate licensed in your state may be the one to reply." : ""}</p>${S.q.close === "soon" ? '<p class="note">You’re closing soon, and switching lenders could delay it. She’ll tell you if it’s worth it.</p>' : ""}<form id="send" class="card" novalidate>
+  V.send = () => `<main><h1 tabindex="-1">Where should Stephanie send it?</h1><p>${LC.whenShe(new Date())}${whereIs(S.n.state) === "teammate" ? " A teammate licensed in your state may be the one to reply." : ""} <b>A phone or an email is enough.</b></p>${S.q.close === "soon" ? '<p class="note">You’re closing soon, and switching lenders could delay it. She’ll tell you if it’s worth it.</p>' : ""}<form id="send" class="card" novalidate>
     <label class="f">Your name${S.name ? "<small>From your Loan Estimate. Change it if you like.</small>" : ""}<input id="fn" autocomplete="name" maxlength="60" value="${esc(S.name || "")}"></label><label class="f">Mobile phone<input id="ph" type="tel" autocomplete="tel" maxlength="30"></label><label class="f">Email<input id="em" type="email" autocomplete="email" maxlength="120"></label>
     <label class="ok"><input type="checkbox" id="ok"><span id="okText">By checking this box and clicking "Send", I agree that That Mortgage Couple and Xpert Home Lending, Inc. (NMLS #2179191) may contact me at the phone number and email I entered, including by calls and texts that may use automated technology, about my home loan question and related offers. Consent is not required to get a loan; you can call us instead at (303) 931-6776. Message and data rates may apply. Reply STOP to any text to opt out. I agree to the <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Terms of Use</a>.</span></label>
     <div id="ts"></div><p class="err" id="err" role="alert"></p><button class="btn" id="go">Send</button></form>
     ${(cfg.live !== true || cfg.test === true) && S.shape && !S.name ? `<details class="card" id="shape"><summary><b>Test version only: why is the name blank?</b></summary><p class="small">This is the layout we found around the name. Every letter shows as A and every number as 9, so it’s safe to screenshot for Claude.</p><pre style="overflow:auto;font-size:11px;line-height:1.5;margin:0">${esc(S.shape)}</pre></details>` : ""}
     <details class="card"><summary><b>What she gets</b></summary><p class="small" style="white-space:pre-line">Your name and contact details, and:\n${esc(forSteph())}\n\nNot the Loan Estimate file. We never have it.</p></details><button type="button" class="btn q" data-go="taps">Back</button>${FOOT}</main>`;
-  V.done = () => `<main class="done"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><h1 tabindex="-1">${cfg.live === true ? "Stephanie’s on it." : "Preview: nothing was sent."}</h1>${cfg.live === true ? `<p>${LC.whenShe(new Date())} You’ll get a private link with both, side by side.</p>` : '<a class="btn" href="loan-checks.html?example=1">See what Stephanie would get</a>'}<p>Can’t wait? Call or text <a href="sms:+13039316776">(303) 931-6776</a>.</p>${again}${FOOT}</main>`;
+  V.done = () => `<main class="done"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><h1 tabindex="-1">${cfg.live === true ? "Stephanie’s on it." : "Preview: nothing was sent."}</h1>${cfg.live === true ? `<p>${LC.whenShe(new Date())} You’ll get a private link with what she finds.</p>` : '<a class="btn" href="loan-checks.html?example=1">See what Stephanie would get</a>'}<p>Can’t wait? Call or text <a href="sms:+13039316776">(303) 931-6776</a>.</p>${again}${FOOT}</main>`;
 
   function forSteph() {
     const n = S.n, q = S.q, y = LC.theirs(n), x = [], add = (l, v) => { if (v) x.push(`${l}: ${v}`); }, miss = [];
@@ -177,7 +182,7 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     need("Loan", n.loan && usd(n.loan)); need("Term", n.term && n.term + " years"); need("Rate", n.rate && pct(n.rate)); need("APR", n.apr && pct(n.apr)); need("Payment", y.pi && usd(y.pi)); need("Points and lender fees", y.fees !== null && usd(y.fees));
     add("Points", n.points > 0 && usd(n.points)); add("Lender credits", n.credits > 0 && usd(n.credits)); add("Cash to close", has(n.cash) && usd(n.cash)); add("Rate locked", n.locked === true ? "yes" : n.locked === false ? "no" : "");
     need("Home price", n.price && usd(n.price) + (n.loan && n.loan < n.price ? ` (${Math.round(100 - n.loan / n.price * 100)}% down or equity)` : "")); need("State", n.state); need("Loan type", n.type); need("For", { Purchase: "buying", Refinance: "refinancing" }[n.purpose] || n.purpose); add("Product", n.product); add("Date issued", n.issued); add("Form", n.doc);
-    need("Credit range", label(SCORES, q.score)); need("Will live there", label(LIVES, q.live)); need("Kind of home", label(HOMES, q.home)); need("Closing", label(CLOSES, q.close)); add("Taking cash out", label(YN, q.cashout));
+    need("Credit range", label(SCORES, q.score)); need("Will live there", label(LIVES, q.live)); need("Kind of home", label(HOMES, q.home)); need("Closing", label(CLOSES, q.close)); need("Plans to keep the loan", label(KEEPS, q.keep)); add("Taking cash out", label(YN, q.cashout));
     if (n.odd) x.push("Heads up: the payment doesn't match a plain fixed loan at that rate.");
     if (miss.length) x.push(`Still to find out: ${miss.join(", ")}`);
     if (Object.keys(n).length) x.push(S.byHand ? "They typed these numbers." : "Read from their PDF on their own device."); if (from) x.push(`Came from: ${from}`);
@@ -186,7 +191,7 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   // The same numbers for loan-checks.html. Only these fields, so nothing else can slip in.
   function forStaff() {
     const n = S.n, o = { q: S.q, from };
-    for (const k of ["issued", "loan", "price", "rate", "apr", "term", "fees", "points", "credits", "mi", "pi", "cash", "type", "purpose", "state", "locked", "odd", "doc"]) if (has(n[k])) o[k] = n[k];
+    for (const k of ["issued", "loan", "price", "rate", "apr", "term", "fees", "points", "credits", "mi", "pi", "cash", "type", "purpose", "state", "locked", "lockedTo", "odd", "doc"]) if (has(n[k])) o[k] = n[k];
     return o;
   }
 
@@ -197,19 +202,71 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     const { numbers: n, answer: a, first_name, created_at } = S.r, c = LC.priced(n, a), at = new Date(created_at), y = c.yours, o = c.ours, w = c.kind === "less" ? 1 : c.kind === "keep" ? 0 : -1;
     const time = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), old = Date.now() - at > 864e5;
     const r = (l, x, z) => `<tr><th scope="row">${l}</th><td${w === 0 ? ' class="win"' : ""}>${x}</td><td${w === 1 ? ' class="win"' : ""}>${z}</td></tr>`, g = usd(Math.round(Math.abs(c.gap || 0) / 100) * 100), hi = first_name ? esc(LC.firstNames(first_name)) + ", " : "";
-    const T = { less: [hi ? hi + "this could cost you less." : "This could cost you less.", `Stephanie’s price costs about ${g} less over 5 years.`], keep: [hi ? hi + "keep the one you have." : "Keep the one you have.", `It costs about ${g} less over 5 years than what Stephanie can do.`], part: ["Here’s today’s price.", "We don’t have all of your lender’s numbers, so compare it with your own form."],
-      same: ["They’re about the same.", "Stay with the lender you’re comfortable with."], look: ["Here are both, side by side.", "They’re different kinds of loans, so talk it through with Stephanie before you pick."] }[c.kind];
-    return `<main>${MUST}${hero("Priced by Stephanie", T[0], T[1])}<div class="card"><table><thead><tr><td></td><th scope="col">Yours</th><th scope="col">Stephanie’s</th></tr></thead><tbody>${r("Rate", y.rate ? pct(y.rate) : NONE, pct(o.rate))}${r("APR", y.apr ? y.apr.toFixed(3) + "%" : NONE, o.apr.toFixed(3) + "%")}${r("Payment", y.pi ? usd(y.pi) : NONE, usd(o.pi))}${r("Points and fees", y.fees !== null ? usd(y.fees) : NONE, usd(o.fees))}${c.gap === null ? "" : r("Cost over 5 years", usd(y.cost), usd(o.cost))}</tbody></table>
+    const T = { less: [hi ? hi + "this could cost you less." : "This could cost you less.", `Stephanie’s price costs about ${g} less over ${c.years} years.`], part: ["Here’s today’s price.", "We don’t have all of your lender’s numbers, so compare it with your own form."],
+      same: ["They’re about the same.", `${Math.abs(c.gap || 0) >= 50 ? `${c.gap > 0 ? "Stephanie’s" : "Yours"} costs about ${g} less over ${c.years} years. ` : ""}Go with the lender you’re comfortable with.`], look: ["Here are both, side by side.", "They’re different kinds of loans, so talk it through with Stephanie before you pick."] }[c.kind];
+    return `<main>${MUST}${hero("Priced by Stephanie", T[0], T[1])}<div class="card"><table><thead><tr><td></td><th scope="col">Yours</th><th scope="col">Stephanie’s</th></tr></thead><tbody>${r("Rate", y.rate ? pct(y.rate) : NONE, pct(o.rate))}${r("APR", y.apr ? y.apr.toFixed(3) + "%" : NONE, o.apr.toFixed(3) + "%")}${r("Payment", y.pi ? usd(y.pi) : NONE, usd(o.pi))}${r("Points and fees", y.fees !== null ? usd(y.fees) : NONE, usd(o.fees))}${c.gap === null ? "" : r(`Cost over ${c.years} years`, usd(y.cost), usd(o.cost))}</tbody></table>
       <p class="small">Stephanie’s: ${n.term}-year fixed${!n.type || n.type === "Other" ? "" : " " + esc(n.type)}, ${n.term * 12} payments, ${usd(n.loan)} loan, ${usd(a.points)} in points, ${usd(a.fees)} in lender fees. Not locked. Payment is principal and interest; taxes, insurance and mortgage insurance are extra. Cost is points, lender fees and interest.</p></div>
       ${a.note ? `<div class="card"><div class="steph"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><p>${esc(a.note)}</p></div></div>` : ""}
       <div class="card"><h2>Rates change all the time</h2><p>${n.issued ? `Yours was written ${day(n.issued)}. ` : ""}Stephanie’s is from ${time}.${n.issued ? " So part of the difference can be the market, not the lender." : ""}${old ? " <b>Ask her for today’s before you decide.</b>" : ""}</p></div>
       <div class="card"><a class="btn${c.kind === "less" ? "" : " o"}" href="sms:+13039316776">Text Stephanie</a><a class="call" href="tel:+13039316776">Or call (303) 931-6776</a></div>${FOOT}</main>`;
   };
+  /* ---- Their offer beats ours (David 2026-12-22): say so, never show our higher rate, and give them their own loan back, clearer than
+     the form, with things that help. Every number here is theirs or worked out from theirs; what we don't have is left out. ---- */
+  const span = (m) => { const y = Math.floor(m / 12), r = m % 12; return [y ? `${y} year${y > 1 ? "s" : ""}` : "", r ? `${r} month${r > 1 ? "s" : ""}` : ""].filter(Boolean).join(", "); };
+  const near = (v) => usd(Math.round(v / 100) * 100);
+  const plain = (n) => !!(n.loan && n.rate && n.term && !n.odd);
+  function saved(n, x) {
+    const N = n.term * 12, a = LC.payoff(n.loan, n.rate, N, 0, 0), b = LC.payoff(n.loan, n.rate, N, x, 0), less = a.interest - b.interest;
+    return less < 100 ? "" : `<div class="gain"><b>About ${near(less)} less interest</b>${a.months > b.months ? `And paid off ${span(a.months - b.months)} sooner.` : ""}</div>`;
+  }
+  const canDrop = (n) => plain(n) && n.type === "Conventional" && n.mi > 0 && n.price && n.loan > 0.8 * n.price;
+  function drops(n, x) {
+    const N = n.term * 12, line = 0.8 * n.price, a = LC.payoff(n.loan, n.rate, N, 0, line).hit, b = LC.payoff(n.loan, n.rate, N, x, line).hit;
+    return `In about <b>${span(a)}</b> you’d owe 80% of ${n.purpose === "Refinance" ? "the home’s value" : "the price"}, and you can ask to stop paying ${usd(n.mi)} a month.${b < a ? ` With ${usd(x)} extra, about <b>${span(b)}</b>.` : ""}`;
+  }
+  const tick = (id, t, d) => `<label class="tk"><input type="checkbox"${id ? ` id="${id}"` : ""}><span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span></label>`;
+  V.keep = () => {
+    const { numbers: n, answer: a, first_name } = S.r, y = LC.theirs(n), hi = first_name ? esc(LC.firstNames(first_name)) + ", you’ve" : "You’ve", tools = plain(n), x = S.x, done = S.r.checkin && (S.r.checkin.before || S.r.checkin.rates);
+    const parts = y.pi ? [["Loan", y.pi, "#1B2A3A"], n.mi > 0 && ["Mortgage insurance", n.mi, "#3CC0C1"], n.price && ["Property taxes", n.price * 0.008 / 12, "#8FA3B3"], n.price && ["Home insurance", n.price * 0.0055 / 12, "#D9B98A"]].filter(Boolean).map(([l, v, c]) => [l, Math.round(v), c]) : [];
+    const facts = [n.loan && usd(n.loan), n.term && `${n.term} years`, n.rate && `${pct(n.rate)} rate`, n.apr && `${pct(n.apr)} APR`].filter(Boolean).join(" · "), to = n.lockedTo && LC.isoDate(n.lockedTo);
+    const list = [tick("", "Is your rate locked?", n.locked === true ? `Your form says yes${to ? `, until ${day(to)}` : ""}. Ask what happens if closing runs past ${to ? "it" : "the lock"}.` : n.locked === false ? "Your form says not yet, so it can still move. Ask when you can lock it." : "Ask, and get the date it runs out."),
+      n.points > 0 ? tick("", `You’re paying ${usd(n.points)} in points`, "Ask for the rate without them. They only pay off if you keep the loan long enough.") : "",
+      tick("", "Know which fees can move", "The lender’s own fees generally shouldn’t go up unless something about your loan changes. Services you choose yourself can."),
+      tick("", "Compare your final numbers", "Your Closing Disclosure comes at least 3 business days before closing. Check it against this offer.")].join("");
+    return `<div class="lead"><div><h1 tabindex="-1">${hi} got a good offer. We’d keep it.</h1><p>We ran ${new Date(S.r.created_at).toLocaleDateString("en-US", { month: "long", day: "numeric" })}’s rates and can’t beat it.${tools ? " So here’s your loan, made easier to use." : ""}</p></div></div><main>
+      <p class="note"><b>This is your offer from another lender, using the numbers you gave us. It isn’t a loan offer or a rate from us.</b></p>
+      ${a.note ? `<div class="card"><div class="steph"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><p>${esc(a.note)}</p></div></div>` : ""}
+      ${parts.length ? `<div class="card"><span>${n.price ? "Your monthly payment" : "Your payment, before taxes and insurance"}</span><div class="big">${usd(parts.reduce((s, p) => s + p[1], 0))}</div>${parts.length > 1 ? `<div class="bar" aria-hidden="true">${parts.map((p) => `<i style="flex:${p[1]};background:${p[2]}"></i>`).join("")}</div><div class="ky">${parts.map((p) => `<i style="background:${p[2]}"></i><span>${p[0]}</span><b>${usd(p[1])}</b>`).join("")}</div>` : ""}<p class="small">${facts}${n.rate && !n.apr ? ". Your APR is on page 3 of your form" : ""}${n.price ? "<br>Taxes and home insurance are our estimates." : ""}</p></div>` : facts ? `<div class="card"><p>${facts}</p></div>` : ""}
+      ${tools ? `<div class="card"><h2>Pay less interest</h2><fieldset><legend>Add a little each month</legend><div class="pick">${[100, 200, 400].map((v) => `<label><input type="radio" name="extra" value="${v}"${v === x ? " checked" : ""}><span>${usd(v)}</span></label>`).join("")}<label><input type="radio" name="extra" value="own"><span>Other</span></label></div></fieldset><label class="f" id="ownBox" hidden>Extra each month $<input id="own" inputmode="decimal" maxlength="7" autocomplete="off"></label><div id="gain" role="status">${saved(n, x)}</div></div>` : ""}
+      ${canDrop(n) ? `<div class="card"><h2>Drop the mortgage insurance</h2><p id="drop">${drops(n, x)}</p></div>` : ""}
+      ${tools && n.rate > 2 ? `<div class="card"><h2>If rates drop later</h2><p>A rate 1% lower would be about <b>${usd(LC.pmt(n.loan, n.rate, n.term * 12) - LC.pmt(n.loan, n.rate - 1, n.term * 12))} less a month</b>, before refinance costs. Nobody knows if rates will drop.</p></div>` : ""}
+      <div class="card"><h2>Before you close</h2>${list}</div>
+      <div class="card back"><h2>We’re your backup</h2><p>If your numbers, rate or closing date change, call or text Stephanie. She’ll take a fresh look.</p><div class="two"><a class="btn" href="stephanie.vcf" download="Stephanie Cramm.vcf">Save her number</a><a class="btn o" href="sms:+13039316776">Text Stephanie</a></div><a class="call" href="tel:+13039316776">(303) 931-6776</a></div>
+      <div class="card" id="ci">${done ? THANKS(S.r.checkin) : `<h2>Want us to check in?</h2><form id="checkin" novalidate class="more" style="padding:0">${tick("ciB", "Once, before I close")}<label class="f" id="ciD" hidden>When do you close? <small>If you know</small><input type="date" id="ciDate"></label>${tick("ciR", "Later, if rates drop enough to matter")}<p class="err" id="err" role="alert"></p><button class="btn o">Yes, please</button></form>`}</div>${FOOT}</main>`;
+  };
+  const THANKS = (c) => `<h2 tabindex="-1">Got it</h2><p>Stephanie will check in ${[c.before ? "once before you close" : "", c.rates ? "later if rates drop enough to matter" : ""].filter(Boolean).join(", and ")}.</p>`;
+  async function useCheckin() {
+    const c = { before: $("#ciB").checked, rates: $("#ciR").checked, closing: $("#ciB").checked && $("#ciDate").value || null }, b = $("#checkin button");
+    if (!c.before && !c.rates) { $("#err").textContent = "Tick one or both first."; return; }
+    b.disabled = true; let ok = S.k === "example";
+    if (!ok) ok = await json(SUPABASE_URL + "/rest/v1/rpc/loan_check_checkin", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY }, body: JSON.stringify({ p_key: S.k, p_before: c.before, p_rates: c.rates, p_closing: c.closing }) }) === true;
+    if (!ok) { b.disabled = false; $("#err").textContent = "That didn’t save. Please try again, or text Stephanie."; return; }
+    $("#ci").innerHTML = THANKS(c); $("#ci h2").focus();
+  }
+  function extra(e) {
+    const own = $("#own"), t = e.target; if (S.at !== "keep") return;
+    if (t.id === "ciB") $("#ciD").hidden = !t.checked;
+    if (t.name === "extra") { $("#ownBox").hidden = t.value !== "own"; if (t.value === "own") own.focus(); }
+    if (t.name !== "extra" && t !== own) return;
+    const v = $("input[name=extra]:checked").value, n = S.r.numbers, x = v === "own" ? num(own.value) : +v; S.x = x > 0 ? Math.min(x, 50000) : 0;
+    $("#gain").innerHTML = saved(n, S.x); if ($("#drop")) $("#drop").innerHTML = drops(n, S.x);
+  }
+  app.addEventListener("input", extra);
   async function openAnswer(k) {
     S.at = "wait"; draw(); await ready; let j = null;
     if (k === "example") { try { j = JSON.parse(sessionStorage.getItem("lcAnswer")); } catch (_) { j = null; } $("#pre").hidden = false; $("#pre").textContent = "Example. This is what the borrower opens."; }
     else if (/^[0-9a-f-]{36}$/i.test(k)) j = await json(SUPABASE_URL + "/rest/v1/rpc/loan_check_answer", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY }, body: JSON.stringify({ p_key: k }) });
-    S.r = j; S.at = j && j.numbers && j.answer ? "priced" : "gone"; draw();
+    S.r = j; S.k = k; S.at = !(j && j.numbers && j.answer) ? "gone" : j.answer.call === "theirs" || j.answer.rate && LC.priced(j.numbers, j.answer).kind === "keep" ? "keep" : "priced"; if (S.at === "keep") S.x = 200; draw();
   }
 
   /* ---- Moving around ---- */
@@ -242,10 +299,10 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     if (S.at !== "add") return; if (!r.ok) return fail(r.why);
     // Whatever we found is enough. Nothing here may stop them (David got stuck on a missing APR, 2026-12-22).
     const { ok, A, adds_up, names, shape, ...n } = r; S.name = names; S.shape = shape; // the name only fills in the send form, never the numbers
-    n.fees = A; n.issued = LC.isoDate(n.issued); n.odd = odd(n);
+    n.fees = A; n.issued = LC.isoDate(n.issued); n.lockedTo = LC.isoDate(n.lockedTo); n.odd = odd(n);
     S.err = ""; S.byHand = false; S.q = n.doc ? { close: "soon" } : {}; S.n = n; go("offer");
   });
-  app.addEventListener("submit", (e) => { e.preventDefault(); ({ fix: useFix, taps: useTaps, send: useSend })[e.target.id](e.target); });
+  app.addEventListener("submit", (e) => { e.preventDefault(); ({ fix: useFix, taps: useTaps, send: useSend, checkin: useCheckin })[e.target.id](e.target); });
   const num = (v) => { const t = String(v || "").replace(/[$,%\s]/g, ""); return t === "" ? null : /^\d*\.?\d+$|^\d+\.$/.test(t) ? +t : NaN; };
   const OK = { loan: [5000, 20e6, "loan amount"], price: [5000, 50e6, "home price"], rate: [0.5, 25, "rate"], apr: [0.5, 30, "APR"], pi: [20, 200000, "payment"], fees: [0, 200000, "lender fees"], points: [0, 200000, "points"], credits: [0, 200000, "lender credits"], cash: [0, 20e6, "cash to close"] };
   const fine = (k, v) => v === null || v >= OK[k][0] && v <= OK[k][1];
@@ -259,7 +316,7 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     n.odd = odd(n); S.warned = ""; S.n = n; go("offer");
   }
   async function useTaps(f) {
-    const d = new FormData(f), n = S.n = { ...S.n }; for (const k of ["score", "live", "home", "close", "cashout"]) if (d.get(k)) S.q[k] = d.get(k);
+    const d = new FormData(f), n = S.n = { ...S.n }; for (const k of ["score", "live", "home", "close", "keep", "cashout"]) if (d.get(k)) S.q[k] = d.get(k);
     for (const k of ["type", "purpose", "state"]) if (d.get(k)) n[k] = d.get(k);
     for (const k of ["loan", "price"]) if (d.has(k)) { const v = num(d.get(k)); if (v !== null && fine(k, v)) n[k] = v; }
     await Promise.race([ready, new Promise((r) => setTimeout(r, 2500))]); go(where() === "not_licensed" ? "away" : "send");
