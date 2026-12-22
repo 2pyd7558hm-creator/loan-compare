@@ -104,6 +104,19 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
     await sp.route("**/auth/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) }));
     await sp.route("**/rest/v1/rpc/is_staff", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "true" }));
     await sp.route("**/rest/v1/comparisons**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ agent: { name: "Pat Lee", broker: "Summit Homes", email: "pat@example.com", phone: "3035550199" } }]) }));
+    // Made-up Surefire agent list (agent_directory)
+    let dirDb = [
+      { id: 1, name: "Morgan Avery", first_name: "Morgan", last_name: "Avery", brokerage: "Peak Realty", city_state: "Denver, CO", email: "morgan@example.com", mobile: "7205550111", license: "FA100", contact_type: "Real Estate Agent", loans_closed: 4, dup_group: null, notes: null, imported_at: "2026-12-22T12:00:00Z" },
+      { id: 2, name: "Morgan Avery", first_name: "Morgan", last_name: "Avery", brokerage: "Old Office", city_state: null, email: "mavery@example.com", contact_type: "Real Estate Agent", loans_closed: 0, dup_group: "D1", notes: null, imported_at: "2026-12-22T12:00:00Z" },
+      { id: 3, name: "Jenna Ross", first_name: "Jenna", last_name: "Ross", brokerage: "Compass", email: "jenna@example.com", contact_type: "Real Estate Agent", loans_closed: 1, imported_at: "2026-12-22T12:00:00Z" }];
+    const dirWrites = [];
+    await sp.route("**/rest/v1/agent_directory**", (r) => {
+      const q = r.request(), m = q.method();
+      if (m === "GET") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dirDb) });
+      if (m === "DELETE") { dirWrites.push(["DELETE"]); dirDb = []; return r.fulfill({ status: 204, body: "" }); }
+      const b = JSON.parse(q.postData() || "[]"); dirWrites.push([m, b]); dirDb = dirDb.concat(b.map((x, i) => ({ id: 100 + i, imported_at: "2026-12-23T12:00:00Z", ...x })));
+      return r.fulfill({ status: 201, body: "" });
+    });
     await sp.route("**/rest/v1/partner_agents**", (r) => {
       const q = r.request(); if (q.method() === "GET") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(db) });
       const b = JSON.parse(q.postData() || "{}"); writes.push([q.method(), b]);
@@ -119,6 +132,34 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
     const add = writes.find((w) => w[0] === "POST");
     ok(add && add[1].slug === "pat-lee" && add[1].broker === "Summit Homes" && add[1].phone === "3035550199", "adding a known agent fills their details and makes the link");
     ok(/compare\.thatmortgagecouple\.com\/a\/pat-lee/.test(await sp.textContent("#list")), "the link shows");
+    // Find an agent from the Surefire list
+    ok(/Surefire list: 3 agents/.test(await sp.textContent("#dirInfo")), "the Surefire list count shows");
+    await sp.fill("#newName", "avery");
+    await sp.waitForSelector("#sugs:not([hidden]) button");
+    const sugs = await sp.$$eval("#sugs button", (bs) => bs.map((b) => b.textContent));
+    ok(sugs.length === 2 && /4 loans with us/.test(sugs[0]) && /Peak Realty/.test(sugs[0]) && /Maybe listed twice/.test(sugs[1]), "search shows Surefire agents, most loans first, duplicates flagged");
+    await sp.fill("#newName", "jenna ross");
+    await sp.waitForSelector("#sugs:not([hidden]) button");
+    ok(/Has a page/.test(await sp.textContent("#sugs")), "an agent who already has a page says so");
+    await sp.fill("#newName", "peak");
+    await sp.waitForSelector("#sugs:not([hidden]) button");
+    await sp.screenshot({ path: path.join(OUT, "partners-find-agent.png") });
+    await sp.fill("#newName", "peak"); await sp.waitForSelector("#sugs:not([hidden]) button");
+    await sp.click("#sugs button");
+    ok(/Adding Morgan Avery/.test(await sp.textContent("#picked")), "picking shows who will be added");
+    await sp.click("#addBtn");
+    await sp.waitForFunction(() => document.querySelectorAll("#list details").length === 3);
+    const add2 = writes.filter((w) => w[0] === "POST")[1];
+    ok(add2 && add2[1].slug === "morgan-avery" && add2[1].broker === "Peak Realty" && add2[1].phone === "7205550111" && add2[1].license === "FA100" && add2[1].email === "morgan@example.com", "picking from Surefire fills brokerage, mobile, email and license");
+    // Loading a new Surefire file: former agents and non-agents are left out, the list is replaced
+    const csv = 'surefire_id,first_name,last_name,brokerage,city_state,email,mobile,license_number,contact_type,loans_closed,dup_group,notes\n,Ana,"Diaz, Jr",Blue Door,"Aurora, CO",ANA@example.com,,,Real Estate Agent,2,,\n,Bo,Kim,,,,,,Former Realtor,0,,Former Realtor in Surefire\n,Cy,Ng,X,,cy@example.com,,,Not in Surefire,1,,\n,Di,Fox,Y,,di@example.com,,,Realtor & Client,0,,\n';
+    const res = await sp.evaluate((t) => window.tmcLoadAgentList(t, "Agents-test.csv"), csv);
+    const ins = dirWrites.filter((w) => w[0] === "POST").flatMap((w) => w[1]);
+    ok(res.ok && res.kept === 2 && res.skipped === 2 && dirWrites[0][0] === "DELETE", "loading a file replaces the list and leaves out former agents");
+    ok(ins[0] && ins[0].name === "Ana Diaz, Jr" && ins[0].email === "ana@example.com" && ins[0].city_state === "Aurora, CO" && ins[0].loans_closed === 2, "quoted CSV fields read right");
+    ok(/Surefire list: 2 agents/.test(await sp.textContent("#dirInfo")), "count updates after loading");
+    const bad = await sp.evaluate(() => window.tmcLoadAgentList("name,email\nX,y", "x.csv"));
+    ok(!bad.ok && /doesn't look like/.test(await sp.textContent("#dirMsg")), "a wrong file is refused and nothing changes");
     await sp.screenshot({ path: path.join(OUT, "partners-staff.png"), fullPage: true });
   }
   await browser.close();
