@@ -134,7 +134,8 @@
     const cash = /\$\s?([\d,]+(?:\.\d\d)?)/, amt = (part.map((l) => /\$\s?([\d,]+(?:\.\d\d)?)\s*(?:a|per)\s+month/i.exec(l.t)).find(Boolean) || part.filter((l) => l.y <= top.y + 3.5).map((l) => cash.exec(l.t)).find(Boolean) || [])[1];
     const total = amt ? between(val(amt), 1, 50000) : null; if (total === null) return null;
     // A number level with its label, or beside the middle of a label that runs over two lines
-    const beside = (re) => { const v = right(lines, re); if (typeof v === "number") return v; const l = lines.find((l) => l.i.some((i) => re.test(i.s))); if (!l) return null; const x = l.i.find((i) => re.test(i.s)).x;
+    const pp = lines.find((l) => /Projected Payments|Payment Calculation/i.test(l.t) && !/See Projected/i.test(l.t)), under = pp ? lines.filter((l) => l.y <= pp.y) : lines; // Loan Terms has the words "Estimated Total Monthly Payment" too
+    const beside = (re) => { const lines = under, v = right(lines, re); if (typeof v === "number") return v; const l = lines.find((l) => l.i.some((i) => re.test(i.s))); if (!l) return null; const x = l.i.find((i) => re.test(i.s)).x;
       const near = lines.filter((k) => Math.abs(k.y - l.y) < 9).sort((a, b) => Math.abs(a.y - l.y) - Math.abs(b.y - l.y)).flatMap((k) => k.i).find((i) => i.x > x + 60 && NUM.test(i.s) && /\d/.test(i.s)); return near ? val(near.s) : null; };
     let escrow = between(beside(/^Estimated Escrow$/i), 0, 50000); const all = beside(/^Estimated Total(?: Monthly(?: Payment)?)?$/i);
     if (escrow !== null && all && pi && Math.abs(pi + (mi || 0) + escrow - all) > 2.01) escrow = null; // the column doesn't add up, so we misread one
@@ -192,6 +193,49 @@
     return { real, fixed, parts, sum: parts.reduce((s, p) => s + p[1], 0) };
   }
 
+  /* What a fee is, from its name, by one rule for both lenders (Reg Z 1026.4; checked against DocMagic's and other lenders' fee charts, David 2026-12-22).
+     [key, how lenders write it, our plain name, counts in the APR, set by the lender]. First match wins. The name on their form never leaves the device: only the key does.
+     Set by the lender: it belongs to that lender's price. Not: someone else sets it (title company, HOA, the employer check), so both sides carry the same amount. */
+  const FEES = [
+    ["points", /\bpoints?\b|discount/i, "Points", 1, 1],
+    ["mip", /up-?front.*(mortgage insurance|mip|guarantee)|ufmip|funding fee|guarantee fee|mortgage insurance premium/i, "Upfront mortgage insurance or VA fee", 1, 0],
+    ["appraisal", /apprais|desk review|final inspection|1004d|property inspection waiver/i, "Appraisal", 0, 0],
+    ["credit", /credit/i, "Credit report", 0, 0],
+    ["floodlife", /flood.*(life|monitor)|life.*flood/i, "Flood monitoring", 1, 1], ["flood", /flood/i, "Flood check", 0, 0],
+    ["mers", /\bmers\b|electronic registration/i, "Loan registration (MERS)", 1, 1],
+    ["taxcert", /tax cert|guaranty fee/i, "Tax certificate", 0, 0],
+    ["taxserv", /tax (service|monitor|status|tracking)|tax.?related service/i, "Tax service", 1, 1],
+    ["cpl", /closing protection|insured closing|\bcpl\b/i, "Closing protection letter", 1, 0],
+    ["condo", /condo|\bhoa\b|homeowners? assoc|planned unit|\bpud\b|questionnaire|project review/i, "Condo or HOA certification", 1, 0],
+    ["voe", /verif|\bvo[ei]\b|4506|transcript|employment/i, "Employment and income check", 1, 0],
+    ["uw", /underwrit/i, "Underwriting", 1, 1], ["proc", /process/i, "Processing", 1, 1],
+    ["docprep", /doc(ument)?s?\.?\s*prep|deed prep|preparation/i, "Document preparation", 0, 0],
+    ["courier", /courier|\bwire\b|overnight|express|e-?mail|deliver/i, "Courier and wire", 1, 0],
+    ["notary", /notar|signing/i, "Notary", 0, 0], ["record", /record/i, "Recording", 0, 0],
+    ["policy", /lender.{0,3}s? (coverage|title|policy)|loan policy|title (insurance|policy)|premium|endorse|owner.{0,3}s? /i, "Title insurance", 0, 0],
+    ["settle", /settlement|closing|escrow|attorney|conduct/i, "Closing or settlement", 1, 0],
+    ["title", /title|search|exam|binder|abstract|survey|pest|inspect|plat/i, "Other title services", 0, 0],
+    ["lender", /originat|application|admin|commitment|lender|lock|broker|fund/i, "Other lender fees", 1, 1]
+  ], KIND = Object.fromEntries(FEES.map((f) => [f[0], { k: f[0], name: f[2], apr: !!f[3], lender: !!f[4] }]));
+  KIND.other = { k: "other", name: "Other services", apr: false, lender: false };
+  // Section A is the lender's own, whatever it's called. An unknown fee we can't shop for (B) counts, one we can (C) doesn't
+  function feeKind(name, box) {
+    const f = FEES.find((x) => x[1].test(name)), k = f ? KIND[f[0]] : null;
+    if (box === "A") return k && k.lender ? k : KIND.lender; return k && !(k.k === "points") ? k : box === "B" ? KIND.lender : KIND.other;
+  }
+  // Page 2's Loan Costs column, line by line: [[key, dollars, section]]. null unless every section adds up to its own total, so a misread never makes an APR
+  function linesOn(L, tot) {
+    if (!L) return null; const E = L.flatMap((l) => l.i).find((i) => /^E\s?\.?(\s|$)/.test(i.s) || /^Other Costs$/i.test(i.s)), edge = E && E.x > 150 ? E.x - 6 : 1e9; let box = "", out = [];
+    for (const l of L) {
+      const i = l.i.filter((x) => x.x < edge), t = i.map((x) => x.s).join(" ").replace(/\s+/g, " ").trim(), h = /^([A-D])\s?\. ?(?:Origination|Services|TOTAL)/i.exec(t);
+      if (h) { box = h[1].toUpperCase(); if (box === "D") break; continue; } if (!box || !t) continue;
+      const v = i.filter((x) => NUM.test(x.s) && /\d/.test(x.s) && !/%/.test(x.s)), name = i.filter((x) => !v.includes(x)).map((x) => x.s).join(" "), a = v.length ? val(v[0].s) : 0;
+      if (a > 0 && /[A-Za-z]{2}/.test(name)) out.push([feeKind(name, box).k, a, box]);
+    }
+    const fits = (b, sum) => typeof sum === "number" && Math.abs(out.filter((x) => x[2] === b).reduce((s, x) => s + x[1], 0) - sum) <= 3;
+    return out.length && fits("A", tot.A) && fits("B", tot.B) && fits("C", tot.C) ? out : null;
+  }
+
   // Everything else on the form that moves money (David 2026-12-22: "ensure we have all the information from the LE"). null = we couldn't read it.
   // B to J are page 2's section totals; seller, deposit, down, financed, back and adjust are Calculating Cash to Close; five and fivePrin are page 3.
   function costsOn(L, T, p1, p2, p3, cd) {
@@ -234,7 +278,7 @@
   // Dollars a month for this price and state, or null. Insurance is sized to 80% of the price (the land isn't insured) with NerdWallet's cost by coverage; a condo's own policy is much smaller, so no figure.
   function typical(n) {
     const s = USUAL[n.state]; if (!s || !(n.price > 0)) return null; const cover = Math.min(800, Math.max(150, n.price * 0.0008));
-    const tax = s.tax ? n.price * s.tax / 1200 : null, ins = (n.q || {}).home === "condo" ? null : s.ins * (465 + 5.06 * cover) / 2490 / 12;
+    const tax = s.tax ? n.price * s.tax / 1200 : null, condo = (n.q || {}).home === "condo" || !(n.q || {}).home && ((n.form || {}).lines || []).some((l) => l[0] === "condo"), ins = condo ? null : s.ins * (465 + 5.06 * cover) / 2490 / 12;
     return { tax, ins, both: tax === null ? null : tax + (ins || 0), name: s.name };
   }
   const near5 = (v) => Math.round(v / 5) * 5, FIXABLE = { tax: "Property taxes", ins: "Home insurance", both: "Taxes and insurance", F: "Prepaids (F)", G: "Starting the escrow account (G)" };
@@ -319,7 +363,7 @@
       purpose: m(/PURPOSE\s+(Purchase|Refinance|Construction|Home Equity Loan)/i), product: m(/PRODUCT\s+([^\n]*?(?:Fixed Rate|Adjustable Rate|Step Rate))/i),
       type: types.length === 1 ? types[0] : null, locked: yes === no ? null : yes, lockedTo: yes && !no ? m(/YES,?\s*until\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i) : null,
       state: states.length ? states[states.length - 1] : null,
-      loan, rate: between(R(/^Interest Rate$/i, p1), 0.5, 25), pi: between(R(/^Monthly Principal (?:&|and) Interest$/i, p1), 20, 200000),
+      loan, rate: between(R(/^Interest Rate$/i, p1), 0.5, 25), pi: between(R(/^Monthly Principal (?:&|and) Interest$/i, p1), 20, 200000) || between(R(/^Principal (?:&|and) Interest$/i, p1), 20, 200000), // some print the amount a line lower
       mi: between(R(/^Mortgage Insurance$/i, p1), 0, 20000) || 0, doc: p1 >= 0 && (/statement of final loan terms/i.test(t1) || !/Loan Estimate/i.test(t1)) ? "Closing Disclosure" : "", A, points: A === null ? null : ptLine ? between(ptLine, 0, A) || 0 : 0,
       credits: null, cash: between(R(/^Estimated Cash to Close$/i, p1), 0, 20e6),
       apr: p3 < 0 ? null : between(R(/^Annual Percentage Rate(?: \(APR\))?$/i, p3), 0.5, 30),
@@ -327,7 +371,9 @@
       penalty: /Prepayment Penalty\s+YES/i.test(t1), balloon: /Balloon Payment\s+YES/i.test(t1)
     };
     o.home = p1 < 0 ? null : homeCostsOn(L[p1], p2 < 0 ? null : L[p2], o.pi, o.mi);
-    o.form = costsOn(L, T, p1, p2, p3, !!o.doc || p1 < 0 && !/Loan Estimate/i.test(T.join("\n"))); o.form.penalty = p1 < 0 ? null : o.penalty; o.form.balloon = p1 < 0 ? null : o.balloon;
+    o.form = costsOn(L, T, p1, p2, p3, !!o.doc || p1 < 0 && !/Loan Estimate/i.test(T.join("\n"))); const lines = p2 < 0 ? null : linesOn(L[p2], { A, B: o.form.B === null ? 0 : o.form.B, C: o.form.C === null ? 0 : o.form.C }); if (lines) o.form.lines = lines;
+    if (o.form.H === null && o.form.I !== null && Math.abs((o.form.E || 0) + (o.form.F || 0) + (o.form.G || 0) - o.form.I) <= 3) o.form.H = 0; // left blank when there's nothing in it
+    o.form.penalty = p1 < 0 ? null : o.penalty; o.form.balloon = p1 < 0 ? null : o.balloon;
     o.credits = between(creditsOn(L, T, p1, p2, o.form), 0, 200000);
     // Check it against itself: the payment must match the loan, rate and term, or the page asks instead of guessing
     o.adds_up = !!(o.loan && o.rate && o.term && o.pi) && Math.abs(pmt(o.loan, o.rate, o.term * 12) - o.pi) < 1.01;
@@ -370,18 +416,31 @@
     return { week, rate: fits ? W[week][i] : null, change: last > week ? W[last][i] - W[week][i] : null };
   }
   /* ---- Stephanie's price, beside theirs (loan-checks.html makes it, loan-check.html?k= shows it) ---- */
-  // Our APR, when everything it needs is known. null = she types it from her pricing instead.
-  // charges: our Box A. extra: the other finance charges, like the closing fee, from our own fee template (Reg Z 1026.4). Without one we use what
-  // their own APR implies, and if that can't be read either, $750: about what a closing fee and small lender services come to.
-  function ourApr(n, rate, charges, extra) {
-    if (!n.loan || !n.term) return null; const N = n.term * 12, fha = n.type === "FHA", down = downOf(n), va = n.type === "VA";
-    if (n.odd || down === null || !(n.type === "Conventional" || fha || va) || (fha || !va && down < 19.95) && !(n.mi > 0)) return null;
-    const theirsToo = implied(n), more = va ? theirsToo : extra !== undefined && extra !== null ? extra : theirsToo !== null ? theirsToo : 750; if (more === null) return null; // a VA funding fee is only in their APR
-    return aprOf(n.loan, rate, N, charges + more + upfrontMi(n) + n.loan * rate / 36500 * daysOf(n), n.mi || 0, miMonths(n, rate));
+  /* The APR, the same way for both (Reg Z 1026.4, 1026.22): loan fees, mortgage insurance, and the prepaid interest on their form. null when something it needs is missing. */
+  function aprWith(n, rate, fees) {
+    if (!n.loan || !n.term || !rate) return null; const N = n.term * 12, fha = n.type === "FHA", va = n.type === "VA", down = downOf(n), up = upfrontMi(n);
+    if (n.odd || down === null || !(n.type === "Conventional" || fha || va) || (fha || !va && down < 19.95) && !(n.mi > 0) || up === null) return null;
+    return aprOf(n.loan, rate, N, fees + up + n.loan * rate / 36500 * daysOf(n), n.mi || 0, miMonths(n, rate));
   }
-  const downOf = (n) => n.price ? 100 - n.loan / (n.type === "FHA" ? 1.0175 : 1) / n.price * 100 : null, upfrontMi = (n) => n.type === "FHA" ? n.loan - n.loan / 1.0175 : 0;
-  // Prepaid interest: the days on their form, so both close the same day. A form showing only a few is a guess, so 15
-  const daysOf = (n) => n.form && n.form.days > 3 && n.form.days <= 31 ? n.form.days : 15;
+  // Theirs: what page 3 prints, or our estimate from their own fee lines when it's missing (normal, David 2026-12-22). est = it's ours
+  function theirApr(n) {
+    if (n.apr > 0) return { apr: n.apr, est: false }; const f = loanFees(n), v = f.known && n.rate ? aprWith(n, n.rate, f.theirs) : null; return v === null ? null : { apr: v, est: true };
+  }
+  // Ours. boxA: points and lender fees she typed. extra: our other loan fees (loanFees().extra). Lenders differ a little on what they count, so when page 3 shows
+  // their APR, whatever that adds or leaves out goes on ours too. Without our fees: what their APR implies, or $750, about a closing fee and small lender services.
+  function ourApr(n, rate, boxA, extra) {
+    const s = implied(n), f = loanFees(n); let more = extra;
+    if (more === undefined || more === null) more = s !== null ? s : 750; else if (s !== null && f.known) more += Math.max(-600, Math.min(600, s - f.theirExtra));
+    if (upfrontMi(n) === null && s !== null) return n.odd ? null : aprOf(n.loan, rate, n.term * 12, boxA + s + n.loan * rate / 36500 * daysOf(n), 0, 0); // a VA funding fee we can only see in their APR
+    return aprWith(n, rate, boxA + Math.max(0, more));
+  }
+  const downOf = (n) => n.price ? 100 - n.loan / (n.type === "FHA" ? 1.0175 : 1) / n.price * 100 : null;
+  // FHA's 1.75% or the VA fee: the line on their form, else FHA's rule. null = a VA loan whose fee we can't see
+  function upfrontMi(n) {
+    const l = n.form && n.form.lines && n.form.lines.filter((x) => x[0] === "mip").reduce((s, x) => s + x[1], 0); return l > 0 ? l : n.type === "FHA" ? n.loan - n.loan / 1.0175 : n.type === "VA" ? null : 0;
+  }
+  // Prepaid interest: the days on their form, so both loans close the same day. 15 when it doesn't say
+  const daysOf = (n) => n.form && n.form.days > 0 && n.form.days <= 31 ? n.form.days : 15;
   function miMonths(n, rate) {
     if (!(n.mi > 0)) return 0; const N = n.term * 12; if (n.type === "FHA") return downOf(n) >= 9.95 ? 132 : N;
     let m = 1; while (m < N && bal(n.loan, rate, N, m) > 0.78 * n.price) m++; return m;
@@ -390,18 +449,19 @@
   function impliedRaw(n) {
     if (!(n.apr > 0) || !n.rate || !n.loan || !n.term || n.odd || n.fees === null || n.fees === undefined || n.apr < n.rate || n.mi > 0 && !n.price) return null;
     const N = n.term * 12, i = n.apr / 1200, p = pmt(n.loan, n.rate, N), miM = miMonths(n, n.rate); let v = 0; for (let m = 1; m <= N; m++) v += (p + (m <= miM ? n.mi : 0)) / Math.pow(1 + i, m);
-    const days = n.form && n.form.days > 0 && n.form.days <= 31 ? n.form.days : 15; return n.loan - v - n.fees - upfrontMi(n) - n.loan * n.rate / 36500 * days;
+    return n.loan - v - n.fees - (upfrontMi(n) || 0) - n.loan * n.rate / 36500 * daysOf(n);
   }
   // Does their APR go with their own fees? true / false / null when we can't tell. Room for a lender credit and for small differences in how lenders figure it
+  const vaRoom = (n) => upfrontMi(n) === null ? n.loan * 0.037 : 0;
   function aprFits(n) {
-    const s = impliedRaw(n), f = n.form; if (s === null || !f || f.B === null || f.C === null || f.B === undefined || f.C === undefined) return null;
-    return s >= -500 - (n.credits || 0) && s <= f.B + f.C + 500 + (n.type === "VA" ? n.loan * 0.037 : 0);
+    const s = impliedRaw(n), f = n.form; if (s === null || !f || typeof f.B !== "number" || typeof f.C !== "number") return null;
+    return s >= -500 - (n.credits || 0) && s <= f.B + f.C + 500 + vaRoom(n);
   }
   function implied(n) {
-    const s = impliedRaw(n), f = n.form || {}, top = typeof f.B === "number" && typeof f.C === "number" ? f.B + f.C + 150 : 3000; if (s === null || s < -150 || s > top + (n.type === "VA" ? n.loan * 0.037 : 0)) return null; return Math.max(0, s);
+    const s = impliedRaw(n), f = n.form || {}, top = typeof f.B === "number" && typeof f.C === "number" ? f.B + f.C + 150 : 3000; return s === null || s < -150 || s > top + vaRoom(n) ? null : Math.max(0, s);
   }
   /* Our own fees, from the workspace's fee templates (David 2026-12-22). The same choice the workspace makes: purchase or refinance, condo, and New Hampshire's own. */
-  const LENDER_FEE = /underwrit|process|originat|application|admin|commitment|lender fee|doc(ument)?s? prep/i, STAMP = /deed|transfer|stamp|documentary/i, isRefi = (n) => /^(refinance|home equity)/i.test(n.purpose || "");
+  const STAMP = /deed|transfer|stamp|documentary/i, isRefi = (n) => /^(refinance|home equity)/i.test(n.purpose || "");
   function feeTemplate(list, n) {
     const l = (list || []).filter((t) => !/\bcash\b/i.test(t.name || "")), by = (re) => l.find((t) => re.test(t.name)), refi = isRefi(n);
     return (!refi && n.state === "NH" && l.find((t) => t.state === "NH")) || (refi ? by(/^(xpert )?refi/i) : (n.q || {}).home === "condo" ? by(/^(xpert )?condo/i) : null) || by(/^(xpert )?purchase$/i) || by(/^(xpert )?purchase/i) || null;
@@ -412,22 +472,46 @@
       const stamp = STAMP.test(it.name), own = it.auto === false; let a = (+it.amt || 0) + (stamp ? n.price || 0 : n.loan || 0) * (+it.pct || 0) / 100, share = it.by === "S" || it.by === "L" ? 0 : 1;
       if (stamp && !own && isRefi(n)) a = 0; else if (stamp && !own && st === "CO") a = (n.price || 0) * 0.0001; else if (stamp && !own && st === "NH") a = Math.max(40, (n.price || 0) * 0.015);
       if (it.by === "X") { const v = +it.split || 0; share = it.splitBy === "$" ? Math.min(a, v) / (a || 1) : Math.min(100, v) / 100; } else if (stamp && !own && st === "NH" && it.by !== "S") share = 0.5;
-      // Watching the tax bills for the life of the loan is a finance charge under Reg Z, whatever the template says
-      return { i, name: it.name, amt: Math.round(a * share * 100) / 100, box: LENDER_FEE.test(it.name) ? "A" : stamp || /record/i.test(it.name) ? "E" : "BC", apr: !!it.apr || /tax service/i.test(it.name) && !/check/i.test(it.name), pays: share > 0, prepaid: !!it.prepaid };
+      // Our own Loan Estimate prints processing in section B, so Box A is the rest of our lender fees (David's form, 2026-12-22)
+      const f = feeKind(it.name, "C"), k = f.k === "other" && it.apr ? KIND.lender : f, box = stamp || k.k === "record" ? "E" : k.k === "uw" || k.k === "lender" ? "A" : "BC";
+      return { i, name: it.name, k: k.k, amt: Math.round(a * share * 100) / 100, box, apr: k.apr && !/check\)/i.test(it.name), lender: k.lender, pays: share > 0, prepaid: !!it.prepaid };
     }).filter((l) => l.pays && !l.prepaid);
   }
-  const feeSum = (lines, box) => lines.filter((l) => l.box === box).reduce((s, l) => s + l.amt, 0), otherFinance = (lines) => lines.filter((l) => l.apr && l.box !== "A").reduce((s, l) => s + l.amt, 0);
+  const feeSum = (lines, box) => lines.filter((l) => l.box === box).reduce((s, l) => s + l.amt, 0);
+  /* Loan fees: the ones that go into the APR (David 2026-12-22: "not just box A"), the same rule on both sides. What another company sets (closing, condo
+     certification...) is the same amount on both, from their form when we could read it, so neither side wins or loses on a guess.
+     list: our fee template; a: her price. known = we read every line of theirs. Without that, theirs is only Box A and our lender fees outside Box A still count. */
+  function loanFees(n, a) {
+    const L = n.form && Array.isArray(n.form.lines) && n.form.lines.length ? n.form.lines.map(([k, amt, box]) => ({ ...(KIND[k] || KIND.other), amt, box })).filter((l) => l.k !== "mip") : null, sum = (x) => Math.round(x.reduce((s, l) => s + l.amt, 0) * 100) / 100;
+    const mine = a && a.list ? feeLines(a.list, n, a.listFor).filter((l) => l.apr && l.box !== "A") : [], own = mine.filter((l) => l.lender).map((l) => ({ ...KIND[l.k], amt: l.amt })), known = !!L && n.fees !== null && n.fees !== undefined;
+    const t = known ? L.filter((l) => l.apr && l.lender) : n.fees > 0 ? [...(n.points > 0 ? [{ ...KIND.points, amt: n.points }] : []), { ...KIND.lender, amt: n.fees - (n.points || 0) }] : [];
+    const shared = known ? L.filter((l) => l.apr && !l.lender) : [], ours = a ? [...(a.points > 0 ? [{ ...KIND.points, amt: a.points }] : []), { ...KIND.uw, name: "Lender fees (Box A)", amt: a.fees }, ...own].filter((l) => l.amt > 0) : [];
+    const typed = known && n.fees !== sum(L.filter((l) => l.box === "A")) ? n.fees - sum(L.filter((l) => l.box === "A")) : 0; // they fixed Box A by hand
+    return { known, theirs: n.fees === null || n.fees === undefined ? null : sum(t) + typed + sum(shared), ours: a ? sum(ours) + sum(shared) : null, lines: { theirs: t, ours, shared }, extra: sum(own) + (known ? sum(shared) : sum(mine.filter((l) => !l.lender))), theirExtra: known ? sum(t) + typed + sum(shared) - n.fees : null };
+  }
+  // The same fees side by side, for people to read: { name, k, t (theirs, null = not read), o (ours), same (one amount for both) }. Box A is one line, like the form.
+  function feeTable(lf, n) {
+    const { theirs, ours, shared } = lf.lines, add = (l, f) => Math.round(l.filter(f).reduce((s, x) => s + x.amt, 0) * 100) / 100, isA = (x) => x.box === "A" && x.k !== "points" || /Box A/.test(x.name) || !lf.known && !x.box && x.k === "lender", pt = (x) => x.k === "points";
+    const boxA = lf.known ? n.fees - add(theirs, pt) : add(theirs, (x) => !pt(x)), out = [["Points", "points", add(theirs, pt), add(ours, pt)], ["Lender’s own fees (Box A)", "A", boxA, add(ours, isA)]].filter((x) => x[2] || x[3]).map(([name, k, t, o]) => ({ name, k, t: t || 0, o, same: false }));
+    const keys = [...new Set([...theirs.filter((x) => lf.known && !isA(x) && !pt(x)), ...ours.filter((x) => !isA(x) && !pt(x))].map((x) => x.k))];
+    for (const k of keys) out.push({ name: KIND[k].name, k, t: lf.known ? add(theirs, (x) => x.k === k && !isA(x)) : null, o: add(ours, (x) => x.k === k && !isA(x)), same: false });
+    for (const k of [...new Set(shared.map((x) => x.k))]) { const v = add(shared, (x) => x.k === k); out.push({ name: KIND[k].name, k, t: v, o: v, same: true }); }
+    return out;
+  }
+  // Our fee list, small enough to save with an answer (the database takes 2,000 characters), and back again
+  const slimList = (l) => l && l.map((x) => Object.fromEntries(Object.entries({ ...x, name: String(x.name || "").slice(0, 60) }).filter(([k, v]) => k === "name" || k === "amt" || k === "auto" && v === false || v && !(k === "by" && v === "B") && k !== "auto")));
+  const fullList = (l) => l && l.map((x) => ({ amt: 0, pct: 0, by: "B", apr: false, prepaid: false, ...x }));
   const span = (m) => { const y = Math.floor(m / 12), r = m % 12; return [y ? `${y} year${y > 1 ? "s" : ""}` : "", r ? `${r} month${r > 1 ? "s" : ""}` : ""].filter(Boolean).join(", "); };
   // Works with whatever we have: a number they never gave stays null, and we only say who's cheaper when we can tell
   function theirs(n, years) {
-    const N = n.term * 12, whole = n.loan && n.rate && n.term, has = (v) => v !== null && v !== undefined, fees = has(n.fees) ? n.fees - (n.credits || 0) : null;
-    return { rate: n.rate || null, apr: n.apr || null, fees, pi: n.pi || (whole && !n.odd ? pmt(n.loan, n.rate, N) : null), cost: whole && !n.odd && fees !== null ? costOver(n.loan, n.rate, N, fees, years || 5) : null };
+    const N = n.term * 12, whole = n.loan && n.rate && n.term, lf = loanFees(n), fees = lf.theirs === null ? null : lf.theirs - (n.credits || 0), ap = theirApr(n);
+    return { rate: n.rate || null, apr: ap && ap.apr, aprEst: !!ap && ap.est, loanFees: lf.theirs, known: lf.known, fees, pi: n.pi || (whole && !n.odd ? pmt(n.loan, n.rate, N) : null), cost: whole && !n.odd && fees !== null ? costOver(n.loan, n.rate, N, fees, years || 5) : null };
   }
   // a.years: how long they'll keep it (5 when nobody said). a.call: what Stephanie picked, ours / same / theirs; without one, the math says.
   // auto is what the math says: within about $100 a year is too close to call.
   function priced(n, a) {
-    const N = n.term * 12, years = a.years || 5, fees = a.points + a.fees - (a.credit || 0), yours = theirs(n, years);
-    const ours = { rate: a.rate, apr: a.apr, boxA: a.points + a.fees, fees, pi: pmt(n.loan, a.rate, N), cost: costOver(n.loan, a.rate, N, fees, years) };
+    const N = n.term * 12, years = a.years || 5, lf = loanFees(n, a), fees = lf.ours - (a.credit || 0), yours = theirs(n, years);
+    const ours = { rate: a.rate, apr: a.apr, boxA: a.points + a.fees, loanFees: lf.ours, lines: lf.lines, fees, pi: pmt(n.loan, a.rate, N), cost: costOver(n.loan, a.rate, N, fees, years) };
     const gap = yours.cost === null ? null : yours.cost - ours.cost;
     const auto = gap === null ? (n.odd ? "look" : "part") : gap > 100 * years ? "less" : gap < -100 * years ? "keep" : "same";
     return { yours, ours, gap, years, auto, kind: { ours: "less", same: "same", theirs: "keep", upfront: "upfront" }[a.call] || auto, front: trade(n, a, yours, ours) };
@@ -463,10 +547,12 @@
     const mi = type === "conv" ? down < 20 && n.mi > 0 ? { mi: +(n.mi * 1200 / base).toFixed(4), miMode: "usd", miUsd: n.mi } : { mi: pmi } : { mi: type === "fha" ? 0.55 : 0 };
     const seller = n.form && n.form.seller || 0; if (seller) say.push(`The seller credit of $${Math.round(seller).toLocaleString("en-US")} is on every option. It comes from the contract, not the lender.`);
     const opt = (name, rate, points, fees) => { let left = fees; if (left < 0) { points += left; left = 0; } return { name, type, term: n.term, rate, points: +(points / n.loan * 100).toFixed(3) || 0, fees: Math.round(left), downPct: down, ...mi, ...(seller ? { credit: Math.round(seller) } : {}) }; };
-    const list = keep ? [] : [opt(`With us, ${n.term} Yr Fixed`, a.rate, a.points, a.fees - (a.credit || 0))];
+    // The workspace leaves lender fees out of our template, so any that sit outside Box A (processing) go in with each option. Tax service and registration are in the template
+    const LENDERS = ["uw", "proc", "lender"], outside = (l) => l.filter((x) => LENDERS.includes(x[0]) && x[2] !== "A").reduce((s, x) => s + x[1], 0), exT = outside(n.form && n.form.lines || []), exO = a.list ? outside(feeLines(a.list, n, a.listFor).map((l) => [l.k, l.amt, l.box])) : 0;
+    const list = keep ? [] : [opt(`With us, ${n.term} Yr Fixed`, a.rate, a.points, a.fees + exO - (a.credit || 0))];
     if (n.odd) say.push("Their loan isn't a plain fixed loan, so only ours is in. Add theirs by hand.");
     else if (!n.rate) say.push("We don't have their rate, so only ours is in.");
-    else { const pts = n.points || 0, has = n.fees !== null && n.fees !== undefined; list.unshift(opt("Your other offer", n.rate, has ? pts : 0, has ? n.fees - pts - (n.credits || 0) : 0)); if (!has) say.push("We don't have their lender fees, so option A shows $0 for them. Add them before you share it."); }
+    else { const pts = n.points || 0, has = n.fees !== null && n.fees !== undefined; list.unshift(opt("Your other offer", n.rate, has ? pts : 0, has ? n.fees - pts + exT - (n.credits || 0) : 0)); if (!has) say.push("We don't have their lender fees, so option A shows $0 for them. Add them before you share it."); }
     if (!["Conventional", "FHA", "VA"].includes(n.type)) say.push("We couldn't tell the loan type, so it's set up as conventional.");
     if (type === "va") say.push("Check the VA funding fee.");
     if (type === "conv" && down < 20 && !(n.mi > 0)) say.push("Mortgage insurance is an estimate.");
@@ -489,7 +575,7 @@
         { id: id + "e", kind: "equity", title: "Your equity", shared: true, theirs: true, data: { mode: "equity", st: n.state || "CO", apprSrc: "custom", appr: 3, price: n.price, downPct: down, rate: n.rate, term: n.term, years: 10, asking: n.price, over: 15000, value: n.price } });
     }
     const title = `${refi ? "Refinance" : "Purchase"} Options: ${type === "conv" ? "" : n.type + " "}${n.term} Yr Fixed`;
-    const tab = { id, kind: "compare", title: keep ? "Your loan" : "Your other offer", shared: true, ...(keep ? { theirs: true } : {}), needFees: refi ? "refi" : "purchase", ...(!keep && a.list ? { feeItems: a.list, feeState: a.listFor || "" } : {}), data: { ...(n.tape && n.tape.text ? { notes: { add: [n.tape.text], sign: n.tape.text } } : {}), price: n.price, taxes, insurance, hoa, appreciation: 3, horizon: a.years || 7, ...(keep && !refi ? { frefi: { on: true, yr: 3, drop: 1, fixed: false, rate: null, cost: null, roll: true, view: "today" } } : {}), taxPct: hc.real || hc.fixed ? ofPrice(taxes) : 0.8, insPct: hc.real || hc.fixed ? ofPrice(insurance) : 0.55, payoff: null, irrrl: false, closing: { template: "", items: [] }, scenarios: list } };
+    const tab = { id, kind: "compare", title: keep ? "Your loan" : "Your other offer", shared: true, ...(keep ? { theirs: true } : {}), needFees: refi ? "refi" : "purchase", ...(!keep && a.list ? { feeItems: fullList(a.list), feeState: a.listFor || "" } : {}), data: { ...(n.tape && n.tape.text ? { notes: { add: [n.tape.text], sign: n.tape.text } } : {}), price: n.price, taxes, insurance, hoa, appreciation: 3, horizon: a.years || 7, ...(keep && !refi ? { frefi: { on: true, yr: 3, drop: 1, fixed: false, rate: null, cost: null, roll: true, view: "today" } } : {}), taxPct: hc.real || hc.fixed ? ofPrice(taxes) : 0.8, insPct: hc.real || hc.fixed ? ofPrice(insurance) : 0.55, payoff: null, irrrl: false, closing: { template: "", items: [] }, scenarios: list } };
     return { refi, title, say, tab, tabs: [tab, ...more] };
   }
   // A client's saved tabs plus this one. Everything already there stays exactly as it was; older files held one comparison without tabs.
@@ -516,6 +602,6 @@
     return `She looks up the rate for you herself. Lenders post new ones on weekday mornings, so she’ll price yours once they’re out ${end ? "Monday" : h < 8 ? "this morning" : "tomorrow"}.`;
   }
 
-  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, lessUpFront, span, homeCosts, stateName, typical, review, moved, theirCash, draftNote, implied, impliedRaw, aprFits, feeTemplate, feeLines, feeSum, otherFinance, checks, lows, restOf, ourCash, clientTab, addTab, sameAs, whenShe };
+  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, lessUpFront, span, homeCosts, stateName, typical, review, moved, theirCash, draftNote, implied, impliedRaw, aprFits, feeTemplate, feeLines, feeSum, feeKind, linesOn, loanFees, feeTable, slimList, fullList, theirApr, KIND, checks, lows, restOf, ourCash, clientTab, addTab, sameAs, whenShe };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LoanCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);
