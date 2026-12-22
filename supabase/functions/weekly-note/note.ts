@@ -20,9 +20,9 @@ export const TOOLS: Record<string, string> = {
 };
 const MATTER: Record<string, string> = { cost: "lowest total cost", pay: "lowest payment", cash: "least cash to close", eq: "most equity" };
 
-// Made-up files (Hub Test client, John Test, samples), David's and Stephanie's own, and David's practice file (TMC-1006).
-// Other Cramms are family and can be real clients.
-const PRACTICE = ["TMC-1006"];
+// Made-up files (Hub Test client, John Test, samples), David's and Stephanie's own, and files David says aren't real clients
+// (by client code: his practice file and a family one).
+const PRACTICE = ["TMC-1006", "TMC-1020"];
 export const isTest = (name: string, code?: string | null) => /\b(test(er|ing)?|sample|demo|example)\b|\b(david|stephanie)\b.*\bcramm\b/i.test(name || "") || PRACTICE.includes(code || "");
 // A real look: 10 seconds or more, and not mostly Stephanie or David presenting live
 const real = (v: View) => v.seconds >= 10 && (v.live_seconds || 0) < v.seconds * 0.7;
