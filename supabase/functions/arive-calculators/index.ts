@@ -9,8 +9,11 @@
 //   making a duplicate. A linked client's name, title, tabs and notes are never changed by Arive.
 // - A client Arive created is refreshed from Arive only while staff haven't changed it. Once anyone saves a change
 //   (tabs, numbers, name or title), Arive leaves that part alone and only updates the "From Arive" facts (column arive).
-// - Remove archives (keeps the row, tabs and view history) and turns the client link off. A later upsert for the same
-//   loan brings it back if Arive archived it (not if staff archived it by hand). The link stays off until staff turn it on.
+// - Remove archives (keeps the row, tabs and view history). Funded turns the client link off right away. Adverse, withdrawn,
+//   denied and the like leave a link that was on working for LINK_GRACE_DAYS more (link_off_at), in case they come back;
+//   the database turns it off after that (029_adverse_link_grace.sql). Repeat adverse updates don't restart the clock.
+// - A later upsert for the same loan brings the client back if Arive archived it (not if staff archived it by hand). Within
+//   the grace period the link just keeps working; after it, the link stays off until staff turn it on.
 // - Stores no borrower email, phone, street address or birthday.
 //
 // Deploy with Verify JWT OFF (Zapier can't sign in). Secret: ARIVE_WEBHOOK_TOKEN (long random string), sent by the Zap in
@@ -64,6 +67,9 @@ const STATUS_LABEL: Record<string, string> = {
   LOAN_FUNDED: "Funded", ADVERSE: "Adverse",
 };
 export const CLOSING = /FUNDED|CLOSED|WITHDRAW|DENIED|DECLIN|CANCEL|ADVERSE|INCOMPLETE|DEAD|LOST|REJECT|RESCIND/;
+// Ended without closing: the client may come back, so their link stays on for a while
+export const ADVERSE = /ADVERSE|WITHDRAW|DENIED|DECLIN|CANCEL|INCOMPLETE|DEAD|LOST|REJECT/;
+export const LINK_GRACE_DAYS = 60;
 const statusLabel = (code: string) => STATUS_LABEL[code] || titleCase(code.replace(/_/g, " "));
 
 // "Jane Doe" + co-borrower "John Doe" -> "Jane & John Doe"; different last names -> "Jane Doe & John Smith"
@@ -204,16 +210,23 @@ export async function handle(req: Request, db: Db, env: { token: string; default
     let row = await db.byGuid(guid);
 
     if (action === "remove") {
+      const grace = ADVERSE.test(f.status || "");
       if (!row) return reply(200, { ...base, result: "skipped", note: "no saved client for this loan" });
       if (row.archived) {
-        if (!dry) await db.update(row.id, { arive: { ...(row.arive || {}), ...f, seed: row.arive?.seed ?? null } });
+        // Funded after an adverse: no more grace
+        const endGrace = !grace && !!row.shared && !!row.link_off_at;
+        if (!dry) await db.update(row.id, {
+          arive: { ...(row.arive || {}), ...f, seed: row.arive?.seed ?? null },
+          ...(endGrace ? { shared: false, link_off_at: null } : {}),
+        });
         return reply(200, { ...base, result: "already_archived", clientCode: row.client_code });
       }
+      const linkOffAt = grace && row.shared ? new Date(Date.parse(now) + LINK_GRACE_DAYS * 864e5).toISOString() : null;
       if (!dry) await db.update(row.id, {
-        archived: true, archived_at: now, archived_reason: "Arive: " + (f.status || "remove"), shared: false,
+        archived: true, archived_at: now, archived_reason: "Arive: " + (f.status || "remove"), shared: !!linkOffAt, link_off_at: linkOffAt,
         arive: { ...(row.arive || {}), ...f, seed: row.arive?.seed ?? null, sharedBeforeArchive: !!row.shared },
       });
-      return reply(200, { ...base, result: "archived", clientCode: row.client_code, linkTurnedOff: !!row.shared });
+      return reply(200, { ...base, result: "archived", clientCode: row.client_code, linkTurnedOff: !!row.shared && !linkOffAt, linkOffAt: linkOffAt || undefined });
     }
 
     // Upsert needs a name to make a new client
@@ -269,7 +282,7 @@ export async function handle(req: Request, db: Db, env: { token: string; default
     }
     let result = linked ? "linked" : "updated";
     const ar = String(row.archived_reason || "");
-    if (row.archived && ar.startsWith("Arive")) { upd.archived = false; upd.archived_at = null; upd.archived_reason = null; result = linked ? "linked_restored" : "restored"; }
+    if (row.archived && ar.startsWith("Arive")) { upd.archived = false; upd.archived_at = null; upd.archived_reason = null; upd.link_off_at = null; result = linked ? "linked_restored" : "restored"; }
     upd.arive = { ...f, seed, ownerMatched: row.arive?.ownerMatched, sharedBeforeArchive: row.arive?.sharedBeforeArchive };
     if (dry) return reply(200, { ...base, result: "would_" + result, clientCode: row.client_code, kept, changes: Object.keys(upd) });
     await db.update(row.id, upd);
@@ -286,7 +299,7 @@ async function liveDb(): Promise<Db> {
   // deno-lint-ignore no-explicit-any
   const must = (r: { data: any; error: { message: string } | null }): any => { if (r.error) throw new Error(r.error.message); return r.data; };
   return {
-    byGuid: async (g) => must(await sb.from("comparisons").select("id, client_name, client_code, title, data, shared, archived, archived_reason, arive").eq("arive_guid", g).maybeSingle()),
+    byGuid: async (g) => must(await sb.from("comparisons").select("id, client_name, client_code, title, data, shared, archived, archived_reason, link_off_at, arive").eq("arive_guid", g).maybeSingle()),
     unlinked: async () => must(await sb.from("comparisons").select("id, client_name, client_code, title, data, shared, archived, archived_reason, arive, updated_at").is("arive_guid", null).order("updated_at", { ascending: false }).limit(2000)) as Row[],
     insert: async (row) => must(await sb.from("comparisons").insert(row).select("id, client_code").single()),
     update: async (id, row) => must(await sb.from("comparisons").update(row).eq("id", id).select("id, client_code").single()),
