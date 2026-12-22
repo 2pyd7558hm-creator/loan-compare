@@ -18,9 +18,12 @@
 
   /* ---------- Where the loan is ---------- */
   const RESET = /^(APPLICATION|QUALIF|PRE_?APP|ADVERSE|WITHDRAW|DENIED|DECLIN|CANCEL|INCOMPLETE|REJECT|RESCIND)/;
-  const STAGES = [ // the first match wins; at = which line of the road it lights up
-    [/^LOAN_SETUP/, "setup", 0], [/^DISCLOS/, "papers", 1], [/^(UNDERWRIT|SUBMITTED)/, "review", 2],
-    [/^(APPROVED_WITH|CONDITIONAL|RESUBMI)/, "approved", 2], [/^CLEAR_TO_CLOSE/, "clear", 3],
+  // The first match wins; the number is the line of the road they're on now. Under contract and Clear to close are things you
+  // reach, so they're checked off the day Arive says so and the next line is up (David 2026-12-22). Loan papers and Lender
+  // review are work, so they stay "Now" until they're done.
+  const STAGES = [
+    [/^LOAN_SETUP/, "setup", 1], [/^DISCLOS/, "papers", 1], [/^(UNDERWRIT|SUBMITTED)/, "review", 2],
+    [/^(APPROVED_WITH|CONDITIONAL|RESUBMI)/, "approved", 2], [/^CLEAR_TO_CLOSE/, "clear", 4],
     [/^DOCS_SIGNED/, "signed", 4], [/^DOCS/, "docs", 4],
     [/^(LOAN_FUNDED|FUNDED|BROKER_CHECK|LOAN_FINALI|FINALI|COMMISSION)/, "funded", 5]];
   const stageOf = (s) => { const m = STAGES.find(([re]) => re.test(s || "")); return m ? { key: m[1], at: m[2] } : null; };
@@ -43,7 +46,8 @@
       for (let i = 1; i < s.length; i++) if (s[i].at > line && s[i - 1].at <= line) d = s[i].when;
       done.push(d);
     }
-    const start = s.find((x) => x.key === "setup"); if (start && done.length) done[0] = start.when; // "Under contract" is the day it began
+    // The two you reach carry the day Arive said so
+    [["setup", 0], ["clear", 3]].forEach(([k, line]) => { const x = s.filter((y) => y.key === k).pop(); if (x && done.length > line) done[line] = x.when; });
     return { ...r, key: now.key, at: now.at, since: now.when, done };
   }
 
@@ -58,20 +62,20 @@
 
   /* ---------- The words ---------- */
   const LINES = ["Under contract", "Loan papers", "Lender review", "Clear to close", "Keys"];
-  const LINES_REFI = ["Getting started", "Loan papers", "Lender review", "Clear to close", "Done"];
+  const LINES_REFI = ["Application", "Loan papers", "Lender review", "Clear to close", "Done"];
   const CREDIT = "<b>Until you have your keys:</b> hold off on new credit, a car loan or big purchases.";
   const CREDIT_REFI = "<b>Until your loan closes:</b> hold off on new credit, a car loan or big purchases.";
   const WIRE = "<b>Before you wire money:</b> call your title company at a number you already know. Never trust instructions that only came by email.";
   const W = {
-    setup: { lit: 1, h: "You're under contract.", p: "Congratulations! We're setting up your loan.", m: "Congratulations, you're under contract! Your link now shows every step from here to your keys.",
+    setup: { lit: 1, tag: "Next", h: "You're under contract.", p: "Congratulations! We're setting up your loan.", m: "Congratulations, you're under contract! Your link now shows every step from here to your keys.",
       refi: { h: "Your refinance is underway.", p: "We're setting up your loan.", m: "Your refinance is underway! Your link now shows every step from here to done." } },
     papers: { lit: 2, h: "Your loan papers are ready.", p: "Sign them and we can send your loan to the lender.", m: "Your loan papers are ready to sign. Your link shows where things stand." },
     review: { lit: 3, h: "The lender has your loan.", p: "This is the quiet part. No news is normal.", m: "Your loan is with the lender for review. This is the quiet part, so no news is normal." },
     approved: { lit: 4, h: "You're approved, with a few last items.", p: "Once those are in, we'll ask for the final OK.", tag: "Last items", m: "Good news: the lender approved your loan, with a few last items to finish." },
-    clear: { lit: 5, wire: 1, h: "You're clear to close.", p: "The lender signed off. Your keys are next.", m: "You're clear to close! Please read the wire safety note on your link before you send any money.",
+    clear: { lit: 5, tag: "Next", wire: 1, h: "You're clear to close.", p: "The lender signed off. Your keys are next.", m: "You're clear to close! Please read the wire safety note on your link before you send any money.",
       refi: { p: "The lender signed off. Signing is next." } },
-    docs: { lit: 5, wire: 1, h: "Your closing papers are ready.", p: "They're with the title company, ready for you to sign.", m: "Your closing papers are with the title company. Please read the wire safety note on your link before you send any money." },
-    signed: { lit: 5, h: "You signed. Almost there.", p: "The loan funds next, and then the keys are yours.", m: "You signed! The loan funds next, and then the keys are yours.",
+    docs: { lit: 5, tag: "Next", wire: 1, h: "Your closing papers are ready.", p: "They're with the title company, ready for you to sign.", m: "Your closing papers are with the title company. Please read the wire safety note on your link before you send any money." },
+    signed: { lit: 5, tag: "Next", h: "You signed. Almost there.", p: "The loan funds next, and then the keys are yours.", m: "You signed! The loan funds next, and then the keys are yours.",
       refi: { h: "You signed. Almost done.", p: "Your loan funds next. On the home you live in, there's usually a three-business-day wait first.", m: "You signed! Your loan funds next." } },
     funded: { lit: 6, m: "The keys are yours. Congratulations! We put a little something on your link.", refi: { m: "Your refinance is done. Congratulations! We put a little something on your link." } },
   };
@@ -160,7 +164,8 @@
     const lines = names.map((n, i) => {
       const c = i < road.at ? "dn" : i === road.at ? "nw" : "td";
       // a closing date that has come and gone says nothing useful, so it isn't shown
-      const em = c === "dn" ? shortAt(road.done[i]) || "Done" : c === "nw" ? w.tag || "Now" : i === 4 && close && close >= today() ? close.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
+      const keys = i === 4 && close && close >= today() ? close.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "";
+      const em = c === "dn" ? shortAt(road.done[i]) || "Done" : keys || (c === "nw" ? w.tag || "Now" : "");
       return `<li class="${c}"${c === "nw" ? ' aria-current="step"' : ""}><i aria-hidden="true">${c === "dn" ? TICK : ""}</i><span>${n}</span><em>${esc(em)}</em></li>`;
     }).join("");
     // Only what staff asked for: an empty list stays off the page instead of claiming nothing is needed
@@ -238,7 +243,7 @@
     who = r; st = r ? roadOf(fromArive(r.arive)) : null;
     if (!st || !fileOk()) { box.hidden = true; box.innerHTML = ""; return; }
     const I = info(), fun = st.key === "funded";
-    box.innerHTML = `<div class="rs-h">${st.refi ? "Road to done" : "Road to keys"}<span>${fun ? "Their link is now the closing day page" : `Their link opens on this: ${(st.refi ? LINES_REFI : LINES)[Math.min(st.at, 4)]}`}. Arive moves the steps.</span></div>
+    box.innerHTML = `<div class="rs-h">${st.refi ? "Road to done" : "Road to keys"}<span>${fun ? "Their link is now the closing day page." : `Their link says “${esc(words(st).h)}”`} Arive moves the steps.</span></div>
       <div class="rs-w" id="rsWarn" hidden></div>
       <div class="rs-g"><label>Closing date<input type="date" id="rsClose" value="${esc(I.close || "")}"></label><label>Home (they see this)<input type="text" id="rsAddr" autocomplete="off" maxlength="80" placeholder="e.g. 123 Main St" value="${esc(I.addr || "")}"></label></div>
       <div ${fun ? "hidden" : ""} style="display:${fun ? "none" : "grid"};gap:6px"><div class="rs-k">What we need from them</div><div id="rsNeed"></div><div class="rs-s" id="rsIdeas"></div>

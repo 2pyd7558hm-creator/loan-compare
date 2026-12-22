@@ -39,7 +39,7 @@ async function serve(p) {
     await p.waitForFunction(() => !document.body.classList.contains("locked") && document.getElementById("ifName").textContent); await p.waitForTimeout(500);
     p.done = () => ctx.close(); p.t = async (s) => ((await p.$(s)) ? (await p.innerText(s)).replace(/\s+/g, " ") : ""); return p;
   };
-  const want = [["You're under contract", 0, 1], ["Your loan papers are ready", 1, 2], ["The lender has your loan", 2, 3], ["You're approved, with a few last items", 2, 4], ["You're clear to close", 3, 5], ["Your closing papers are ready", 4, 5], ["You signed", 4, 5]];
+  const want = [["You're under contract", 1, 1], ["Your loan papers are ready", 1, 2], ["The lender has your loan", 2, 3], ["You're approved, with a few last items", 2, 4], ["You're clear to close", 4, 5], ["Your closing papers are ready", 4, 5], ["You signed", 4, 5]];
   for (let i = 0; i < want.length; i++) {
     const p = await link(upto(i + 1), i > 3 ? { now: new Date(H[i].at) } : {}), [h, line, lit] = want[i];
     ok((await p.t(".intro h1")).startsWith(h), `${H[i].s}: "${h}"`);
@@ -56,7 +56,9 @@ async function serve(p) {
       ok((await p.t(".intro h1")).startsWith("You're approved"), "header stays on the road with the plan open");
       await p.click("#roadMore"); ok(!(await p.isVisible("#answerSec")), "plan folds again");
     }
-    if (i === 4) { ok(/Before you wire money/.test(await p.t(".road .tip")), "wire warning at clear to close"); await p.screenshot({ path: `${OUT}/clear-phone.png`, fullPage: true }); }
+    if (i === 0) ok(/Under contract Dec 11 Loan papers Next Lender review/.test(await p.t("#roadSec ol")), "under contract is checked off, loan papers are next");
+    if (i === 1) ok(/Loan papers Now/.test(await p.t("#roadSec ol")), "loan papers stay Now until they're done");
+    if (i === 4) { ok(/Lender review Jan 4 Clear to close Jan 4 Keys Fri, Jan 8/.test(await p.t("#roadSec ol")), "clear to close is checked off, keys are up with the closing date"); ok(/Before you wire money/.test(await p.t(".road .tip")), "wire warning at clear to close"); await p.screenshot({ path: `${OUT}/clear-phone.png`, fullPage: true }); }
     await p.done();
   }
   let p = await link(upto(4), { wide: true }); await p.screenshot({ path: `${OUT}/approved-computer.png`, fullPage: true }); await p.done();
@@ -70,8 +72,9 @@ async function serve(p) {
   }
   p = await link(upto(8, { use: "Investment", city: null, state: null }), { info: undefined }); ok(await p.t(".intro h1") === "Congratulations, Jane and Sam." && /You closed on your place\./.test(await p.t("#roadSec")), "investment, no city"); await p.done();
   p = await link(upto(8, { refi: true }), { title: "Refinance Options: 30 Yr Fixed" }); ok(await p.t(".intro h1") === "Your refinance is done, Jane and Sam." && !/keys|new home/i.test(await p.t("#roadSec")), "refinance: no keys on the closing page"); await p.done();
-  p = await link(upto(3, { refi: true }), { title: "Refinance Options: 30 Yr Fixed" }); ok(!/keys|contract/i.test(await p.t("#roadSec")) && /Getting started/.test(await p.t("#roadSec")), "refinance: no keys on the road"); await p.done();
+  p = await link(upto(3, { refi: true }), { title: "Refinance Options: 30 Yr Fixed" }); ok(!/keys|contract/i.test(await p.t("#roadSec")) && /Application/.test(await p.t("#roadSec")), "refinance: no keys on the road"); await p.done();
   p = await link(upto(4), { info: undefined }); ok(!/need from you/.test(await p.t("#roadSec")) && !/Jan 8/.test(await p.t("#roadSec")), "nothing typed: no needs box, no closing date"); await p.done();
+  p = await link({ steps: H.slice(4, 5), refi: false }, { info: undefined, now: new Date("2027-01-05T18:00:00Z") }); ok(/Lender review Done Clear to close Jan 4 Keys Next/.test(await p.t("#roadSec ol")), "clear to close with no earlier dates and no closing date"); await p.done();
   p = await link(upto(4), { info: { close: "2026-12-20" } }); ok(!/Dec 20/.test(await p.t("#roadSec")), "a passed closing date is hidden"); await p.done();
   p = await link(upto(4), { info: { need: [{ t: '<img src=x onerror="window.bad=1">', done: false }] } }); ok(!(await p.evaluate(() => window.bad)) && /<img/.test(await p.t("#roadSec")), "typed text is shown as text"); await p.done();
   for (const [m, road, x] of [["before a contract", null, {}], ["switched off", upto(4), { info: { show: false } }], ["database not updated yet", null, { err: 1 }]]) { p = await link(road, x); ok(!(await p.$("#roadSec")) && await p.isVisible("#answerSec"), `${m}: the usual link`); await p.done(); }
@@ -94,7 +97,7 @@ async function serve(p) {
     return { p, saves, done: () => ctx.close() };
   };
   let s = await staff(row, NOW.getTime()); p = s.p; await p.waitForSelector("#rsText");
-  ok(/Lender review/.test(await p.textContent("#roadBox .rs-h")) && await p.isHidden("#rsWarn"), "staff: shows the step, no nudge after 5 days");
+  ok(/says “You're approved/.test(await p.textContent("#roadBox .rs-h")) && await p.isHidden("#rsWarn"), "staff: shows the step, no nudge after 5 days");
   await p.fill("#rsClose", "2027-01-08"); await p.fill("#rsAddr", "123 Main St");
   await p.click('[data-add="Newest bank statement"]'); await p.fill("#rsNew", "Gift letter"); await p.press("#rsNew", "Enter"); await p.check('[data-n="0"]');
   ok(/approved your loan.*need from you.*\?c=1111/.test(await p.textContent("#rsText")), "staff: text to copy, with the link");
