@@ -121,15 +121,22 @@ const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").repl
 const usd = (v) => (v < 0 ? "-$" : "$") + Math.abs(Math.round(v)).toLocaleString("en-US"), pct = (v) => (Math.round(v * 1000) / 1000) + "%";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
 const SCORE = { 740: "740+", 680: "680 to 739", 620: "620 to 679", 500: "Under 620", 0: "Not sure" }, CLOSE = { soon: "Under 3 weeks", ok: "3 weeks or more", none: "No date yet" };
-const SAW = { good: "Fair or better, keep it", second: "Worth a second look", soon: "Closing soon, stay put", her: "Needs a person" };
-let rows = [], daily = null, sent = {}, form = {}, askTo = "";
+const LIVE = { yes: "Yes", second: "Second home", no: "No, a rental" }, HOME = { house: "House or townhome", condo: "Condo", units: "2 to 4 units", manufactured: "Manufactured" };
+// Numbers they didn't give us. She can type them after a call; loan amount and term are the only two a price needs.
+const GAPS = [["loan", "Loan amount $"], ["term", "Term, years"], ["rate", "Their rate %"], ["apr", "Their APR %"], ["fees", "Their points + fees $"], ["price", "Home price $"]];
+const gaps = (n) => GAPS.filter(([k]) => n[k] === undefined || n[k] === null);
+let rows = [], daily = null, cfg = null, sent = {}, form = {}, askTo = "";
 const bit = (l, v) => v ? `<div><span>${l}</span>${v}</div>` : "";
+const who = (r, k) => ({ ...r.profile.loan_check, ...(k && k.fill || {}) }); // their numbers plus any she filled in
 function box(r) {
-  const n = r.profile.loan_check, q = n.q || {}, f = form[r.id] = form[r.id] || { rate: "", points: "0", fees: "1,495", apr: "", note: "" }, a = sent[r.id];
-  const mv = LC.movedSince(n, q, daily, today()), d = mv === null ? null : Math.round(mv * 100) / 100, down = n.price ? Math.round(100 - n.loan / n.price * 100) : null;
+  const n = r.profile.loan_check, q = n.q || {}, f = form[r.id] = form[r.id] || { rate: "", points: "0", fees: "1,495", apr: "", note: "", fill: {} }, a = sent[r.id];
+  const mv = LC.movedSince(n, q, daily, today()), d = mv === null ? null : Math.round(mv * 100) / 100, down = n.price && n.loan ? Math.round(100 - n.loan / n.price * 100) : null;
+  const avg = LC.market(n, { score: q.score || "740", live: q.live }, cfg || { compare: true, fees: 1495, max_loan: 855400 }, daily), D = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const kind = [n.type, { Purchase: "buying", Refinance: q.cashout === "yes" ? "cash-out refi" : "refinancing" }[n.purpose] || n.purpose, n.state].filter(Boolean).map(esc).join(", "), miss = [...gaps(n).map((x) => x[1].replace(/ [$%]$|, years/g, "").toLowerCase().replace("apr", "APR")), ...[["state", n.state], ["loan type", n.type], ["buying or refi", n.purpose], ["credit", q.score], ["lives there", q.live], ["kind of home", q.home], ["closing date", q.close]].filter((x) => !x[1]).map((x) => x[0])];
   return `<div class="panel req" data-id="${esc(r.id)}"><h2>${esc(r.first_name || "No name given")}</h2><div class="note" style="margin:2px 0 0">${new Date(r.created_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${n.from ? " · " + esc(n.from) : ""}</div>
-  <div class="bits">${bit("Loan", `${usd(n.loan)}, ${n.term}-yr${n.odd ? ", not a plain fixed" : ""}`)}${bit("Type", `${esc(n.type)}, ${n.purpose === "Purchase" ? "buying" : esc(String(n.purpose).toLowerCase())}, ${esc(n.state)}`)}${bit("Price", n.price ? `${usd(n.price)} (${down}% ${n.purpose === "Purchase" ? "down" : "equity"})` : "")}${bit("Credit", SCORE[q.score])}${bit("Their rate, APR", `${pct(n.rate)}, ${pct(n.apr)}`)}${bit("Points, lender fees", `${usd(n.points || 0)}, ${usd(n.fees - (n.points || 0))}${n.credits ? `, less ${usd(n.credits)} credit` : ""}`)}${bit("Written", `${new Date(n.issued + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${n.locked === true ? "locked" : n.locked === false ? "not locked" : "lock not known"}`)}${bit("Market since then", d === null ? "" : Math.abs(d) < 0.05 ? "About the same" : `${d > 0 ? "Up" : "Down"} ${Math.abs(d).toFixed(2)}%`)}${bit("Lives there", q.live === "no" ? "No" : "Yes")}${bit("Closing", CLOSE[q.close])}${bit("We told them", SAW[n.kind])}</div>
-  ${a ? done(r, a) : `<form novalidate><div class="in3"><label>Your rate %<input type="text" inputmode="decimal" name="rate" value="${esc(f.rate)}" autocomplete="off"></label><label>Points $<input type="text" inputmode="decimal" name="points" value="${esc(f.points)}" autocomplete="off"></label>
+  <div class="bits">${bit("Loan", n.loan ? `${usd(n.loan)}${n.term ? `, ${n.term}-yr` : ""}${n.odd ? ", not a plain fixed" : ""}` : "")}${bit("Type", kind)}${bit("Price", n.price ? `${usd(n.price)}${down !== null ? ` (${down}% ${n.purpose === "Refinance" ? "equity" : "down"})` : ""}` : "")}${bit("Credit", SCORE[q.score])}${bit("Their rate, APR", n.rate ? `${pct(n.rate)}${n.apr ? `, ${pct(n.apr)}` : ""}` : "")}${bit("Points, lender fees", n.fees !== undefined ? `${usd(n.points || 0)}, ${usd(n.fees - (n.points || 0))}${n.credits ? `, less ${usd(n.credits)} credit` : ""}` : "")}${bit("Payment", n.pi ? usd(n.pi) : "")}${bit("Written", n.issued ? `${D(n.issued)}${n.locked === true ? ", locked" : n.locked === false ? ", not locked" : ""}` : "")}${bit("Lives there", LIVE[q.live])}${bit("Home", HOME[q.home])}${bit("Closing", CLOSE[q.close])}${bit("Form", esc(n.doc || ""))}${bit("Average that day (only you see this)", avg ? `${avg.rate.toFixed(2)}% on ${D(avg.day)}` : "")}${bit("Market since then", d === null ? "" : Math.abs(d) < 0.05 ? "About the same" : `${d > 0 ? "Up" : "Down"} ${Math.abs(d).toFixed(2)}%`)}</div>
+  ${miss.length ? `<p class="note" style="margin:0 0 6px"><b>Still to find out:</b> ${miss.join(", ")}` + (r.phone ? `. <a href="tel:${esc(String(r.phone).replace(/[^\d+]/g, ""))}">Call ${esc(r.first_name || "them")}</a>` : "") + "</p>" : ""}
+  ${a ? done(r, a) : `<form novalidate>${gaps(n).length ? `<details${n.loan && n.term ? "" : " open"}><summary><b>Fill in what they told you</b></summary><div class="in3">${gaps(n).map(([k, l]) => `<label>${l}<input type="text" inputmode="decimal" data-fill="${k}" value="${esc(f.raw && f.raw[k] || "")}" autocomplete="off"></label>`).join("")}</div></details>` : ""}<div class="in3"><label>Your rate %<input type="text" inputmode="decimal" name="rate" value="${esc(f.rate)}" autocomplete="off"></label><label>Points $<input type="text" inputmode="decimal" name="points" value="${esc(f.points)}" autocomplete="off"></label>
     <label>Lender fees $<input type="text" inputmode="decimal" name="fees" value="${esc(f.fees)}" autocomplete="off"></label><label>APR %<input type="text" inputmode="decimal" name="apr" value="${esc(f.apr)}" autocomplete="off" placeholder="from your pricing"></label></div>
     <label>Note to ${esc(r.first_name || "them")} <small>(optional)</small><input type="text" name="note" maxlength="240" value="${esc(f.note)}" style="font-size:16px"></label>
     <div class="res" role="status"></div><div class="msg err" role="alert"></div><button class="primary go">Make the comparison</button></form>`}</div>`;
@@ -137,18 +144,20 @@ function box(r) {
 function done(r, a) {
   const url = new URL("loan-check.html?k=" + a.id, location.href).href, hi = r.first_name ? "Hi " + r.first_name + ", it's" : "Hi, it's";
   // No rate or payment in the message itself: those only show on the page, beside the APR and the disclosures
-  const msg = `${hi} Stephanie with That Mortgage Couple. I priced your loan next to the Loan Estimate you have: ${url}`, tel = String(r.phone || "").replace(/[^\d+]/g, ""), n = r.profile.loan_check, c = LC.priced(n, a.answer);
+  const msg = `${hi} Stephanie with That Mortgage Couple. I priced your loan next to the Loan Estimate you have: ${url}`, tel = String(r.phone || "").replace(/[^\d+]/g, ""), n = a.numbers || r.profile.loan_check, c = LC.priced(n, a.answer);
   return `<div class="res">Priced ${new Date(a.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}: ${pct(a.answer.rate)}, ${pct(a.answer.apr)} APR. ${say(c)}${a.seen_at ? " They opened it." : ""}</div>
     <div class="out">${tel ? `<a class="main" data-act="sent" href="sms:${esc(tel)}?&body=${encodeURIComponent(msg)}">Text it</a>` : ""}${r.email ? `<a${tel ? "" : ' class="main"'} data-act="sent" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Your loan comparison")}&body=${encodeURIComponent(msg + "\n\nStephanie Cramm, NMLS #243972\nThat Mortgage Couple, powered by Xpert Home Lending, Inc., NMLS #2179191\n(303) 931-6776")}">Email it</a>` : ""}<a href="${esc(url)}" target="_blank" rel="noopener">See it first</a><button type="button" data-act="again">Price again</button></div>`;
 }
-const say = (c) => ({ less: `Yours costs ${usd(c.gap)} less over 5 years.`, keep: `Theirs costs ${usd(-c.gap)} less over 5 years, so we'll tell them to keep it.`, same: "About the same over 5 years, so we'll say so.", look: "Theirs isn't a plain fixed loan, so we'll show both without picking." })[c.kind];
+const say = (c) => ({ less: `Yours costs ${usd(c.gap)} less over 5 years.`, keep: `Theirs costs ${usd(-c.gap)} less over 5 years, so we'll tell them to keep it.`, same: "About the same over 5 years, so we'll say so.", part: "We don't have all their numbers, so it shows yours without picking.", look: "Theirs isn't a plain fixed loan, so we'll show both without picking." })[c.kind];
 function draw() { $("list").innerHTML = rows.length ? rows.map(box).join("") : '<div class="panel">No Loan Estimate checks yet.</div>'; document.querySelectorAll(".req form").forEach((f) => check(f)); }
 const num = (v) => { const t = String(v).replace(/[$,%\s]/g, ""); return /^\d*\.?\d+$/.test(t) ? +t : NaN; };
 // Reads her boxes, fills the APR while she hasn't typed one, and says how it compares
 function check(f) {
-  const id = f.closest(".req").dataset.id, r = rows.find((x) => x.id === id), n = r.profile.loan_check, k = form[id];
+  const id = f.closest(".req").dataset.id, r = rows.find((x) => x.id === id), k = form[id]; k.fill = {}; k.raw = {};
+  f.querySelectorAll("[data-fill]").forEach((i) => { const v = num(i.value); k.raw[i.dataset.fill] = i.value; if (v > 0 || v === 0 && i.dataset.fill === "fees") k.fill[i.dataset.fill] = v; });
+  const n = who(r, k);
   for (const x of ["rate", "points", "fees", "note"]) k[x] = f.elements[x].value;
-  const rate = num(k.rate), points = num(k.points || "0"), fees = num(k.fees || "0"), good = rate >= 2 && rate <= 15 && points >= 0 && fees >= 0;
+  const rate = num(k.rate), points = num(k.points || "0"), fees = num(k.fees || "0"), good = n.loan >= 5000 && n.term >= 5 && n.term <= 50 && rate >= 2 && rate <= 15 && points >= 0 && fees >= 0;
   if (!k.own) { const auto = good ? LC.ourApr(n, rate, points + fees) : null; k.apr = f.elements.apr.value = auto ? auto.toFixed(3) : ""; }
   const apr = num(k.apr), a = good && apr >= rate - 0.01 && apr <= rate + 5 ? { rate, points, fees, apr, note: k.note.trim(), day: today() } : null;
   f.querySelector(".res").textContent = a ? say(LC.priced(n, a)) : ""; return a;
@@ -156,10 +165,11 @@ function check(f) {
 $("list").addEventListener("input", (e) => { const f = e.target.closest("form"); if (!f) return; if (e.target.name === "apr") { const k = form[f.closest(".req").dataset.id]; k.apr = e.target.value; k.own = !!e.target.value; } check(f); });
 $("list").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target, id = f.closest(".req").dataset.id, r = rows.find((x) => x.id === id), a = check(f), err = f.querySelector(".err");
-  if (!a) { err.textContent = num(form[id].rate) >= 2 && num(form[id].rate) <= 15 ? "Please add the APR from your pricing. It can't be lower than the rate." : "Please check the rate."; return; }
+  const n = who(r, form[id]);
+  if (!a) { err.textContent = !(n.loan >= 5000 && n.term >= 5 && n.term <= 50) ? "Please fill in the loan amount and term. A price needs those two." : num(form[id].rate) >= 2 && num(form[id].rate) <= 15 ? "Please add the APR from your pricing. It can't be lower than the rate." : "Please check the rate."; return; }
   const btn = f.querySelector(".go"); btn.disabled = true;
-  if (EX) { const at = new Date().toISOString(); sessionStorage.setItem("lcAnswer", JSON.stringify({ first_name: r.first_name, numbers: r.profile.loan_check, answer: a, created_at: at })); sent[id] = { id: "example", answer: a, created_at: at }; return draw(); }
-  const { data, error } = await sb.from("loan_check_answers").insert({ lead_id: id, numbers: r.profile.loan_check, answer: a }).select().single();
+  if (EX) { const at = new Date().toISOString(); sessionStorage.setItem("lcAnswer", JSON.stringify({ first_name: r.first_name, numbers: n, answer: a, created_at: at })); sent[id] = { id: "example", numbers: n, answer: a, created_at: at }; return draw(); }
+  const { data, error } = await sb.from("loan_check_answers").insert({ lead_id: id, numbers: n, answer: a }).select().single();
   if (error) { btn.disabled = false; err.textContent = "That didn't save. Please try again."; return; }
   sent[id] = data; draw();
 });
@@ -170,9 +180,10 @@ $("list").addEventListener("click", async (e) => {
 });
 (async () => {
   daily = await fetch("rates-daily.json").then((r) => r.ok ? r.json() : null).catch(() => null);
+  cfg = await fetch("loan-check.json").then((r) => r.ok ? r.json() : null).catch(() => null);
   if (EX) {
     let mine = null; try { mine = JSON.parse(sessionStorage.getItem("lcExample")); } catch (_) { mine = null; }
-    rows = [{ id: "example", created_at: new Date().toISOString(), ...(mine || { first_name: "Pat", phone: "(303) 555-0199", email: "", profile: { loan_check: { q: { score: "740", live: "yes", close: "ok" }, kind: "second", from: "went-elsewhere", issued: daily ? daily.asof : today(), loan: 450000, price: 500000, rate: 7.625, apr: 8.112, term: 30, fees: 6590, points: 4500, credits: 0, mi: 150, type: "Conventional", purpose: "Purchase", state: "CO", locked: false } } }) }];
+    rows = [{ id: "example", created_at: new Date().toISOString(), ...(mine || { first_name: "Pat", phone: "(303) 555-0199", email: "", profile: { loan_check: { q: { score: "740", live: "yes", home: "house", close: "ok" }, from: "went-elsewhere", issued: daily ? daily.asof : today(), loan: 450000, price: 500000, rate: 7.625, apr: 8.112, term: 30, fees: 6590, points: 4500, credits: 0, mi: 150, type: "Conventional", purpose: "Purchase", state: "CO", locked: false } } }) }];
     $("intro").textContent = "Example. Nothing here is saved or sent."; return draw();
   }
   const { data } = sb ? await sb.auth.getSession() : { data: {} }, ok = data.session && (await sb.rpc("is_staff")).data;
