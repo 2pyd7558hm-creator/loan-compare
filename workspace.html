@@ -2059,6 +2059,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
        since the tab row gets cut off (David 2026-12-18) -->
   <div class="next-look" id="nextLook">
     <section class="hm" id="introHomes" aria-label="Homes you're considering" hidden></section>
+    <section class="hm" id="introTogether" aria-label="Decide together" hidden></section>
   </div>
   <div class="ideas-spot" id="ideasSpot"></div>
   <section id="homeSec" class="calc-compare">
@@ -3888,6 +3889,9 @@ function drawTabs() {
   $("introHomes").hidden = !(homesOk && ro && c.kind === "compare"); // once, with the loan options; on other tools it's in the menu
   if (homesOk && ro && window.tmcHomesPeek) tmcHomesPeek();
   if (homesOk) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close">${tabIcon("homes")}Compare homes</button>`); }
+  // Decide together (David 2026-12-22, decide-together.js): client links only, a full screen of its own too
+  if (ro && !publicTool && window.tmcTogetherOk && tmcTogetherOk()) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab" data-together="1" aria-current="false" title="Answer apart, then see where you agree">${tabIcon("together")}Decide together</button>`); }
+  if (window.tmcTogether) tmcTogether.paint();
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
   // again once the page stops scrolling (iPhones hold the bar still while the page glides to the tool, David 2026-12-20)
   tabInView(); requestAnimationFrame(tabInView); [450, 1000, 1800].forEach((ms) => setTimeout(tabInView, ms));
@@ -3909,7 +3913,7 @@ const WAY_TEASE = { compare: "Your loan options side by side", fr: "What refinan
   keep: "Keep it as a rental or sell", dscr: "Does the rent cover the payment?", heloc: "HELOC vs cash-out refinance", buydown: "What a temporary buydown saves",
   offers: "Two loan offers compared", close: "Cash you'll need to close", points: "Should you pay points?", power: "Your buying power",
   bah: "What your housing allowance covers", reinvest: "Putting your savings to work",
-  homes: "Snap the listings you like. We'll line up payment and cash to close." };
+  homes: "Snap the listings you like. We'll line up payment and cash to close.", together: "Answer apart, then see where you agree" };
 /* Two homes facing each other with "Which one?" between them (David 2026-12-19). Same bush-house-bush line as the website hero:
    left home teal windows, right home gold. Lines draw in like the single house. */
 function twoHomesArt() {
@@ -3947,6 +3951,7 @@ const WAY_ICON = {
   dscr: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6h5zM19 7l-2.5 6h5z"/>',
   heloc: '<path d="M4 10l8-6 8 6v10H4zM12 10v7M14.3 11.5c-.6-.8-4.3-1-4.3.6s4.3.8 4.3 2.5-3.7 1.5-4.5.5"/>',
   buydown: '<path d="M4 5h5v5h5v5h6M20 11.5V15M4 19.5h16"/>',
+  together: '<path d="M3 5h11v8H8l-3 3v-3H3zM17 9h4v8h-2v3l-3-3h-5v-1"/>',
   other: '<path d="M4 19h16M7 15l3-4 3 2 4-6"/>'
 };
 const WAY_WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
@@ -3973,15 +3978,15 @@ $("planWays").addEventListener("click", (e) => {
 });
 function wayTabs() {
   return [...$("calcTabs").querySelectorAll("button.tab")].map((b) => {
-    const t = b.dataset.frt || b.dataset.homes ? null : file.calcs.find((c) => c.id === b.dataset.t);
-    const kind = b.dataset.frt ? "fr" : b.dataset.homes ? "homes" : t ? t.kind : "other";
-    return { b, t, kind, name: b.dataset.frt ? "Future Refinance" : b.dataset.homes ? "Compare homes" : (t ? t.title : b.textContent.trim()), on: b.getAttribute("aria-current") === "true" };
+    const t = b.dataset.frt || b.dataset.homes || b.dataset.together ? null : file.calcs.find((c) => c.id === b.dataset.t);
+    const kind = b.dataset.frt ? "fr" : b.dataset.homes ? "homes" : b.dataset.together ? "together" : t ? t.kind : "other";
+    return { b, t, kind, name: b.dataset.frt ? "Future Refinance" : b.dataset.homes ? "Compare homes" : b.dataset.together ? "Decide together" : (t ? t.title : b.textContent.trim()), on: b.getAttribute("aria-current") === "true" };
   });
 }
 function goWay(i) {
   const w = wayTabs()[i]; if (!w) return;
   activate.quiet = true; try { w.b.click(); } finally { activate.quiet = false; }
-  if (w.kind === "fr" || w.kind === "homes") return; // the Future Refinance tab scrolls to its own card; Compare homes opens full screen
+  if (w.kind === "fr" || w.kind === "homes" || w.kind === "together") return; // the Future Refinance tab scrolls to its own card; Compare homes opens full screen
   // one scroll, to the tool's heading under the bar (two scrolls at once got cut short on iPhones: David 2026-12-19)
   setTimeout(() => scrollUnder(toolHead()), 60);
 }
@@ -4061,12 +4066,12 @@ async function moreStaffNote() {
   });
 }
 // The menu's groups on a long list, in the order people wonder about them
-const WAY_GROUPS = [["Your loan", ["compare", "offers", "arm", "buydown", "points", "close"]], ["Buying a home", ["homes", "aff", "power", "bah", "rvb", "cow", "cash"]],
+const WAY_GROUPS = [["Your loan", ["compare", "together", "offers", "arm", "buydown", "points", "close"]], ["Buying a home", ["homes", "aff", "power", "bah", "rvb", "cow", "cash"]],
   ["Paying less over time", ["fr", "amort", "debt", "reinvest"]], ["Using your home to build wealth", ["equity", "heloc", "keep", "invest", "dscr"]]];
 // "What if..." questions: each ends the sentence, and opens the tool that answers it. WHAT_NEXT picks the ones that fit the answer on screen
 const WHAT_IF = { compare: "I change the loan?", fr: "rates drop later?", cow: "I wait to buy?", rvb: "I keep renting?", aff: "I stretch my budget?", debt: "I pay off my debts too?", amort: "I pay extra?",
   arm: "I choose an ARM?", equity: "my home's value changes?", invest: "I buy a rental?", cash: "I pay cash?", keep: "I keep it and rent it out?", dscr: "rent has to cover the payment?", heloc: "I borrow from my equity?",
-  buydown: "my payment starts lower?", offers: "I have another offer?", close: "I need less cash up front?", points: "I pay points?", power: "rates move?", bah: "I use my housing allowance?", reinvest: "I invest the savings?", homes: "I pick a different home?" };
+  buydown: "my payment starts lower?", offers: "I have another offer?", close: "I need less cash up front?", points: "I pay points?", power: "rates move?", bah: "I use my housing allowance?", reinvest: "I invest the savings?", homes: "I pick a different home?", together: "we don't agree?" };
 const WHAT_NEXT = { compare: ["amort", "fr", "homes"], fr: ["amort", "reinvest", "arm"], cow: ["rvb", "fr", "power"], rvb: ["cow", "amort", "homes"], aff: ["homes", "buydown", "rvb"], debt: ["amort", "heloc", "reinvest"],
   amort: ["fr", "reinvest", "equity"], arm: ["fr", "points", "amort"], equity: ["heloc", "amort", "keep"], invest: ["dscr", "equity", "keep"], cash: ["amort", "equity", "compare"], keep: ["dscr", "equity", "heloc"],
   dscr: ["invest", "keep", "points"], heloc: ["debt", "equity", "amort"], buydown: ["fr", "points", "amort"], offers: ["points", "amort", "close"], close: ["points", "buydown", "compare"], points: ["fr", "buydown", "amort"],
@@ -4306,6 +4311,7 @@ async function clientView() {
   if (window.tmcViewTrack) tmcViewTrack(clientToken);
   if (window.tmcPlanChat) tmcPlanChat(clientToken);
   if (window.tmcMineStart) tmcMineStart(); // their own version of the plan (my-version.js)
+  if (window.tmcTogether) tmcTogether.start(); // two people deciding together (decide-together.js)
 }
 
 /* ---- Staff ---- */
@@ -6932,12 +6938,13 @@ addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 onScrollLayout();
 </script>
-<script src="view-tracker.js?v=20261222a"></script>
+<script src="view-tracker.js?v=20261222b"></script>
 <script src="plan-chat.js?v=20261222b"></script>
 <script src="partner-strip.js?v=20261222a"></script>
 <script src="agent-cobrand.js?v=20261222c"></script>
 <script src="my-version.js?v=20261222a"></script>
-<script src="compare-homes.js?v=20261222c"></script>
+<script src="compare-homes.js?v=20261222d"></script>
+<script src="decide-together.js?v=20261222a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.

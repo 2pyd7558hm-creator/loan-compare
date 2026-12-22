@@ -1121,10 +1121,18 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   }
   function close() {
     document.body.classList.remove("chm-open");
+    if (window.tmcTogether) tmcTogether.homesClosed();
     if (homes.some((h) => h.status === "ok")) { clearTimeout(saveTimer); saveNow(false); }
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   window.tmcCompareHomes = { open, close, mountPublic };
+  // Decide together (decide-together.js): their homes with this plan's payment and cash to close, pinned ones first
+  window.tmcHomesList = async function () {
+    if (!window.tmcHomesOk || !tmcHomesOk()) return [];
+    await loadSaved();
+    const res = results(), L = res ? [...res.list].sort((a, b) => (b.h.pinned ? 1 : 0) - (a.h.pinned ? 1 : 0)) : [];
+    return L.map((x) => ({ k: homeKey(x.h), name: nameOf(x), price: x.h.price, pay: Math.round(x.r.total), cash: Math.round(x.r.cashToClose), svg: (w) => houseSvg(x.h, homes.indexOf(x.h), w) }));
+  };
   if (window.tmcHomesMountTo) { const el = window.tmcHomesMountTo; window.tmcHomesMountTo = null; mountPublic(el); }
   // The website page shows Compare homes right in the page instead of full screen
   async function mountPublic(el) {

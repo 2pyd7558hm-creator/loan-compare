@@ -85,6 +85,7 @@
       if (e.target.closest && e.target.closest("#sumStrip button[data-opt]")) { v.act.chips = (v.act.chips || 0) + 1; save(); }
       if (e.target.closest && e.target.closest('#frTog [data-v="fr"]')) { v.act.frview = (v.act.frview || 0) + 1; save(); }
       if (e.target.closest && e.target.closest("[data-homes]")) { v.act.homes = (v.act.homes || 0) + 1; save(); }
+      if (e.target.closest && e.target.closest("[data-together]")) { v.act.together = (v.act.together || 0) + 1; save(); }
     }, true);
   };
 
@@ -93,6 +94,7 @@
   /* ---- Staff: when clients last looked ---- */
   let homesBy = {}; // comparison id -> its "Compare homes" list
   let views = null; // comparison id -> visits (newest first), or null when the table isn't set up yet
+  let togethers = {}; // comparison id -> what a couple chose to send from "Decide together" (never their separate answers)
   let versions = {}; // comparison id -> their own version of the plan (my-version.js)
   let asks = {}; // comparison id -> questions asked on the client link (newest first)
   const ago = (t) => {
@@ -124,6 +126,10 @@
     const vs = await sb.from("client_versions").select("comparison_id, version, updated_at").limit(1000);
     versions = {};
     if (!vs.error) for (const x of vs.data) if (x.version) versions[x.comparison_id] = x;
+    // What they sent from Decide together (decide-together.js, 034_couple_decisions.sql); none until that table is set up
+    const tg = await sb.from("couple_decisions").select("comparison_id, sent").limit(1000);
+    togethers = {};
+    if (!tg.error) for (const x of tg.data) if (x.sent && Object.keys(x.sent).length) togethers[x.comparison_id] = x.sent;
   };
   // Saved clients: "Viewed 2 hr ago" after the date
   window.tmcViewChip = function (id) {
@@ -145,13 +151,14 @@
     const list = r && views ? (views[r.id] || []).filter(counted) : [];
     const qs = r ? asks[r.id] || [] : [], qn = qs.filter((x) => x.visitor !== "staff").length;
     const hm = r ? homesBy[r.id] : null, vHtml = r && versions[r.id] && window.tmcMineHtml ? tmcMineHtml(versions[r.id], ago(versions[r.id].updated_at)) : "";
-    box.hidden = !r || (!r.shared && !list.length && !qs.length && !hm && !vHtml) || !views;
+    const tHtml = r && togethers[r.id] ? Object.values(togethers[r.id]).sort((a, b) => String(b.at).localeCompare(String(a.at))).map((t) => `<div class="vb-qs"><p class="vb-qh">Sent from “Decide together” · ${esc(ago(t.at))}</p><ul>${(t.lines || []).map((l) => `<li>${esc(String(l).replace(/^\s*•\s*/, ""))}</li>`).join("")}</ul></div>`).join("") : "";
+    box.hidden = !r || (!r.shared && !list.length && !qs.length && !hm && !vHtml && !tHtml) || !views;
     if (box.hidden) return;
     const keepOpen = box.dataset.for === String(r.id) && box.open;
     box.dataset.for = r.id;
     const money = (v) => "$" + Math.round(+v || 0).toLocaleString("en-US");
     const hHtml = hm ? `<div class="vb-qs"><p class="vb-qh">Homes in “Compare homes” (${hm.homes.length})${hm.visitor === "staff" ? " · added by staff" : ""}${Number.isInteger(hm.loan) ? ` · option ${"ABCD"[hm.loan]}` : ""} · ${esc(ago(hm.updated_at))}</p><ul>${hm.homes.map((h) => `<li><b>${esc(h.address || "A home")}</b> · ${money(h.price)}${h.pay ? ` · ${money(h.pay)}/mo` : ""}${h.cash ? ` · ${money(h.cash)} to close` : ""}${h.credit ? ` · seller ${money(h.credit)}` : h.buydown && h.buydown !== "none" ? ` · seller ${esc(h.buydown)} buydown` : ""}</li>`).join("")}</ul>${hm.sent_at ? `<p class="vb-fu">They tapped “Send these to Stephanie” ${esc(ago(hm.sent_at))}.</p>` : ""}</div>` : "";
-    const qHtml = vHtml + hHtml + (qs.length ? `<div class="vb-qs"><p class="vb-qh">Questions asked in “Ask about your plan” (${qs.length})</p>${qs.slice(0, 15).map((x) => `<details class="vb-q"><summary>${esc(x.question)}<span> · ${esc(ago(x.created_at))}${x.visitor === "staff" ? " · staff test" : ""}</span></summary><div class="vb-a">${esc(x.answer || "")}</div>${x.follow_up ? `<div class="vb-fu">Follow up: ${esc(x.follow_up)}</div>` : ""}</details>`).join("")}</div>` : "");
+    const qHtml = tHtml + vHtml + hHtml + (qs.length ? `<div class="vb-qs"><p class="vb-qh">Questions asked in “Ask about your plan” (${qs.length})</p>${qs.slice(0, 15).map((x) => `<details class="vb-q"><summary>${esc(x.question)}<span> · ${esc(ago(x.created_at))}${x.visitor === "staff" ? " · staff test" : ""}</span></summary><div class="vb-a">${esc(x.answer || "")}</div>${x.follow_up ? `<div class="vb-fu">Follow up: ${esc(x.follow_up)}</div>` : ""}</details>`).join("")}</div>` : "");
     if (!list.length) { box.innerHTML = `<summary>Client views <span>${qs.length ? `${qs.length} question${qs.length > 1 ? "s" : ""}` : "not opened yet"}</span></summary><p class="vb-none">Stephanie gets an email after they look at the link.</p>${qHtml}`; box.open = keepOpen; return; }
     const devs = new Set(list.map((x) => x.visitor).filter(Boolean)).size;
     const liveNow = Date.now() - Date.parse(list[0].last_seen_at) < 90e3 && !list[0].ended;
@@ -160,7 +167,7 @@
       <ul>${list.slice(0, 8).map((x) => {
         const top = Object.entries(x.sections || {}).sort((a, b) => b[1] - a[1]).filter((e) => e[1] >= 5).slice(0, 3).map((e) => LABEL[e[0]] || e[0]);
         const tabs = Object.keys(x.tabs || {}); if (!top.length && tabs.length) top.push(...Object.entries(x.tabs).sort((a, b) => b[1] - a[1]).slice(0, 2).map((e) => e[0]));
-        const a = x.actions || {}, did = [a.frview && "opened Future Refinance", a.homes && "opened Compare homes", Array.isArray(a.fryears) && a.fryears.length && "tried refinance year " + a.fryears.join(", "), a.print && "printed or saved a PDF", a.copy && "copied text", a.call && "tapped the phone number", a.text && "tapped text", a.bottom && "scrolled to the bottom", x.live_seconds >= x.seconds * 0.7 && "during Present live"].filter(Boolean);
+        const a = x.actions || {}, did = [a.frview && "opened Future Refinance", a.homes && "opened Compare homes", a.together && "opened Decide together", Array.isArray(a.fryears) && a.fryears.length && "tried refinance year " + a.fryears.join(", "), a.print && "printed or saved a PDF", a.copy && "copied text", a.call && "tapped the phone number", a.text && "tapped text", a.bottom && "scrolled to the bottom", x.live_seconds >= x.seconds * 0.7 && "during Present live"].filter(Boolean);
         const live = Date.now() - Date.parse(x.last_seen_at) < 90e3 && !x.ended;
         return `<li><b>${esc(new Date(x.started_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</b> · ${esc(dur(x.seconds))} · ${esc(x.device || "")}${live ? ' · <span class="vb-now">looking now</span>' : ""}${top.length ? `<br><span>Mostly ${esc(top.join(", ").replace(/, ([^,]*)$/, " and $1"))}</span>` : ""}${did.length ? `<span>${top.length ? "; " : "<br>"}${esc(did.join(", "))}</span>` : ""}</li>`;
       }).join("")}</ul>${list.length > 8 ? `<p class="vb-none">Showing the last 8 of ${list.length} visits.</p>` : ""}${qHtml}`;

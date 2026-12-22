@@ -222,6 +222,8 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   if (body && body.mode === "more") return moreTurn(origin, body, reply);
   // A client link's own version of the plan: prices, down payments and priorities only (my-version.js)
   if (body && body.mode === "mine") return mineTurn(origin, body, reply);
+  // Two people deciding together on a client link (decide-together.js)
+  if (body && body.mode === "together") return togetherTurn(origin, body, reply);
 
   // Everything else: signed-in staff only
   const auth = req.headers.get("Authorization") || "";
@@ -1963,7 +1965,7 @@ function cleanVisit(b: any) {
   if (b.tabs && typeof b.tabs === "object") for (const [k, v] of Object.entries(b.tabs).slice(0, 12)) { const n = clampInt(v, seconds); if (n) tabs[String(k).replace(/[\u0000-\u001f<>]/g, "").slice(0, 60)] = n; }
   const a = b.actions && typeof b.actions === "object" ? b.actions : {};
   const actions: Record<string, unknown> = {};
-  for (const k of ["print", "copy", "call", "text", "email", "bottom", "chips", "frview", "homes"]) { const n = clampInt(a[k], 99); if (n) actions[k] = n; }
+  for (const k of ["print", "copy", "call", "text", "email", "bottom", "chips", "frview", "homes", "together"]) { const n = clampInt(a[k], 99); if (n) actions[k] = n; }
   if (Array.isArray(a.years)) { const y = [...new Set(a.years.map((x: unknown) => clampInt(x, 40)).filter((x: number) => x > 0))].slice(0, 8); if (y.length) actions.years = y; }
   if (Array.isArray(a.fryears)) { const y = [...new Set(a.fryears.map((x: unknown) => clampInt(x, 30)).filter((x: number) => x > 0))].slice(0, 10); if (y.length) actions.fryears = y; }
   return { seconds, live_seconds: Math.min(seconds, clampInt(b.live_seconds, 6 * 3600)), sections, tabs, actions };
@@ -2027,6 +2029,7 @@ export function describeVisit(v: any): string[] {
   if (a.chips) did.push("Tapped the payment chips at the top to jump to the comparison");
   if (a.frview) did.push("Opened the Future Refinance view of the comparison");
   if (a.homes) did.push("Opened Compare homes");
+  if (a.together) did.push("Opened Decide together");
   if (Array.isArray(a.fryears) && a.fryears.length) did.push(`Tried a Future Refinance in year ${a.fryears.join(", ")}`);
   if (a.bottom) did.push("Scrolled all the way to the bottom");
   if (v.live_seconds >= 30) did.push(`About ${mins(v.live_seconds)} of it was during a live presentation`);
@@ -2754,6 +2757,165 @@ async function mineTurn(origin: string | null, body: any, reply: (b: unknown, st
   const { error } = await admin.from("client_versions").upsert({ comparison_id: cmp.id, version: cleanVersion(body.version), updated_at: new Date().toISOString() }, { onConflict: "comparison_id" });
   if (error) return reply({ error: "not_set_up" }, 503);
   return reply({ ok: true });
+}
+/* ---------- "Decide together" on client links (David 2026-12-22, decide-together.js, 034_couple_decisions.sql) ----------
+   Two people answer apart, then see where they agree. Each phone holds its own key; the other person's answers leave here
+   only once both are done. Kept: first names, points, the split, and each debt's kind, balance, rate and payment (David's
+   card, 2026-12-21). Dropped whatever the page sends: lender names, account numbers, income, notes.
+   A loan officer's own device never saves here (it practices on its own screen). Off: DECIDE_TOGETHER_ON=false. */
+export const TG_ITEMS: Record<string, string> = { pay: "a lower payment", commute: "a shorter commute", yard: "a yard", school: "the right schools", ready: "a move-in ready home", room: "room to grow" };
+export const TG_DEBTS: Record<string, string> = { card: "Credit card", car: "Car loan", student: "Student loan", personal: "Personal loan", medical: "Medical bill", other: "Other debt" };
+// deno-lint-ignore no-explicit-any
+const tgInt = (x: any, lo: number, hi: number) => { const n = Math.round(Number(x)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; };
+export function tgName(x: unknown): string { return String(x ?? "").replace(/[^\p{L}\p{M}'’. -]/gu, "").replace(/\s+/g, " ").trim().slice(0, 24); }
+// deno-lint-ignore no-explicit-any
+export function tgHomes(x: any): string[] | null {
+  const out = [...new Set((Array.isArray(x) ? x : []).filter((k) => typeof k === "string" && /\|\d{4,9}$/.test(k)).map((k: string) => k.slice(0, 200)))].slice(0, 3);
+  return out.length > 1 ? out : null;
+}
+// deno-lint-ignore no-explicit-any
+export function tgMoney(x: any) {
+  if (!x || typeof x !== "object") return null;
+  const amount = tgInt(Number(x.amount) / 25, 1, 800) * 25;
+  // deno-lint-ignore no-explicit-any
+  const debts = (Array.isArray(x.debts) ? x.debts : []).slice(0, 5).map((d: any) => ({ kind: Object.hasOwn(TG_DEBTS, String(d && d.kind)) ? String(d.kind) : "other", bal: tgInt(d && d.bal, 0, 5000000), rate: Math.round(Math.min(99, Math.max(0, Number(d && d.rate) || 0)) * 1000) / 1000, pay: tgInt(d && d.pay, 0, 100000) }))
+    .filter((d: { bal: number; rate: number; pay: number }) => d.bal > 0 && d.pay > d.bal * d.rate / 1200);
+  return { amount, debts };
+}
+// deno-lint-ignore no-explicit-any
+export function tgHomeAnswer(x: any, homes: string[]) {
+  const p: Record<string, number> = {}, w: Record<string, string> = {}; let left = 10;
+  for (const k of Object.keys(TG_ITEMS)) {
+    p[k] = tgInt(x && x.p && x.p[k], 0, left); left -= p[k];
+    const v = x && x.w && x.w[k]; if (typeof v === "string" && homes.includes(v)) w[k] = v;
+  }
+  return { p, w, done: x && x.done === true && left === 0 };
+}
+// deno-lint-ignore no-explicit-any
+export function tgSplit(x: any, m: { amount: number; debts: unknown[] }) {
+  const out: Record<string, number> = {}; let left = m.amount;
+  for (const k of [...m.debts.map((_, i) => "d" + i), "house", "save", "life"]) { out[k] = tgInt(x && x[k], 0, left); left -= out[k]; }
+  return { x: out, full: left === 0 };
+}
+// What one person may see. Exported so the tests can check that nothing leaks early.
+// deno-lint-ignore no-explicit-any
+export function tgView(r: any, me: "a" | "b") {
+  const o = me === "a" ? "b" : "a", both = (t: string) => !!(r["a_" + t] && r["a_" + t].done && r["b_" + t] && r["b_" + t].done);
+  return { started: true, me, names: { a: r.name_a, b: r.name_b }, joined: !!r.key_b, homes: r.homes || null, money: r.money || null,
+    mine: { home: r[me + "_home"] || null, money: r[me + "_money"] || null },
+    otherDone: { home: !!(r[o + "_home"] && r[o + "_home"].done), money: !!(r[o + "_money"] && r[o + "_money"].done) },
+    other: { home: both("home") ? r[o + "_home"] : null, money: both("money") ? r[o + "_money"] : null },
+    ours: both("money") ? r.ours || null : null, rev: r.rev || 0, yes: both("money") ? { a: r.a_ok === r.rev, b: r.b_ok === r.rev } : { a: false, b: false },
+    // deno-lint-ignore no-explicit-any
+    sent: Object.fromEntries(Object.entries((r.sent || {}) as Record<string, any>).map(([k, v]) => [k, v && v.at])) };
+}
+// deno-lint-ignore no-explicit-any
+export function tgSendLines(r: any, kind: string, home: string): string[] | null {
+  const usd = (n: number) => "$" + commas(n), hn = (k: string) => { const i = k.lastIndexOf("|"), a = k.slice(0, i).split(",")[0].trim(), p = Number(k.slice(i + 1)); return a ? `${a} (${usd(p)})` : usd(p); };
+  const both = (t: string) => r["a_" + t] && r["a_" + t].done && r["b_" + t] && r["b_" + t].done;
+  if (kind === "plan") {
+    if (!both("money") || !r.ours || !r.money || r.a_ok !== r.rev || r.b_ok !== r.rev) return null;
+    const out = [`${usd(r.money.amount)} extra a month, and both said it works for them:`];
+    // deno-lint-ignore no-explicit-any
+    r.money.debts.forEach((d: any, i: number) => { if (r.ours["d" + i]) out.push(`  • ${usd(r.ours["d" + i])} on the ${TG_DEBTS[d.kind].toLowerCase()} (${usd(d.bal)} at ${d.rate}%, ${usd(d.pay)}/mo now)`); });
+    if (r.ours.house) out.push(`  • ${usd(r.ours.house)} extra on the mortgage`);
+    if (r.ours.save) out.push(`  • ${usd(r.ours.save)} into savings`);
+    if (r.ours.life) out.push(`  • ${usd(r.ours.life)} to enjoy`);
+    return out;
+  }
+  if (!both("home") || !r.homes) return null;
+  if (kind === "pay") return r.homes.includes(home) ? [`They'd like to know if the payment on ${hn(home)} can come down (seller credit, rate buydown or down payment).`, `They're choosing between ${r.homes.map(hn).join(" and ")}.`] : null;
+  if (kind === "list") {
+    const t = Object.keys(TG_ITEMS).map((k) => [k, r.a_home.p[k] + r.b_home.p[k]] as [string, number]).filter((x) => x[1] > 0).sort((x, y) => y[1] - x[1]).slice(0, 4);
+    return ["What matters to the two of them in a home, most important first:", ...t.map(([k]) => `  • ${TG_ITEMS[k]}`)];
+  }
+  return null;
+}
+// deno-lint-ignore no-explicit-any
+async function togetherTurn(origin: string | null, body: any, reply: (b: unknown, status?: number) => Response) {
+  if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
+  if (Deno.env.get("DECIDE_TOGETHER_ON") === "false") return reply({ error: "off" }, 503);
+  const token = String(body.token || ""), key = String(body.key || "");
+  if (!UUID.test(token) || /^[0-]+$/.test(token)) return reply({ error: "gone" }, 404);
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data: cmp } = await admin.from("comparisons").select("id, client_name, client_code").eq("share_token", token).eq("shared", true).maybeSingle();
+  if (!cmp) return reply({ error: "gone" }, 404);
+  const T = "couple_decisions", read = () => admin.from(T).select("*").eq("comparison_id", cmp.id).maybeSingle();
+  const { data: r, error } = await read();
+  if (error) return reply({ error: "not_set_up" }, 503);
+  const outside = (x: typeof r) => reply(x ? { started: true, me: null, names: { a: x.name_a, b: x.name_b }, joined: !!x.key_b } : { started: false });
+  const a = String(body.action || "");
+  if (a !== "load" && body.staff_device === true) return reply({ error: "staff" }, 403);
+  if (a === "start") {
+    if (r) return outside(r);
+    const na = tgName(body.a), nb = tgName(body.b);
+    if (!na || !nb) return reply({ error: "names" }, 400);
+    const { data: n, error: e } = await admin.from(T).insert({ comparison_id: cmp.id, name_a: na, name_b: nb }).select("*").single();
+    if (e || !n) { const { data: x } = await read(); return x ? outside(x) : reply({ error: "not_set_up" }, 503); }
+    return reply({ key: n.key_a, ...tgView(n, "a") });
+  }
+  if (a === "reset") { const { error: e } = await admin.from(T).delete().eq("comparison_id", cmp.id); return e ? reply({ error: "not_set_up" }, 503) : reply({ started: false }); }
+  if (!r) return outside(null);
+  if (a === "join") {
+    // Only an empty seat can be taken, and only once
+    const k = crypto.randomUUID(), { data: n } = await admin.from(T).update({ key_b: k }).eq("comparison_id", cmp.id).is("key_b", null).select("*").maybeSingle();
+    if (!n) { const { data: x } = await read(); return outside(x); }
+    return reply({ key: k, ...tgView(n, "b") });
+  }
+  const me = UUID.test(key) ? key === r.key_a ? "a" : key === r.key_b ? "b" : null : null;
+  if (!me) return outside(r);
+  if (a === "load") return reply(tgView(r, me));
+  const up: Record<string, unknown> = {}, now = new Date().toISOString(), o = me === "a" ? "b" : "a";
+  let onlyRev: number | null = null;
+  if (a === "homes") { // choosing other homes starts that question over for both
+    const h = tgHomes(body.homes); if (!h) return reply({ error: "bad" }, 400);
+    if (JSON.stringify(h) !== JSON.stringify(r.homes)) Object.assign(up, { homes: h, a_home: null, b_home: null });
+  } else if (a === "money") {
+    const m = tgMoney(body.money); if (!m) return reply({ error: "bad" }, 400);
+    const flat = (x: ReturnType<typeof tgMoney>) => x ? JSON.stringify([x.amount, x.debts.map((d: { kind: string; bal: number; rate: number; pay: number }) => [d.kind, d.bal, d.rate, d.pay])]) : "";
+    if (flat(m) !== flat(r.money)) Object.assign(up, { money: m, a_money: null, b_money: null, ours: null, a_ok: null, b_ok: null, rev: (r.rev || 0) + 1 });
+  } else if (a === "home") {
+    if (!r.homes) return reply({ error: "bad" }, 400);
+    up[me + "_home"] = tgHomeAnswer(body.answer, r.homes);
+  } else if (a === "split") {
+    if (!r.money) return reply({ error: "bad" }, 400);
+    const s = tgSplit(body.answer && body.answer.x, r.money);
+    Object.assign(up, { [me + "_money"]: { x: s.x, done: !!(body.answer && body.answer.done === true && s.full) } });
+    // a changed answer means a new middle, so the shared plan starts over with it
+    if (r[me + "_money"] && JSON.stringify(tgSplit(r[me + "_money"].x, r.money).x) !== JSON.stringify(s.x)) Object.assign(up, { ours: null, a_ok: null, b_ok: null, rev: (r.rev || 0) + 1 });
+  } else if (a === "ours" || a === "ok") {
+    if (!r.money || !r[me + "_money"]?.done || !r[o + "_money"]?.done) return reply({ error: "bad" }, 400);
+    if (Number(body.rev) !== r.rev) return reply({ stale: true, ...tgView(r, me) }); // the other phone moved it first
+    onlyRev = r.rev;
+    const s = tgSplit(body.ours, r.money);
+    if (a === "ours") Object.assign(up, { ours: s.x, rev: r.rev + 1, a_ok: null, b_ok: null });
+    else {
+      if (body.on === true && !s.full) return reply({ error: "bad" }, 400);
+      // a yes is to the plan on that phone's screen
+      if (r.ours && JSON.stringify(tgSplit(r.ours, r.money).x) !== JSON.stringify(s.x)) return reply({ stale: true, ...tgView(r, me) });
+      Object.assign(up, { ours: s.x, [me + "_ok"]: body.on === true ? r.rev : null });
+    }
+  } else if (a === "send") {
+    const kind = String(body.kind || ""), lines = tgSendLines(r, kind, String(body.home || ""));
+    if (!lines) return reply({ error: "bad" }, 400);
+    const last = r.sent && r.sent[kind];
+    if (last && Date.now() - Date.parse(last.at) < 60_000) return reply({ ok: true, ...tgView(r, me) });
+    const who = `${r.name_a} and ${r.name_b}`, name = String(cmp.client_name || "Your client"), code = cmp.client_code ? ` (${cmp.client_code})` : "";
+    const subject = kind === "plan" ? `${name}${code}: ${who} agreed on a plan` : kind === "pay" ? `${name}${code}: can this payment come down?` : `${name}${code}: ${who}'s wish list for a home`;
+    const ok = await sendMail(Deno.env.get("HOMES_EMAIL_TO") || "scramm@thatmortgagecouple.com", { subject, text: [`${who} used "Decide together" on their client link and sent you this.`, "", ...lines, "",
+      "Their separate answers stay between the two of them.", ...(kind === "plan" ? ["If they're still buying, remind them to check with you before paying off or closing anything."] : []), "",
+      `Their file: https://compare.thatmortgagecouple.com/workspace.html (Saved clients > ${name}).`].join("\n") }, false);
+    if (!ok) return reply({ error: "email" }, 503);
+    up.sent = { ...(r.sent || {}), [kind]: { at: now, lines } };
+  } else return reply({ error: "bad" }, 400);
+  if (Object.keys(up).length) {
+    let q = admin.from(T).update({ ...up, updated_at: now }).eq("comparison_id", cmp.id);
+    if (onlyRev !== null) q = q.eq("rev", onlyRev);
+    const { error: e } = await q; if (e) return reply({ error: "not_set_up" }, 503);
+  }
+  const { data: n } = await read();
+  if (!n) return outside(null);
+  return reply({ ok: true, ...tgView(n, me) });
 }
 // deno-lint-ignore no-explicit-any
 async function moreEmail(c: any, kind: string): Promise<boolean> {
