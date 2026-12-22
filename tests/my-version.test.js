@@ -76,7 +76,7 @@ const set = async (page, sel, v) => { await page.fill("#mineBar " + sel, v); awa
   (async () => { // phone, different down payments, minimums, an updated plan
     const { page, db, go, bar, nums } = await link(browser, fileOf(["a", "d"], {}), { phone: true });
     await page.screenshot({ path: OUT + "/4-phone-start.png" });
-    ok(await page.evaluate(() => $("highlights").getBoundingClientRect().top < 480 && $("mineBar").getBoundingClientRect().top > $("highlights").getBoundingClientRect().bottom), "phone: the answers stay first on the screen");
+    ok(await page.evaluate(() => $("highlights").getBoundingClientRect().top < 560 /* 480 + the required sentence at the top */ && $("mineBar").getBoundingClientRect().top > $("highlights").getBoundingClientRect().bottom), "phone: the answers stay first on the screen");
     await page.click('[data-mv="edit"]'); ok((await page.$$("#mineBar [data-dn]")).length === 2, "one box per option when the down payments differ");
     await set(page, '[data-dn="1"]', "1"); await page.press('#mineBar [data-dn="1"]', "Tab"); await page.waitForTimeout(400);
     ok((await nums()).s[1][1] === 3.5 && /FHA loans need at least 3.5% down/.test(await bar()), "FHA stays at 3.5%: " + await bar());
