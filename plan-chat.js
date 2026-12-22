@@ -57,6 +57,7 @@ body.pc-open .pc-btn { display: none }
 .pc-hint.on { opacity: 1; transform: none }
 .pc-hint::after { content: ""; position: absolute; right: 30px; bottom: -7px; width: 14px; height: 14px; background: #fff; border-right: 1px solid #d6efef; border-bottom: 1px solid #d6efef; transform: rotate(45deg) }
 .pc-hint b { color: #1f7f80 } .pc-hint button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; background: none; font-size: 18px; color: #7d909e; cursor: pointer; border-radius: 8px }
+@media (max-width: 640px) { .pc-hint span { display: none } }
 body.pc-open .pc-hint, body.chm-open .pc-hint { display: none }
 @media (prefers-reduced-motion: reduce) { .pc-btn.pc-glow::before { animation: none } .pc-btn, .pc-btn .pc-l, .pc-hint { transition: none } }
 @media print { .pc, .pc-btn, .pc-hint { display: none !important } body.pc-open { padding-right: 0 } }`;
@@ -145,7 +146,7 @@ body.pc-open .pc-hint, body.chm-open .pc-hint { display: none }
       ss.set("tmc_pc_hello", "1");
       const hint = document.createElement("div");
       hint.className = "pc-hint"; hint.setAttribute("role", "status");
-      hint.innerHTML = '<b>Ask me anything about your plan.</b> I\'m happy to explain your numbers.<button type="button" aria-label="Close">×</button>';
+      hint.innerHTML = '<b>Ask me anything about your plan.</b><span> I\'m happy to explain your numbers.</span><button type="button" aria-label="Close">×</button>';
       document.body.appendChild(hint);
       let done = false;
       const end = () => { if (done) return; done = true; btn.classList.remove("pc-glow"); hint.classList.remove("on"); setTimeout(() => hint.remove(), 400); setTimeout(tuck, 250); };

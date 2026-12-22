@@ -107,7 +107,21 @@ const checkWhy = (page) => page.evaluate(() => {
     ok(await page.evaluate((w) => document.documentElement.scrollWidth <= w, vp.width), `${tag}: no sideways scroll`);
     await page.screenshot({ path: `${OUT}/client-${tag}.png`, fullPage: true });
     ok(/Jane Sample/.test(await page.textContent("#introFor")) && /Stephanie Cramm/.test(await page.textContent("#introTeam.solo")) && /243972/.test(await page.textContent("#introTeam")), `${tag}: welcome names the client and Stephanie`);
-    ok(await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect().top; return y("#introTeam") < y("#answerH") && y("#introHomes") > y("#optCards"); }), `${tag}: Compare homes box sits under the answer`);
+    ok(await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect().top; return y("#introHomes") > y("#optCards"); }), `${tag}: Compare homes box sits under the answer`);
+    const top = await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect().top + scrollY; return { team: y("#introTeam"), answer: y("#answerH"), tiles: y("#highlights"), next: y("#nextSteps"), calls: [...document.querySelectorAll('a[href="tel:+13039316776"]')].filter((a) => a.offsetParent && a.getBoundingClientRect().top + scrollY < y("#answerH")).length }; });
+    ok(vp.width < 700 ? top.tiles < 480 && top.team > top.tiles && top.team < top.next : top.team < top.answer, `${tag}: ${vp.width < 700 ? "the answer is on the first screen, the team sits above Next steps" : "the team sits beside the name"} (${JSON.stringify(top)})`);
+    ok(!/rate quote/.test(await page.innerText(".intro")) && /Estimates, not a rate quote/.test(await page.innerText("footer.disclosure")), `${tag}: "Estimates, not a rate quote" sits in the footer`);
+    await page.evaluate(() => { ["cow", "rvb", "aff", "debt", "amort", "arm", "equity", "invest", "cash"].forEach((k) => addCalc(k, null, true)); drawTabs(); });
+    if (vp.width < 700) {
+      await page.click("#toolMenu"); ok(await page.$$eval("#planWays .pw", (b) => b.filter((x) => x.offsetParent).length) === 6, "phone: the menu starts with a short set");
+      await page.click("#planWays .pw-more"); ok(await page.$$eval("#planWays .pw", (b) => b.length === 11 && b.every((x) => x.offsetParent)), "phone: More tools shows every tool");
+      await page.click('#planWays .pw:has-text("Paying cash")').catch(() => page.click("#planWays .pw >> nth=9")); await page.waitForTimeout(500);
+      ok(await page.evaluate(() => document.body.dataset.kind) === "cash" && !(await page.isVisible("#planWays")), "phone: picking one opens it and closes the menu");
+    } else await page.evaluate(() => activate(file.calcs.find((c) => c.kind === "cash").id));
+    ok(!(await page.isVisible("#introHomes")) && await page.isVisible("footer .est-line"), `${tag}: other tools skip the homes box and keep the footer line`);
+    await page.emulateMedia({ media: "print" }); ok(await page.isVisible("footer .est-line") && /565968/.test(await page.innerText("footer.disclosure")), `${tag}: printouts carry the estimate line and NMLS numbers`); await page.emulateMedia({ media: "screen" });
+    await page.evaluate(() => { activate(file.calcs[0].id); scrollTo(0, 0); }); await page.waitForTimeout(600);
+    ok(top.calls === 1, `${tag}: Stephanie's Call button is there once, not twice`);
     if (tag === "phone") {
       ok(await page.$$eval(".oc.open", (x) => x.length) === 1 && await page.$(".oc.open.win"), "phone: only the winner is open");
       await page.click('[data-oc="2"]'); await page.waitForTimeout(80);
