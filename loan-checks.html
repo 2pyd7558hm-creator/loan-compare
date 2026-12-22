@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<script>
+/* Frame guard (security check-up, 2026-12-03). GitHub Pages can't send a frame-ancestors header, so the page does it itself:
+   inside a frame it only shows when every site around it is one of ours; framed by any other site it stops loading and stays blank. */
+(function () {
+  if (window.top === window.self) return;
+  var ok = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev", "https://compare.thatmortgagecouple.com"];
+  var a = location.ancestorOrigins, allowed = false, i, r = "";
+  if (a && a.length) { allowed = true; for (i = 0; i < a.length; i++) if (ok.indexOf(a[i]) < 0) allowed = false; }
+  else { try { r = new URL(document.referrer).origin; } catch (e) {} allowed = ok.indexOf(r) >= 0; }
+  if (!allowed) { document.documentElement.style.display = "none"; if (window.stop) window.stop(); throw new Error("framing blocked"); }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<meta name="robots" content="noindex">
+<title>Price a Loan Estimate | That Mortgage Couple</title>
+<style>
+/* Staff only: requests from the Loan Estimate check. */
+:root { --brand-deep: #1f7f80; --bg: #F5F0E8; --surface: #fff; --fg: #1B2A3A; --muted: #55606A; --line: #E6DED1; --soft: #F7F2EA; --err: #b3261e; --ok: #1f7a4d; color-scheme: light }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Source Sans 3", system-ui, sans-serif; font-size: 16px; line-height: 1.55 }
+.wrap { max-width: 980px; margin: 0 auto; padding: 26px 16px 60px }
+h1 { margin: 0 0 4px }
+.note { color: var(--muted); font-size: 14.5px; margin: 4px 0 16px }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 12px }
+.card { border-left: 5px solid var(--teal, #3CC0C1) }
+.card.off { border-left-color: var(--line); opacity: .75 }
+.card summary { cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; list-style: none }
+.card summary::-webkit-details-marker { display: none }
+.card summary h2 { font-size: 21px; margin: 0; flex: 1 }
+.card summary .meta { color: var(--muted); font-size: 13px }
+label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 4px }
+label small { font-weight: 400; color: var(--muted) }
+textarea, input[type=text] { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border: 1.5px solid #D8CEBE; border-radius: 12px; background: #fff; color: var(--fg) }
+textarea { resize: vertical }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px }
+button { font: inherit; font-weight: 600; border-radius: 999px; border: 1.5px solid #D8CEBE; background: #fff; color: #1B2A3A; padding: 7px 16px; cursor: pointer }
+button.primary { background: #3CC0C1; border-color: #3CC0C1 }
+button.danger { color: var(--err) }
+.msg { font-size: 14px; color: var(--ok) } .msg.err { color: var(--err) }
+.chk { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 14px; margin: 0 }
+.pill { font-size: 12.5px; font-weight: 600; padding: 3px 11px; border-radius: 999px; background: #E6F7F7; color: var(--brand-deep) }
+.pill.off { background: var(--soft); color: var(--muted) }
+.ag { display: grid; grid-template-columns: 64px 1fr; gap: 14px; align-items: start }
+.av { width: 64px; height: 64px; border-radius: 50%; border: 2px solid #3CC0C1; overflow: hidden; display: grid; place-items: center; background: #C9D3DC; font: 600 20px Lora, Georgia, serif; cursor: pointer; padding: 0 }
+.av img { width: 100%; height: 100%; object-fit: cover }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 12px }
+.grid label { margin: 8px 0 4px }
+.link { font-size: 14.5px; background: var(--soft); border-radius: 10px; padding: 8px 12px; word-break: break-all }
+.stats { display: flex; gap: 16px; font-size: 13.5px; color: var(--muted) } .stats b { color: #1B2A3A; font-size: 16px }
+.card summary .sub { color: var(--muted); font-size: 14px }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* ===== 2026-12 look: same as the new website and the workspace (sand page, navy header, Lora headlines, teal pills) ===== */
+:root, :root[data-theme="light"] {
+  --navy: #1B2A3A; --teal: #3CC0C1; --teal-d: #2E8F90; --sand: #F5F0E8; --tint: #E6F7F7; --on-navy: #C9D3DC; --field: #D8CEBE;
+  --brand-2: #3CC0C1; --brand-deep: #1f7f80; --bg: #F5F0E8; --surface: #fff; --fg: #1B2A3A; --muted: #55606A; --line: #E6DED1; --soft: #F7F2EA; --bubble: #EEF2F5;
+  --font: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color-scheme: light;
+}
+body { font-size: 16px; line-height: 1.55 }
+h1, h2, h3 { font-family: Lora, Georgia, serif; font-weight: 500; letter-spacing: 0 }
+h1 { font-size: clamp(26px, 3.4vw, 34px) } h1 em { color: var(--teal-d) }
+.tmc-head { background: var(--navy); color: #fff; position: relative; overflow: hidden }
+.tmc-head .in { max-width: 1240px; margin: 0 auto; padding: 14px 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; position: relative; z-index: 1 }
+.tmc-head img { width: 290px; max-width: 100%; height: auto; display: block }
+.tmc-head nav { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px }
+.tmc-head nav a { color: #fff; font-weight: 600; text-decoration: none }
+.tmc-head nav a:hover, .tmc-head nav a[aria-current=page] { color: var(--teal) }
+.wrap { padding-top: 26px }
+.top a { display: none }
+.note { font-size: 14.5px }
+.panel { border-color: var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
+button { border-radius: 999px; border: 1.5px solid var(--field); background: #fff; color: var(--navy) }
+button:hover { border-color: var(--teal-d) }
+button.primary { background: var(--teal); border-color: var(--teal); color: var(--navy) }
+textarea, input, select { border-color: var(--field) !important; border-radius: 12px }
+textarea:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 1px }
+a { color: var(--brand-deep) }
+.pill { background: var(--tint); color: var(--brand-deep) }
+.wrap { max-width: 980px }
+.wrap { max-width: 620px; padding-top: 18px }
+.req { padding: 16px } .req h2 { font-size: 22px; margin: 0 }
+.bits { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 12px 0 } .bits div { font-weight: 600 } .bits span { display: block; font-weight: 400; font-size: 13.5px; color: var(--muted) }
+.in3 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; align-items: end } .in3 label { margin: 8px 0 0 }
+.req input[type=text] { font-size: 18px; min-height: 48px; margin-top: 4px }
+.res { background: var(--tint); border-radius: 12px; padding: 12px 14px; margin-top: 14px; font-weight: 600 } .res:empty { display: none }
+.go { width: 100%; min-height: 50px; font-size: 17px; margin-top: 14px }
+.out { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 12px }
+.out a, .out button { display: grid; place-items: center; min-height: 48px; border-radius: 99px; border: 1.5px solid var(--navy); color: var(--navy); font-weight: 700; text-decoration: none; background: #fff }
+.out .main { background: var(--teal); border-color: var(--teal) }
+@media (max-width: 480px) { .tmc-head img { width: 220px } }
+</style>
+</head>
+<body>
+<header class="tmc-head"><div class="in">
+  <a href="workspace.html" aria-label="Back to the workspace"><img src="https://thatmortgagecouple.pages.dev/assets/logo/logo-white.png" width="1580" height="297" alt="That Mortgage Couple with Xpert Home Lending, NMLS #2179191"></a>
+  <nav id="tmcTabs" aria-label="Staff pages"></nav>
+</div></header>
+<div class="wrap">
+  <h1>Loan Estimate <em>checks</em></h1>
+  <p class="note" id="intro">Type your price, then send the comparison. Rates move, so price it right before you send.</p>
+  <div class="panel" id="needLogin" hidden><p>Please <a href="workspace.html?back=loan-checks.html"><b>sign in</b></a>. You'll come right back to this page.</p></div>
+  <div id="list"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="loan-check.js"></script>
+<script>
+// Staff page (David 2026-12-22: "we won't know the interest rates until Stephanie puts them in at that moment in time").
+// Requests are website leads with profile.loan_check; prices are saved in loan_check_answers (SQL 033). She sends the link from her own phone.
+// ?example=1 shows a made-up request and saves nothing.
+const EX = new URLSearchParams(location.search).has("example"), LC = window.LoanCheck;
+const sb = window.supabase ? supabase.createClient("https://qrtyewmkarwtphcoqlko.supabase.co", "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT") : null;
+const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = (v) => (v < 0 ? "-$" : "$") + Math.abs(Math.round(v)).toLocaleString("en-US"), pct = (v) => (Math.round(v * 1000) / 1000) + "%";
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
+const SCORE = { 740: "740+", 680: "680 to 739", 620: "620 to 679", 500: "Under 620", 0: "Not sure" }, CLOSE = { soon: "Under 3 weeks", ok: "3 weeks or more", none: "No date yet" };
+const SAW = { good: "Fair or better, keep it", second: "Worth a second look", soon: "Closing soon, stay put", her: "Needs a person" };
+let rows = [], daily = null, sent = {}, form = {}, askTo = "";
+const bit = (l, v) => v ? `<div><span>${l}</span>${v}</div>` : "";
+function box(r) {
+  const n = r.profile.loan_check, q = n.q || {}, f = form[r.id] = form[r.id] || { rate: "", points: "0", fees: "1,495", apr: "", note: "" }, a = sent[r.id];
+  const mv = LC.movedSince(n, q, daily, today()), d = mv === null ? null : Math.round(mv * 100) / 100, down = n.price ? Math.round(100 - n.loan / n.price * 100) : null;
+  return `<div class="panel req" data-id="${esc(r.id)}"><h2>${esc(r.first_name || "No name given")}</h2><div class="note" style="margin:2px 0 0">${new Date(r.created_at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${n.from ? " · " + esc(n.from) : ""}</div>
+  <div class="bits">${bit("Loan", `${usd(n.loan)}, ${n.term}-yr${n.odd ? ", not a plain fixed" : ""}`)}${bit("Type", `${esc(n.type)}, ${n.purpose === "Purchase" ? "buying" : esc(String(n.purpose).toLowerCase())}, ${esc(n.state)}`)}${bit("Price", n.price ? `${usd(n.price)} (${down}% ${n.purpose === "Purchase" ? "down" : "equity"})` : "")}${bit("Credit", SCORE[q.score])}${bit("Their rate, APR", `${pct(n.rate)}, ${pct(n.apr)}`)}${bit("Points, lender fees", `${usd(n.points || 0)}, ${usd(n.fees - (n.points || 0))}${n.credits ? `, less ${usd(n.credits)} credit` : ""}`)}${bit("Written", `${new Date(n.issued + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${n.locked === true ? "locked" : n.locked === false ? "not locked" : "lock not known"}`)}${bit("Market since then", d === null ? "" : Math.abs(d) < 0.05 ? "About the same" : `${d > 0 ? "Up" : "Down"} ${Math.abs(d).toFixed(2)}%`)}${bit("Lives there", q.live === "no" ? "No" : "Yes")}${bit("Closing", CLOSE[q.close])}${bit("We told them", SAW[n.kind])}</div>
+  ${a ? done(r, a) : `<form novalidate><div class="in3"><label>Your rate %<input type="text" inputmode="decimal" name="rate" value="${esc(f.rate)}" autocomplete="off"></label><label>Points $<input type="text" inputmode="decimal" name="points" value="${esc(f.points)}" autocomplete="off"></label>
+    <label>Lender fees $<input type="text" inputmode="decimal" name="fees" value="${esc(f.fees)}" autocomplete="off"></label><label>APR %<input type="text" inputmode="decimal" name="apr" value="${esc(f.apr)}" autocomplete="off" placeholder="from your pricing"></label></div>
+    <label>Note to ${esc(r.first_name || "them")} <small>(optional)</small><input type="text" name="note" maxlength="240" value="${esc(f.note)}" style="font-size:16px"></label>
+    <div class="res" role="status"></div><div class="msg err" role="alert"></div><button class="primary go">Make the comparison</button></form>`}</div>`;
+}
+function done(r, a) {
+  const url = new URL("loan-check.html?k=" + a.id, location.href).href, hi = r.first_name ? "Hi " + r.first_name + ", it's" : "Hi, it's";
+  // No rate or payment in the message itself: those only show on the page, beside the APR and the disclosures
+  const msg = `${hi} Stephanie with That Mortgage Couple. I priced your loan next to the Loan Estimate you have: ${url}`, tel = String(r.phone || "").replace(/[^\d+]/g, ""), n = r.profile.loan_check, c = LC.priced(n, a.answer);
+  return `<div class="res">Priced ${new Date(a.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}: ${pct(a.answer.rate)}, ${pct(a.answer.apr)} APR. ${say(c)}${a.seen_at ? " They opened it." : ""}</div>
+    <div class="out">${tel ? `<a class="main" data-act="sent" href="sms:${esc(tel)}?&body=${encodeURIComponent(msg)}">Text it</a>` : ""}${r.email ? `<a${tel ? "" : ' class="main"'} data-act="sent" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Your loan comparison")}&body=${encodeURIComponent(msg + "\n\nStephanie Cramm, NMLS #243972\nThat Mortgage Couple, powered by Xpert Home Lending, Inc., NMLS #2179191\n(303) 931-6776")}">Email it</a>` : ""}<a href="${esc(url)}" target="_blank" rel="noopener">See it first</a><button type="button" data-act="again">Price again</button></div>`;
+}
+const say = (c) => ({ less: `Yours costs ${usd(c.gap)} less over 5 years.`, keep: `Theirs costs ${usd(-c.gap)} less over 5 years, so we'll tell them to keep it.`, same: "About the same over 5 years, so we'll say so.", look: "Theirs isn't a plain fixed loan, so we'll show both without picking." })[c.kind];
+function draw() { $("list").innerHTML = rows.length ? rows.map(box).join("") : '<div class="panel">No Loan Estimate checks yet.</div>'; document.querySelectorAll(".req form").forEach((f) => check(f)); }
+const num = (v) => { const t = String(v).replace(/[$,%\s]/g, ""); return /^\d*\.?\d+$/.test(t) ? +t : NaN; };
+// Reads her boxes, fills the APR while she hasn't typed one, and says how it compares
+function check(f) {
+  const id = f.closest(".req").dataset.id, r = rows.find((x) => x.id === id), n = r.profile.loan_check, k = form[id];
+  for (const x of ["rate", "points", "fees", "note"]) k[x] = f.elements[x].value;
+  const rate = num(k.rate), points = num(k.points || "0"), fees = num(k.fees || "0"), good = rate >= 2 && rate <= 15 && points >= 0 && fees >= 0;
+  if (!k.own) { const auto = good ? LC.ourApr(n, rate, points + fees) : null; k.apr = f.elements.apr.value = auto ? auto.toFixed(3) : ""; }
+  const apr = num(k.apr), a = good && apr >= rate - 0.01 && apr <= rate + 5 ? { rate, points, fees, apr, note: k.note.trim(), day: today() } : null;
+  f.querySelector(".res").textContent = a ? say(LC.priced(n, a)) : ""; return a;
+}
+$("list").addEventListener("input", (e) => { const f = e.target.closest("form"); if (!f) return; if (e.target.name === "apr") { const k = form[f.closest(".req").dataset.id]; k.apr = e.target.value; k.own = !!e.target.value; } check(f); });
+$("list").addEventListener("submit", async (e) => {
+  e.preventDefault(); const f = e.target, id = f.closest(".req").dataset.id, r = rows.find((x) => x.id === id), a = check(f), err = f.querySelector(".err");
+  if (!a) { err.textContent = num(form[id].rate) >= 2 && num(form[id].rate) <= 15 ? "Please add the APR from your pricing. It can't be lower than the rate." : "Please check the rate."; return; }
+  const btn = f.querySelector(".go"); btn.disabled = true;
+  if (EX) { const at = new Date().toISOString(); sessionStorage.setItem("lcAnswer", JSON.stringify({ first_name: r.first_name, numbers: r.profile.loan_check, answer: a, created_at: at })); sent[id] = { id: "example", answer: a, created_at: at }; return draw(); }
+  const { data, error } = await sb.from("loan_check_answers").insert({ lead_id: id, numbers: r.profile.loan_check, answer: a }).select().single();
+  if (error) { btn.disabled = false; err.textContent = "That didn't save. Please try again."; return; }
+  sent[id] = data; draw();
+});
+$("list").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return; const id = b.closest(".req").dataset.id;
+  if (b.dataset.act === "again") { delete sent[id]; draw(); }
+  if (b.dataset.act === "sent") { if (EX) { e.preventDefault(); b.textContent = "Example: not sent"; return; } await sb.from("web_leads").update({ status: "contacted" }).eq("id", id); }
+});
+(async () => {
+  daily = await fetch("rates-daily.json").then((r) => r.ok ? r.json() : null).catch(() => null);
+  if (EX) {
+    let mine = null; try { mine = JSON.parse(sessionStorage.getItem("lcExample")); } catch (_) { mine = null; }
+    rows = [{ id: "example", created_at: new Date().toISOString(), ...(mine || { first_name: "Pat", phone: "(303) 555-0199", email: "", profile: { loan_check: { q: { score: "740", live: "yes", close: "ok" }, kind: "second", from: "went-elsewhere", issued: daily ? daily.asof : today(), loan: 450000, price: 500000, rate: 7.625, apr: 8.112, term: 30, fees: 6590, points: 4500, credits: 0, mi: 150, type: "Conventional", purpose: "Purchase", state: "CO", locked: false } } }) }];
+    $("intro").textContent = "Example. Nothing here is saved or sent."; return draw();
+  }
+  const { data } = sb ? await sb.auth.getSession() : { data: {} }, ok = data.session && (await sb.rpc("is_staff")).data;
+  if (!ok) { $("needLogin").hidden = false; return; }
+  const { data: leads, error } = await sb.from("web_leads").select("id, created_at, first_name, phone, email, status, profile").not("profile->loan_check", "is", null).order("created_at", { ascending: false }).limit(50);
+  if (error) { $("list").innerHTML = '<div class="panel">Couldn\'t load the requests. Please refresh.</div>'; return; }
+  const { data: ans } = await sb.from("loan_check_answers").select("*").order("created_at", { ascending: false }).limit(200);
+  for (const a of ans || []) if (!sent[a.lead_id]) sent[a.lead_id] = a;
+  rows = leads.sort((x, y) => !!sent[x.id] - !!sent[y.id]); draw();
+})();
+</script>
+<script src="staff-nav.js?v=20261222b"></script>
+</body>
+</html>

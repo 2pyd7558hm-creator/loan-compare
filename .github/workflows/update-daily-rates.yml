@@ -1,0 +1,40 @@
+# Every business morning: copies the average rate people locked each day (Optimal Blue Mortgage Market Indices, via FRED)
+# into rates-daily.json, so the Loan Estimate check can compare an offer with the day it was written.
+# No secrets and no client data.
+name: Update daily rates
+
+on:
+  schedule:
+    - cron: "20 14 * * 1-6"   # about 7:20 AM Mountain; the day before is out by then
+  workflow_dispatch: {}
+  pull_request:                # test the download (without saving) whenever these files change
+    paths:
+      - .github/workflows/update-daily-rates.yml
+      - scripts/update_daily_rates.py
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+      - name: Get the daily averages
+        run: python3 scripts/update_daily_rates.py ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+      - name: Save rates-daily.json
+        if: github.event_name != 'pull_request'
+        run: |
+          git add rates-daily.json
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git config user.name "rates-updater"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Daily average rates $(python3 -c 'import json;print(json.load(open("rates-daily.json"))["asof"])')"
+          git pull --rebase origin main && git push origin HEAD:main
+          curl -s -o /dev/null -w "Pages rebuild request: HTTP %{http_code}\n" -X POST \
+            -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds" || true
