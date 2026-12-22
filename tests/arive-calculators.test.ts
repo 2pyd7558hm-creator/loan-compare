@@ -52,16 +52,18 @@ Deno.test("creates, refreshes while untouched, keeps staff edits", async () => {
   eq(rows[0].arive.loan.rate, 6, "facts still update"); eq(rows[0].arive.statusLabel, "Submitted to UW");
 });
 
-Deno.test("remove archives and turns link off; new upsert restores; staff archive sticks", async () => {
+Deno.test("remove archives, link stays 60 days; new upsert restores; staff archive sticks", async () => {
   const { db, rows } = memDb();
   await call(db, loan());
   rows[0].shared = true;
   let r = await call(db, loan({ status: "LOAN_FUNDED", action: "remove" }));
-  eq([r.j.result, rows[0].archived, rows[0].shared, rows[0].archived_reason], ["archived", true, false, "Arive: LOAN_FUNDED"]);
+  eq([r.j.result, rows[0].archived, rows[0].shared, rows[0].archived_reason], ["archived", true, true, "Arive: LOAN_FUNDED"]);
+  eq(Math.round((Date.parse(rows[0].link_off_at) - Date.now()) / 864e5), 60);
+  const off = rows[0].link_off_at;
   r = await call(db, loan({ status: "LOAN_FUNDED", action: "remove" }));
-  eq(r.j.result, "already_archived");
+  eq([r.j.result, rows[0].link_off_at], ["already_archived", off]);
   r = await call(db, loan({ status: "PREAPPROVED" }));
-  eq([r.j.result, rows[0].archived, rows[0].shared], ["restored", false, false]);
+  eq([r.j.result, rows[0].archived, rows[0].shared], ["restored", false, true]);
   // closing status with action upsert still archives
   r = await call(db, loan({ status: "ADVERSE" }));
   eq(r.j.result, "archived");
@@ -80,17 +82,18 @@ Deno.test("adverse keeps the link on 60 days", async () => {
   rows[0].shared = true;
   let r = await call(db, loan({ status: "ADVERSE", action: "remove" }));
   const off = rows[0].link_off_at, days = (Date.parse(off) - Date.now()) / 864e5;
-  eq([r.j.result, r.j.linkTurnedOff, rows[0].archived, rows[0].shared, Math.round(days)], ["archived", false, true, true, 60]);
+  eq([r.j.result, rows[0].archived, rows[0].shared, Math.round(days)], ["archived", true, true, 60]);
   // a repeat doesn't restart the clock
   await call(db, loan({ status: "WITHDRAWN", action: "remove" }));
   eq([rows[0].shared, rows[0].link_off_at], [true, off]);
   // back within 60 days: in the list, link never went off, no end date
   r = await call(db, loan({ status: "QUALIFICATION" }));
   eq([r.j.result, rows[0].archived, rows[0].shared, rows[0].link_off_at], ["restored", false, true, null]);
-  // funded after adverse: off now
+  // funded after adverse: 60 days from funding
   await call(db, loan({ status: "ADVERSE", action: "remove" }));
+  rows[0].link_off_at = new Date(Date.now() + 5 * 864e5).toISOString();
   await call(db, loan({ status: "LOAN_FUNDED", action: "remove" }));
-  eq([rows[0].shared, rows[0].link_off_at], [false, null]);
+  eq([rows[0].shared, Math.round((Date.parse(rows[0].link_off_at) - Date.now()) / 864e5)], [true, 60]);
   // link was never on: stays off
   const m = memDb(); await call(m.db, loan()); await call(m.db, loan({ status: "ADVERSE", action: "remove" }));
   eq([m.rows[0].shared, m.rows[0].link_off_at], [false, null]);

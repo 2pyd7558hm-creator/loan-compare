@@ -1,7 +1,7 @@
--- Adverse clients keep their link for 60 days (David 2026-12-22). Run once in the Supabase SQL editor. Safe to run again.
+-- Adverse and funded clients keep their link for 60 days (David 2026-12-22). Run once in the Supabase SQL editor. Safe to run again.
 -- Run BEFORE deploying the matching arive-calculators function.
 --
--- link_off_at: when an archived client's link stops working. Set by arive-calculators when Arive marks a loan adverse,
+-- link_off_at: when an archived client's link stops working. Set by arive-calculators when Arive marks a loan funded, adverse,
 -- withdrawn, denied etc. and the link was on. Empty = no grace period (an archived client's link is off).
 alter table public.comparisons add column if not exists link_off_at timestamptz;
 

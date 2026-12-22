@@ -5877,7 +5877,7 @@ function drawArive(r) {
     const when = r.archived_at ? new Date(r.archived_at).toLocaleDateString("en-US") : "";
     const why = /^Arive/.test(r.archived_reason || "") ? `Arive marked this loan ${(a && a.statusLabel) || (r.archived_reason || "").replace(/^Arive:\s*/, "")}` : "You archived this client";
     $("archTxt").textContent = `Archived${when ? " " + when : ""}. ${why}. It's hidden from your client list. ` + (r.shared && r.link_off_at && new Date(r.link_off_at) > new Date()
-      ? `Their client link keeps working until ${new Date(r.link_off_at).toLocaleDateString("en-US")} in case they come back, then turns off by itself. Restore puts them back in the list and keeps the link on. To turn it off sooner, use Share & present.`
+      ? `Their client link keeps working until ${new Date(r.link_off_at).toLocaleDateString("en-US")}, then turns off by itself. Restore puts them back in the list and keeps the link on. To turn it off sooner, use Share & present.`
       : "The client link is off. Restore puts it back in the list; turn the link on again in Share & present if you need it.");
   } else $("archBox").hidden = true;
   if (!a) { box.hidden = true; return; }
