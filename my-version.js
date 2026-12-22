@@ -282,6 +282,7 @@
     },
     // Present live: Stephanie's screen comes first; their version comes back when they stop following or she stops
     live(following) { live = !!following; orig = null; last = {}; stash = {}; snap(); if (!live) put(); draw(); },
+    usesHome: () => mine.on && !!home && !live, // the numbers on screen are for the home they picked
     end() { if (!live) return; live = false; last = {}; stash = {}; put(); draw(); },
     paint
   };

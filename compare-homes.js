@@ -92,6 +92,8 @@
   }
   const planKey = (h) => h ? [h.address || "", h.price, h.taxes, h.hoa, h.credit, h.credit_use, h.buydown].join("|") : "";
   let planOn = "";
+  // The welcome's "picture yourself at <address>" (workspace.html drawHello): only a real street address, only when the plan uses that home
+  window.tmcPlanAddress = () => { const h = isClient() && window.tmcMine && tmcMine.usesHome() ? planHome() : null, a = h ? String(h.address || "").split(",")[0].trim() : ""; return /^\d+\S*\s+\S/.test(a) ? a : ""; };
   function planHome() { return homes.find((h) => h.inplan && h.status === "ok" && h.price > 0) || null; }
   // Other calculators (Cost of waiting, Rent vs buy...) that have a home price take this home too
   function calcWith(data, h) {
@@ -118,6 +120,7 @@
     if (key === planOn) return;
     planOn = key;
     tmcMine.home(h, { planWith, calcWith, name: h ? shortName(h, homes.indexOf(h)) : "" }, first === true);
+    if (window.tmcHello) tmcHello();
   }
   // They typed their own price or started over: no home in the plan anymore
   window.tmcHomesLeavePlan = function () { homes.forEach((x) => { x.inplan = false; }); planOn = ""; queueSave(); };

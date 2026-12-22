@@ -1544,6 +1544,15 @@ body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #print
   .intro-with { display: block; appearance: none; border: 0; background: none; padding: 6px 0 0; font: inherit; font-size: 14px; color: #C9D3DC; text-align: left; cursor: pointer } .intro-with b { color: #fff; font-weight: 600 }
   body.readonly #mainCol > .intro-team { margin: 8px 0 22px; padding: 18px; background: var(--navy); border: 0; border-radius: 22px }
 }
+/* The home comes first (David 2026-12-21): the address glows teal, the house shows on phones too, Stephanie's face is on the first screen */
+@media screen {
+  body.readonly .intro-for em { font-style: normal; color: var(--teal) }
+  .intro-with { align-items: center; gap: 9px } .intro-with .iw-f { display: flex; flex: none } .intro-with img { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--teal); object-fit: cover; display: block } .intro-with img + img { margin-left: -9px }
+}
+@media screen and (max-width: 760px) {
+  .intro-with { display: flex }
+  body.app.readonly.home-first:not(.embed) .intro { --art-h: 64px; padding-bottom: 14px } body.app.readonly.home-first:not(.embed) .intro .house-art { display: block; left: auto; right: -16px; width: 130px; overflow: hidden } body.home-first .intro-with { max-width: calc(100% - 118px) }
+}
 /* Website Compare homes page: the two homes instead of the mountains */
 .th-site { display: none }
 body.homes-pub .intro .th-site { display: block; max-width: 420px; margin: 14px auto 4px }
@@ -3625,7 +3634,7 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261221a"></script>
+<script src="calcs.js?v=20261222a"></script>
 <script src="calcs-site.js?v=20261218b"></script>
 <script src="calcs-site2.js?v=20261218b"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
@@ -3715,9 +3724,39 @@ function drawIntro() {
   // Client links: one quiet line; what the tool does waits behind a small (i) (David 2026-12-22: too noisy, too wordy)
   document.querySelector(".intro").classList.remove("say");
   if (ro && q("p").textContent) q("h1").insertAdjacentHTML("beforeend", ' <button type="button" class="intro-i" aria-expanded="false" aria-label="What this shows"></button>');
+  drawHello();
   $("calcNote").hidden = c.kind === "compare"; $("calcNote").textContent = m ? m.note : "";
 }
 document.querySelector(".intro").addEventListener("click", (e) => { const b = e.target.closest(".intro-i"); if (b) b.setAttribute("aria-expanded", String(b.closest(".intro").classList.toggle("say"))); });
+/* Client links open on the home, not the loan (David 2026-12-21): "Jane, picture yourself at 123 Main St" when every number
+   below is for that home (the home they put in their plan, or an address all the options share); otherwise "Jane, let's get you
+   home." Refinances and the other calculators keep the client's name on its own. Called again when their saved homes load. */
+let clientWho = "";
+// "Jane Sample" -> Jane, "Jane & Tom Sample" or "Jane Sample and Tom Sample" -> Jane & Tom, "Sample, Jane" -> Jane; a family or trust name -> none
+function firstNames(full) {
+  let t = String(full || "").replace(/\(.*?\)/g, " ").trim();
+  if (!t || /\b(family|trust|llc|inc|estate)\b|^the\s/i.test(t)) return "";
+  if (/^[^,&]+,[^,]+$/.test(t)) t = t.split(",")[1];
+  const f = t.split(/\s*&\s*|\s+and\s+/i).map((x) => x.trim().replace(/^(mr|mrs|ms|dr)\.?\s+/i, "").split(/\s+/)[0]).filter(Boolean);
+  return f.length && f.length < 3 && f.every((x) => /^[\p{L}'’-]{2,}$/u.test(x)) ? f.join(" & ") : "";
+}
+function homeAddress() {
+  const plan = window.tmcPlanAddress ? tmcPlanAddress() : ""; if (plan) return plan;
+  const tags = state.scenarios.map((s) => s.home_tag || ""), t = tags[0];
+  return t && /^\d+\S*\s+\S/.test(t) && tags.every((x) => x === t) ? t : "";
+}
+function drawHello() {
+  if (!document.body.classList.contains("readonly") || !clientWho) return;
+  const c = activeCalc(), home = c && c.kind === "compare" && !isRefiFile() && !(state.frefi && state.frefi.on && state.frefi.view === "fr");
+  document.body.classList.toggle("home-first", !!home);
+  const el = $("ifName"), q = (sel) => document.querySelector(".intro " + sel);
+  if (!home) { el.textContent = clientWho; q(".sample").textContent = "Prepared for"; return; }
+  const who = firstNames(clientWho), at = homeAddress(), say = at ? "picture yourself at " : "let's get you ";
+  el.textContent = who ? who + ", " + say : say[0].toUpperCase() + say.slice(1);
+  const em = document.createElement("em"); em.textContent = at || "home"; el.append(em); if (!at) el.append(".");
+  q(".sample").textContent = "Prepared for " + clientWho; q("h1").textContent = "Here's what it could take.";
+}
+window.tmcHello = drawHello;
 let lastShownCalc = null;
 function showCalc() {
   const c = activeCalc();
@@ -4181,7 +4220,7 @@ async function clientView() {
   $("cvTitle").textContent = c.title ? "· " + c.title : "";
   $("cvDate").textContent = "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   // The client's name, the AI line and the date sit in the navy header now (David 2026-12-16), one box at the top
-  $("ifName").textContent = c.client_name || "";
+  clientWho = c.client_name || ""; $("ifName").textContent = clientWho; drawHello();
   $("ifDate").innerHTML = '<span class="if-t"></span><span></span>'; $("ifDate").firstChild.textContent = c.title ? c.title + " · " : "";
   $("ifDate").lastChild.textContent = "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(new Date(c.updated_at).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
   $("introFor").hidden = !c.client_name; $("introMeta").hidden = false;
@@ -6810,9 +6849,9 @@ onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261222a"></script>
 <script src="plan-chat.js?v=20261222b"></script>
-<script src="agent-cobrand.js?v=20261222a"></script>
+<script src="agent-cobrand.js?v=20261222b"></script>
 <script src="my-version.js?v=20261222a"></script>
-<script src="compare-homes.js?v=20261222b"></script>
+<script src="compare-homes.js?v=20261222c"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
