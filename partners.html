@@ -146,6 +146,7 @@ function card(r) {
       <div><label>Mobile <small>(Call / Text buttons)</small></label><input type="text" data-f="phone" value="${esc(r.phone || "")}" maxlength="30"></div>
       <div><label>Email <small>(private, for "let them know")</small></label><input type="text" data-f="email" value="${esc(r.email || "")}" maxlength="120"></div>
       <div><label>License #</label><input type="text" data-f="license" value="${esc(r.license || "")}" maxlength="40"></div>
+      <div style="grid-column:1/-1"><label>Home search link <small>(optional: the agent's own home search, so their page shows "Search homes with ${esc(String(r.name).split(/\s+/)[0])}")</small></label><input type="text" data-f="search_url" value="${esc(r.search_url || "")}" maxlength="300" placeholder="https://www.theirsite.com/search"></div>
     </div>
     ${picBox(r)}
     <div class="row"><button type="button" class="primary" data-act="save">Save</button>
@@ -251,7 +252,7 @@ function pick(i) {
 }
 $("newName").addEventListener("input", () => { if (picked && $("newName").value.trim() !== picked.name) { picked = null; $("picked").hidden = true; } drawSugs(); });
 $("newName").addEventListener("focus", drawSugs);
-$("newName").addEventListener("blur", () => setTimeout(() => { $("sugs").hidden = true; }, 200));
+$("newName").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("newName")) $("sugs").hidden = true; }, 200));
 $("sugs").addEventListener("mousedown", (e) => e.preventDefault());
 $("sugs").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b) pick(+b.dataset.i); });
 $("newName").addEventListener("keydown", (e) => {
@@ -353,8 +354,10 @@ $("list").addEventListener("click", async (e) => {
   if (b.dataset.act === "delno") { askDel = null; return draw(); }
   if (b.dataset.act === "delyes") { askDel = null; await sb.from("partner_agents").delete().eq("id", id); return load(); }
   const v = (f) => { const el = d.querySelector(`[data-f="${f}"]`); return el.type === "checkbox" ? el.checked : el.value.trim(); };
-  const up = { name: v("name"), broker: v("broker") || null, phone: v("phone") || null, email: v("email").toLowerCase() || null, license: v("license") || null, page_on: v("page_on"), updated_at: new Date().toISOString() };
+  const up = { name: v("name"), broker: v("broker") || null, phone: v("phone") || null, email: v("email").toLowerCase() || null, license: v("license") || null, search_url: v("search_url") || null, page_on: v("page_on"), updated_at: new Date().toISOString() };
   if (up.name.length < 2) return say("Please keep a name.", true);
+  if (up.search_url && !/^https:\/\//i.test(up.search_url)) up.search_url = "https://" + up.search_url.replace(/^http:\/\//i, "");
+  if (up.search_url) { try { const su = new URL(up.search_url); if (su.protocol !== "https:" || !su.hostname.includes(".") || /\s/.test(up.search_url)) throw 0; up.search_url = su.href; } catch (er) { return say("Please check the home search link (a web address starting with https://).", true); } }
   if (up.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(up.email)) return say("Please check the email.", true);
   if (up.phone && up.phone.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "").length !== 10) return say("Please check the mobile number (10 digits).", true);
   b.disabled = true; say("Saving…");

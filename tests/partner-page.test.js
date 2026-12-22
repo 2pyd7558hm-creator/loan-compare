@@ -49,6 +49,7 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
   ok(/sms:\+13039316776&body=.*Jenna%20Ross%20sent%20me/.test(await page.getAttribute(".next .btn", "href")), "Text Stephanie says Jenna sent them");
   ok(/is a real estate agent and is not part of Xpert/.test(txt) && /NMLS #2179191/.test(txt) && /EQUAL HOUSING LENDER/.test(txt), "disclosures + agent not part of Xpert");
   ok(rpcs[0] && rpcs[0].p_count === true, "the visit is counted once");
+  ok(!(await page.$(".search")), "no home search box when the agent has no search link");
   await page.screenshot({ path: path.join(OUT, "partner-page-phone.png"), fullPage: true });
 
   // A tool from the page
@@ -80,11 +81,12 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
 
   // Staff add a photo after the buyer opened the page: going back shows it, without counting another visit
   const PHOTO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==";
-  cardNow = Object.assign({}, CARD, { photo: PHOTO });
+  cardNow = Object.assign({}, CARD, { photo: PHOTO, search_url: "https://www.jennarosshomes.com/search" });
   await page.goto("https://compare.thatmortgagecouple.com/a/jenna-ross");
   await page.waitForSelector(".hero .team img[src^='data:image/jpeg']", { timeout: 10000 }).catch(() => {});
   ok(!!(await page.$(".hero .team img[src^='data:image/jpeg']")), "a photo added later shows on the page");
   ok(rpcs.filter((x) => x.p_count).length === 1, "still one visit counted");
+  ok(await page.$eval(".search .btn2", (a) => a.href === "https://www.jennarosshomes.com/search" && a.target === "_blank" && /Search homes with Jenna/.test(a.textContent)), "Search homes with Jenna opens her own search in a new tab");
   await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=aff&site=new&partner=jenna-ross");
   await page.waitForSelector(".pt-bar img", { timeout: 10000 }).catch(() => {});
   ok(!!(await page.$(".pt-bar img")), "and on the tool's bar");
@@ -154,6 +156,16 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
     const add = writes.find((w) => w[0] === "POST");
     ok(add && add[1].slug === "pat-lee" && add[1].broker === "Summit Homes" && add[1].phone === "3035550199", "adding a known agent fills their details and makes the link");
     ok(/compare\.thatmortgagecouple\.com\/a\/pat-lee/.test(await sp.textContent("#list")), "the link shows");
+    // Home search link: typed without https, saved with it; a bad one is refused
+    await sp.evaluate(() => { document.querySelector('details[data-id="p1"]').open = true; });
+    await sp.fill('details[data-id="p1"] [data-f="search_url"]', "jennarosshomes.com/search");
+    await sp.click('details[data-id="p1"] [data-act="save"]');
+    await sp.waitForFunction(() => /Saved/.test(document.querySelector('details[data-id="p1"] [data-msg]').textContent));
+    ok(writes.some((w) => w[0] === "PATCH" && w[1].search_url === "https://jennarosshomes.com/search"), "the home search link saves with https://");
+    await sp.fill('details[data-id="p1"] [data-f="search_url"]', "not a link");
+    await sp.click('details[data-id="p1"] [data-act="save"]');
+    ok(/check the home search link/.test(await sp.textContent('details[data-id="p1"] [data-msg]')), "a bad search link is refused");
+    await sp.fill('details[data-id="p1"] [data-f="search_url"]', "");
     // Find an agent from the Surefire list
     ok(/Surefire list: 3 agents/.test(await sp.textContent("#dirInfo")), "the Surefire list count shows");
     await sp.fill("#newName", "avery");
