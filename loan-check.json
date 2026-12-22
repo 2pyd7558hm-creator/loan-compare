@@ -1,5 +1,5 @@
 {
-  "note": "Settings for loan-check.html (David 2026-12-22: PDFs first; compare with rates on the day the Loan Estimate was written). live: false = preview, the Send button sends nothing. compare: false = never show the average. fees = lender fees assumed beside the average rate. max_loan = 2027 conforming limit; bigger loans go to a person.",
+  "note": "Settings for loan-check.html and loan-checks.html. live: false = preview, the Send button sends nothing. compare: false = hide the private 'average that day' hint on Stephanie's page (borrowers never see it). max_loan = 2027 conforming limit; no hint above it.",
   "live": false,
   "compare": true,
   "fees": 1495,

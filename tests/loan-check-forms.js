@@ -43,9 +43,11 @@ ${row('B. Services You Cannot Shop For',$(o.B),'h')}${row('Appraisal Fee','$650'
 
 const cover='<section><h1>Your disclosure package</h1><p>'+'Please read the enclosed Loan Estimate and other forms. '.repeat(20)+'</p></section><section><h1>Privacy notice</h1><p>'+'What we do with your information. '.repeat(30)+'</p></section>';
 const drawn={boxes:false,before:cover,css:'body{font-family:Georgia,serif;font-size:12px;letter-spacing:.35px}'};
+const only=(k)=>`section:not(:nth-of-type(${k})){display:none}section{break-after:auto}`; // one page saved by itself
 async function forms(browser){
   const p=await browser.newPage(), pdf=async(h)=>{await p.setContent(h);return p.pdf({preferCSSPageSize:true,printBackground:true})};
   const out={second:await pdf(html(second)),good:await pdf(html(good)),drawn:await pdf(html({...second,...drawn})),
+    page1:await pdf(html({...second,css:only(1)})),page2:await pdf(html({...second,css:only(2)})),page3:await pdf(html({...second,css:only(3)})),
     odd:await pdf(html({...second,p:second.p-200})), arm:await pdf(html(second).replace('<span>Fixed Rate</span>','<span>5 Year Fixed, 5/1 Adjustable Rate</span>')),
     closing:await pdf(html(second).replace(/Loan Estimate/g,'Closing Disclosure').replace(/LOAN ESTIMATE/g,'CLOSING DISCLOSURE')),letter:await pdf('<p>'+'A letter about something else entirely. '.repeat(20)+'</p>')};
   await p.setViewportSize({width:816,height:1054});await p.setContent(html(second));const shot=(await p.screenshot({type:'jpeg'})).toString('base64');
