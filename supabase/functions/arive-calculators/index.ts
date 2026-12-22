@@ -9,9 +9,9 @@
 //   making a duplicate. A linked client's name, title, tabs and notes are never changed by Arive.
 // - A client Arive created is refreshed from Arive only while staff haven't changed it. Once anyone saves a change
 //   (tabs, numbers, name or title), Arive leaves that part alone and only updates the "From Arive" facts (column arive).
-// - Remove archives (keeps the row, tabs and view history). Funded turns the client link off right away. Adverse, withdrawn,
-//   denied and the like leave a link that was on working for LINK_GRACE_DAYS more (link_off_at), in case they come back;
-//   the database turns it off after that (029_adverse_link_grace.sql). Repeat adverse updates don't restart the clock.
+// - Remove archives (keeps the row, tabs and view history). A client link that was on keeps working for LINK_GRACE_DAYS
+//   more (link_off_at), whether the loan funded or went adverse; the database turns it off after that
+//   (029_adverse_link_grace.sql). Repeat updates don't restart the clock, except a loan that funds after an adverse.
 // - A later upsert for the same loan brings the client back if Arive archived it (not if staff archived it by hand). Within
 //   the grace period the link just keeps working; after it, the link stays off until staff turn it on.
 // - Stores no borrower email, phone, street address or birthday.
@@ -67,8 +67,7 @@ const STATUS_LABEL: Record<string, string> = {
   LOAN_FUNDED: "Funded", ADVERSE: "Adverse",
 };
 export const CLOSING = /FUNDED|CLOSED|WITHDRAW|DENIED|DECLIN|CANCEL|ADVERSE|INCOMPLETE|DEAD|LOST|REJECT|RESCIND/;
-// Ended without closing: the client may come back, so their link stays on for a while
-export const ADVERSE = /ADVERSE|WITHDRAW|DENIED|DECLIN|CANCEL|INCOMPLETE|DEAD|LOST|REJECT/;
+// Funded or ended without closing: the client's link stays on this long after
 export const LINK_GRACE_DAYS = 60;
 const statusLabel = (code: string) => STATUS_LABEL[code] || titleCase(code.replace(/_/g, " "));
 
@@ -210,23 +209,24 @@ export async function handle(req: Request, db: Db, env: { token: string; default
     let row = await db.byGuid(guid);
 
     if (action === "remove") {
-      const grace = ADVERSE.test(f.status || "");
+      const graceEnd = new Date(Date.parse(now) + LINK_GRACE_DAYS * 864e5).toISOString();
       if (!row) return reply(200, { ...base, result: "skipped", note: "no saved client for this loan" });
       if (row.archived) {
-        // Funded after an adverse: no more grace
-        const endGrace = !grace && !!row.shared && !!row.link_off_at;
+        // Funded after an adverse, link still on: 60 days from funding
+        const funded = (s: unknown) => /FUNDED/.test(str(s));
+        const restart = !!row.shared && !!row.link_off_at && row.link_off_at > now && funded(f.status) && !funded(row.arive?.status);
         if (!dry) await db.update(row.id, {
           arive: { ...(row.arive || {}), ...f, seed: row.arive?.seed ?? null },
-          ...(endGrace ? { shared: false, link_off_at: null } : {}),
+          ...(restart ? { link_off_at: graceEnd } : {}),
         });
         return reply(200, { ...base, result: "already_archived", clientCode: row.client_code });
       }
-      const linkOffAt = grace && row.shared ? new Date(Date.parse(now) + LINK_GRACE_DAYS * 864e5).toISOString() : null;
+      const linkOffAt = row.shared ? graceEnd : null;
       if (!dry) await db.update(row.id, {
         archived: true, archived_at: now, archived_reason: "Arive: " + (f.status || "remove"), shared: !!linkOffAt, link_off_at: linkOffAt,
         arive: { ...(row.arive || {}), ...f, seed: row.arive?.seed ?? null, sharedBeforeArchive: !!row.shared },
       });
-      return reply(200, { ...base, result: "archived", clientCode: row.client_code, linkTurnedOff: !!row.shared && !linkOffAt, linkOffAt: linkOffAt || undefined });
+      return reply(200, { ...base, result: "archived", clientCode: row.client_code, linkOffAt: linkOffAt || undefined });
     }
 
     // Upsert needs a name to make a new client
