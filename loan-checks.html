@@ -95,6 +95,9 @@ a { color: var(--brand-deep) }
 .out { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 12px }
 .out a, .out button { display: grid; place-items: center; min-height: 48px; border-radius: 99px; border: 1.5px solid var(--navy); color: var(--navy); font-weight: 700; text-decoration: none; background: #fff }
 .out .main { background: var(--teal); border-color: var(--teal) }
+.asc { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px } .asc h3 { font-size: 18px; margin: 0 0 4px } .asc label { margin: 10px 0 0 }
+.asc .wide { width: 100%; min-height: 48px; margin-top: 12px } .asc a.wide { display: grid; place-items: center; border-radius: 99px; border: 1.5px solid var(--navy); color: var(--navy); font-weight: 700; text-decoration: none }
+.hit { width: 100%; text-align: left; border-radius: 14px; padding: 11px 14px; margin-top: 8px; display: block; min-height: 48px } .hit b { display: block } .hit span { font-size: 13.5px; font-weight: 400; color: var(--muted) }
 @media (max-width: 480px) { .tmc-head img { width: 220px } }
 </style>
 </head>
@@ -110,7 +113,7 @@ a { color: var(--brand-deep) }
   <div id="list"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="loan-check.js?v=20261222b"></script>
+<script src="loan-check.js?v=20261222c"></script>
 <script>
 // Staff page (David 2026-12-22: "we won't know the interest rates until Stephanie puts them in at that moment in time").
 // Requests are website leads with profile.loan_check; prices are saved in loan_check_answers (SQL 033). She sends the link from her own phone.
@@ -125,7 +128,7 @@ const LIVE = { yes: "Yes", second: "Second home", no: "No, a rental" }, HOME = {
 // Numbers they didn't give us. She can type them after a call; loan amount and term are the only two a price needs.
 const GAPS = [["loan", "Loan amount $"], ["term", "Term, years"], ["rate", "Their rate %"], ["apr", "Their APR %"], ["fees", "Their points + fees $"], ["price", "Home price $"]];
 const gaps = (n) => GAPS.filter(([k]) => n[k] === undefined || n[k] === null);
-let rows = [], weekly = null, sent = {}, form = {}, askTo = "";
+let rows = [], weekly = null, sent = {}, form = {}, askTo = "", clients = [], asc = {};
 const bit = (l, v) => v ? `<div><span>${l}</span>${v}</div>` : "";
 const who = (r, k) => ({ ...r.profile.loan_check, ...(k && k.fill || {}) }); // their numbers plus any she filled in
 function box(r) {
@@ -146,7 +149,57 @@ function done(r, a) {
   // No rate or payment in the message itself: those only show on the page, beside the APR and the disclosures
   const msg = `${hi} Stephanie with That Mortgage Couple. I priced your loan next to the Loan Estimate you have: ${url}`, tel = String(r.phone || "").replace(/[^\d+]/g, ""), n = a.numbers || r.profile.loan_check, c = LC.priced(n, a.answer);
   return `<div class="res">Priced ${new Date(a.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}: ${pct(a.answer.rate)}, ${pct(a.answer.apr)} APR. ${say(c)}${a.seen_at ? " They opened it." : ""}</div>
-    <div class="out">${tel ? `<a class="main" data-act="sent" href="sms:${esc(tel)}?&body=${encodeURIComponent(msg)}">Text it</a>` : ""}${r.email ? `<a${tel ? "" : ' class="main"'} data-act="sent" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Your loan comparison")}&body=${encodeURIComponent(msg + "\n\nStephanie Cramm, NMLS #243972\nThat Mortgage Couple, powered by Xpert Home Lending, Inc., NMLS #2179191\n(303) 931-6776")}">Email it</a>` : ""}<a href="${esc(url)}" target="_blank" rel="noopener">See it first</a><button type="button" data-act="again">Price again</button></div>`;
+    <div class="out">${tel ? `<a class="main" data-act="sent" href="sms:${esc(tel)}?&body=${encodeURIComponent(msg)}">Text it</a>` : ""}${r.email ? `<a${tel ? "" : ' class="main"'} data-act="sent" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Your loan comparison")}&body=${encodeURIComponent(msg + "\n\nStephanie Cramm, NMLS #243972\nThat Mortgage Couple, powered by Xpert Home Lending, Inc., NMLS #2179191\n(303) 931-6776")}">Email it</a>` : ""}<a href="${esc(url)}" target="_blank" rel="noopener">See it first</a><button type="button" data-act="again">Price again</button></div>${asClient(r)}`;
+}
+/* ---- Open as a client (David 2026-12-22): a button, not automatic, so the client list doesn't fill up with people who were only curious ----
+   A new client page, or one more tab in a file they already have. Nothing already in a file is changed, she always picks when we may know
+   them, and phone and email stay on the Website leads page. */
+const linked = (r) => { const l = r.profile.loan_client; return l && clients.some((c) => c.id === l.id) ? l : null; };
+const theirNums = (r) => ({ ...(sent[r.id].numbers || r.profile.loan_check), ...((asc[r.id] || {}).fill || {}) });
+const openUrl = (l) => `workspace.html?open=${encodeURIComponent(l.id)}&tab=${encodeURIComponent(l.tab)}`;
+const hitBtn = (c, same) => `<button type="button" class="hit" data-act="addto" data-c="${esc(c.id)}"><b>${esc(c.client_name)}</b><span>${[same === true ? "Same name" : same === false ? "Same last name" : "", c.client_code, c.archived ? "Archived" : c.arive_status, "saved " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })].filter(Boolean).map(esc).join(" · ")}</span></button>`;
+function asClient(r) {
+  const l = linked(r), k = asc[r.id]; if (l) return `<div class="asc"><a class="wide" href="${esc(openUrl(l))}">Open their client page</a></div>`;
+  if (!k) return `<div class="asc"><button type="button" class="wide" data-act="client">Open as a client</button></div>`;
+  const n = theirNums(r), base = sent[r.id].numbers || r.profile.loan_check, need = [["price", "Home price $"], ["rate", "Their rate % (optional)"]].filter(([x]) => !base[x] && !(x === "rate" && n.odd));
+  return `<div class="asc" data-asc="${esc(r.id)}"><h3>${k.hits.length ? "Do we already know them?" : "Make their client page"}</h3>
+    ${need.map(([x, t]) => `<label>${t}<input type="text" inputmode="decimal" data-need="${x}" value="${esc(k.raw[x] || "")}" autocomplete="off"></label>`).join("")}
+    ${k.hits.length ? `<p class="note" style="margin:4px 0 0">Tap their file to add this as a new tab. Nothing in the file changes.</p>${k.hits.map((h) => hitBtn(h.c, h.same)).join("")}` : ""}
+    <label>${k.hits.length ? "Someone else? " : "Already a client? "}Find their file<input type="text" data-find autocomplete="off" placeholder="Name or TMC number" value="${esc(k.find || "")}"></label><div class="found">${found(r)}</div>
+    <label>Or make a new client<input type="text" data-name maxlength="120" value="${esc(k.name)}" placeholder="First and last name" autocomplete="off"></label>
+    <div class="msg err" role="alert">${esc(k.err || "")}</div><button type="button" class="primary wide" data-act="newclient">Make a new client</button><button type="button" class="wide" data-act="noclient">Not now</button></div>`;
+}
+function found(r) {
+  const k = asc[r.id], q = (k.find || "").trim().toLowerCase(); if (q.length < 2) return "";
+  const hit = clients.filter((c) => `${c.client_name} ${c.client_code || ""}`.toLowerCase().includes(q) && !k.hits.some((h) => h.c.id === c.id)).slice(0, 6); return hit.length ? hit.map((c) => hitBtn(c)).join("") : '<p class="note" style="margin:6px 0 0">No one by that name.</p>';
+}
+const ascErr = (id, t) => { asc[id].err = t; asc[id].busy = false; draw(); };
+async function makeClient(r, to) {
+  const id = r.id, k = asc[id]; if (k.busy) return; const n = theirNums(r), a = sent[id].answer;
+  if (!(n.price >= 5000)) return ascErr(id, "Please add the home price. The client page needs it.");
+  const name = (k.name || "").trim(); if (!to && !name) return ascErr(id, "Please add their name.");
+  const t = LC.clientTab(n, a, "le" + Math.random().toString(36).slice(2, 8)); if (!t) return ascErr(id, "The loan is more than the home price, so the page can't be made. Please check the price.");
+  if (EX) return ascErr(id, `Example: this would ${to ? "add a tab to " + to.client_name + "'s file" : "make a client page for " + name} and open it.`);
+  k.busy = true; k.err = "";
+  const D = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" }), q = n.q || {}, fail = "That didn't save. Please try again.";
+  const notes = [`From their Loan Estimate check, ${D(r.created_at)}.${n.issued ? ` Their offer was written ${D(n.issued + "T12:00:00")}.` : ""} Ours was priced ${D(sent[id].created_at)}; check the rate again before you share it.`,
+    [SCORE[q.score] && "Credit: " + SCORE[q.score], LIVE[q.live] && "Lives there: " + LIVE[q.live], HOME[q.home] && "Home: " + HOME[q.home], CLOSE[q.close] && "Closing: " + CLOSE[q.close]].filter(Boolean).join(". "), ...t.say, "Phone and email are on the Website leads page."].filter(Boolean).join("\n");
+  const add = async (who) => { const file = { v: 2, active: t.tab.id, calcs: [t.tab] }; if (n.state) file.st = n.state; return (await sb.from("comparisons").insert({ ...who, title: t.title, notes, data: file }).select("id").single()); };
+  let out;
+  if (!to) out = await add({ client_name: name });
+  else {
+    const { data: row, error } = await sb.from("comparisons").select("id, client_name, client_code, title, data, shared, updated_at").eq("id", to.id).single(); if (error || !row) return ascErr(id, "Couldn't open that file. Please try again.");
+    // A purchase can't sit in a file that's set up as a refinance (its title decides the math), so it gets its own page under the same client number
+    if (/^refinance/i.test(row.title || "") && !t.refi) out = await add({ client_name: row.client_name, client_code: row.client_code });
+    else {
+      if (row.shared) t.tab.shared = false; // their link is on: she decides when they see it
+      out = await sb.from("comparisons").update({ data: LC.addTab(row.data, t.tab, "c" + Math.random().toString(36).slice(2, 8)) }).eq("id", row.id).eq("updated_at", row.updated_at).select("id").maybeSingle();
+      if (!out.error && !out.data) return ascErr(id, "Someone just changed that file. Please tap it again.");
+    }
+  }
+  if (out.error || !out.data) return ascErr(id, fail);
+  const l = { id: out.data.id, tab: t.tab.id };
+  await sb.from("web_leads").update({ profile: { ...r.profile, loan_client: l } }).eq("id", id); location.href = openUrl(l);
 }
 const say = (c) => ({ less: `Yours costs ${usd(c.gap)} less over 5 years.`, keep: `Theirs costs ${usd(-c.gap)} less over 5 years, so we'll tell them to keep it.`, same: "About the same over 5 years, so we'll say so.", part: "We don't have all their numbers, so it shows yours without picking.", look: "Theirs isn't a plain fixed loan, so we'll show both without picking." })[c.kind];
 function draw() { $("list").innerHTML = rows.length ? rows.map(box).join("") : '<div class="panel">No Loan Estimate checks yet.</div>'; document.querySelectorAll(".req form").forEach((f) => check(f)); }
@@ -162,6 +215,12 @@ function check(f) {
   const apr = num(k.apr), a = good && apr >= rate - 0.01 && apr <= rate + 5 ? { rate, points, fees, apr, note: k.note.trim(), day: today() } : null;
   f.querySelector(".res").textContent = a ? say(LC.priced(n, a)) : ""; return a;
 }
+$("list").addEventListener("input", (e) => {
+  const p = e.target.closest("[data-asc]"); if (!p) return; const r = rows.find((x) => x.id === p.dataset.asc), k = asc[r.id], t = e.target;
+  if ("name" in t.dataset) k.name = t.value;
+  if (t.dataset.need) { k.raw[t.dataset.need] = t.value; const v = num(t.value); if (v > 0 && (t.dataset.need !== "rate" || v >= 0.5 && v <= 25)) k.fill[t.dataset.need] = v; else delete k.fill[t.dataset.need]; }
+  if ("find" in t.dataset) { k.find = t.value; p.querySelector(".found").innerHTML = found(r); }
+});
 $("list").addEventListener("input", (e) => { const f = e.target.closest("form"); if (!f) return; if (e.target.name === "apr") { const k = form[f.closest(".req").dataset.id]; k.apr = e.target.value; k.own = !!e.target.value; } check(f); });
 $("list").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target, id = f.closest(".req").dataset.id, r = rows.find((x) => x.id === id), a = check(f), err = f.querySelector(".err");
@@ -175,21 +234,31 @@ $("list").addEventListener("submit", async (e) => {
 });
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const id = b.closest(".req").dataset.id;
-  if (b.dataset.act === "again") { delete sent[id]; draw(); }
+  const r = rows.find((x) => x.id === id), act = b.dataset.act;
+  if (act === "client") {
+    const name = r.first_name || "", hits = LC.sameAs(name, r.email, clients); asc[id] = { hits, name, raw: {}, fill: {} };
+    if (!hits.length && /\S\s+\S/.test(name) && theirNums(r).price && theirNums(r).rate) { b.disabled = true; return makeClient(r); } // nothing to ask
+    draw();
+  }
+  if (act === "noclient") { delete asc[id]; draw(); }
+  if (act === "newclient") makeClient(r);
+  if (act === "addto") makeClient(r, clients.find((c) => c.id === b.dataset.c));
+  if (act === "again") { delete sent[id]; delete asc[id]; draw(); }
   if (b.dataset.act === "sent") { if (EX) { e.preventDefault(); b.textContent = "Example: not sent"; return; } await sb.from("web_leads").update({ status: "contacted" }).eq("id", id); }
 });
 (async () => {
   weekly = await fetch("rates-weekly.json").then((r) => r.ok ? r.json() : null).catch(() => null);
   if (EX) {
     let mine = null; try { mine = JSON.parse(sessionStorage.getItem("lcExample")); } catch (_) { mine = null; }
-    rows = [{ id: "example", created_at: new Date().toISOString(), ...(mine || { first_name: "Pat", phone: "(303) 555-0199", email: "", profile: { loan_check: { q: { score: "740", live: "yes", home: "house", close: "ok" }, from: "went-elsewhere", issued: today(), loan: 450000, price: 500000, rate: 7.625, apr: 8.112, term: 30, fees: 6590, points: 4500, credits: 0, mi: 150, type: "Conventional", purpose: "Purchase", state: "CO", locked: false } } }) }];
-    $("intro").textContent = "Example. Nothing here is saved or sent."; return draw();
+    rows = [{ id: "example", created_at: new Date().toISOString(), ...(mine || { first_name: "Pat Example", phone: "(303) 555-0199", email: "", profile: { loan_check: { q: { score: "740", live: "yes", home: "house", close: "ok" }, from: "went-elsewhere", issued: today(), loan: 450000, price: 500000, rate: 7.625, apr: 8.112, term: 30, fees: 6590, points: 4500, credits: 0, mi: 150, type: "Conventional", purpose: "Purchase", state: "CO", locked: false } } }) }];
+    $("intro").textContent = "Example. Nothing here is saved or sent."; clients = [{ id: "example", client_name: "Pat Example", client_code: "TMC-0000", updated_at: new Date().toISOString() }]; return draw();
   }
   const { data } = sb ? await sb.auth.getSession() : { data: {} }, ok = data.session && (await sb.rpc("is_staff")).data;
   if (!ok) { $("needLogin").hidden = false; return; }
   const { data: leads, error } = await sb.from("web_leads").select("id, created_at, first_name, phone, email, status, profile").not("profile->loan_check", "is", null).order("created_at", { ascending: false }).limit(50);
   if (error) { $("list").innerHTML = '<div class="panel">Couldn\'t load the requests. Please refresh.</div>'; return; }
   const { data: ans } = await sb.from("loan_check_answers").select("*").order("created_at", { ascending: false }).limit(200);
+  clients = (await sb.from("comparisons").select("id, client_name, client_code, client_email, title, updated_at, archived, arive_status:arive->>statusLabel").order("updated_at", { ascending: false }).limit(1000)).data || [];
   for (const a of ans || []) if (!sent[a.lead_id]) sent[a.lead_id] = a;
   rows = leads.sort((x, y) => !!sent[x.id] - !!sent[y.id]); draw();
 })();
