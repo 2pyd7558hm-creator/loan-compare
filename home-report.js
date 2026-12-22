@@ -8,10 +8,13 @@
   const monthOf = (iso, year) => { const [y, m] = iso.split("-"); return MONTHS[+m - 1] + (year ? " " + y : ""); };
   const span = (n) => { const y = Math.floor(n / 12), m = n % 12; return [y && `${y} year${y > 1 ? "s" : ""}`, m && `${m} month${m > 1 ? "s" : ""}`].filter(Boolean).join(" and "); };
   const ANSWERS = { stay: "Good to know. Enjoy it. We'll keep these light.", project: "Fun. Stephanie will reach out with a few ways to pay for it.", move: "Stephanie will reach out. She won't share your name with an agent unless you ask. Until then, you can try keep or sell with your numbers filled in.", curious: "That's what this is for. Look around any time." };
+  // home-report.html#example: a view-only report anyone can open (the closing-day page links to it). Reads and saves nothing.
+  const EXAMPLE = token === "example" && { first_name: "Marcus", street: "9 Juniper Ct", sample: true, state: {}, facts: { st: "CO", price: 450000, loan: 405000, rate: 6.375, years: 30, bought: "2025-12-18", first_pay: "2026-02-01", asof: "2027-01-01", mi: "conv", value: 463500, last_value: 462000, low: 440000, high: 487000, sold: [{ st: "Juniper Ct", beds: 3, price: 459000, days: 17 }, { st: "Birch St", beds: 3, price: 471000, days: 14 }] } };
   let F, S, market = 0, X = 0, first = {}, timers = {}, sample = false;
 
   // Save one thing, once they've stopped moving the slider. fail: put the honest message where they're looking.
   function save(kind, value, wait, msg) {
+    if (EXAMPLE) return;
     clearTimeout(timers[kind]);
     timers[kind] = setTimeout(async () => {
       let ok = false;
@@ -85,7 +88,7 @@
     const row = ["cRate", "cRoom", "cNext"].filter((id) => !$(id).hidden); row.forEach((id) => { $(id).className = "card " + ["", "w6", "w3", "w2"][row.length]; });
     ["cExtra", "cSold"].forEach((id, i, a) => { $(id).className = "card " + ($(a[1 - i]).hidden ? "w6" : "w3"); });
     document.querySelectorAll("#chips button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.a === S.answer)));
-    if (S.answer) T("ans", ANSWERS[S.answer]); $("kos").hidden = S.answer !== "move";
+    if (S.answer) T("ans", EXAMPLE ? "In your own report, Stephanie would see your answer." : ANSWERS[S.answer]); $("kos").hidden = S.answer !== "move";
     const q = new URLSearchParams({ tool: "keep", site: "new", value: Math.round(v.value) }); if (hasLoan) { q.set("balance", Math.round(v.owe)); q.set("currate", F.rate); } if (F.st) q.set("state", F.st);
     $("kos").href = "workspace.html?" + q; $("kos").target = "_blank"; $("kos").rel = "noopener";
     $("often").value = S.often || "monthly"; T("soldBtn", S.sold ? "I still own this home" : "I sold this home");
@@ -99,7 +102,7 @@
       if (n > max) { T("balMsg", F.loan ? `That's more than the ${usd(F.loan)} you borrowed. Please check it.` : "Please check that number."); return; }
       S.bal = Math.round(n); S.bal_at = F.asof; T("balMsg", n ? "Thanks. We'll use your number." : F.loan ? "Back to our estimate." : ""); draw(); save("balance", S.bal, 900, "balMsg");
     });
-    $("keep").addEventListener("click", () => { clearTimeout(timers.extra); S.plan = X; T("kp", `Saved. Next month we'll show how far ahead ${usd(X)} has put you. Remember to send the extra to your loan servicer.`); draw(); save("plan", X, 0, "kp"); });
+    $("keep").addEventListener("click", () => { clearTimeout(timers.extra); S.plan = X; T("kp", EXAMPLE ? "In your own report, we'd save this and show how far ahead it puts you." : `Saved. Next month we'll show how far ahead ${usd(X)} has put you. Remember to send the extra to your loan servicer.`); draw(); save("plan", X, 0, "kp"); });
     $("chips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.answer = b.dataset.a; draw(); save("answer", S.answer, 0, "ans"); });
     $("often").addEventListener("change", (e) => { S.often = e.target.value; T("prefMsg", S.often === "stop" ? "Okay. We'll stop. This page still works any time." : "Saved."); save("often", S.often, 0, "prefMsg"); });
     $("soldBtn").addEventListener("click", () => { S.sold = !S.sold; T("prefMsg", S.sold ? "Thanks for telling us. Congratulations, if that's the word." : "Got it."); draw(); save("sold", S.sold ? "yes" : "no", 0, "prefMsg"); });
@@ -114,14 +117,15 @@
   }
   async function start() {
     const stop = (h, p) => { if (h) { T("oopsH", h); } if (p) T("oopsP", p); $("oops").hidden = false; };
-    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token)) return stop();
-    let r; try { r = await sb.rpc("home_report", { p_token: token }); } catch (e) { r = { error: e }; }
+    if (!EXAMPLE && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token)) return stop();
+    let r; try { r = EXAMPLE ? { data: EXAMPLE } : await sb.rpc("home_report", { p_token: token }); } catch (e) { r = { error: e }; }
     if (r.error) return stop("We couldn't open your report", "Please refresh the page in a minute. If it still doesn't open, text Stephanie at (303) 931-6776.");
     if (!r.data) return stop();
     try { const j = await (await fetch("rates.json")).json(); market = +j.pmms.y30 || 0; } catch (e) {}
     F = Object.assign({}, r.data.facts, { first_name: r.data.first_name, street: r.data.street, street_name: r.data.street.replace(/^\d+\s+/, "") }); S = r.data.state || {}; sample = !!r.data.sample;
     if (!F.value) return stop("Your report isn't ready yet", "We're checking your home's value. Stephanie will let you know when it's ready.");
     first = Object.assign({}, S); X = S.plan || S.extra || (F.loan ? 200 : 0);
+    if (EXAMPLE) { $("prefs").hidden = true; T("ans", "In your own report, one tap tells Stephanie."); $("seen").textContent = "This is an example, and nothing you try is saved."; }
     $("sample").hidden = !sample; draw(); wire(); $("page").hidden = false;
   }
   addEventListener("hashchange", () => location.reload());

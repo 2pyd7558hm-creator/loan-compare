@@ -70,6 +70,10 @@ const slide = (page, id, v) => page.evaluate(([id, v]) => { const e = document.g
     await page.reload(); await page.waitForSelector("#page:not([hidden])"); ok(/Your payoff plan/.test(await page.textContent("#xh")) && /This is your plan/.test(await page.textContent("#keep")), "the plan is there next time");
     await page.goto(`${URLB}home-report.html#00000000-0000-4000-8000-ffffffffffff`); await page.waitForSelector("#oops:not([hidden])"); ok(/isn't working/.test(await page.textContent("#oops")), "a wrong link says so");
     await ctx.close(); }
+  { const { ctx, page, saved } = await open(browser, { width: 390, height: 844 }); let calls = 0; page.on("request", (q) => { if (/rest\/v1/.test(q.url())) calls++; });
+    await page.goto(`${URLB}home-report.html#example`); await page.waitForSelector("#page:not([hidden])"); await page.click('[data-a="move"]'); await slide(page, "x", 400); await page.click("#keep"); await page.waitForTimeout(1200);
+    const t = await page.innerText("#page"); ok(!calls && !saved.length && /In your own report, Stephanie would see/.test(t) && /we'd save this/.test(t) && !/Stephanie can see what you try|will reach out/.test(t) && !(await page.isVisible("#prefs")) && await page.isVisible("#sample"), "the public example works, never touches the database, and promises nothing");
+    await ctx.close(); }
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 860 }]) { const { ctx, page, saved } = await open(browser, vp, true); await page.goto(`${URLB}home-reports.html`); await page.waitForSelector("#list .hr-row");
     const t = await page.innerText("#list"); ok(/Worth a call[\s\S]*Ana R\.[\s\S]*Check before it goes[\s\S]*Sam P\.[\s\S]*Everyone else/.test(t) && !/NaN|undefined/.test(t) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Stephanie's list at ${vp.width}px`);
     if (OUT) await page.screenshot({ path: `${OUT}/list-${vp.width}.png`, fullPage: true });
