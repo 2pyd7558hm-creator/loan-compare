@@ -201,6 +201,43 @@
     return { yours, ours, gap, kind: gap === null ? (n.odd ? "look" : "part") : gap > 500 ? "less" : gap < -500 ? "keep" : "same" };
   }
   // How the average moved between two days, for this loan (null when we can't tell)
+  /* ---- "Open as a client" (David 2026-12-22): the request becomes a client page, theirs beside ours ---- */
+  // n: their numbers (plus any Stephanie filled in); a: her price. Returns the loan comparison tab and what staff should know, or null without a price and loan.
+  function clientTab(n, a, id) {
+    if (!(n.price > 0) || !(n.loan > 0) || !(n.term > 0) || !a || !(a.rate > 0)) return null;
+    const refi = /^(refinance|home equity)/i.test(n.purpose || ""), type = { FHA: "fha", VA: "va" }[n.type] || "conv", say = [];
+    // The form's loan amount already has FHA's 1.75% (or the VA fee) in it; the workspace adds that by itself
+    const base = type === "fha" ? n.loan / 1.0175 : Math.min(n.loan, type === "va" ? n.price : n.loan), p10 = type === "fha" ? 100 : 1000, down = Math.round((100 - base / n.price * 100) * p10) / p10;
+    if (down < 0) return null;
+    const pmi = down >= 20 ? 0 : n.term <= 15 ? 0.3 : down < 5 ? 0.45 : down < 10 ? 0.47 : down < 15 ? 0.45 : 0.3; // the workspace's own starting rates
+    const mi = type === "conv" ? down < 20 && n.mi > 0 ? { mi: +(n.mi * 1200 / base).toFixed(4), miMode: "usd", miUsd: n.mi } : { mi: pmi } : { mi: type === "fha" ? 0.55 : 0 };
+    const opt = (name, rate, points, fees) => { let left = fees; if (left < 0) { points += left; left = 0; } return { name, type, term: n.term, rate, points: +(points / n.loan * 100).toFixed(3) || 0, fees: Math.round(left), downPct: down, ...mi }; };
+    const ours = opt(`With us, ${n.term} Yr Fixed`, a.rate, a.points, a.fees), list = [ours];
+    if (n.odd) say.push("Their loan isn't a plain fixed loan, so only ours is in. Add theirs by hand.");
+    else if (!n.rate) say.push("We don't have their rate, so only ours is in.");
+    else { const pts = n.points || 0, has = n.fees !== null && n.fees !== undefined; list.unshift(opt("Your other offer", n.rate, has ? pts : 0, has ? n.fees - pts - (n.credits || 0) : 0)); if (!has) say.push("We don't have their lender fees, so option A shows $0 for them. Add them before you share it."); }
+    if (!["Conventional", "FHA", "VA"].includes(n.type)) say.push("We couldn't tell the loan type, so it's set up as conventional.");
+    if (type === "va") say.push("Check the VA funding fee.");
+    if (type === "conv" && down < 20 && !(n.mi > 0)) say.push("Mortgage insurance is an estimate.");
+    const title = `${refi ? "Refinance" : "Purchase"} Options: ${type === "conv" ? "" : n.type + " "}${n.term} Yr Fixed`;
+    return { refi, title, say, tab: { id, kind: "compare", title: "Your other offer", shared: true, needFees: refi ? "refi" : "purchase", data: { price: n.price, taxes: Math.round(n.price * 0.008), insurance: Math.round(n.price * 0.0055), hoa: 0, appreciation: 3, horizon: 7, taxPct: 0.8, insPct: 0.55, payoff: null, irrrl: false, closing: { template: "", items: [] }, scenarios: list } } };
+  }
+  // A client's saved tabs plus this one. Everything already there stays exactly as it was; older files held one comparison without tabs.
+  function addTab(data, tab, id) {
+    const old = data && data.v === 2 && Array.isArray(data.calcs) ? data : data && data.scenarios ? { v: 2, active: id, calcs: [{ id, kind: "compare", title: "Loan comparison", shared: true, data }] } : { v: 2, active: tab.id, calcs: [] };
+    return { ...old, calcs: [...old.calcs, tab] };
+  }
+  const words = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").replace(/[^a-z]+/g, " ").trim().split(" ").filter((w) => w && !/^(and|jr|sr|ii|iii|iv)$/.test(w));
+  // Clients who may be this person: same name (or same email in the file) first, then same last name. Never decided for her: she picks.
+  function sameAs(name, email, clients) {
+    const p = String(name || "").split(/,\s*|\s+(?:and|&)\s+/i).map(words).filter((w) => w.length), last = p.length ? p[p.length - 1] : [];
+    const who = p.map((w) => w.length > 1 ? [w[0], w[w.length - 1]] : last.length > 1 ? [w[0], last[last.length - 1]] : []).filter((w) => w.length), out = [];
+    for (const c of clients) {
+      const has = words(c.client_name), mail = !!email && String(c.client_email || "").trim().toLowerCase() === String(email).trim().toLowerCase();
+      const same = mail || who.some((w) => w.every((x) => has.includes(x))); if (same || who.some((w) => w[1].length > 1 && has.includes(w[1]))) out.push({ c, same });
+    }
+    return out.sort((x, y) => y.same - x.same).slice(0, 8);
+  }
   // She prices it herself, and lenders post rates on weekday mornings. Say that, never a number of hours (David 2026-12-22).
   function whenShe(now) {
     const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(now).map((x) => [x.type, x.value])), h = +p.hour, wk = p.weekday;
@@ -209,6 +246,6 @@
     return `She looks up the rate for you herself. Lenders post new ones on weekday mornings, so she’ll price yours once they’re out ${end ? "Monday" : h < 8 ? "this morning" : "tomorrow"}.`;
   }
 
-  const api = { STATES, pmt, bal, interest, cost5, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, whenShe };
+  const api = { STATES, pmt, bal, interest, cost5, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, clientTab, addTab, sameAs, whenShe };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LoanCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);

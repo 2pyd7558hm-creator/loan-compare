@@ -3529,6 +3529,18 @@ function noFeesWarn() {
   try { miss = !publicTool && file.calcs.some((c) => c.kind === "compare" && isShared(c) && feesBlank(c.id === file.active ? state : (c.data || {}))); } catch (e) { return; /* the page or file isn't set up yet */ }
   const w = $("spNoFees"); if (w && w.hidden !== !miss) w.hidden = !miss;
 }
+// A tab made from someone's Loan Estimate (loan-checks.html, "Open as a client"): each option already carries its own lender's fees,
+// so only the rest of our template goes in (title, taxes, prepaids), the same for both. Runs once, the first time staff see the tab.
+const LENDER_FEE = /underwrit|process|originat|application|admin|commitment|lender fee|doc(ument)?s? prep/i;
+async function fillOffer(note) {
+  const c = activeCalc(); if (!c || !c.needFees || !document.body.classList.contains("staff")) return;
+  for (let i = 0; !tplLoaded && i < 20; i++) await new Promise((r) => setTimeout(r, 150));
+  if (activeCalc() !== c || !c.needFees) return;
+  const st = where().st, nh = st === "NH" && c.needFees === "purchase" && feeTemplates.find((t) => t.state === "NH" && !isCashTpl(t)), t = nh || defaultTemplate(c.needFees === "refi");
+  if (t && feesBlank(state)) { const own = state.scenarios.map((x) => x.fees); applyFeeTemplate({ ...t, items: t.items.filter((x) => !LENDER_FEE.test(x.name)) }); state.scenarios.forEach((x, i) => { x.fees = own[i]; }); renderCards(); render(); }
+  delete c.needFees; syncActive();
+  if (note) say("tabStatus", "Made from their Loan Estimate. " + (state.scenarios.length > 1 ? "Option A is their other offer, option B is ours." : "Only our option is in it.") + (isShared(c) ? "" : " This tab is hidden from their link until you turn on “Borrower sees this tab”."));
+}
 function applyFeeTemplate(t) {
   state.closing = { template: t.name, items: normFeeItems(JSON.parse(JSON.stringify(t.items)), t.state), open: false };
   state.scenarios.forEach((s) => s.fees = 0); // the template now carries the lender fees
@@ -4138,7 +4150,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("planWays").hidden) { toolsOpen(false); $("toolMenu").focus(); } });
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("#planWays [data-way], #nextTool [data-way], #whatIf [data-way]"); if (b) goWay(+b.dataset.way); });
 function activate(id) {
-  if (id === file.active) return; syncActive(); file.active = id; showCalc();
+  if (id === file.active) return; syncActive(); file.active = id; showCalc(); fillOffer(true);
   if (activate.quiet) return; // the tool cards / Next button scroll for themselves
   // Client links: a tab lands on that tool's heading, under the bar; staff: back up to the top of the calculator
   if (document.body.classList.contains("readonly")) setTimeout(() => scrollUnder(toolHead()), 60);
@@ -4334,7 +4346,7 @@ async function staffView(session) {
   if (new URLSearchParams(location.search).has("settings")) openSettings();
   else if (new URLSearchParams(location.search).has("clients")) { history.replaceState(null, "", location.pathname); showClientList(); }
   // "Open" in the weekly note (supabase/functions/weekly-note): straight to that client's file
-  else if (new URLSearchParams(location.search).has("open")) { const id = new URLSearchParams(location.search).get("open"); history.replaceState(null, "", location.pathname); if (/^[0-9a-f-]{36}$/i.test(id)) await openComparison(id); }
+  else if (new URLSearchParams(location.search).has("open")) { const q = new URLSearchParams(location.search), id = q.get("open"); history.replaceState(null, "", location.pathname); if (/^[0-9a-f-]{36}$/i.test(id)) await openComparison(id, q.get("tab") || undefined); }
 }
 function openSettings() {
   document.body.classList.add("settings-on"); document.title = "Settings · That Mortgage Couple";
@@ -5947,7 +5959,7 @@ async function drawCfLinks() {
   const b = $("cfPre"); if (b) b.addEventListener("click", () => $("waPre").click());
 }
 window.addEventListener("focus", () => { if (document.body.classList.contains("staff") && current) drawCfLinks(); });
-async function openComparison(id) {
+async function openComparison(id, tab) {
   const { data, error } = await sb.from("comparisons").select("*").eq("id", id).single();
   if (error) { say("saveStatus", "Couldn't open it: " + error.message, true); return; }
   asStash(); titleHand = false; stopPresenting(); current = data; setState(data.data); fillClient(data); drawList(); autoMark(); paneShow("client"); drawCfLinks();
@@ -5955,6 +5967,9 @@ async function openComparison(id) {
   if (data.data && data.data.ariveSeed && state.closing && !state.closing.template && file.active === activeCalc().id && activeCalc().kind === "compare") {
     applyDefaultTemplate(/^refinance/i.test(data.title || "")); delete file.ariveSeed;
   }
+  if (tab && file.calcs.some((c) => c.id === tab) && file.active !== tab) { syncActive(); file.active = tab; showCalc(); }
+  await fillOffer(tab);
+  if (!current || current.id !== id) return; // another client was opened meanwhile
   asRestore(data);
   if (window.tmcHomesStaffNote) tmcHomesStaffNote();
   if (window.tmcMineStaffNote) tmcMineStaffNote();
