@@ -188,11 +188,18 @@ function sideBySide(n, c, a) {
   const y = c ? c.yours : LC.theirs(n), o = c && c.ours, v = (x, f) => x === null || x === undefined ? "–" : f ? f(x) : usd(x), p3 = (x) => x.toFixed(3) + "%", row = (l, x, z, t) => `<tr${t ? ' class="sum"' : ""}><th scope="row">${l}</th><td>${x}</td><td>${z}</td></tr>`;
   return `<table><thead><tr><td></td><td>Theirs</td><td>Yours</td></tr></thead><tbody>${row("Rate", v(y.rate, pct), o ? pct(o.rate) : "–")}${row(y.aprEst ? "Estimated APR" : "APR", v(y.apr, p3), o && a.apr > 0 ? p3(a.apr) : "–")}${row("Payment <small>before taxes</small>", v(y.pi), o ? usd(o.pi) : "–")}${row("Loan fees", v(y.loanFees), o ? usd(o.loanFees) : "–")}${n.credits > 0 || a.credit > 0 ? row("Lender credit", n.credits > 0 ? "-" + usd(n.credits) : "None", a.credit > 0 ? "-" + usd(a.credit) : "None") : ""}${o && y.cost !== null ? row(`Cost over ${c.years} years`, usd(y.cost), usd(o.cost)) : ""}</tbody></table>`;
 }
-let rows = [], weekly = null, sent0 = {}, sent = {}, form = {}, askTo = "", clients = [], asc = {};
+let lic = null, rows = [], weekly = null, sent0 = {}, sent = {}, form = {}, askTo = "", clients = [], asc = {};
 const bit = (l, v) => v ? `<div><span>${l}</span>${v}</div>` : "";
 // Their numbers, plus any she filled in, corrected (fix) or wants to say in a taped note (tape)
 const who = (r, k) => ({ ...r.profile.loan_check, ...(k && k.fill || {}), ...(k && k.fix && Object.keys(k.fix).length ? { fix: k.fix } : {}), ...(k && k.tape ? { tape: { text: k.tape.text } } : {}) });
 // What she should look at before pricing: totals that don't add up, costs that look low, and every line of the form
+// A price can only come from someone licensed where the home is. The list comes from licensed_states(), never typed here. If it doesn't load, she decides.
+function licensed(n) {
+  if (!lic) return { ok: true, say: "" };
+  if (!n.state) return { ok: true, say: "We don't know which state the home is in. Check that you're licensed there before you send a price." };
+  if (lic.ours.includes(n.state)) return { ok: true, say: "" };
+  return { ok: false, say: lic.xpert.includes(n.state) ? `Stephanie isn't licensed in ${n.state}. A teammate who is has to price this one and send it.` : `We're not licensed in ${n.state}, so we can't send a price.` };
+}
 function warn(n, about) {
   const f = n.form; if (!f) return `<details class="all" style="margin:0"><summary><b>More about them</b></summary><div class="bits">${about}</div></details>`; const k = LC.checks(n), low = LC.lows(n), bad = [];
   if (k.loanCosts === false) bad.push("A, B and C don't add up to D"); if (k.other === false) bad.push("E to H don't add up to I"); if (k.closing === false) bad.push("The total closing costs don't match after lender credits");
@@ -229,7 +236,7 @@ function box(r) {
     <fieldset class="yrs"><legend>How long will they keep it?${+q.keep ? " <small>They told us</small>" : ""}</legend><div>${SPANS.map((y) => `<label><input type="radio" name="years" value="${y}"${y === f.years ? " checked" : ""}><span>${y} yrs</span></label>`).join("")}</div></fieldset>
     <div class="vs"><div class="side"></div><div class="res" role="status"></div></div>${feeBox(r)}</div>
     <div class="step"><h3>3. What to tell them</h3><fieldset class="calls" hidden><legend class="sr">What should we tell them?</legend>${CALLS.map(([v, t, d]) => `<label><input type="radio" name="call" value="${v}"><span><b>${t} <i hidden>Suggested</i></b><small>${d}</small></span></label>`).join("")}</fieldset>
-    <label>Note to ${nm} <small>(optional)</small><input type="text" name="note" maxlength="240" value="${esc(f.note)}" style="font-size:16px"></label><div class="msg err" role="alert"></div><button class="primary go">Make their page</button></div></form>`}</div></details>`;
+    <label>Note to ${nm} <small>(optional)</small><input type="text" name="note" maxlength="240" value="${esc(f.note)}" style="font-size:16px"></label>${licensed(n).say ? `<p class="lo" role="note"><b>${esc(licensed(n).say)}</b></p>` : ""}<div class="msg err" role="alert"></div><button class="primary go"${licensed(n).ok ? "" : " disabled"}>Make their page</button></div></form>`}</div></details>`;
 }
 // Only the newest request starts open; the rest are one line each until she taps them
 const openIds = {}, shown = (r) => openIds[r.id] !== undefined ? openIds[r.id] : r === rows[0];
@@ -256,7 +263,7 @@ function done(r, a) {
   // No rate or payment in the message itself: those only show on the page, beside the APR and the disclosures
   const keep = a.answer.call === "theirs", msg = `${hi} Stephanie with That Mortgage Couple. ${keep ? "I checked today's rates against your Loan Estimate and made you a page with what I found" : "I priced your loan next to the Loan Estimate you have"}: ${url}`, tel = String(r.phone || "").replace(/[^\d+]/g, ""), n = a.numbers || r.profile.loan_check, c = LC.priced(n, a.answer);
   return `<div class="res">Priced ${new Date(a.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}: ${pct(a.answer.rate)}${a.answer.apr ? `, ${pct(a.answer.apr)} ${a.answer.exact ? "" : "estimated "}APR` : ""}. ${say(c)}${told(c, a.answer)}${a.seen_at ? " They opened it." : ""}</div>
-    <div class="out">${tel ? `<a class="main" data-act="sent" href="sms:${esc(tel)}?&body=${encodeURIComponent(msg)}">Text it</a>` : ""}${r.email ? `<a${tel ? "" : ' class="main"'} data-act="sent" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(keep ? "Your Loan Estimate" : "Your loan comparison")}&body=${encodeURIComponent(msg + "\n\nStephanie Cramm, NMLS #243972\nThat Mortgage Couple, powered by Xpert Home Lending, Inc., NMLS #2179191\n(303) 931-6776")}">Email it</a>` : ""}<a href="${esc(url)}" target="_blank" rel="noopener">See it first</a><button type="button" data-act="again">Price again</button></div>${tel && r.email ? "" : `<p class="note" style="margin:8px 0 0">They only gave ${tel ? "a phone number" : "an email"}.</p>`}${a.checkin && (a.checkin.before || a.checkin.rates) ? `<p style="margin:10px 0 0"><b>They asked:</b> ${asked(a.checkin)}.</p>` : ""}${asClient(r)}`;
+    <div class="out">${tel ? `<a class="main" data-act="sent" href="sms:${esc(tel)}?&body=${encodeURIComponent(msg)}">Text it</a>` : ""}${r.email ? `<a${tel ? "" : ' class="main"'} data-act="sent" href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(keep ? "Your Loan Estimate" : "Your loan comparison")}&body=${encodeURIComponent(msg + "\n\nStephanie Cramm, NMLS #243972\nThat Mortgage Couple with Xpert Home Lending, Inc., NMLS #2179191\n8375 Willow St Suite 300, Lone Tree, CO 80124\n(303) 931-6776\nEqual Housing Lender\n\nPrefer no more emails from me? Just reply and say so.")}">Email it</a>` : ""}<a href="${esc(url)}" target="_blank" rel="noopener">See it first</a><button type="button" data-act="again">Price again</button></div>${tel && r.email ? "" : `<p class="note" style="margin:8px 0 0">They only gave ${tel ? "a phone number" : "an email"}.</p>`}${a.checkin && (a.checkin.before || a.checkin.rates) ? `<p style="margin:10px 0 0"><b>They asked:</b> ${asked(a.checkin)}.</p>` : ""}${asClient(r)}`;
 }
 const asked = (c) => [c.before ? `check in before closing${c.closing ? " on " + new Date(c.closing + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ", no date yet"}` : "", c.rates ? "tell them if rates drop enough to matter" : ""].filter(Boolean).join(", and ");
 // Everyone who asked for a check-in, soonest closing first, so a promise on their page isn't forgotten. Gone from the list a week after closing.
@@ -349,6 +356,7 @@ $("list").addEventListener("input", (e) => { const f = e.target.closest("form");
 $("list").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target, id = f.closest(".req").dataset.id, r = rows.find((x) => x.id === id), a = check(f), err = f.querySelector(".err");
   const n = who(r, form[id]);
+  if (!licensed(n).ok) { err.textContent = licensed(n).say; return; }
   if (!a) { err.textContent = !(n.loan >= 5000 && n.term >= 5 && n.term <= 50) ? "Please fill in the loan amount and term. A price needs those two." : num(form[id].rate) >= 2 && num(form[id].rate) <= 15 && num(form[id].points || "0") <= num(form[id].fees || "0") ? "Please add the APR from your pricing. It can't be lower than the rate." : num(form[id].points || "0") > num(form[id].fees || "0") ? "Points can't be more than the Box A total." : "Please check the rate, Box A and lender credit."; return; }
   const left = toCheck(n); if (left.length) { err.textContent = `Please check ${left.map((x) => x.label.toLowerCase().replace(/\((f|g)\)/, (m) => m.toUpperCase())).join(", ").replace(/, ([^,]*)$/, " and $1")} above first. Tap "It's right" or use a better number.`; f.closest(".req").querySelector(`[data-fix="${left[0].k}"]`).focus(); return; }
   const odd = Object.keys(MONTHLY).find((q) => (form[id].fixRaw || {})[q] && form[id].fixRaw[q].trim() && isNaN(num(form[id].fixRaw[q]))); if (odd) { err.textContent = `Please check your number for ${MONTHLY[odd].toLowerCase()} above.`; f.closest(".req").querySelector(`[data-fixv="${odd}"]`).focus(); return; }
@@ -405,6 +413,7 @@ $("list").addEventListener("input", (e) => {
   }
 });
 (async () => {
+  lic = await fetch("https://qrtyewmkarwtphcoqlko.supabase.co/rest/v1/rpc/licensed_states", { method: "POST", headers: { "Content-Type": "application/json", apikey: "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT" }, body: "{}" }).then((r) => r.ok ? r.json() : null).then((j) => j && Array.isArray(j.xpert) && Array.isArray(j.ours) && j.ours.length ? j : null).catch(() => null);
   weekly = await fetch("rates-weekly.json").then((r) => r.ok ? r.json() : null).catch(() => null);
   if (EX) {
     let mine = null; try { mine = JSON.parse(sessionStorage.getItem("lcExample")); } catch (_) { mine = null; }
