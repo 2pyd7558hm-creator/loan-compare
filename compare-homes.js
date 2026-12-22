@@ -28,6 +28,7 @@
   const staffDev = () => ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1";
 
   let agentOn = false, agentBusy = false, addrOn = null, addrBusy = false, whatOpen = false, typeOpen = false, foundId = null, addrRest = "";
+  let guest = null; // Decide together's "Add a home" sheet, while it is up
   let homes = [], loan = 0, view = "add", show = "both", loadedFor = null, saveTimer = null, msg = "", pasteOpen = false, nextId = 1, batchNo = 0, addTo = null, preSent = {};
 
   /* ---------- Where the loan options come from ---------- */
@@ -433,7 +434,9 @@
     else msg = "Couldn't send just now. Please try again, or call or text Stephanie at (303) 931-6776.";
     void r; draw();
   }
-  async function loadSaved() {
+  let loading = null; // asked twice at once (the page and Decide together): both wait for the one read
+  function loadSaved() { const p = loading = Promise.all([loading, readSaved()]).then(() => { if (loading === p) loading = null; }); return p; }
+  async function readSaved() {
     const key = isPub() ? "web" : isClient() ? "c:" + token() : isStaff() && typeof current !== "undefined" && current ? "s:" + current.id : "new";
     if (key === loadedFor) return;
     loadedFor = key; homes = []; loan = 0; view = "add"; msg = "";
@@ -812,9 +815,9 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   }
   const ADDR_ERR = { not_found: "We couldn't find that address. Check the spelling, or add a screenshot instead.", bad_address: "Type the full address, like 1190 Willow Ln, Erie, CO.",
     month_limit: "Address lookups are used up for this month. Add a screenshot instead.", limit: "That's all the lookups for today. Add a screenshot instead.", off: "Address lookup is off right now. Add a screenshot instead." };
-  async function addrLookup() {
-    const inp = document.getElementById("chmAddr"); const v = inp ? inp.value.trim() : "";
-    if (v.length < 8) { if (inp) inp.focus(); return; }
+  async function addrLookup(typed) {
+    const inp = document.getElementById("chmAddr"); const v = typed !== undefined ? String(typed).trim() : inp ? inp.value.trim() : "";
+    if (v.length < 8) { if (guest) { msg = ADDR_ERR.bad_address; guest(); } else if (inp) inp.focus(); return; }
     if (homes.length >= MAX_HOMES) { msg = `Up to ${MAX_HOMES} homes at a time. Remove one to add another.`; draw(); return; }
     addrBusy = true; msg = ""; draw();
     let j;
@@ -874,8 +877,8 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       <p>Is the seller offering money toward costs or a rate buydown? Public records don't show that. Add a screenshot of the listing and we'll catch it.</p>
       <button type="button" class="chm-btn teal sm" data-more="${h.id}">${IC_CAM} Add a screenshot of this home</button></div></div>`;
   }
-  function typeAdd() {
-    const val = (id) => { const e = document.getElementById(id); return e ? e.value.trim() : ""; };
+  function typeAdd(typed) {
+    const val = (id) => { if (typed) return String({ chmTA: typed.address, chmTP: typed.price, chmTH: typed.hoa, chmTT: typed.taxes }[id] || "").trim(); const e = document.getElementById(id); return e ? e.value.trim() : ""; };
     const amt = (v) => { const t = v.toLowerCase().replace(/[$,\s]/g, ""); const k = /k$/.test(t) ? 1000 : /m$/.test(t) ? 1e6 : 1; const n = parseFloat(t) * k; return isFinite(n) && n > 0 ? Math.round(n) : 0; };
     const price = amt(val("chmTP")), hoa = amt(val("chmTH")), taxes = amt(val("chmTT"));
     if (price < 10000) { msg = "Type the price, like 510,000."; draw(); const e = document.getElementById("chmTP"); if (e) e.focus(); return; }
@@ -1037,6 +1040,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   let drawnView = null;
   let inline = false;
   function draw() {
+    if (guest) guest();
     const el = inEl(); if (!el || !(inline || document.body.classList.contains("chm-open"))) return;
     if (view === "found" && !homes.some((h) => h.status === "ok")) view = "add";
     if (view !== drawnView) { // a new step starts at its top
@@ -1203,7 +1207,6 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   }
   function close() {
     document.body.classList.remove("chm-open");
-    if (window.tmcTogether) tmcTogether.homesClosed();
     if (homes.some((h) => h.status === "ok")) { clearTimeout(saveTimer); saveNow(false); }
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
@@ -1214,6 +1217,21 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     await loadSaved();
     const res = results(), L = res ? [...res.list].sort((a, b) => (b.h.pinned ? 1 : 0) - (a.h.pinned ? 1 : 0)) : [];
     return L.map((x) => ({ k: homeKey(x.h), name: nameOf(x), price: x.h.price, pay: Math.round(x.r.total), cash: Math.round(x.r.cashToClose), svg: (w) => houseSvg(x.h, homes.indexOf(x.h), w) }));
+  };
+  window.tmcHouse = (look, w) => houseSvg({ look }, 0, w);
+  // Decide together adds a home without leaving its own screen: it shows the ways in and the questions, we do the reading, lookup and saving
+  let addHad = 0, addSaid = "";
+  window.tmcHomesAdd = {
+    async begin(paint) { await loadSaved(); homes = homes.filter((h) => h.status === "ok"); addHad = homes.length; msg = ""; addSaid = ""; guest = paint; await addrCheck(); },
+    state() {
+      const bad = homes.find((h) => h.status === "err"), ok = homes.filter((h) => h.status === "ok").length, q = questions()[0], busy = addrBusy || homes.some((h) => h.status === "reading");
+      return { busy, q: !busy && q ? qHtml(q) : "", added: !busy && !q && (ok > addHad || /^Added/.test(msg)), msg: bad ? bad.err : addrRest && !msg ? "Address lookups are taking a little break. You can snap the listing or type it in." : msg, addr: !!addrOn, last: addSaid };
+    },
+    snap(files) { homes = homes.filter((h) => h.status !== "err"); addTo = null; addFiles(files); },
+    lookup(v) { addSaid = v; homes = homes.filter((h) => h.status !== "err"); addrLookup(v); },
+    type(x) { homes = homes.filter((h) => h.status !== "err"); typeAdd(x); },
+    answer,
+    end() { guest = null; msg = ""; homes = homes.filter((h) => h.status !== "err"); if (homes.length && !questions().length) view = "compare"; paintIntro(); syncPlan(true); if (homes.length) queueSave(); }
   };
   if (window.tmcHomesMountTo) { const el = window.tmcHomesMountTo; window.tmcHomesMountTo = null; mountPublic(el); }
   // The website page shows Compare homes right in the page instead of full screen
