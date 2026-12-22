@@ -34,7 +34,7 @@ for (const [a, b] of NAMES) ok(a === b, "names: " + (b || "unsure, left blank"),
 ok(LC.firstNames("John Smith, Jr. and Mary Lee") === "John and Mary" && LC.firstNames("Pat") === "Pat" && LC.firstNames("") === "", "first names for a greeting");
 const at = (s) => LC.whenShe(new Date(s)); // Mountain time
 ok(/between clients/.test(at("2026-12-22T17:00:00Z")) && /tomorrow/.test(at("2026-12-23T03:00:00Z")) && /Monday/.test(at("2026-12-20T18:00:00Z")) && /Monday/.test(at("2026-12-19T02:00:00Z")) && /this morning/.test(at("2026-12-22T13:00:00Z")), "the wait: nights and weekends say when rates come out");
-ok(LC.ourApr({ ...N, mi: 0 }, 7.25, 1495) === null && LC.ourApr({ ...N, type: "VA" }, 7.25, 1495) === null, "no guessed APR when mortgage insurance or the VA fee isn't known");
+ok(LC.ourApr({ ...N, mi: 0 }, 7.25, 1495) === null && LC.ourApr({ ...N, type: "VA", apr: null }, 7.25, 1495) === null, "no guessed APR when mortgage insurance or the VA fee isn't known");
 ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "dates");
 
 // Taxes, insurance and HOA a month: whatever the form says, the pieces add up to its own total
@@ -44,7 +44,7 @@ ok(HC(HM).sum === 647 && HC(HM).parts.map((p) => p[0]).join() === "Property taxe
 const RF = { ...N, purpose: "Refinance", loan: 450000, cash: 35236, credits: 0, form: { payoffs: 400000, J: 14764, down: null, seller: null } }, OC = (n, a) => LC.ourCash(n, LC.priced(n, { rate: 7, points: 0, fees: 1590, apr: 7.2, ...a }));
 ok(LC.checks(RF).toYou === true && OC(RF).v === 40236 && OC(RF).toYou && LC.checks({ ...RF, cash: 9 }).cash === false && OC({ ...RF, cash: 9 }) === null, "cash back on a refinance: we know which way it goes, or we leave it out", OC(RF));
 ok(OC({ ...N, cash: 54764 }).v === 49764 && OC({ ...N, cash: 54764 }, { credit: 1000 }).v === 48764 && OC({ ...N, cash: 54764, fees: null }) === null && P(null, { credit: 500 }).ours.fees === 995, "our cash to close: only the lender's own charges change");
-ok(LC.lows({ ...N, form: { F: 900, insMonths: 6, days: 2, G: 0, B: 500, C: 300, E: 0 }, home: { total: 200, escrow: 200, tax: 120, ins: 80 } }).length === 7 && !LC.lows({ ...N, form: { F: 4158, insMonths: 12, days: 15, G: 1686, B: 835, C: 1350, E: 145 }, home: { total: 562, escrow: 562, tax: 333, ins: 229 } }).length, "costs that look low are pointed out, normal ones aren't");
+ok(LC.lows({ ...N, form: { F: 900, insMonths: 6, days: 2, G: 0, B: 500, C: 300, E: 0 }, home: { total: 200, escrow: 200, tax: 120, ins: 80 } }).length === 3 && !LC.lows({ ...N, form: { F: 4158, insMonths: 12, days: 15, G: 1686, B: 835, C: 1350, E: 145 }, home: { total: 562, escrow: 562, tax: 333, ins: 229 } }).length, "costs that look low are pointed out, normal ones aren't");
 ok(HC(UN, { hoa: 85 }).parts.map((p) => p[0] + p[1]).join() === "Taxes and insurance562,HOA85" && HC(UN, { hoa: 0 }).parts[0][0] === "Taxes and insurance" && !HC(null).real && Math.round(HC(null).sum) === 563, "…what they tell Stephanie wins, and no form means our estimates");
 
 (async () => {

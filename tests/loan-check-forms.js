@@ -9,7 +9,7 @@ const apr=(L,r,fees,pmi=0,pmiM=0)=>{const p=pmt(L,r);let lo=0,hi=20;for(let k=0;
 const pmiMonths=(L,r,price)=>{for(let m=1;m<=360;m++)if(bal(L,r,m)<=.78*price)return m;return 0};
 function le(o){const price=500000,L=450000,p=pmt(L,o.rate),pmi=150,tax=333,ins=229,mPmi=pmiMonths(L,o.rate,price);
  const A=o.points+o.fees.reduce((a,f)=>a+f[1],0),B=835,C=1350,D=A+B+C,E=145,perDay=Math.round(L*o.rate/36500*100)/100,F=ins*12+Math.round(perDay*15),G=(ins+tax)*3,I=E+F+G,cr=o.credit||0,sell=o.seller||0,J=D+I-cr;
- return {...o,price,L,p,pmi,tax,ins,mPmi,A,B,C,D,E,perDay,F,G,I,J,cr,sell,cash:J+50000-10000-sell+(o.adjust||0),apr:apr(L,o.rate,A+Math.round(perDay*15),pmi,mPmi),five:Math.round((p+pmi)*60+D),fivePrin:Math.round(L-bal(L,o.rate,60))}}
+ return {...o,price,L,p,pmi,tax,ins,mPmi,A,B,C,D,E,perDay,F,G,I,J,cr,sell,cash:J+50000-10000-sell+(o.adjust||0),apr:apr(L,o.rate,A+(o.fin||0)+Math.round(perDay*15),pmi,mPmi),five:Math.round((p+pmi)*60+D),fivePrin:Math.round(L-bal(L,o.rate,60))}}
 const second=le({key:"second-look",rate:7.625,points:4500,fees:[["Processing Fee",795],["Underwriting Fee",1295]],lock:false});
 const good=le({key:"already-good",rate:7.375,points:0,fees:[["Underwriting Fee",1295]],lock:true});
 const box=(on)=>`<svg width="10" height="10" viewBox="0 0 10 10" style="vertical-align:-1px"><path d="M1 1h8v8H1z${on?'M1 1l8 8M9 1l-8 8':''}" fill="none" stroke="#111"/></svg>`;
@@ -72,7 +72,7 @@ const HOMES=[
   ['some of it in escrow: no guess',W(647,562,[[1,T,'SOME'],[1,I,'YES'],[1,'Other: HOA','NO']],{per:false}),{other:null,ask:true}],
 ];
 // Lender credits, a seller credit and an adjustment, written the ways lenders write a minus
-const less=le({key:"second-look",rate:7.625,points:4500,fees:[["Processing Fee",795],["Underwriting Fee",1295]],lock:false,credit:1500,seller:5000,adjust:-750});
+const less=le({key:"second-look",rate:7.625,points:4500,fees:[["Processing Fee",795],["Underwriting Fee",1295]],lock:false,credit:1500,seller:5000,adjust:-750,fin:525});
 const CREDITS=[['a dash',less],['parentheses',{...less,minus:'('}],['a minus sign, a different font',{...less,minus:'-',...drawn}]];
 async function credits(browser){const p=await browser.newPage(),out=[];for(const [name,o] of CREDITS){await p.setContent(html(o));out.push([name,await p.pdf({preferCSSPageSize:true,printBackground:true}),o])}await p.close();return out}
 async function homes(browser){const p=await browser.newPage(),out=[];for(const [name,o,want] of HOMES){await p.setContent(html(o));out.push([name,await p.pdf({preferCSSPageSize:true,printBackground:true}),want])}await p.close();return out}

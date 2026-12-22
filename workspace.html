@@ -2922,7 +2922,7 @@ function renderDyk(res, refi) {
       if (dykEditing === n.id) tools = `<div class="dyk-tools"><textarea id="dykText" rows="5" aria-label="Note wording">${dykEsc(dykDraft).replace(/<br>/g, "\n")}</textarea><div><button class="btn primary" type="button" data-dyk="save" data-id="${n.id}">Save note</button><button class="btn" type="button" data-dyk="cancel">Cancel</button>${n.text != null && !n.mine ? `<button class="btn link" type="button" data-dyk="reset" data-id="${n.id}">Go back to the automatic wording</button>` : ""}</div></div>`;
       else tools = `<div class="dyk-tools"><button class="btn" type="button" data-dyk="edit" data-id="${n.id}">Edit</button><button class="btn" type="button" data-dyk="off" data-id="${n.id}">Remove</button>${n.text != null && !n.mine ? `<span class="dyk-hint">Your wording: numbers won't update on their own</span>` : ""}</div>`;
     }
-    return `<div class="dyk"><span class="tape" aria-hidden="true"></span><div class="paper"><h3>Did you know?</h3><p>${body}</p>${fine ? `<p class="fine">${fine}</p>` : ""}</div>${tools}</div>`;
+    return `<div class="dyk"><span class="tape" aria-hidden="true"></span><div class="paper"><h3>${n.mine && ns.sign && ns.sign === n.text ? "A note from Stephanie" : "Did you know?"}</h3><p>${body}</p>${fine ? `<p class="fine">${fine}</p>` : ""}</div>${tools}</div>`;
   };
   let html = list.filter((n) => !n.off).map(card).join("");
   if (staff) {
@@ -2938,7 +2938,7 @@ $("dykNotes").addEventListener("click", (e) => {
   if (act === "edit") { dykEditing = id; const cur = mine ? ns.add[ai] : ns.edit[id] ?? dykPlain(didYouKnow(analyzeAll(), isRefiFile()).find((a) => a.key === id).body); dykDraft = cur; }
   else if (act === "new") { ns.add.push(""); dykEditing = "add" + (ns.add.length - 1); dykDraft = ""; }
   else if (act === "cancel") { if (/^add\d+$/.test(dykEditing || "") && !ns.add[+dykEditing.slice(3)]) ns.add.splice(+dykEditing.slice(3), 1); dykEditing = null; }
-  else if (act === "save") { const t = ($("dykText") ? $("dykText").value : dykDraft).trim(); if (mine) { if (t) ns.add[ai] = t; else ns.add.splice(ai, 1); } else if (t) ns.edit[id] = t; else ns.off[id] = 1; dykEditing = null; }
+  else if (act === "save") { const t = ($("dykText") ? $("dykText").value : dykDraft).trim(); if (mine) { if (ns.sign && ns.sign === ns.add[ai]) ns.sign = t; if (t) ns.add[ai] = t; else ns.add.splice(ai, 1); } else if (t) ns.edit[id] = t; else ns.off[id] = 1; dykEditing = null; }
   else if (act === "reset") { delete ns.edit[id]; dykEditing = null; }
   else if (act === "off") { if (mine) ns.add.splice(ai, 1); else ns.off[id] = 1; }
   else if (act === "on") delete ns.off[id];
@@ -3532,14 +3532,16 @@ function noFeesWarn() {
 }
 // A tab made from someone's Loan Estimate (loan-checks.html, "Open as a client"): each option already carries its own lender's fees,
 // so only the rest of our template goes in (title, taxes, prepaids), the same for both. Runs once, the first time staff see the tab.
-const LENDER_FEE = /underwrit|process|originat|application|admin|commitment|lender fee|doc(ument)?s? prep/i;
+const LENDER_FEE = /* same as loan-check.js */ /underwrit|process|originat|application|admin|commitment|lender fee|doc(ument)?s? prep/i;
 async function fillOffer(note) {
   const c = activeCalc(); if (!c || !c.needFees || !document.body.classList.contains("staff")) return;
   for (let i = 0; !tplLoaded && i < 20; i++) await new Promise((r) => setTimeout(r, 150));
   if (activeCalc() !== c || !c.needFees) return;
   const st = where().st, nh = st === "NH" && c.needFees === "purchase" && feeTemplates.find((t) => t.state === "NH" && !isCashTpl(t)), t = nh || defaultTemplate(c.needFees === "refi");
-  if (t && feesBlank(state)) { const own = state.scenarios.map((x) => x.fees); applyFeeTemplate({ ...t, items: t.items.filter((x) => !LENDER_FEE.test(x.name)) }); state.scenarios.forEach((x, i) => { x.fees = own[i]; }); renderCards(); render(); }
-  delete c.needFees; syncActive();
+  // feeItems: our fee list as Stephanie had it on the Loan Estimate page, with her changes for this person
+  const src = Array.isArray(c.feeItems) && c.feeItems.length ? { name: t ? t.name : "Our fees", state: c.feeState || (t && t.state), items: c.feeItems } : t;
+  if (src && feesBlank(state)) { const own = state.scenarios.map((x) => x.fees); applyFeeTemplate({ ...src, items: src.items.filter((x) => !LENDER_FEE.test(x.name)) }); state.scenarios.forEach((x, i) => { x.fees = own[i]; }); renderCards(); render(); }
+  delete c.needFees; delete c.feeItems; delete c.feeState; syncActive();
   if (note) say("tabStatus", "Made from their Loan Estimate. " + (state.scenarios.length > 1 ? "Option A is their other offer, option B is ours." : "Only our option is in it.") + (isShared(c) ? "" : " This tab is hidden from their link until you turn on “Borrower sees this tab”."));
 }
 function applyFeeTemplate(t) {
