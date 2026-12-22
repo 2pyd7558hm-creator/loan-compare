@@ -4325,6 +4325,8 @@ async function staffView(session) {
   loadOptTemplates();
   if (new URLSearchParams(location.search).has("settings")) openSettings();
   else if (new URLSearchParams(location.search).has("clients")) { history.replaceState(null, "", location.pathname); showClientList(); }
+  // "Open" in the weekly note (supabase/functions/weekly-note): straight to that client's file
+  else if (new URLSearchParams(location.search).has("open")) { const id = new URLSearchParams(location.search).get("open"); history.replaceState(null, "", location.pathname); if (/^[0-9a-f-]{36}$/i.test(id)) await openComparison(id); }
 }
 function openSettings() {
   document.body.classList.add("settings-on"); document.title = "Settings · That Mortgage Couple";
