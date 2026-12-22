@@ -99,6 +99,25 @@ Deno.test("adverse keeps the link on 60 days", async () => {
   eq([m.rows[0].shared, m.rows[0].link_off_at], [false, null]);
 });
 
+Deno.test("steps after Funded stay funded: still archived, same 60 days", async () => {
+  const { db, rows } = memDb();
+  await call(db, loan());
+  rows[0].shared = true;
+  await call(db, loan({ status: "LOAN_FUNDED", action: "remove" }));
+  const off = new Date(Date.now() + 40 * 864e5).toISOString();   // 20 days into the 60
+  rows[0].link_off_at = off;
+  for (const status of ["BROKER_CHECK_RECEIVED", "LOAN_FINALIZED", "COMMISSION_PAID", "LOAN_FUNDED"]) {
+    const r = await call(db, loan({ status }));
+    eq([r.j.result, rows[0].archived, rows[0].shared, rows[0].link_off_at], ["already_archived", true, true, off], status);
+  }
+  // Funded itself never arrived: the next step archives with the same 60 days
+  const b = memDb();
+  await call(b.db, loan());
+  b.rows[0].shared = true;
+  eq((await call(b.db, loan({ status: "BROKER_CHECK_RECEIVED" }))).j.result, "archived");
+  eq([b.rows[0].archived, b.rows[0].shared, Math.round((Date.parse(b.rows[0].link_off_at) - Date.now()) / 864e5)], [true, true, 60]);
+});
+
 Deno.test("links hand-made clients instead of duplicating", async () => {
   const { db, rows } = memDb([
     { id: "h1", client_name: "Jane & John Doe", client_code: "TMC-1100", title: "My title", data: { v: 2, calcs: [] }, updated_at: "2026-12-01" },
