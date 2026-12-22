@@ -256,7 +256,7 @@ const LISTINGS = [
   const pickPrice = await page.evaluate((id) => { const td = document.querySelector(`.chm-t [data-plan="${id}"]`).closest("td"); return document.querySelectorAll(".chm-t thead th")[td.cellIndex].querySelector("small").textContent.split(" ")[0]; }, pick);
   await page.click(`.chm-t [data-plan="${pick}"]`); await page.waitForTimeout(1800);
   ok(!(await page.evaluate(() => document.body.classList.contains("chm-open"))), "choosing it closes Compare homes");
-  ok(await page.isVisible("#planHomeBar") && /Showing your plan with/.test(await page.textContent("#planHomeBar")), "teal bar: " + (await page.textContent("#planHomeBar")).trim());
+  ok(await page.isVisible("#mineBar") && await page.isVisible('#mineBar [data-mv="home"]') && await page.getAttribute('#mineBar [data-mv="mine"]', "aria-pressed") === "true", "their version, with that home: " + (await page.textContent("#mineBar .mv-top")).trim());
   const priceNow = await page.inputValue("#price");
   ok("$" + Number(priceNow).toLocaleString("en-US") === pickPrice && priceNow !== price0, `The home now uses that price (${priceNow}, was ${price0}, home ${pickPrice})`);
   ok(savedRow.homes.filter((h) => h.inplan).length === 1, "the choice is saved with their homes");
@@ -264,11 +264,15 @@ const LISTINGS = [
   await page.screenshot({ path: "/tmp/ch-plan-bar.png" });
   await page.reload();
   await page.waitForSelector("#introHomes:not([hidden])", { timeout: 15000 }); await page.waitForTimeout(1200);
-  ok(await page.isVisible("#planHomeBar") && (await page.inputValue("#price")) === priceNow, "after a reload the plan still shows their home");
-  await page.click("#planHomeBar [data-planback]"); await page.waitForTimeout(1600);
-  ok((await page.inputValue("#price")) === price0 && !(await page.isVisible("#planHomeBar")), "Back to Stephanie's plan puts her numbers back");
+  // this test's link is a staff device (notrack), which opens on Stephanie's plan; the client's version is one tap away
+  if (await page.getAttribute('#mineBar [data-mv="mine"]', "aria-pressed") !== "true") { await page.click('#mineBar [data-mv="mine"]'); await page.waitForTimeout(400); }
+  ok(await page.isVisible('#mineBar [data-mv="home"]') && (await page.inputValue("#price")) === priceNow, "after a reload the plan still shows their home");
+  if (await page.getAttribute('#mineBar [data-mv="mine"]', "aria-pressed") === "true") await page.click('#mineBar [data-mv="hers"]');
+  await page.waitForTimeout(600);
+  ok((await page.inputValue("#price")) === price0, "Stephanie's plan puts her numbers back");
   ok(String(await page.evaluate(() => file.calcs.find((c) => c.kind === "cow").data.price)) === "499999", "and Cost of waiting is back to Stephanie's price");
-  ok(savedRow.homes.every((h) => !h.inplan), "and that's saved too");
+  await page.click('#mineBar [data-mv="edit"]'); await page.click('#mineBar [data-mv="over"]'); await page.waitForTimeout(1800);
+  ok(savedRow.homes.every((h) => !h.inplan), "Start over takes the home out of their version, and that's saved too");
   // "Want to see more?": tools Stephanie didn't include; a tap asks her (David 2026-12-19)
   const sm = await page.$$eval("#seeMore .sm-t b", (b) => b.map((x) => x.textContent));
   ok(await page.isVisible("#seeMore") && sm.join("/") === "Future Refinance/Rent vs buy/Extra payments", "Want to see more? lists the tools not in the plan: " + sm.join(" / "));

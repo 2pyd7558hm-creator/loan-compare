@@ -93,6 +93,7 @@
   /* ---- Staff: when clients last looked ---- */
   let homesBy = {}; // comparison id -> its "Compare homes" list
   let views = null; // comparison id -> visits (newest first), or null when the table isn't set up yet
+  let versions = {}; // comparison id -> their own version of the plan (my-version.js)
   let asks = {}; // comparison id -> questions asked on the client link (newest first)
   const ago = (t) => {
     const s = (Date.now() - Date.parse(t)) / 1000;
@@ -119,6 +120,10 @@
     const hs = await sb.from("compare_homes").select("comparison_id, homes, loan, visitor, sent_at, updated_at").limit(1000);
     homesBy = {};
     if (!hs.error) for (const x of hs.data) if (Array.isArray(x.homes) && x.homes.length) homesBy[x.comparison_id] = x;
+    // Their own version of the plan (my-version.js, 030_client_versions.sql); none until that table is set up
+    const vs = await sb.from("client_versions").select("comparison_id, version, updated_at").limit(1000);
+    versions = {};
+    if (!vs.error) for (const x of vs.data) if (x.version) versions[x.comparison_id] = x;
   };
   // Saved clients: "Viewed 2 hr ago" after the date
   window.tmcViewChip = function (id) {
@@ -139,14 +144,14 @@
     }
     const list = r && views ? (views[r.id] || []).filter(counted) : [];
     const qs = r ? asks[r.id] || [] : [], qn = qs.filter((x) => x.visitor !== "staff").length;
-    const hm = r ? homesBy[r.id] : null;
-    box.hidden = !r || (!r.shared && !list.length && !qs.length && !hm) || !views;
+    const hm = r ? homesBy[r.id] : null, vHtml = r && versions[r.id] && window.tmcMineHtml ? tmcMineHtml(versions[r.id], ago(versions[r.id].updated_at)) : "";
+    box.hidden = !r || (!r.shared && !list.length && !qs.length && !hm && !vHtml) || !views;
     if (box.hidden) return;
     const keepOpen = box.dataset.for === String(r.id) && box.open;
     box.dataset.for = r.id;
     const money = (v) => "$" + Math.round(+v || 0).toLocaleString("en-US");
     const hHtml = hm ? `<div class="vb-qs"><p class="vb-qh">Homes in “Compare homes” (${hm.homes.length})${hm.visitor === "staff" ? " · added by staff" : ""}${Number.isInteger(hm.loan) ? ` · option ${"ABCD"[hm.loan]}` : ""} · ${esc(ago(hm.updated_at))}</p><ul>${hm.homes.map((h) => `<li><b>${esc(h.address || "A home")}</b> · ${money(h.price)}${h.pay ? ` · ${money(h.pay)}/mo` : ""}${h.cash ? ` · ${money(h.cash)} to close` : ""}${h.credit ? ` · seller ${money(h.credit)}` : h.buydown && h.buydown !== "none" ? ` · seller ${esc(h.buydown)} buydown` : ""}</li>`).join("")}</ul>${hm.sent_at ? `<p class="vb-fu">They tapped “Send these to Stephanie” ${esc(ago(hm.sent_at))}.</p>` : ""}</div>` : "";
-    const qHtml = hHtml + (qs.length ? `<div class="vb-qs"><p class="vb-qh">Questions asked in “Ask about your plan” (${qs.length})</p>${qs.slice(0, 15).map((x) => `<details class="vb-q"><summary>${esc(x.question)}<span> · ${esc(ago(x.created_at))}${x.visitor === "staff" ? " · staff test" : ""}</span></summary><div class="vb-a">${esc(x.answer || "")}</div>${x.follow_up ? `<div class="vb-fu">Follow up: ${esc(x.follow_up)}</div>` : ""}</details>`).join("")}</div>` : "");
+    const qHtml = vHtml + hHtml + (qs.length ? `<div class="vb-qs"><p class="vb-qh">Questions asked in “Ask about your plan” (${qs.length})</p>${qs.slice(0, 15).map((x) => `<details class="vb-q"><summary>${esc(x.question)}<span> · ${esc(ago(x.created_at))}${x.visitor === "staff" ? " · staff test" : ""}</span></summary><div class="vb-a">${esc(x.answer || "")}</div>${x.follow_up ? `<div class="vb-fu">Follow up: ${esc(x.follow_up)}</div>` : ""}</details>`).join("")}</div>` : "");
     if (!list.length) { box.innerHTML = `<summary>Client views <span>${qs.length ? `${qs.length} question${qs.length > 1 ? "s" : ""}` : "not opened yet"}</span></summary><p class="vb-none">Stephanie gets an email after they look at the link.</p>${qHtml}`; box.open = keepOpen; return; }
     const devs = new Set(list.map((x) => x.visitor).filter(Boolean)).size;
     const liveNow = Date.now() - Date.parse(list[0].last_seen_at) < 90e3 && !list[0].ended;

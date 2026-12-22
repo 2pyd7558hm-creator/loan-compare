@@ -100,6 +100,8 @@ body.pc-open .pc-hint, body.chm-open .pc-hint { display: none }
       let t = m.innerText || "";
       const nm = ($("cvName") && $("cvName").textContent || "").trim();
       if (nm) t = t.split(nm).join("you");
+      // Whose numbers are on screen (my-version.js)
+      if (document.querySelector('#mineBar [data-mv="mine"][aria-pressed="true"]')) t = "(They changed the home price or down payment themselves: these numbers are their own version, not Stephanie's plan.)\n" + t;
       return t.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").slice(0, 12000);
     }
     async function ask(q) {

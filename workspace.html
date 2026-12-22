@@ -3219,6 +3219,7 @@ function renderAnswer(res, h, refi) {
 $("highlights").addEventListener("click", (e) => {
   const b = e.target.closest("[data-m]"); if (!b) return;
   state.matter = b.dataset.m; ocOpen = null; setTimeout(render, 0);
+  if (window.tmcMine) tmcMine.matter(b.dataset.m); // client links: saved with their version (my-version.js)
 });
 $("ocMore").addEventListener("click", (e) => {
   const b = e.target.closest("[data-more]"); if (!b) return;
@@ -3782,7 +3783,7 @@ function placeExample(kind) {
   if (box) { if (sec._exBox && sec._exBox !== box) sec._exBox.remove(); sec._exBox = box; box.dataset.for = kind; slot.appendChild(box); }
   slot.querySelectorAll("[data-ex]").forEach((b) => { b.hidden = b.dataset.for !== kind; });
 }
-function calcChanged() { drawIntro(); queueState(); }
+function calcChanged() { drawIntro(); queueState(); if (window.tmcMine) tmcMine.calc(); }
 let stateTimer2 = null;
 function queueState() { if (presenting) { clearTimeout(stateTimer2); stateTimer2 = setTimeout(() => sendPresent("state", getState()), 150); } }
 
@@ -4231,6 +4232,7 @@ async function clientView() {
   window.tmcClientToken = clientToken;
   if (window.tmcViewTrack) tmcViewTrack(clientToken);
   if (window.tmcPlanChat) tmcPlanChat(clientToken);
+  if (window.tmcMineStart) tmcMineStart(); // their own version of the plan (my-version.js)
 }
 
 /* ---- Staff ---- */
@@ -5871,6 +5873,7 @@ async function openComparison(id) {
   }
   asRestore(data);
   if (window.tmcHomesStaffNote) tmcHomesStaffNote();
+  if (window.tmcMineStaffNote) tmcMineStaffNote();
   moreStaffNote();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -6122,8 +6125,8 @@ const following = () => $("followOn").checked;
 function showLive(on) { $("livePill").hidden = !on; $("followWrap").hidden = !on; if (!on && pointerEl) pointerEl.hidden = true; }
 function followPresenter() {
   const ch = channelFor(clientToken);
-  ch.on("broadcast", { event: "state" }, ({ payload }) => { setState(payload, !following()); showLive(true); })
-    .on("broadcast", { event: "end" }, () => showLive(false))
+  ch.on("broadcast", { event: "state" }, ({ payload }) => { setState(payload, !following()); if (window.tmcMine) tmcMine.live(following()); showLive(true); })
+    .on("broadcast", { event: "end" }, () => { showLive(false); if (window.tmcMine) tmcMine.end(); })
     .on("broadcast", { event: "move" }, ({ payload }) => {
       const t = resolvePath(payload.ref); if (!t) return;
       if (!pointerEl) {
@@ -6752,7 +6755,7 @@ function drawSum() {
   $("sumStrip").innerHTML = res.map((r, i) => `<button type="button" data-opt="${i}" title="${escH(state.scenarios[i].name)}: ${usd.format(r.total)} a month, ${usd.format(r.cashToClose)} to close. Click to see how they compare."><span class="tag" style="background:var(${COLORS[i]})">${LETTERS[i]}</span><b>${usd.format(r.total)}</b><small>/mo</small><small class="cc"> · ${usd.format(r.cashToClose)} to close</small></button>`).join("");
 }
 const _renderSum = render;
-render = function () { _renderSum(); try { drawSum(); drawFolds(); onScrollLayout(); } catch (e) {} if (window.tmcHomesPaint) tmcHomesPaint(); };
+render = function () { _renderSum(); try { drawSum(); drawFolds(); onScrollLayout(); } catch (e) {} if (window.tmcHomesPaint) tmcHomesPaint(); if (window.tmcMine) tmcMine.paint(); };
 try { drawSum(); } catch (e) {}
 
 // Staff on a computer: the workspace panel fills the screen height beside the calculator
@@ -6844,10 +6847,11 @@ addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 onScrollLayout();
 </script>
-<script src="view-tracker.js?v=20261219a"></script>
-<script src="plan-chat.js?v=20261222a"></script>
+<script src="view-tracker.js?v=20261222a"></script>
+<script src="plan-chat.js?v=20261222b"></script>
 <script src="agent-cobrand.js?v=20261222b"></script>
-<script src="compare-homes.js?v=20261222b"></script>
+<script src="my-version.js?v=20261222a"></script>
+<script src="compare-homes.js?v=20261222c"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.

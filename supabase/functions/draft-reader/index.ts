@@ -220,6 +220,8 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   if (body && body.mode === "address" && (body as { token?: unknown }).token) return addressTurn(origin, body, reply, false);
   if (body && body.mode === "agent_seen") return agentSeenTurn(origin, body, reply);
   if (body && body.mode === "more") return moreTurn(origin, body, reply);
+  // A client link's own version of the plan: prices, down payments and priorities only (my-version.js)
+  if (body && body.mode === "mine") return mineTurn(origin, body, reply);
 
   // Everything else: signed-in staff only
   const auth = req.headers.get("Authorization") || "";
@@ -2039,9 +2041,13 @@ async function viewFlush(reply: (b: unknown, status?: number) => Response) {
     const { data: hm } = await admin.from("compare_homes").select("homes, loan, sent_at, updated_at, notified_at, visitor").eq("comparison_id", cid).maybeSingle();
     const homesNew = hm && hm.visitor !== "staff" && (!hm.notified_at || Date.parse(hm.updated_at) > Date.parse(hm.notified_at)) ? homesLines(hm) : [];
     lines.push(...homesNew);
+    // Prices, down payments or priorities they changed since the last email (030_client_versions.sql; missing table = none)
+    const { data: mv } = await admin.from("client_versions").select("version, updated_at, notified_at").eq("comparison_id", cid).maybeSingle();
+    const mineNew = mv && mv.version && (!mv.notified_at || Date.parse(mv.updated_at) > Date.parse(mv.notified_at)) ? versionLines(mv.version) : [];
+    lines.push(...mineNew);
     lines.push("", "Their file: https://compare.thatmortgagecouple.com/workspace.html (Saved clients > " + name + ").",
       "Times count only while the page was on screen, so they're close but not exact.");
-    const subject = `Client link viewed: ${name}${code}, ${mins(total)} on ${real[real.length - 1].device || "a device"}${qs.length ? `, asked ${qs.length === 1 ? "1 question" : qs.length + " questions"}` : ""}${homesNew.length ? `, comparing ${hm.homes.length === 1 ? "1 home" : hm.homes.length + " homes"}` : ""}`;
+    const subject = `Client link viewed: ${name}${code}, ${mins(total)} on ${real[real.length - 1].device || "a device"}${qs.length ? `, asked ${qs.length === 1 ? "1 question" : qs.length + " questions"}` : ""}${homesNew.length ? `, comparing ${hm.homes.length === 1 ? "1 home" : hm.homes.length + " homes"}` : ""}${mineNew.length ? ", tried their own numbers" : ""}`;
     try {
       const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
       const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
@@ -2051,6 +2057,8 @@ async function viewFlush(reply: (b: unknown, status?: number) => Response) {
       await mark(ids, "emailed"); sent++;
       if (qs.length) await admin.from("plan_questions").update({ notified_at: new Date().toISOString() }).in("id", qs.map((x) => x.id));
       if (homesNew.length) await admin.from("compare_homes").update({ notified_at: new Date().toISOString() }).eq("comparison_id", cid);
+      // stamped with the change we emailed, so one saved while the email was going out still goes in the next
+      if (mineNew.length) await admin.from("client_versions").update({ notified_at: mv!.updated_at }).eq("comparison_id", cid);
     } catch (e) {
       console.error("view email failed", String(e).slice(0, 200));
       await mark(ids, "failed: " + String(e).slice(0, 80));
@@ -2075,7 +2083,8 @@ export const PLAN_SYSTEM = `You answer a home buyer's or homeowner's questions a
 
 How to answer:
 - Use the numbers in PLAN. Simple math on them is fine (differences, totals, months to pay back a cost). Don't invent figures that aren't there or can't be worked out from what's there.
-- If they ask about something the plan doesn't show (another price, down payment, loan type, or rate), say Stephanie can add it to their plan, and give a short general answer only if it's safe without numbers.
+- If they ask about another home price or down payment on a purchase, say they can try it themselves with the button above the options, and it saves as their own version. If PLAN says these numbers are their own version, answer from them and say Stephanie will confirm the rate.
+- If they ask about something else the plan doesn't show (another loan type or rate), say Stephanie can add it to their plan, and give a short general answer only if it's safe without numbers.
 - Never quote, guess or promise a rate, an approval, or that they qualify. The rates in the plan are what Stephanie used for these options; rates change until they're locked.
 - Future Refinance is an estimate of what a refinance a few years from now could look like. Rates do tend to come down at some point, but never promise when, by how much, or that a refinance will be approved or worth it. Its closing costs come from our refinance fee template.
 - Don't name lenders or investors. Don't comment on anyone's race, religion, national origin, sex, family status, disability, age or similar.
@@ -2620,6 +2629,67 @@ async function moreTurn(origin: string | null, body: any, reply: (b: unknown, st
   const { data: ins, error } = await admin.from("more_asks").upsert({ comparison_id: cmp.id, kind, visitor: staff ? "staff" : null }, { onConflict: "comparison_id,kind", ignoreDuplicates: true }).select("kind");
   if (error) return reply({ error: "not_set_up" }, 503);
   if (ins && ins.length && !staff) await moreEmail(cmp, kind);
+  return reply({ ok: true });
+}
+/* ---------- "My version" on client links (David 2026-12-22, my-version.js) ----------
+   The client's own home price, down payments and what matters most, kept beside the plan in client_versions and never in
+   comparisons. Only the fields named in cleanVersion are kept, whatever the page sends: income, debts and anything else
+   typed in a calculator are dropped here. A loan officer's own device can look but never saves. Off: CLIENT_VERSIONS_ON=false. */
+const MATTERS_MOST: Record<string, string> = { cost: "the lowest total cost", pay: "the lowest monthly payment", cash: "the least cash to close", eq: "the most equity" };
+// deno-lint-ignore no-explicit-any
+export function cleanVersion(v: any) {
+  const s = (x: unknown, k: number) => String(x ?? "").replace(/\s+/g, " ").trim().slice(0, k);
+  const price = (x: unknown) => { const n = Math.round(Number(x) || 0); return n >= 10000 && n <= 50000000 ? n : null; };
+  const pctOf = (x: unknown) => { const n = Number(x); return x !== null && x !== "" && Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 1000) / 1000 : null; };
+  const amt = (x: unknown) => { const n = Math.round(Number(x) || 0); return n > 0 && n <= 50000000 ? n : 0; };
+  if (!v || typeof v !== "object") return null;
+  const downs: { i: number; name: string; was: number; pct: number }[] = [];
+  for (const d of Array.isArray(v.downs) ? v.downs.slice(0, 8) : []) {
+    const i = Number(d && d.i), pct = pctOf(d && d.pct), was = pctOf(d && d.was);
+    if (Number.isInteger(i) && i >= 0 && i < 8 && pct !== null && was !== null && !downs.some((x) => x.i === i)) downs.push({ i, name: String(d.name ?? "").slice(0, 120), was, pct });
+  }
+  const calcs: Record<string, { price?: number; down?: number; title: string }> = {};
+  for (const [id, c] of Object.entries(v.calcs && typeof v.calcs === "object" ? v.calcs : {}).slice(0, 30) as [string, any][]) {
+    if (!/^[a-z0-9]{1,12}$/i.test(id)) continue;
+    const p = price(c && c.price), d = pctOf(c && c.down === undefined ? null : c && c.down);
+    if (p || d !== null) calcs[id] = { ...(p ? { price: p } : {}), ...(d !== null ? { down: d } : {}), title: s(c.title, 60) };
+  }
+  const matter = Object.hasOwn(MATTERS_MOST, String(v.matter)) ? String(v.matter) : null;
+  // deno-lint-ignore no-explicit-any
+  const opts = (Array.isArray(v.opts) ? v.opts.slice(0, 4) : []).map((o: any) => ({ name: s(o && o.name, 120), pay: amt(o && o.pay), cash: amt(o && o.cash) }));
+  const out = { on: v.on !== false, price: price(v.price), was_price: price(v.was_price), downs, matter, calcs, opts };
+  return out.price || downs.length || matter || Object.keys(calcs).length || !out.on ? out : null;
+}
+// For Stephanie's view email
+export function versionLines(v: ReturnType<typeof cleanVersion>): string[] {
+  if (!v) return [];
+  const usd = (n: number) => "$" + commas(n), out: string[] = [];
+  if (v.price) out.push(`  • Home price: ${usd(v.price)}${v.was_price ? ` (your plan: ${usd(v.was_price)})` : ""}`);
+  for (const d of [...v.downs].sort((a, b) => a.i - b.i)) out.push(`  • Down payment, option ${"ABCDEFGH"[d.i]}: ${d.pct}% (your plan: ${d.was}%)`);
+  v.opts.forEach((o: { name: string; pay: number; cash: number }, i: number) => { if (o.pay) out.push(`  • With those numbers, option ${"ABCD"[i]}: about ${usd(o.pay)}/mo, ${usd(o.cash)} to close`); });
+  for (const c of Object.values(v.calcs)) out.push(`  • ${c.title || "A calculator"}: ${[c.price ? usd(c.price) : "", c.down !== undefined ? `${c.down}% down` : ""].filter(Boolean).join(", ")}`);
+  if (v.matter) out.push(`  • What matters most to them: ${MATTERS_MOST[v.matter]}`);
+  if (!out.length) return [];
+  return ["", "They saved their own version of the plan (yours didn't change):", ...out, ...(v.price || v.downs.length ? ['Open their file to use these numbers with one tap ("Use in the plan").'] : [])];
+}
+// deno-lint-ignore no-explicit-any
+async function mineTurn(origin: string | null, body: any, reply: (b: unknown, status?: number) => Response) {
+  if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
+  if (Deno.env.get("CLIENT_VERSIONS_ON") === "false") return reply({ error: "off" }, 503);
+  const token = String(body.token || "");
+  if (!UUID.test(token) || /^[0-]+$/.test(token)) return reply({ error: "gone" }, 404);
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data: cmp } = await admin.from("comparisons").select("id").eq("share_token", token).eq("shared", true).maybeSingle();
+  if (!cmp) return reply({ error: "gone" }, 404);
+  if (body.action === "load") {
+    const { data, error } = await admin.from("client_versions").select("version").eq("comparison_id", cmp.id).maybeSingle();
+    if (error) return reply({ error: "not_set_up" }, 503);
+    return reply({ version: data ? cleanVersion(data.version) : null });
+  }
+  if (body.action !== "save") return reply({ error: "bad" }, 400);
+  if (body.staff_device === true) return reply({ error: "staff" }, 403);
+  const { error } = await admin.from("client_versions").upsert({ comparison_id: cmp.id, version: cleanVersion(body.version), updated_at: new Date().toISOString() }, { onConflict: "comparison_id" });
+  if (error) return reply({ error: "not_set_up" }, 503);
   return reply({ ok: true });
 }
 // deno-lint-ignore no-explicit-any
