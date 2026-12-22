@@ -1,7 +1,7 @@
 // Supabase Edge Function: arive-calculators
 // The Arive status Zap ("Loan Status Update Arive to Surefire") posts one loan per call here, on every Loan Status change.
 // It adds or updates that loan's client in the workspace's Saved clients (table comparisons), and archives the client when
-// the loan is Funded, Adverse, withdrawn, denied or cancelled. Full field list: README "Arive to Saved clients".
+// the loan is Funded (or any step after it), Adverse, withdrawn, denied or cancelled. Full field list: README "Arive to Saved clients".
 //
 // Rules
 // - One saved client per Arive loan, matched on ariveGuid (Arive sysGUID), stored in comparisons.arive_guid.
@@ -66,7 +66,9 @@ const STATUS_LABEL: Record<string, string> = {
   UNDERWRITING_SUBMITTED: "Submitted to UW", APPROVED_WITH_COND: "Conditional Approval", CLEAR_TO_CLOSE: "Clear to Close",
   LOAN_FUNDED: "Funded", ADVERSE: "Adverse",
 };
-export const CLOSING = /FUNDED|CLOSED|WITHDRAW|DENIED|DECLIN|CANCEL|ADVERSE|INCOMPLETE|DEAD|LOST|REJECT|RESCIND/;
+// Arive's steps after Funded (broker check, finalized, commission) are still a funded loan
+const FUNDED = /FUNDED|BROKER_CHECK|FINALI[SZ]ED|COMMISSION/;
+export const CLOSING = /FUNDED|BROKER_CHECK|FINALI[SZ]ED|COMMISSION|CLOSED|WITHDRAW|DENIED|DECLIN|CANCEL|ADVERSE|INCOMPLETE|DEAD|LOST|REJECT|RESCIND/;
 // Funded or ended without closing: the client's link stays on this long after
 export const LINK_GRACE_DAYS = 60;
 const statusLabel = (code: string) => STATUS_LABEL[code] || titleCase(code.replace(/_/g, " "));
@@ -213,7 +215,7 @@ export async function handle(req: Request, db: Db, env: { token: string; default
       if (!row) return reply(200, { ...base, result: "skipped", note: "no saved client for this loan" });
       if (row.archived) {
         // Funded after an adverse, link still on: 60 days from funding
-        const funded = (s: unknown) => /FUNDED/.test(str(s));
+        const funded = (s: unknown) => FUNDED.test(str(s));
         const restart = !!row.shared && !!row.link_off_at && row.link_off_at > now && funded(f.status) && !funded(row.arive?.status);
         if (!dry) await db.update(row.id, {
           arive: { ...(row.arive || {}), ...f, seed: row.arive?.seed ?? null },
