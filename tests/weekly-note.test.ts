@@ -28,3 +28,9 @@ Deno.test("7 AM Monday Mountain, winter and summer", () => {
   assert(isTime(new Date("2027-07-05T13:10:00Z"), "Mon 7")); assert(!isTime(new Date("2027-07-05T14:10:00Z"), "Mon 7"));
   assertEquals(denverDate(new Date("2026-12-28T14:10:00Z")), "2026-12-28");
 });
+Deno.test("one or two reasons, home first; visit counts only when there's nothing else; follow-up notes stay in the file", () => {
+  assertEquals(x.ready[0].why, ["sent over 3 homes to look at", "asked 1 question"]);
+  const { text, html } = renderNote(x); assert(!/gift/i.test(text + html)); assert(text.indexOf("READY FOR A CALL") < text.indexOf("6 clients opened"));
+  const v = rows.views[0], y = buildNote({ ...rows, questions: [], homes: [], versions: [], views: [6, 4, 2].map((d, i) => ({ ...v, visitor: i ? "b" : "a", started_at: new Date(NOW.getTime() - d * 864e5).toISOString() })) }, NOW);
+  assertEquals(y.ready[0]?.why, ["opened it 3 times", "spent 21 minutes"]);
+});

@@ -8,7 +8,7 @@ export type Homes = { comparison_id: string; homes: { address?: string; pinned?:
 export type Version = { comparison_id: string; version: { price?: number; downs?: unknown[]; matter?: string } | null; updated_at: string };
 export type Ask = { comparison_id: string; kind: string; visitor?: string | null; asked_at: string };
 export type Rows = { clients: Client[]; views: View[]; questions: Question[]; homes: Homes[]; versions: Version[]; asks: Ask[] };
-export type Ready = { id: string; name: string; code: string; score: number; why: string[]; follow: string };
+export type Ready = { id: string; name: string; code: string; score: number; why: string[] };
 export type Note = { from: Date; to: Date; clients: number; visits: number; minutes: number; ready: Ready[]; more: number; tools: { name: string; clients: number; minutes: number }[]; unused: { name: string; links: number }[] };
 
 const DAY = 864e5;
@@ -65,8 +65,8 @@ export function buildNote(r: Rows, to: Date): Note {
     const open = files.filter((c) => !c.archived);
     if (!open.length) continue; // funded or adverse: nobody to call about this loan
     const ids = new Set(open.map((c) => c.id)), mine = <T extends { comparison_id: string }>(xs: T[]) => xs.filter((x) => ids.has(x.comparison_id));
-    const vs = mine(week), why: string[] = []; let score = 0;
-    const add = (pts: number, text: string) => { score += pts; why.push(text); };
+    const vs = mine(week), why: string[] = [], looks: string[] = []; let score = 0; // looks (visits, minutes) show only when there is nothing better to say
+    const add = (pts: number, text: string, to = why) => { score += pts; to.push(text); };
     const hm = mine(r.homes).filter((h) => h.visitor !== "staff" && h.homes?.length);
     const pre = hm.find((h) => inWeek(h.preapprove_at)), sent = hm.find((h) => inWeek(h.sent_at)), cmp = hm.find((h) => inWeek(h.updated_at));
     if (pre) add(5, "asked to get pre-approved for a home");
@@ -82,14 +82,14 @@ export function buildNote(r: Rows, to: Date): Note {
     const asks = mine(r.asks).filter((a) => a.visitor !== "staff" && inWeek(a.asked_at));
     if (asks.length) add(2, `asked for ${asks.slice(0, 2).map((a) => TOOLS[a.kind] || a.kind).join(" and ")}`);
     const secs = vs.reduce((s, v) => s + v.seconds, 0);
-    if (vs.length >= 2) add(vs.length >= 3 ? 2 : 1, `opened it ${vs.length >= 3 ? `${vs.length} times` : "twice"}`);
-    if (secs >= 600) add(1, `spent ${Math.round(secs / 60)} minutes`);
+    if (vs.length >= 2) add(vs.length >= 3 ? 2 : 1, `opened it ${vs.length >= 3 ? `${vs.length} times` : "twice"}`, looks);
+    if (secs >= 600) add(1, `spent ${Math.round(secs / 60)} minutes`, looks);
     const before = new Set(mine(views).filter((v) => Date.parse(v.started_at) < start).map((v) => v.visitor));
     const now = new Set(vs.map((v) => v.visitor).filter(Boolean));
-    if (now.size && new Set([...now, ...before].filter(Boolean)).size > Math.max(1, before.size)) add(1, "opened it on a second device, maybe a partner's");
+    if (now.size && new Set([...now, ...before].filter(Boolean)).size > Math.max(1, before.size)) add(1, "opened it on a second device, maybe a partner's", looks);
     if (score < 4) continue;
     const latest = open.map((c) => ({ c, t: Math.max(0, ...vs.filter((v) => v.comparison_id === c.id).map((v) => Date.parse(v.started_at))) })).sort((a, b) => b.t - a.t)[0].c;
-    ready.push({ id: latest.id, name: latest.client_name, code: latest.client_code || "", score, why: why.slice(0, 4), follow: qs.find((q) => q.follow_up)?.follow_up || "" });
+    ready.push({ id: latest.id, name: latest.client_name, code: latest.client_code || "", score, why: (why.length ? why : looks).slice(0, 2) });
   }
   ready.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
@@ -118,10 +118,10 @@ export function renderNote(x: Note): { subject: string; text: string; html: stri
   const dates = `${day(x.from)} to ${day(x.to)}`;
   const subject = x.ready.length ? `${n(x.ready.length + x.more, "client")} to call this week` : x.visits ? "Your client week: no one to chase" : "Your client week: a quiet one";
   const sum = x.visits ? `${n(x.clients, "client")} opened their plan ${n(x.visits, "time")}, for ${n(x.minutes, "minute")} in all.` : "No clients opened their plans this week.";
-  const max = Math.max(1, ...x.tools.map((t) => t.clients));
   const why = (r: Ready) => cap(r.why.join(", ")) + ".";
-  const text = [`Your client week, ${dates}`, sum, "",
-    ...(x.ready.length ? ["READY FOR A CALL", ...x.ready.flatMap((r) => [`${r.name}: ${why(r)}`, ...(r.follow ? [`  Good to know: ${r.follow}`] : []), `  ${fileLink(r.id)}`]), ...(x.more ? [`And ${x.more} more.`] : []), ""] : []),
+  const text = [`Your client week, ${dates}`, "",
+    ...(x.ready.length ? ["READY FOR A CALL", ...x.ready.flatMap((r) => [`${r.name}: ${why(r)}`, `  ${fileLink(r.id)}`]), ...(x.more ? [`And ${x.more} more.`] : []), ""] : []),
+    sum, "",
     ...(x.tools.length ? ["WHAT THEY USED", ...x.tools.map((t) => `${t.name}: ${n(t.clients, "client")}`), ""] : []),
     ...(x.unused.length ? ["NOBODY OPENED, LAST 30 DAYS", ...x.unused.map((t) => `${t.name} (on ${n(t.links, "link")})`), ""] : []),
     "Your own visits and test clients are left out."].join("\n");
@@ -130,11 +130,11 @@ export function renderNote(x: Note): { subject: string; text: string; html: stri
 <body style="margin:0;background:#F6F1E9"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F1E9"><tr><td align="center" style="padding:16px 10px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:14px;overflow:hidden;font:16px/1.5 'Source Sans 3','Helvetica Neue',Helvetica,sans-serif;color:#1B2A3A">
 <tr><td style="background:#1B2A3A;border-bottom:3px solid #3CC0C1;padding:22px 24px"><div style="font:500 26px/1.25 Lora,Georgia,serif;color:#fff">Your client week</div><div style="color:#C9D3DC;font-size:15px;padding-top:2px">${dates}</div></td></tr>
-<tr><td style="padding:18px 24px 0">${sum}</td></tr>
-${x.ready.length ? h2("Ready for a call") + x.ready.map((r) => `<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E6DED2"><tr><td style="padding:12px 12px 12px 0"><b>${esc(r.name)}</b><br>${esc(why(r))}${r.follow ? `<br><span style="color:#55606A">Good to know: ${esc(r.follow)}</span>` : ""}</td><td align="right" valign="middle" style="white-space:nowrap"><a href="${fileLink(r.id)}" style="display:inline-block;background:#3CC0C1;color:#1B2A3A;font-weight:700;font-size:15px;text-decoration:none;padding:8px 16px;border-radius:999px">Open</a></td></tr></table></td></tr>`).join("") + (x.more ? `<tr><td style="padding:4px 24px;color:#55606A">And ${x.more} more.</td></tr>` : "") : ""}
-${x.tools.length ? h2("What they used") + `<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${x.tools.map((t) => `<tr><td style="padding:5px 12px 5px 0;width:46%">${esc(t.name)}</td><td style="padding:5px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="${Math.max(4, Math.round((t.clients / max) * 62))}%" style="background:#3CC0C1;border-radius:4px;height:12px;font-size:0">&nbsp;</td><td style="padding-left:8px;font-size:15px;white-space:nowrap">${n(t.clients, "client")}</td></tr></table></td></tr>`).join("")}</table></td></tr>` : ""}
-${x.unused.length ? h2("Nobody opened, last 30 days") + `<tr><td style="padding:0 24px">${x.unused.map((t) => `${esc(t.name)} <span style="color:#55606A">(on ${n(t.links, "link")})</span>`).join("<br>")}</td></tr>` : ""}
-<tr><td style="padding:26px 24px 22px;color:#55606A;font-size:14px">Your own visits and test clients are left out.</td></tr>
+${x.ready.length ? h2("Ready for a call") + x.ready.map((r) => `<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E6DED2"><tr><td style="padding:12px 12px 12px 0"><b>${esc(r.name)}</b><br>${esc(why(r))}</td><td align="right" valign="middle" style="white-space:nowrap"><a href="${fileLink(r.id)}" style="display:inline-block;background:#3CC0C1;color:#1B2A3A;font-weight:700;font-size:15px;text-decoration:none;padding:8px 16px;border-radius:999px">Open</a></td></tr></table></td></tr>`).join("") + (x.more ? `<tr><td style="padding:4px 24px;color:#55606A">And ${x.more} more.</td></tr>` : "") : ""}
+<tr><td style="padding:24px 24px 0;font-size:14px;line-height:1.55;color:#55606A"><div style="border-top:1px solid #E6DED2;padding-top:14px">${sum}</div>
+${x.tools.length ? `<div style="padding-top:10px"><b style="color:#1B2A3A">What they used:</b> ${x.tools.map((t) => `${esc(t.name)} (${t.clients})`).join(", ")}</div>` : ""}
+${x.unused.length ? `<div style="padding-top:10px"><b style="color:#1B2A3A">Nobody opened in 30 days:</b> ${x.unused.map((t) => esc(t.name)).join(", ")}</div>` : ""}</td></tr>
+<tr><td style="padding:10px 24px 22px;color:#55606A;font-size:14px">Your own visits and test clients are left out.</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, text, html };
 }

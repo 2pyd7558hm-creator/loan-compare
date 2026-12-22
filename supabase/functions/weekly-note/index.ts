@@ -1,7 +1,7 @@
 // Supabase Edge Function: weekly-note
 // Emails David and Stephanie one short note a week on client links: who looks ready for a call, which tools clients used,
 // and what nobody opens (David 2026-12-22). The words and rules are in note.ts; this file reads the rows and sends.
-// A database timer (supabase/032_weekly_note.sql) calls it with {"mode":"send"} using only the public key, so "send" returns
+// A database timer (supabase/033_weekly_note.sql) calls it with {"mode":"send"} using only the public key, so "send" returns
 // no client data, works only in the chosen hour, and goes out once per day at most. {"mode":"preview"} returns the
 // note without sending it, for signed-in staff only. Deploy with "Verify JWT" OFF, like the other functions.
 // Secrets: GMAIL_APP_PASSWORD (shared with the other emails). Optional: WEEKLY_EMAIL_TO (comma-separated),
