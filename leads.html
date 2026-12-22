@@ -115,7 +115,7 @@ details { font-size: 14px; margin-top: 6px } details summary { cursor: pointer; 
       <p class="note">People who asked Stephanie to reach out from the website chat or a website calculator. Each one ticked the consent box; the exact wording and time are kept with the lead.</p></div>
     <a href="workspace.html">Back to workspace</a>
   </div>
-  <div class="panel" id="needLogin" hidden><p>Please sign in on the <a href="workspace.html">workspace</a> first, then come back to this page.</p></div>
+  <div class="panel" id="needLogin" hidden><p>Please <a href="workspace.html?back=leads.html"><b>sign in</b></a>. You'll come right back to this page.</p></div>
   <div class="filters" id="filters" role="group" aria-label="Show"><button type="button" data-f="new" aria-pressed="true">New</button><button type="button" data-f="contacted" aria-pressed="false">Contacted</button><button type="button" data-f="all" aria-pressed="false">All</button></div>
   <div id="list"></div>
 </div>
@@ -196,6 +196,6 @@ $("list").addEventListener("click", async (e) => {
   load();
 })();
 </script>
-<script src="staff-nav.js?v=20261221d"></script>
+<script src="staff-nav.js?v=20261222a"></script>
 </body>
 </html>

@@ -94,8 +94,8 @@ a { color: var(--brand-deep) }
 </div></header>
 <div class="wrap">
   <h1>Agent <em>pages</em></h1>
-  <p class="note">Each agent you add gets their own page of our calculators, with their photo and Stephanie's: <b>compare.thatmortgagecouple.com/a/their-name</b>. Copy the link and text it to them. When a buyer asks Stephanie to reach out from that page, the email says which agent sent them. The agent hears about it only if the buyer ticks "Let them know too", and then only the buyer's first name and the tool they used. The agent's email stays private (it isn't on the page).</p>
-  <div class="panel" id="needLogin" hidden><p>Please sign in on the <a href="workspace.html">workspace</a> first, then come back to this page.</p></div>
+  <p class="note">Each agent gets their own page of our tools, with their photo and Stephanie's. Add them, then text them the link.</p>
+  <div class="panel" id="needLogin" hidden><p>Please <a href="workspace.html?back=partners.html"><b>sign in</b></a>. You'll come right back to this page.</p></div>
   <div class="panel" id="addBox" hidden>
     <label for="newName" style="margin-top:0">Add an agent <small>(type a name, or pick one already on a client file)</small></label>
     <div class="row" style="margin-top:4px"><input type="text" id="newName" list="known" maxlength="80" placeholder="e.g. Jenna Ross" style="flex:1;min-width:200px"><button type="button" class="primary" id="addBtn">Add</button><span class="msg" id="addMsg"></span></div>
@@ -207,6 +207,6 @@ $("photoIn").addEventListener("change", (e) => {
   load(); loadKnown();
 })();
 </script>
-<script src="staff-nav.js?v=20261221d"></script>
+<script src="staff-nav.js?v=20261222a"></script>
 </body>
 </html>

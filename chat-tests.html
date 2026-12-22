@@ -53,7 +53,7 @@ tr.pick { cursor: pointer } tr.pick:hover { background: var(--soft) } tr.on { ba
 <div class="wrap">
   <h1>Chat quality <em>tests</em></h1>
   <p class="note">Made-up visitors (first-time buyers, low credit, VA, realtors, rate shoppers, people trying to trick it...) chat with the real website chat, then every conversation is graded on what we can do, compliance, style, judgment and flow. Test chats don't count against the website's daily limits. A quick run is about 50 conversations (about $5); a full run about 200 (about $20).</p>
-  <div class="panel" id="needLogin" hidden><p>Please sign in on the <a href="workspace.html">workspace</a> first, then come back to this page.</p></div>
+  <div class="panel" id="needLogin" hidden><p>Please <a href="workspace.html?back=chat-tests.html"><b>sign in</b></a>. You'll come right back to this page.</p></div>
   <div class="panel" id="startBox" hidden>
     <h2>Start a test run</h2>
     <div class="row"><input id="label" placeholder="What changed? (optional)" maxlength="120">
@@ -197,6 +197,6 @@ $("startBox").addEventListener("click", async (e) => {
   setInterval(async () => { const r = runs.find((x) => x.id === cur); if (r && r.status !== "done" && r.status !== "stopped") { await loadRuns(); if (open === null) pickRun(cur); } }, 20000);
 })();
 </script>
-<script src="staff-nav.js?v=20261221d"></script>
+<script src="staff-nav.js?v=20261222a"></script>
 </body>
 </html>

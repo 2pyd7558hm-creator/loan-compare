@@ -6669,7 +6669,12 @@ function homesPublicView() {
 })();
 sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") show("vSetPw");
-  if (event === "SIGNED_IN" && session && !$("vLogin").hidden) staffView(session);
+  if (event === "SIGNED_IN" && session && !$("vLogin").hidden) {
+    // Signed in from another staff page's "Sign in" link (?back=partners.html): go straight back there
+    const back = new URLSearchParams(location.search).get("back");
+    if (back && /^[a-z][a-z-]*\.html$/.test(back) && back !== "workspace.html") { location.replace(back); return; }
+    staffView(session);
+  }
 });
 
 /* ===== 2026-12 layout: workspace panel tabs, toolbar that stays on screen, jump links, each option's payment always in view ===== */
@@ -6891,6 +6896,6 @@ onScrollLayout();
 })();
 </script>
 
-<script src="staff-nav.js?v=20261221d"></script>
+<script src="staff-nav.js?v=20261222a"></script>
 </body>
 </html>
