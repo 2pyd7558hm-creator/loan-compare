@@ -98,7 +98,7 @@
   if (!pane) return;
   const box = document.createElement("div");
   box.className = "f wide ag-box"; box.id = "agentBox";
-  box.innerHTML = `<div class="ag-h">Buyer's agent <span>shown on the client link next to Stephanie</span></div>
+  box.innerHTML = `<div class="ag-h">Buyer's agent <span>shown on the client link next to Stephanie · <a href="partners.html" target="_blank" rel="noopener">Give an agent their own page ›</a></span></div>
     <div class="ag-sug" id="agSug" hidden></div>
     <div class="ag-top"><button type="button" class="ag-av" id="agAv" aria-label="Add the agent's photo">?</button>
       <p><b>Photo</b> (optional): a headshot the agent sends you. <button type="button" class="btn link" id="agPhotoRm" hidden>Remove photo</button></p>

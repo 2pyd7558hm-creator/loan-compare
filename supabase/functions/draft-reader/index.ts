@@ -1268,6 +1268,8 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   // Lead form: check it before counting it
   const t = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
   let row = null;
+  // deno-lint-ignore no-explicit-any
+  let partner: any = null;
   if (lead) {
     row = { first_name: t(body.first_name, 60), phone: t(body.phone, 30), email: t(body.email, 120).toLowerCase(), best_time: t(body.best_time, 120),
       summary: t(body.summary, 800), conversation: t(body.conversation, 8000), profile: body.profile && typeof body.profile === "object" && JSON.stringify(body.profile).length < 4000 ? body.profile : null,
@@ -1277,6 +1279,12 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
     if (row.phone && !(digits.length === 10 || (digits.length === 11 && digits[0] === "1"))) return reply({ error: "bad_phone" }, 400);
     if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(row.email)) return reply({ error: "bad_email" }, 400);
     if (!row.phone && !row.email) return reply({ error: "contact" }, 400);
+    // From a partner agent's page (partner.html -> workspace.html?partner=<slug>): note the agent; tell them only if the box was ticked
+    const pslug = String(body.partner || "").toLowerCase();
+    if (/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(pslug)) {
+      const { data: pa } = await admin.from("partner_agents").select("id, slug, name, broker, email, leads").eq("slug", pslug).eq("page_on", true).maybeSingle();
+      if (pa) { partner = pa; Object.assign(row, { partner_slug: pa.slug, partner_told: body.partner_tell === true && !!pa.email }); }
+    }
   }
 
   // Staying on topic: a chat with too many off-topic messages stays closed, and so does a visitor who keeps starting new ones
@@ -1331,7 +1339,12 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
     if (error) return reply({ error: "save_failed" }, 500);
     // "Talk this over with Stephanie" on the public calculators sends source "calculator" and the calculator's name
     const calc = body.source === "calculator" ? t(body.calculator, 40).replace(/[^\w &,.()-]/g, "") || "website" : "";
-    await notifyLead(row, calc).catch((e) => console.error("lead email failed", String(e).slice(0, 200)));
+    await notifyLead(row, calc, partner).catch((e) => console.error("lead email failed", String(e).slice(0, 200)));
+    if (partner) {
+      await admin.from("partner_agents").update({ leads: (partner.leads || 0) + 1 }).eq("id", partner.id);
+      // deno-lint-ignore no-explicit-any
+      if ((row as any).partner_told) await notifyPartner(partner, row, calc).catch((e) => console.error("partner email failed", String(e).slice(0, 200)));
+    }
     return reply({ kind: "lead", ok: true });
   }
   const key = Deno.env.get("ANTHROPIC_API_KEY");
@@ -1428,7 +1441,8 @@ export function affordEstimate(p: Record<string, unknown>) {
 // (default thecrammgroup@gmail.com) and LEAD_EMAIL_TO (default scramm@xperthomelending.com, comma-separated for more).
 // The email has the contact details and the short summary; the full chat stays on the Website leads page (staff sign-in).
 // deno-lint-ignore no-explicit-any
-async function notifyLead(row: any, calc = "") {
+// deno-lint-ignore no-explicit-any
+async function notifyLead(row: any, calc = "", partner: any = null) {
   const pass = Deno.env.get("GMAIL_APP_PASSWORD");
   if (!pass) return;
   const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
@@ -1438,10 +1452,11 @@ async function notifyLead(row: any, calc = "") {
   const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
   if (calc) {
     // Calculator leads: the borrower's numbers are short, so they go in the email itself
-    const body = [`New website lead from the ${calc} calculator${row.first_name ? ": " + row.first_name : ""}`, "",
+    const via = partner ? `Came from ${partner.name}'s agent page${partner.broker ? " (" + partner.broker + ")" : ""}. ${row.partner_told ? "They asked us to let " + partner.name + " know too, so " + partner.name + " got a short note (first name and calculator only)." : "They did not ask us to tell " + partner.name + "."}` : "";
+    const body = [`New website lead from the ${calc} calculator${row.first_name ? ": " + row.first_name : ""}`, "", via, "",
       row.phone ? `Phone: ${row.phone}` : "", row.email ? `Email: ${row.email}` : "", row.best_time ? `Best time: ${row.best_time}` : "", "",
       row.conversation, "", "Consent record: https://compare.thatmortgagecouple.com/leads.html"].filter((x, i, arr) => x !== "" || (arr[i - 1] !== "" && i > 0));
-    await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, subject: `New website lead${row.first_name ? ": " + row.first_name : ""} (${calc} calculator)`, text: body.join("\n") });
+    await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, subject: `New website lead${row.first_name ? ": " + row.first_name : ""} (${calc} calculator${partner ? ", via " + partner.name : ""})`, text: body.join("\n") });
     return;
   }
   const lines = [
@@ -1455,6 +1470,31 @@ async function notifyLead(row: any, calc = "") {
   await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, subject: `New website ${row.profile?.role === "realtor" ? "realtor referral" : "lead"}${row.first_name ? ": " + row.first_name : ""}${row.profile?.role === "realtor" && row.profile?.brokerage ? " (" + String(row.profile.brokerage).slice(0, 60) + ")" : ""}`, text: lines.join("\n") });
 }
 
+
+// The buyer ticked "Let <agent> know too" on a calculator opened from the agent's page: a short note to the agent, from us,
+// cc + reply-to Stephanie. First name and the calculator only: never contact details, numbers, income or credit.
+// deno-lint-ignore no-explicit-any
+export function partnerEmail(partner: any, firstName: string, calc: string) {
+  const first = String(partner.name || "").split(/\s+/)[0] || "there";
+  const who = String(firstName || "").trim().slice(0, 40) || "A buyer";
+  const subject = `${who} from your page asked Stephanie to reach out`;
+  const text = [`Hi ${first},`, "",
+    `${who} used the ${calc || "home buying"} tool on your That Mortgage Couple page and asked Stephanie to reach out. They also asked us to let you know, so here we are.`, "",
+    "Stephanie will be in touch with them soon. Reply to this email if you'd like to compare notes.", "",
+    "Thanks for sending them our way,", "Stephanie Cramm, NMLS #243972", "That Mortgage Couple, powered by Xpert Home Lending, Inc. · Company NMLS #2179191 · Equal Housing Lender"].join("\n");
+  return { subject, text };
+}
+// deno-lint-ignore no-explicit-any
+async function notifyPartner(partner: any, row: any, calc: string) {
+  const pass = Deno.env.get("GMAIL_APP_PASSWORD");
+  if (!pass || !partner.email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(partner.email)) return;
+  const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
+  const steph = Deno.env.get("HOMES_EMAIL_TO") || "scramm@thatmortgagecouple.com";
+  const m = partnerEmail(partner, row.first_name, calc);
+  const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
+  const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
+  await tx.sendMail({ from: `Stephanie at That Mortgage Couple <${from}>`, to: partner.email, cc: steph, replyTo: steph, subject: m.subject, text: m.text });
+}
 
 // ---- Private product check against the lender program directory ----
 // The directory (programs.json from David's "Searchable Investor Directory" project) lives in the private table lender_directory
