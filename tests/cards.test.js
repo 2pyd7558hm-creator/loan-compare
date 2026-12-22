@@ -123,17 +123,26 @@ const checkWhy = (page) => page.evaluate(() => {
       ok(await page.$$eval("#planWays .pw svg", (v) => new Set(v.map((x) => x.innerHTML)).size === v.length), "phone: every tool has its own icon");
       await page.click('#planWays .pw:has-text("Paying cash")').catch(() => page.click("#planWays .pw >> nth=9")); await page.waitForTimeout(500);
       ok(await page.evaluate(() => document.body.dataset.kind) === "cash" && !(await page.isVisible("#planWays")), "phone: picking one opens it and closes the menu");
+      ok(/Explore all 11 tools/.test(await page.innerText("#toolMenu")), "phone: the bar invites people to explore the tools");
     } else await page.evaluate(() => activate(file.calcs.find((c) => c.kind === "cash").id));
+    const bad = []; for (const k of await page.evaluate(() => file.calcs.map((c) => c.kind))) {
+      const v = await page.evaluate((k) => { activate(file.calcs.find((c) => c.kind === k).id); const w = document.querySelector("#whatIf"), b = [...w.querySelectorAll("button")], prev = w.previousElementSibling; return { n: b.length, seen: !!w.offsetParent, under: prev && (prev.matches(".highlights, .pair-w") || prev.id === "optCards") && !!prev.offsetParent, self: b.some((x) => wayTabs()[x.dataset.way].kind === k) }; }, k);
+      if (v.n !== 3 || !v.seen || !v.under || v.self) bad.push([k, v]); }
+    ok(!bad.length, `${tag}: every tool has three "What if" questions right under its answer ${JSON.stringify(bad)}`);
+    await page.evaluate(() => activate(file.calcs.find((c) => c.kind === "rvb").id)); await page.click("#rvbSec .results-head .seg button >> nth=2"); await page.waitForTimeout(200);
+    ok(await page.isVisible(".pair-w + #whatIf"), `${tag}: the questions stay when the numbers change`); await page.click('#whatIf button:has-text("I wait to buy?")'); await page.waitForTimeout(400);
+    ok(await page.evaluate(() => document.body.dataset.kind) === "cow", `${tag}: tapping a question opens the tool that answers it`);
+    await page.evaluate(() => activate(file.calcs.find((c) => c.kind === "cash").id));
     ok(!(await page.isVisible("#introHomes")) && await page.isVisible("footer .est-line"), `${tag}: other tools skip the homes box and keep the footer line`);
     await page.emulateMedia({ media: "print" }); ok(await page.isVisible("footer .est-line") && /565968/.test(await page.innerText("footer.disclosure")), `${tag}: printouts carry the estimate line and NMLS numbers`); await page.emulateMedia({ media: "screen" });
     await page.evaluate(() => { activate(file.calcs[0].id); scrollTo(0, 0); }); await page.waitForTimeout(600);
     ok(top.calls === 1, `${tag}: Stephanie's Call button is there once, not twice`);
     if (tag === "phone") {
-      ok(await page.$$eval(".oc.open", (x) => x.length) === 1 && await page.$(".oc.open.win"), "phone: only the winner is open");
+      ok(await page.$$eval("#optCards .oc.open", (x) => x.length) === 1 && await page.$("#optCards .oc.open.win"), "phone: only the winner is open");
       await page.click('[data-oc="2"]'); await page.waitForTimeout(80);
-      ok(await page.evaluate(() => document.querySelectorAll(".oc")[2].classList.contains("open") && document.querySelectorAll(".oc.open").length === 1), "phone: tapping a card opens it");
+      ok(await page.evaluate(() => document.querySelectorAll("#optCards .oc")[2].classList.contains("open") && document.querySelectorAll("#optCards .oc.open").length === 1), "phone: tapping a card opens it");
       await page.click('[data-oc="2"]'); await page.waitForTimeout(80);
-      ok(await page.$$eval(".oc.open", (x) => x.length) === 0, "phone: tapping again closes it");
+      ok(await page.$$eval("#optCards .oc.open", (x) => x.length) === 0, "phone: tapping again closes it");
     } else { await page.emulateMedia({ media: "print" }); await page.screenshot({ path: `${OUT}/client-print.png` }); }
     await ctx.close();
   }),

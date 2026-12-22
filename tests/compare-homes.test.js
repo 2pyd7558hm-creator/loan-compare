@@ -77,7 +77,7 @@ const LISTINGS = [
     await page.waitForSelector("#planWays .pw", { state: "attached", timeout: 15000 });
   const cards = await page.$$eval("#planWays .pw b", (b) => b.map((x) => x.textContent));
   ok(cards.includes("Compare homes"), `phone tool cards include Compare homes: ${cards.join(" / ")}`);
-  ok(/All 3 tools/.test(await page.textContent("#toolMenu")), "the tool menu counts it: " + (await page.textContent("#toolMenu")));
+  ok(/all 3 tools/.test(await page.textContent("#toolMenu")), "the tool menu counts it: " + (await page.textContent("#toolMenu")));
   ok(await page.$("#calcTabs [data-homes]"), "Compare homes is also a tab");
   // the sliding tab row shows it slides: teal arrow on the side with more tabs (David 2026-12-19)
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
