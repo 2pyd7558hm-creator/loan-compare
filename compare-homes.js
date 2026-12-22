@@ -91,9 +91,8 @@
     return d;
   }
   const planKey = (h) => h ? [h.address || "", h.price, h.taxes, h.hoa, h.credit, h.credit_use, h.buydown].join("|") : "";
-  let planOrig = null, planOn = "";
+  let planOn = "";
   function planHome() { return homes.find((h) => h.inplan && h.status === "ok" && h.price > 0) || null; }
-  // Client links: show the plan with their chosen home (or put Stephanie's numbers back)
   // Other calculators (Cost of waiting, Rent vs buy...) that have a home price take this home too
   function calcWith(data, h) {
     const d = JSON.parse(JSON.stringify(data)), price = +h.price || 0;
@@ -107,24 +106,22 @@
     if ("hoa" in d) d.hoa = +h.hoa || 0;
     return d;
   }
-  // Puts home h into every tab of the file (compare + calculators); h null puts the saved numbers back
-  function applyAll(h, orig) {
-    for (const c of file.calcs) {
-      const o = orig ? orig[c.id] : c.data; if (!o) continue;
-      c.data = !h ? JSON.parse(JSON.stringify(o)) : c.kind === "compare" ? planWith(o, h) : calcWith(o, h);
-    }
+  // Puts home h into every tab of the file (compare + calculators)
+  function applyAll(h) {
+    for (const c of file.calcs) c.data = c.kind === "compare" ? planWith(c.data, h) : calcWith(c.data, h);
     showCalc();
   }
-  function syncPlan() {
-    if (!isClient() || !cmpCalc()) return;
+  // Client links: the home they picked becomes part of "My version" (my-version.js), beside Stephanie's plan
+  function syncPlan(first) {
+    if (!isClient() || !cmpCalc() || !window.tmcMine) return;
     const h = planHome(), key = planKey(h);
-    if (key === planOn) { paintPlanBar(h); return; }
-    if (typeof syncActive === "function") syncActive();
-    if (!planOrig) { planOrig = {}; for (const c of file.calcs) planOrig[c.id] = JSON.parse(JSON.stringify(c.data)); }
+    if (key === planOn) return;
     planOn = key;
-    applyAll(h, planOrig);
-    paintPlanBar(h);
+    tmcMine.home(h, { planWith, calcWith, name: h ? shortName(h, homes.indexOf(h)) : "" }, first === true);
   }
+  // They typed their own price or started over: no home in the plan anymore
+  window.tmcHomesLeavePlan = function () { homes.forEach((x) => { x.inplan = false; }); planOn = ""; queueSave(); };
+  window.tmcHomesUsePlan = function (h) { homes.forEach((x) => { x.inplan = x === h; }); planOn = planKey(h); queueSave(); };
   /* A little drawing of each home (David 2026-12-19): we never keep the screenshot, so the reader notes a few facts
      (style, stories, garage, porch, color) and we draw it in our line style with the teal roofline. */
   const LOOK_COLORS = { white: "#F4F1EA", gray: "#D3D7DB", blue: "#C9D6E2", tan: "#EAD9C2", brown: "#CDB49A", red: "#E2B8AE", green: "#CFDCC8", yellow: "#F0E1A8", black: "#8E969E" };
@@ -177,17 +174,6 @@
       <label class="chm-lkp"><input type="checkbox" data-h="${h.id}" data-look="porch"${o.porch ? " checked" : ""}> Porch</label></div></details>`;
   }
   const HOUSE = '<svg viewBox="1.2 1.5 28 28" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 25H10V18.6"/><path d="M8.2 19L17 11.2 25.8 19"/><path d="M23.8 18.6V25h3"/><path d="M21.2 13.6V10.6h2.2V15.6"/><path d="M22.3 8.6c-.9-.8.9-1.4 0-2.4s.6-1.4 0-2"/><path d="M12.6 25v-5h2.8v5"/><rect x="17.6" y="19.4" width="2.8" height="2.8" fill="currentColor" stroke="none"/></svg>';
-  function paintPlanBar(h) {
-    let bar = document.getElementById("planHomeBar");
-    if (!h) { if (bar) bar.hidden = true; return; }
-    if (!bar) {
-      bar = document.createElement("div"); bar.id = "planHomeBar"; bar.className = "plan-home-bar"; bar.setAttribute("role", "status");
-      const hub = document.getElementById("hubSec"); hub.parentNode.insertBefore(bar, hub);
-      bar.addEventListener("click", (e) => { if (e.target.closest("[data-planback]")) usePlan(null); else if (e.target.closest("[data-planswitch]")) open(); });
-    }
-    bar.hidden = false;
-    bar.innerHTML = `<span class="phb-i">${HOUSE}</span><span class="phb-t"><span class="phb-w">Showing your plan with </span><button type="button" class="phb-ad" data-planswitch="1" title="Pick a different home">${esc(shortName(h, homes.indexOf(h)))}</button><span aria-hidden="true"> ▾</span><span class="phb-w"> · ${money(h.price)}</span></span><span class="phb-btns"><button type="button" class="phb-b" data-planback="1" aria-label="Back to Stephanie's plan"><span class="phb-l">Back to </span><span class="phb-s" aria-hidden="true">↺ </span>Stephanie's plan</button></span>`;
-  }
   function usePlan(h) {
     homes.forEach((x) => { x.inplan = x === h; });
     syncPlan(); queueSave();
@@ -465,7 +451,7 @@
     } catch (e) { row = null; }
     agentOn = !!(row && row.agent_on);
     if (row && Array.isArray(row.homes) && row.homes.length) { homes = fromSaved(row.homes); loan = Number.isInteger(row.loan) ? row.loan : 0; view = "compare"; }
-    paintIntro(); syncPlan();
+    paintIntro(); syncPlan(true);
   }
   // Client links, under the answer: their own homes with payment and cash to close (David 2026-12-22). One slim line until they add one.
   function paintIntro() {
@@ -590,22 +576,15 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-th b { display: block; margin-top: 6px; overflow-wrap: anywhere } .chm-th .ok { color: #1f7a4d } .chm-th .wait { color: #1f7f80 } .chm-th .bad { color: #9a3412; font-weight: 400 }
 .chm-th .chm-pics { display: block; font-size: 12px; color: #55606A; margin-top: 2px }
 .chm-th .chm-link.sm { display: block; font-size: 12.5px; padding: 4px 0 0; text-align: left; min-height: 0 }
-.plan-home-bar, .plan-home-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 16px 8px 12px; border-radius: 14px; background: #E6F6F6; border: 0; color: var(--navy, #1B2A3A); font-size: 15px; line-height: 1.35 }
-.plan-home-bar[hidden] { display: none }
-.plan-home-bar .phb-i, .plan-home-note .phb-i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; font-weight: 800 }
-.plan-home-bar .phb-t, .plan-home-note .phb-t { flex: 1 1 200px }
-.plan-home-bar .phb-b, .plan-home-note .phb-b { border: 0; border-radius: 999px; background: var(--navy, #1B2A3A); color: #fff; font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; cursor: pointer; white-space: nowrap }
+.plan-home-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 16px 8px 12px; border-radius: 14px; background: #E6F6F6; border: 0; color: var(--navy, #1B2A3A); font-size: 15px; line-height: 1.35 }
+.plan-home-note .phb-i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; font-weight: 800 }
+.plan-home-note .phb-t { flex: 1 1 200px }
+.plan-home-note .phb-b { border: 0; border-radius: 999px; background: var(--navy, #1B2A3A); color: #fff; font: inherit; font-size: 14px; font-weight: 700; padding: 7px 14px; cursor: pointer; white-space: nowrap }
 .plan-home-note .phb-btns { display: flex; gap: 8px; align-items: center }
 .plan-home-note .phb-x { border: 0; background: none; color: var(--muted, #55606A); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; cursor: pointer }
-@media print { .plan-home-note, .plan-home-bar .phb-b { display: none !important } }
+@media print { .plan-home-note { display: none !important } }
 .chm-plan { font-size: 13.5px; text-align: center; line-height: 1.25 }
-.plan-home-bar .phb-i svg, .plan-home-note .phb-i svg { width: 20px; height: 20px }
-.plan-home-bar .phb-ad { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--navy, #1B2A3A); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer }
-.plan-home-bar .phb-s { display: none }
-.plan-home-bar .phb-b { background: none; color: #1f7f80; padding: 4px 0 }
-.plan-home-bar .phb-btns { display: flex; gap: 8px; flex-wrap: wrap }
-@media screen and (max-width: 640px) { .plan-home-bar { flex-wrap: nowrap; padding: 8px 12px; margin: 0 0 12px; font-size: 14.5px } .plan-home-bar .phb-w { display: none } .plan-home-bar .phb-t { flex: 1 1 0; min-width: 0; display: flex; gap: 5px; white-space: nowrap } .plan-home-bar .phb-ad { overflow: hidden; text-overflow: ellipsis; min-width: 0; text-decoration: none }
-  .plan-home-bar .phb-b { padding: 6px 0; font-size: 13.5px } .plan-home-bar .phb-l { display: none } .plan-home-bar .phb-s { display: inline } .plan-home-bar:not([hidden]) + #hubSec { margin-top: -26px } }
+.plan-home-note .phb-i svg { width: 20px; height: 20px }
 .chm-hd { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; height: 100% }
 .chm-t thead th { vertical-align: top !important; text-align: center !important; height: 1px }
 .chm-t thead th:first-child { text-align: left !important }
@@ -988,7 +967,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     el.innerHTML = view === "compare" ? drawCompare() : view === "found" ? drawFound() : drawAdd();
     drawSteps();
     if (view === "compare") swipeUi();
-    paintIntro(); syncPlan();
+    paintIntro(); syncPlan(true);
   }
   // Steps bar under the title (David 2026-12-19: going back shouldn't get lost at the bottom)
   function stepOk(k) {
@@ -1043,7 +1022,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     if (d.plan) {
       const h = homes.find((x) => String(x.id) === d.plan); if (!h) return;
       usePlan(h); close();
-      const hub = document.getElementById("planHomeBar"); if (hub) setTimeout(() => window.scrollTo({ top: Math.max(0, hub.getBoundingClientRect().top + scrollY - 12), behavior: "smooth" }), 80);
+      const hub = document.getElementById("mineBar"); if (hub) setTimeout(() => window.scrollTo({ top: Math.max(0, hub.getBoundingClientRect().top + scrollY - 12), behavior: "smooth" }), 80);
       return;
     }
     if (d.pin) { const h = homes.find((x) => String(x.id) === d.pin); if (h) { h.pinned = !h.pinned; h.rmAsk = false; draw(); paintIntro(); queueSave(); } return; }
@@ -1189,7 +1168,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       if (e.target.closest("[data-skip]")) { try { sessionStorage.setItem(skip, "1"); } catch (er) { /* fine */ } n.remove(); return; }
       if (!e.target.closest("[data-use]")) return;
       if (typeof syncActive === "function") syncActive();
-      applyAll(fromSaved([h])[0], null);
+      applyAll(fromSaved([h])[0]);
       if (typeof calcChanged === "function") calcChanged();
       n.innerHTML = `<span class="phb-i" aria-hidden="true">✓</span><span class="phb-t">The plan now uses <b>${esc((h.address || "this home").split(",")[0])}</b> at <b>${money(h.price)}</b>. It saves by itself.</span>`;
       setTimeout(() => n.remove(), 6000);
