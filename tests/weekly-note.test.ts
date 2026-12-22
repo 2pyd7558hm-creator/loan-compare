@@ -18,7 +18,7 @@ Deno.test("same person with two files is one client", () => {
   const y = buildNote({ ...rows, clients: [...rows.clients, twin], views: [...rows.views, { ...rows.views[0], comparison_id: "01b" }] }, NOW);
   assertEquals(y.clients, x.clients); assertEquals(y.ready.length, 3);
 });
-Deno.test("test names", () => { assert(isTest("Hub Test client") && isTest("John Test") && isTest("Stephanie Cramm")); assert(!isTest("Ann Testerman") && !isTest("Pat Cramm")); assert(isTest("Any Name", "TMC-1006")); });
+Deno.test("test names", () => { assert(isTest("Hub Test client") && isTest("John Test") && isTest("Stephanie Cramm")); assert(!isTest("Ann Testerman") && !isTest("Pat Cramm")); assert(isTest("Any Name", "TMC-1006") && isTest("Any Name", "TMC-1020")); });
 Deno.test("a quiet week still reads well, and names are escaped", () => {
   const q = renderNote(buildNote({ clients: [], views: [], questions: [], homes: [], versions: [], asks: [] }, NOW)); assert(q.text.includes("No clients opened"));
   const e = renderNote(buildNote({ ...rows, clients: rows.clients.map((c) => c.id === "01" ? { ...c, client_name: "<b>Max</b>" } : c) }, NOW)); assert(!e.html.includes("<b>Max</b>"));
