@@ -74,6 +74,28 @@ Deno.test("remove archives and turns link off; new upsert restores; staff archiv
   eq([r.status, r.j.result], [200, "skipped"]);
 });
 
+Deno.test("adverse keeps the link on 60 days", async () => {
+  const { db, rows } = memDb();
+  await call(db, loan());
+  rows[0].shared = true;
+  let r = await call(db, loan({ status: "ADVERSE", action: "remove" }));
+  const off = rows[0].link_off_at, days = (Date.parse(off) - Date.now()) / 864e5;
+  eq([r.j.result, r.j.linkTurnedOff, rows[0].archived, rows[0].shared, Math.round(days)], ["archived", false, true, true, 60]);
+  // a repeat doesn't restart the clock
+  await call(db, loan({ status: "WITHDRAWN", action: "remove" }));
+  eq([rows[0].shared, rows[0].link_off_at], [true, off]);
+  // back within 60 days: in the list, link never went off, no end date
+  r = await call(db, loan({ status: "QUALIFICATION" }));
+  eq([r.j.result, rows[0].archived, rows[0].shared, rows[0].link_off_at], ["restored", false, true, null]);
+  // funded after adverse: off now
+  await call(db, loan({ status: "ADVERSE", action: "remove" }));
+  await call(db, loan({ status: "LOAN_FUNDED", action: "remove" }));
+  eq([rows[0].shared, rows[0].link_off_at], [false, null]);
+  // link was never on: stays off
+  const m = memDb(); await call(m.db, loan()); await call(m.db, loan({ status: "ADVERSE", action: "remove" }));
+  eq([m.rows[0].shared, m.rows[0].link_off_at], [false, null]);
+});
+
 Deno.test("links hand-made clients instead of duplicating", async () => {
   const { db, rows } = memDb([
     { id: "h1", client_name: "Jane & John Doe", client_code: "TMC-1100", title: "My title", data: { v: 2, calcs: [] }, updated_at: "2026-12-01" },

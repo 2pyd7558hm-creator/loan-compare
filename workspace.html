@@ -5839,7 +5839,9 @@ function drawArive(r) {
     $("archBox").hidden = false;
     const when = r.archived_at ? new Date(r.archived_at).toLocaleDateString("en-US") : "";
     const why = /^Arive/.test(r.archived_reason || "") ? `Arive marked this loan ${(a && a.statusLabel) || (r.archived_reason || "").replace(/^Arive:\s*/, "")}` : "You archived this client";
-    $("archTxt").textContent = `Archived${when ? " " + when : ""}. ${why}. It's hidden from your client list and the client link is off. Restore puts it back in the list; turn the link on again in Share & present if you need it.`;
+    $("archTxt").textContent = `Archived${when ? " " + when : ""}. ${why}. It's hidden from your client list. ` + (r.shared && r.link_off_at && new Date(r.link_off_at) > new Date()
+      ? `Their client link keeps working until ${new Date(r.link_off_at).toLocaleDateString("en-US")} in case they come back, then turns off by itself. Restore puts them back in the list and keeps the link on. To turn it off sooner, use Share & present.`
+      : "The client link is off. Restore puts it back in the list; turn the link on again in Share & present if you need it.");
   } else $("archBox").hidden = true;
   if (!a) { box.hidden = true; return; }
   const L = a.loan || {}, P = a.property || {}, D = a.dates || {};
@@ -5863,11 +5865,13 @@ function drawArive(r) {
 }
 async function setArchived(on) {
   if (!current) return;
-  const fields = on ? { archived: true, archived_at: new Date().toISOString(), archived_reason: "Archived by staff", shared: false } : { archived: false, archived_at: null, archived_reason: null };
+  const grace = "link_off_at" in current ? { link_off_at: null } : {}; // column arrives with 029_adverse_link_grace.sql
+  const linkLive = !!(current.shared && current.link_off_at && new Date(current.link_off_at) > new Date());
+  const fields = on ? { archived: true, archived_at: new Date().toISOString(), archived_reason: "Archived by staff", shared: false, ...grace } : { archived: false, archived_at: null, archived_reason: null, ...grace, ...(linkLive ? {} : { shared: false }) };
   const { data, error } = await sb.from("comparisons").update(fields).eq("id", current.id).select().single();
   if (error) { say("saveStatus", (on ? "Not archived: " : "Not restored: ") + (/archived/.test(error.message) ? "the archive update hasn't been added to the database yet." : error.message), true); return; }
   if (on) { stopPresenting(); await loadList(); newComparison(); say("saveStatus", "Archived. Find it under Show archived in your client list."); paneShow("list"); return; }
-  current = data; fillClient(data); showArchived = false; await loadList(); say("saveStatus", "Restored to your client list. The client link is still off.");
+  current = data; fillClient(data); showArchived = false; await loadList(); say("saveStatus", "Restored to your client list. The client link is still " + (linkLive ? "on." : "off."));
 }
 $("archBtn").addEventListener("click", () => setArchived(true));
 $("restoreBtn").addEventListener("click", () => setArchived(false));
