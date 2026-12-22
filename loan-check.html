@@ -83,15 +83,14 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   const TYPES = [["Conventional", "Conventional"], ["FHA", "FHA"], ["VA", "VA"], ["Other", "Other or not sure"]];
   const HOMES = [["house", "House or townhome"], ["condo", "Condo"], ["units", "2 to 4 units"], ["manufactured", "Manufactured"]], YN = [["yes", "Yes"], ["no", "No"]];
   const CLOSES = [["soon", "Under 3 weeks"], ["ok", "3 weeks or more"], ["none", "No date yet"]], label = (l, v) => (l.find((x) => x[0] === v) || ["", ""])[1];
-  let S, cfg = { live: false }, daily = null, lic = null, tsToken = "", tsId = null, verified = false;
+  let S, cfg = { live: false }, lic = null, tsToken = "", tsId = null, verified = false;
   const fresh = () => ({ at: "add", n: null, q: {}, err: "", warned: "", byHand: false });
   S = fresh();
 
-  // Settings, the average rate for each day and the states we lend in. The page works without them; it just can't compare.
+  // Settings and the states we lend in
   const json = (u, o) => fetch(u, o).then((r) => r.ok ? r.json() : null).catch(() => null);
   const ready = Promise.all([
     json("loan-check.json").then((j) => { if (j) cfg = j; $("#pre").hidden = cfg.live === true; }),
-    json("rates-daily.json").then((j) => { daily = j; }),
     json(SUPABASE_URL + "/rest/v1/rpc/licensed_states", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY }, body: "{}" }).then((j) => { lic = j && Array.isArray(j.xpert) && j.xpert.length ? j : null; })
   ]);
   const whereIs = (st) => !lic || !st ? "unknown" : (lic.ours || []).includes(st) ? "ours" : lic.xpert.includes(st) ? "teammate" : "not_licensed";
@@ -165,10 +164,10 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   };
   // The words by the box must match draft-reader's CONSENT_TEXT exactly, or the request is refused
   V.send = () => `<main><h1 tabindex="-1">Where should Stephanie send it?</h1><p>${LC.whenShe(new Date())}${whereIs(S.n.state) === "teammate" ? " A teammate licensed in your state may be the one to reply." : ""}</p>${S.q.close === "soon" ? '<p class="note">You’re closing soon, and switching lenders could delay it. She’ll tell you if it’s worth it.</p>' : ""}<form id="send" class="card" novalidate>
-    <label class="f">First name<input id="fn" autocomplete="given-name" maxlength="60"></label><label class="f">Mobile phone<input id="ph" type="tel" autocomplete="tel" maxlength="30"></label><label class="f">Email<input id="em" type="email" autocomplete="email" maxlength="120"></label>
+    <label class="f">Your name${S.name ? "<small>From your Loan Estimate. Change it if you like.</small>" : ""}<input id="fn" autocomplete="name" maxlength="60" value="${esc(S.name || "")}"></label><label class="f">Mobile phone<input id="ph" type="tel" autocomplete="tel" maxlength="30"></label><label class="f">Email<input id="em" type="email" autocomplete="email" maxlength="120"></label>
     <label class="ok"><input type="checkbox" id="ok"><span id="okText">By checking this box and clicking "Send", I agree that That Mortgage Couple and Xpert Home Lending, Inc. (NMLS #2179191) may contact me at the phone number and email I entered, including by calls and texts that may use automated technology, about my home loan question and related offers. Consent is not required to get a loan; you can call us instead at (303) 931-6776. Message and data rates may apply. Reply STOP to any text to opt out. I agree to the <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Terms of Use</a>.</span></label>
     <div id="ts"></div><p class="err" id="err" role="alert"></p><button class="btn" id="go">Send</button></form>
-    <details class="card"><summary><b>What she gets</b></summary><p class="small" style="white-space:pre-line">Your contact details, and:\n${esc(forSteph())}\n\nNot the Loan Estimate file. We never have it.</p></details><button type="button" class="btn q" data-go="taps">Back</button>${FOOT}</main>`;
+    <details class="card"><summary><b>What she gets</b></summary><p class="small" style="white-space:pre-line">Your name and contact details, and:\n${esc(forSteph())}\n\nNot the Loan Estimate file. We never have it.</p></details><button type="button" class="btn q" data-go="taps">Back</button>${FOOT}</main>`;
   V.done = () => `<main class="done"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><h1 tabindex="-1">${cfg.live === true ? "Stephanie’s on it." : "Preview: nothing was sent."}</h1>${cfg.live === true ? `<p>${LC.whenShe(new Date())} You’ll get a private link with both, side by side.</p>` : '<a class="btn" href="loan-checks.html?example=1">See what Stephanie would get</a>'}<p>Can’t wait? Call or text <a href="sms:+13039316776">(303) 931-6776</a>.</p>${again}${FOOT}</main>`;
 
   function forSteph() {
@@ -196,14 +195,13 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   V.priced = () => {
     const { numbers: n, answer: a, first_name, created_at } = S.r, c = LC.priced(n, a), at = new Date(created_at), y = c.yours, o = c.ours, w = c.kind === "less" ? 1 : c.kind === "keep" ? 0 : -1;
     const time = at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), old = Date.now() - at > 864e5;
-    const mv = LC.movedSince(n, n.q || {}, daily, a.day || created_at.slice(0, 10)), d = mv === null ? 0 : Math.round(mv * 100) / 100, big = Math.abs(d) >= 0.05;
-    const r = (l, x, z) => `<tr><th scope="row">${l}</th><td${w === 0 ? ' class="win"' : ""}>${x}</td><td${w === 1 ? ' class="win"' : ""}>${z}</td></tr>`, g = usd(Math.round(Math.abs(c.gap || 0) / 100) * 100), hi = first_name ? esc(first_name) + ", " : "";
+    const r = (l, x, z) => `<tr><th scope="row">${l}</th><td${w === 0 ? ' class="win"' : ""}>${x}</td><td${w === 1 ? ' class="win"' : ""}>${z}</td></tr>`, g = usd(Math.round(Math.abs(c.gap || 0) / 100) * 100), hi = first_name ? esc(LC.firstNames(first_name)) + ", " : "";
     const T = { less: [hi ? hi + "this could cost you less." : "This could cost you less.", `Stephanie’s price costs about ${g} less over 5 years.`], keep: [hi ? hi + "keep the one you have." : "Keep the one you have.", `It costs about ${g} less over 5 years than what Stephanie can do.`], part: ["Here’s today’s price.", "We don’t have all of your lender’s numbers, so compare it with your own form."],
       same: ["They’re about the same.", "Stay with the lender you’re comfortable with."], look: ["Here are both, side by side.", "They’re different kinds of loans, so talk it through with Stephanie before you pick."] }[c.kind];
     return `<main>${MUST}${hero("Priced by Stephanie", T[0], T[1])}<div class="card"><table><thead><tr><td></td><th scope="col">Yours</th><th scope="col">Stephanie’s</th></tr></thead><tbody>${r("Rate", y.rate ? pct(y.rate) : NONE, pct(o.rate))}${r("APR", y.apr ? y.apr.toFixed(3) + "%" : NONE, o.apr.toFixed(3) + "%")}${r("Payment", y.pi ? usd(y.pi) : NONE, usd(o.pi))}${r("Points and fees", y.fees !== null ? usd(y.fees) : NONE, usd(o.fees))}${c.gap === null ? "" : r("Cost over 5 years", usd(y.cost), usd(o.cost))}</tbody></table>
       <p class="small">Stephanie’s: ${n.term}-year fixed${!n.type || n.type === "Other" ? "" : " " + esc(n.type)}, ${n.term * 12} payments, ${usd(n.loan)} loan, ${usd(a.points)} in points, ${usd(a.fees)} in lender fees. Not locked. Payment is principal and interest; taxes, insurance and mortgage insurance are extra. Cost is points, lender fees and interest.</p></div>
       ${a.note ? `<div class="card"><div class="steph"><img src="img/stephanie-headshot.jpg" alt="Stephanie Cramm"><p>${esc(a.note)}</p></div></div>` : ""}
-      <div class="card"><h2>Rates change all the time</h2><p>${n.issued ? `Yours was written ${day(n.issued)}. ` : ""}Stephanie’s is from ${time}.${big ? ` In between, the average rate ${d > 0 ? "went up" : "came down"} about ${Math.abs(d).toFixed(2)}%${y.rate && d * (o.rate - y.rate) > 0 ? ", so part of the difference is just the market" : ""}. (Average: Optimal Blue, via FRED.)` : ""}${old ? " <b>Ask her for today’s before you decide.</b>" : ""}</p></div>
+      <div class="card"><h2>Rates change all the time</h2><p>${n.issued ? `Yours was written ${day(n.issued)}. ` : ""}Stephanie’s is from ${time}.${n.issued ? " So part of the difference can be the market, not the lender." : ""}${old ? " <b>Ask her for today’s before you decide.</b>" : ""}</p></div>
       <div class="card"><a class="btn${c.kind === "less" ? "" : " o"}" href="sms:+13039316776">Text Stephanie</a><a class="call" href="tel:+13039316776">Or call (303) 931-6776</a></div>${FOOT}</main>`;
   };
   async function openAnswer(k) {
@@ -242,7 +240,8 @@ footer { padding: 4px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     let r; try { const { lib, worker } = await getPdf(); r = await LC.readLE(lib, await Promise.all(fs.map(async (f) => new Uint8Array(await f.arrayBuffer()))), worker); } catch (_) { r = { ok: false, why: "not_a_pdf" }; }
     if (S.at !== "add") return; if (!r.ok) return fail(r.why);
     // Whatever we found is enough. Nothing here may stop them (David got stuck on a missing APR, 2026-12-22).
-    const { ok, A, adds_up, ...n } = r; n.fees = A; n.issued = LC.isoDate(n.issued); n.odd = odd(n);
+    const { ok, A, adds_up, names, ...n } = r; S.name = names; // the name only fills in the send form, never the numbers
+    n.fees = A; n.issued = LC.isoDate(n.issued); n.odd = odd(n);
     S.err = ""; S.byHand = false; S.q = n.doc ? { close: "soon" } : {}; S.n = n; go("offer");
   });
   app.addEventListener("submit", (e) => { e.preventDefault(); ({ fix: useFix, taps: useTaps, send: useSend })[e.target.id](e.target); });
