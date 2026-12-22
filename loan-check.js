@@ -126,14 +126,16 @@
     const v = keys.map((k) => daily.days[day][daily.keys.indexOf(k)]).filter((x) => typeof x === "number");
     return v.length === keys.length ? { day, rate: v.reduce((a, x) => a + x, 0) / v.length } : null;
   }
+  // One score group can jump around from day to day with who happened to lock, so "rates went up/down" uses everyone's average
+  const broad = (keys) => keys[0].includes("0_") ? ["c30"] : keys;
   function market(n, q, cfg, daily) {
     if (!cfg || cfg.compare !== true || !daily || !daily.days || n.odd || q.live !== "yes") return null;
     if (n.purpose !== "Purchase" || !n.price || n.loan > n.price * 1.04 || n.loan > cfg.max_loan) return null;
     const keys = keysFor(n, q), iso = isoDate(n.issued); if (!keys || !iso) return null;
     const then = onDay(daily, keys, iso); if (!then) return null;
-    const last = onDay(daily, keys, daily.asof), N = n.term * 12;
+    const first = onDay(daily, broad(keys), iso), last = onDay(daily, broad(keys), daily.asof), N = n.term * 12;
     return { rate: then.rate, day: then.day, issued: iso, fees: cfg.fees, pi: pmt(n.loan, then.rate, N), cost: cost5(n.loan, then.rate, N, cfg.fees),
-      byScore: keys[0].includes("0_"), since: last && last.day > then.day ? { day: last.day, change: last.rate - then.rate } : null };
+      byScore: keys[0].includes("0_"), since: first && last && last.day > first.day ? { day: last.day, change: last.rate - first.rate } : null };
   }
   function decide(n, q, cfg, daily, where) {
     const N = n.term * 12, net = n.fees - (n.credits || 0);
@@ -174,7 +176,7 @@
   // How the average moved between two days, for this loan (null when we can't tell)
   function movedSince(n, q, daily, to) {
     const keys = daily && daily.days && n.price && keysFor(n, q), iso = isoDate(n.issued); if (!keys || !iso) return null;
-    const a = onDay(daily, keys, iso), b = onDay(daily, keys, to); return a && b && b.day > a.day ? b.rate - a.rate : null;
+    const a = onDay(daily, broad(keys), iso), b = onDay(daily, broad(keys), to); return a && b && b.day > a.day ? b.rate - a.rate : null;
   }
   // She prices it herself, and lenders post rates on weekday mornings. Say that, never a number of hours (David 2026-12-22).
   function whenShe(now) {
