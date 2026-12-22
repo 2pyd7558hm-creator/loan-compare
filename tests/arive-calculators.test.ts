@@ -118,6 +118,24 @@ Deno.test("steps after Funded stay funded: still archived, same 60 days", async 
   eq([b.rows[0].archived, b.rows[0].shared, Math.round((Date.parse(b.rows[0].link_off_at) - Date.now()) / 864e5)], [true, true, 60]);
 });
 
+Deno.test("keeps a dated history of the loan's steps", async () => {
+  const { db, rows } = memDb();
+  const steps = () => rows[0].arive.history.map((x: any) => x.s);
+  await call(db, loan({ status: "PREAPPROVED" }));
+  await call(db, loan({ status: "LOAN_SETUP" }));
+  await call(db, loan({ status: "LOAN_SETUP" }));      // the same status again isn't a new step
+  await call(db, loan({ status: "" }));                 // nor is a blank one
+  await call(db, loan({ status: "CLEAR_TO_CLOSE" }));
+  await call(db, loan({ status: "LOAN_FUNDED" }));
+  await call(db, loan({ status: "BROKER_CHECK_RECEIVED" }));
+  eq(steps(), ["PREAPPROVED", "LOAN_SETUP", "CLEAR_TO_CLOSE", "LOAN_FUNDED", "BROKER_CHECK_RECEIVED"]);
+  if (!rows[0].arive.history.every((x: any) => Date.parse(x.at))) throw new Error("dates");
+  // a client saved before histories were kept starts from the status it had
+  delete rows[0].arive.history; rows[0].arive.status = "DOCS_OUT"; rows[0].arive.receivedAt = "2026-12-01T00:00:00Z";
+  await call(db, loan({ status: "DOCS_SIGNED" }));
+  eq(rows[0].arive.history.map((x: any) => x.s + (x.at < "2026-12-02" ? "*" : "")), ["DOCS_OUT*", "DOCS_SIGNED"]);
+});
+
 Deno.test("links hand-made clients instead of duplicating", async () => {
   const { db, rows } = memDb([
     { id: "h1", client_name: "Jane & John Doe", client_code: "TMC-1100", title: "My title", data: { v: 2, calcs: [] }, updated_at: "2026-12-01" },

@@ -3801,6 +3801,7 @@ function homeAddress() {
 }
 function drawHello() {
   if (!document.body.classList.contains("readonly") || !clientWho) return;
+  if (window.tmcRoadHello && tmcRoadHello()) return; // under contract: the header says where their loan is (road.js)
   const c = activeCalc(), home = c && c.kind === "compare" && !isRefiFile() && !(state.frefi && state.frefi.on && state.frefi.view === "fr");
   document.body.classList.toggle("home-first", !!home);
   const el = $("ifName"), q = (sel) => document.querySelector(".intro " + sel);
@@ -4305,6 +4306,7 @@ async function clientView() {
   window.tmcClientToken = clientToken;
   if (window.tmcViewTrack) tmcViewTrack(clientToken);
   if (window.tmcPlanChat) tmcPlanChat(clientToken);
+  if (window.tmcRoadStart) tmcRoadStart(clientToken); // under contract to keys, then closing day (road.js)
   if (window.tmcMineStart) tmcMineStart(); // their own version of the plan (my-version.js)
 }
 
@@ -5748,6 +5750,7 @@ function fillClient(r) {
   if (!r || !r.shared) stopPresenting();
   if (window.tmcShowVisits) tmcShowVisits(r);
   if (window.tmcAgentFill) tmcAgentFill(r); // buyer's agent (agent-cobrand.js)
+  if (window.tmcRoadFill) tmcRoadFill(r); // road to keys (road.js)
   say("saveStatus", "");
 }
 /* Title lists the loan types, like "Purchase Options: 7/6 ARM, 30 Yr Fixed, 15 Yr Fixed", until the loan officer types their own */
@@ -6936,6 +6939,7 @@ onScrollLayout();
 <script src="plan-chat.js?v=20261222b"></script>
 <script src="partner-strip.js?v=20261222a"></script>
 <script src="agent-cobrand.js?v=20261222c"></script>
+<script src="road.js?v=20261222a"></script>
 <script src="my-version.js?v=20261222a"></script>
 <script src="compare-homes.js?v=20261222c"></script>
 <script>
