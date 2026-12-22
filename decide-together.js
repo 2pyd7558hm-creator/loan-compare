@@ -292,6 +292,8 @@
   }
 
   // Which home?, both answers open
+  // A staff preview must never look like something went out
+  const sentNote = (t) => `<p class="s" role="status">${staffDev() ? "Preview: nothing was sent. On a client's phone this emails Stephanie." : t}</p>`;
   function homeTogether() {
     const L = chosen(), A = { a: me === "a" ? V.mine.home : V.other.home, b: me === "b" ? V.mine.home : V.other.home }, S = ["a", "b"], cheap = cheapest(L);
     const win = (s, k) => (k === "pay" ? cheap : L.some((h) => h.k === A[s].w[k]) ? A[s].w[k] : ""), short1 = (n) => +n.toFixed(1);
@@ -313,10 +315,10 @@
     else { const s = [...L].sort((x, y) => y.pay - x.pay); h = "One of you could go either way"; p = gap(s[0], s[s.length - 1]) + " That may be the place to start."; }
     const wish = [...new Set([...IK.filter((k) => A.a.p[k] + A.b.p[k] > 0).sort((x, y) => A.a.p[y] + A.b.p[y] - A.a.p[x] - A.b.p[x]).slice(0, 3), t.a, t.b])].slice(0, 4), sent = V.sent || {};
     return top(head, says) + `<div class="dt-in g2">${note()}
-      <div class="dt-card"><h3>${h}</h3><p class="dt-gap">${p}</p>${dear ? (sent.pay ? '<p class="s" role="status">Sent. Stephanie will look at a seller credit, a rate buydown and your down payment.</p>' : `<button type="button" class="dt-btn o" data-dt="send,pay" data-k="${esc(dear.k)}">Ask if ${esc(dear.name)}'s payment can come down</button>`) : ""}</div>
+      <div class="dt-card"><h3>${h}</h3><p class="dt-gap">${p}</p>${dear ? (sent.pay ? sentNote("Sent. Stephanie will look at a seller credit, a rate buydown and your down payment.") : `<button type="button" class="dt-btn o" data-dt="send,pay" data-k="${esc(dear.k)}">Ask if ${esc(dear.name)}'s payment can come down</button>`) : ""}</div>
       <div class="dt-card"><h3>Before you decide</h3>${asks(IT[t.a].q, IT[t.b].q)}</div>
       <div class="dt-card"><h3>Where your picks landed</h3>${L.map((x, j) => `<div class="dt-sc">${x.svg(68)}<div><b>${esc(x.name)}</b> <span class="s">${usd(x.pay)}/mo</span><div class="dt-tr"><i style="width:${sc.a[j] * 5}%;background:#1B2A3A"></i><i style="width:${sc.b[j] * 5}%;background:#3CC0C1"></i></div><div class="dt-who"><span><i class="dt-dot" style="background:#1B2A3A"></i> ${esc(nm("a"))} ${short1(sc.a[j])}</span><span><i class="dt-dot" style="background:#3CC0C1"></i> ${esc(nm("b"))} ${short1(sc.b[j])}</span></div></div></div>`).join("")}<p class="s">A place to start, not a verdict.</p></div>
-      <div class="dt-card"><h3>Or find one with all of it</h3><div class="dt-tags">${wish.map((k) => `<span>${IT[k].l}</span>`).join("")}</div>${sent.list ? '<p class="s" role="status">Your wish list is with Stephanie.</p>' : btn("send,list", "Send our wish list to Stephanie", { line: 1 })}</div>
+      <div class="dt-card"><h3>Or find one with all of it</h3><div class="dt-tags">${wish.map((k) => `<span>${IT[k].l}</span>`).join("")}</div>${sent.list ? sentNote("Your wish list is with Stephanie.") : btn("send,list", "Send our wish list to Stephanie", { line: 1 })}</div>
       ${help}<p class="w">${link("undo", "Change my answers")}</p></div>`;
   }
 
@@ -331,7 +333,7 @@
       <div class="dt-card w dt-ours"><h3>${same ? "Your plan" : isMid ? "A plan in the middle" : "Your plan, together"}</h3>${bar(S, x, M.amount)}<div class="dt-key">${S.filter((s) => x[s.k]).map((s) => `<span><i class="dt-dot" style="background:${s.c}"></i>${s.l}</span>`).join("")}</div>${left ? `<p><b>${usd(left)} left to place.</b></p>` : results(M, Hm, x, outcome(M, Hm, x, 0))}
         ${adjust ? `<div class="dt-sp">${steppers(S, x, M.amount, "ours")}</div>` : ""}<button type="button" class="dt-l" data-dt="adjust" aria-expanded="${adjust}">${adjust ? "Done moving it" : "Move it around"}</button>
         <div class="dt-pair">${["a", "b"].map((s) => (seats[s] ? `<button type="button" class="dt-yes" data-dt="yes,${s}" aria-pressed="${!!yes[s]}"${left ? " disabled" : ""}>${yes[s] ? "✓ Works" : "Works"} for ${s === me ? "me" : esc(nm(s))}</button>` : `<span class="dt-yes wait${yes[s] ? " on" : ""}">${yes[s] ? `✓ Works for ${esc(nm(s))}` : `Waiting for ${esc(nm(s))}`}</span>`)).join("")}</div>
-        ${ok ? (sent.plan ? '<p class="s" role="status">Stephanie has your plan.</p>' : btn("send,plan", "Send our plan to Stephanie")) : '<p class="s">It takes both of you. Nobody gets outvoted.</p>'}</div>
+        ${ok ? (sent.plan ? sentNote("Stephanie has your plan.") : btn("send,plan", "Send our plan to Stephanie")) : '<p class="s">It takes both of you. Nobody gets outvoted.</p>'}</div>
       ${same ? "" : `<div class="dt-card"><h3>What's left to talk about</h3><p class="dt-gap">${esc(nm("a"))} would put ${usd((A[ga.k] || 0) - (B[ga.k] || 0))} more ${ga.on}. ${esc(nm("b"))} would put ${usd((B[gb.k] || 0) - (A[gb.k] || 0))} more ${gb.on}.</p>${asks(ga.q, gb.q)}</div>`}
       ${freed(M, Hm, x)}
       ${same ? "" : `<details class="dt-card w"${table ? " open" : ""}><summary>See all three side by side</summary>${P.map((p) => `<div class="dt-rw"><span>${p[0]}</span>${bar(S, p[1], M.amount)}</div>`).join("")}<div class="dt-key">${S.map((s) => `<span><i class="dt-dot" style="background:${s.c}"></i>${s.l}</span>`).join("")}</div><table><thead><tr><td></td>${P.map((p, i) => `<th scope="col"${i === 1 ? ' class="m"' : ""}>${p[0]}</th>`).join("")}</tr></thead><tbody>${M.debts.map((d, i) => row(`${debtName(M, i)} gone`, (z, r) => (r.end["d" + i] ? when(r.end["d" + i]) : "-"))).join("")}${Hm ? row("House done sooner by", (z, r) => short(r.soon)) : ""}${row("Lifetime interest saved", (z, r) => usd100(r.saved))}${row("Saved in 5 years", (z) => usd((z.save || 0) * 60))}${row("To enjoy each month", (z) => usd(z.life || 0))}</tbody></table>${hi && hi.r > (Hm ? Hm.rate : 0) ? `<p class="s">On interest alone, the ${debtName(M, hi.i).toLowerCase()} comes first at ${+(+hi.r).toFixed(3)}%. Enjoying your life counts too.</p>` : ""}</details>`}
