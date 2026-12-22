@@ -102,6 +102,46 @@ const LISTINGS = [
   ok(await page.isVisible("#homesPub [data-act='pick']") && !(await page.$("#homesPub .chm-t")), "Add or change homes goes straight to adding screenshots");
   const topY = await page.$eval("#homesPub [data-act='pick']", (b) => b.getBoundingClientRect().top);
   ok(topY > 0 && topY < 900, "and the add button is on screen (" + Math.round(topY) + ")");
+
+  // David 2026-12-22: typing a home is an equal way in. Lookups off -> "Type it in" card; on -> "Type the address"
+  for (const on of [false, true]) {
+    const c2 = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await c2.addInitScript(() => { window.turnstile = { render: (el, o) => { setTimeout(() => o.callback("tok-2"), 30); return 1; }, reset() {} }; });
+    const p2 = await c2.newPage(); p2.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+    const sent = [];
+    await p2.route("https://compare.thatmortgagecouple.com/**", (r) => { const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }); });
+    await p2.route("**/cdn.jsdelivr.net/npm/@supabase/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
+    await p2.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com/, (r) => r.abort());
+    await p2.route("**/rest/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+    await p2.route("**/functions/v1/draft-reader", (r) => {
+      const b = JSON.parse(r.request().postData() || "{}"); sent.push(b);
+      if (b.mode === "address" && b.action === "check") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ on }) });
+      if (b.mode === "address") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ home: { found: true, listed: true, address: "1190 Willow Ln, Erie, CO 80516", price: 510000, taxes: 3480, hoa: 0, beds: 4, baths: 2.5, sqft: 2100, new_build: false } }) });
+      return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+    await p2.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes");
+    await p2.waitForSelector("#homesPub .ah-two", { timeout: 15000 }); await p2.waitForTimeout(600);
+    if (!on) {
+      ok(await p2.isVisible("#chmTP") && !(await p2.$("#chmAddr")), "lookups off: 'Type it in' card beside 'Snap the listing'");
+      await p2.fill("#chmTA", "88 Elm St, Parker, CO"); await p2.fill("#chmTP", "$450,000"); await p2.fill("#chmTH", "40");
+      await p2.click('#homesPub [data-act="typeadd"]'); await p2.waitForTimeout(300);
+      ok(/Added 88 Elm St/.test(await p2.textContent("#homesPub")), "typed home added on the add step");
+      await p2.click('#homesPub [data-act="next"]'); await p2.waitForTimeout(300);
+      ok(!(await p2.$("#chmQ")) && /3600/.test(await p2.$eval('#homesPub [data-k="taxes"]', (i) => i.value)), "no questions; taxes estimated at 0.80% ($3,600/yr)");
+      await p2.click('#chmSteps [data-step="add"]');
+    } else {
+      ok(await p2.isVisible("#chmAddr") && !(await p2.$("#chmTP")), "lookups on: 'Type the address' card");
+      await p2.screenshot({ path: path.join(OUT, "web-homes-add-lookup.png") });
+      await p2.fill("#chmAddr", "1190 Willow Ln, Erie, CO"); await p2.press("#chmAddr", "Enter");
+      await p2.waitForSelector("#homesPub .ah-found", { timeout: 8000 });
+      const lk = sent.find((b) => b.mode === "address" && b.address);
+      ok(lk && lk.public === true && lk.session && lk.turnstile === "tok-2", "website lookup goes with the human check");
+      ok(/Found 1190 Willow Ln/.test(await p2.textContent("#homesPub .ah-found")) && await p2.$("#homesPub .ah-found [data-more]"), "found box invites a screenshot for seller offers");
+      await p2.click('#homesPub [data-act="typeopen"]');
+      ok(await p2.isVisible("#chmTP"), "'Enter the numbers yourself' opens the form");
+    }
+    await c2.close();
+  }
   await browser.close();
   console.log(fail ? `${fail} FAILED` : "All passed");
   process.exit(fail ? 1 : 0);

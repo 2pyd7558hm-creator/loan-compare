@@ -6701,10 +6701,10 @@ function homesPublicView() {
   const q = (s) => document.querySelector(".intro " + s);
   q(".sample").textContent = "Estimates · not a rate quote";
   q("h1").innerHTML = "Compare homes <em>side by side</em>";
-  q("p").textContent = "Screenshot the listings you like. We'll line up the monthly payment and cash to close for each home, so you can see which one fits.";
+  q("p").textContent = "Snap the listings you like or type in an address. We'll line up the monthly payment and cash to close for each home, so you can see which one fits.";
   if (!document.querySelector(".intro .th-site")) document.querySelector(".intro").insertAdjacentHTML("beforeend", `<div class="th-site">${twoHomesArt()}<span class="th-sub">Let us help you run the math</span></div>`);
   const priv = document.querySelector(".disclosure .public-only");
-  if (priv) priv.innerHTML = "<strong>Your privacy.</strong> Your screenshots are read once to pull out the price, taxes, HOA and seller offers, then deleted. We never keep the pictures. The homes you add stay in this browser only. Nothing else is sent to us unless you send the \"Talk this over with Stephanie\" form; then we save the contact details and numbers you send so Stephanie can follow up.";
+  if (priv) priv.innerHTML = "<strong>Your privacy.</strong> Your screenshots are read once to pull out the price, taxes, HOA and seller offers, then deleted. We never keep the pictures. Addresses you type are looked up in public property records (through RentCast); the address goes to them, nothing about you does. The homes you add stay in this browser only. Nothing else is sent to us unless you send the \"Talk this over with Stephanie\" form; then we save the contact details and numbers you send so Stephanie can follow up.";
   $("hubSec").hidden = true; $("homesPub").hidden = false;
   lock(false);
   // compare-homes.js loads after this script: it mounts itself when it arrives (window.tmcHomesMountTo)
@@ -6947,7 +6947,7 @@ onScrollLayout();
 <script src="agent-cobrand.js?v=20261222c"></script>
 <script src="road.js?v=20261222a"></script>
 <script src="my-version.js?v=20261222a"></script>
-<script src="compare-homes.js?v=20261222d"></script>
+<script src="compare-homes.js?v=20261222e"></script>
 <script src="decide-together.js?v=20261222a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----

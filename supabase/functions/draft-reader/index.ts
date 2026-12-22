@@ -218,6 +218,8 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   if (body && body.mode === "homes") return homesTurn(origin, body, reply);
   // Client links: look a home up by its address (RentCast: listing + county tax record); the agent's "already seen" link
   if (body && body.mode === "address" && (body as { token?: unknown }).token) return addressTurn(origin, body, reply, false);
+  // The website's Compare homes: address lookup for anyone, only while ADDRESS_PUBLIC_ON=true (see addressTurn)
+  if (body && body.mode === "address" && body.public === true) return addressTurn(origin, body, reply, false, req);
   if (body && body.mode === "agent_seen") return agentSeenTurn(origin, body, reply);
   if (body && body.mode === "more") return moreTurn(origin, body, reply);
   // A client link's own version of the plan: prices, down payments and priorities only (my-version.js)
@@ -2585,7 +2587,7 @@ async function agentSeenTurn(origin: string | null, body: any, reply: (b: unknow
    Two RentCast lookups per home: the sale listing (price, HOA, beds/baths, new build) and the county property record
    (the latest year's property tax). Seller credits and buydowns aren't in any data service: those still come from a
    screenshot or the buyer. Key: RENTCAST_API_KEY (Supabase secret). Cap: RENTCAST_MAX_MONTH lookups a calendar month
-   (default 50, the free plan; each home uses 2). action "check" says whether it's on, without using a lookup.
+   (default 150: the free 50 + up to $20 of $0.20 overage, David 2026-12-22; each home uses 2). action "check" says whether it's on, without using a lookup.
    action "value" (signed-in staff only) is one lookup: see fromRentcastValue. */
 async function rentcast(path: string, q: Record<string, string>, key: string) {
   const r = await fetch("https://api.rentcast.io/v1/" + path + "?" + new URLSearchParams(q), { headers: { "X-Api-Key": key, Accept: "application/json" } });
@@ -2628,10 +2630,12 @@ export function fromRentcastValue(v: any) {
   };
 }
 // deno-lint-ignore no-explicit-any
-async function addressTurn(origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, staff: boolean) {
+async function addressTurn(origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, staff: boolean, req: Request | null = null) {
   const key = Deno.env.get("RENTCAST_API_KEY");
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   let cid: string | null = null;
+  const pub = !staff && !!req && body.public === true;
+  if (pub) return addressPublic(req!, origin, body, reply, admin, key);
   if (!staff) {
     if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
     const token = String(body.token || "");
@@ -2641,7 +2645,7 @@ async function addressTurn(origin: string | null, body: any, reply: (b: unknown,
     cid = cmp.id;
   }
   const month = new Date(); month.setUTCDate(1); month.setUTCHours(0, 0, 0, 0);
-  const cap = envInt("RENTCAST_MAX_MONTH", 50);
+  const cap = envInt("RENTCAST_MAX_MONTH", 150);
   const { count, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").gte("created_at", month.toISOString());
   const left = cErr ? 0 : Math.max(0, cap - (count || 0));
   if (body.action === "check") return reply({ on: !!key && !cErr && left >= 2 });
@@ -2672,6 +2676,62 @@ async function addressTurn(origin: string | null, body: any, reply: (b: unknown,
     await admin.from("listing_reads").insert({ comparison_id: cid, visitor: who, kind: "address" });
     prop = ps[0] || null;
   } catch (e) { console.error("rentcast failed", String(e).slice(0, 200)); return reply({ error: "lookup_failed" }, 502); }
+  if (!listing && !prop) return reply({ error: "not_found" }, 404);
+  return reply({ home: fromRentcast(listing, prop, typed) });
+}
+/* Website visitors (David 2026-12-22, "most people are going to do address"; OK'd pay-as-you-go up to $20 a month):
+   the same lookup, ADDRESS_PUBLIC_ON=false turns it off. RentCast has NO cap of its own (it bills $0.20 a request past
+   the free 50), so RENTCAST_MAX_MONTH (150 = 50 free + $20 of overage = about 75 homes) is the only ceiling.
+   The "I'm human" check (Turnstile, once a session, shared with the listing reader), then: ADDRESS_MAX_PER_VISITOR_DAY
+   lookups a visitor a day (default 6 = 3 homes), ADDRESS_PUBLIC_MAX_MONTH website lookups a month (default 100 = 50
+   homes), and RENTCAST_CLIENT_RESERVE lookups of the monthly cap kept for client links and staff (default 30).
+   Rows in listing_reads: kind "address", visitor "ip:<hash>". */
+export function publicAddressRoom(capLeft: number, webUsed: number, webCap: number, reserve: number) {
+  return Math.max(0, Math.min(capLeft - reserve, webCap - webUsed));
+}
+// deno-lint-ignore no-explicit-any
+async function addressPublic(req: Request, origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, admin: any, key: string | undefined) {
+  if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
+  const on = Deno.env.get("ADDRESS_PUBLIC_ON") !== "false" && Deno.env.get("COMPARE_HOMES_PUBLIC_ON") !== "false" && !!key;
+  const month = new Date(); month.setUTCDate(1); month.setUTCHours(0, 0, 0, 0);
+  const { count: all, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").gte("created_at", month.toISOString());
+  const { count: web } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").like("visitor", "ip:%").gte("created_at", month.toISOString());
+  const room = cErr ? 0 : publicAddressRoom(envInt("RENTCAST_MAX_MONTH", 150) - (all || 0), web || 0, envInt("ADDRESS_PUBLIC_MAX_MONTH", 100), envInt("RENTCAST_CLIENT_RESERVE", 30));
+  if (body.action === "check") return reply({ on: on && room >= 2 });
+  if (!on) return reply({ error: "off" }, 503);
+  if (room < 2) return reply({ error: "month_limit" }, 429);
+  const typed = String(body.address || "").replace(/\s+/g, " ").trim().slice(0, 160);
+  if (typed.length < 8 || !/\d/.test(typed)) return reply({ error: "bad_address" }, 400);
+  const session = String(body.session || "");
+  if (!/^[0-9a-f-]{36}$/i.test(session)) return reply({ error: "bad_session" }, 400);
+  const xff = (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const ip = req.headers.get("cf-connecting-ip") || xff[xff.length - 1] || "unknown";
+  const ipHash = await sha(ip + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
+  const tsSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+  if (tsSecret) {
+    const { data: seen } = await admin.from("ask_sessions").select("id").eq("id", session).maybeSingle();
+    if (!seen) {
+      const tok = String(body.turnstile || "");
+      if (!tok) return reply({ error: "human_check" }, 403);
+      const fd = new FormData(); fd.append("secret", tsSecret); fd.append("response", tok);
+      // deno-lint-ignore no-explicit-any
+      const v: any = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: fd }).then((r) => r.json()).catch(() => ({}));
+      if (!v.success) return reply({ error: "human_check" }, 403);
+      await admin.from("ask_sessions").insert({ id: session, ip_hash: ipHash });
+    }
+  }
+  const visitor = "ip:" + ipHash;
+  const { count: mine } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").eq("visitor", visitor).gte("created_at", new Date(Date.now() - 864e5).toISOString());
+  if ((mine || 0) + 2 > envInt("ADDRESS_MAX_PER_VISITOR_DAY", 6)) return reply({ error: "limit" }, 429);
+  let listing = null, prop = null;
+  try {
+    const ls = await rentcast("listings/sale", { address: typed, limit: "1" }, key!);
+    await admin.from("listing_reads").insert({ comparison_id: null, visitor, kind: "address" });
+    listing = ls[0] || null;
+    const ps = await rentcast("properties", { address: (listing && listing.formattedAddress) || typed, limit: "1" }, key!);
+    await admin.from("listing_reads").insert({ comparison_id: null, visitor, kind: "address" });
+    prop = ps[0] || null;
+  } catch (e) { console.error("rentcast (website) failed", String(e).slice(0, 200)); return reply({ error: "lookup_failed" }, 502); }
   if (!listing && !prop) return reply({ error: "not_found" }, 404);
   return reply({ home: fromRentcast(listing, prop, typed) });
 }
