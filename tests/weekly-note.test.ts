@@ -18,7 +18,7 @@ Deno.test("same person with two files is one client", () => {
   const y = buildNote({ ...rows, clients: [...rows.clients, twin], views: [...rows.views, { ...rows.views[0], comparison_id: "01b" }] }, NOW);
   assertEquals(y.clients, x.clients); assertEquals(y.ready.length, 3);
 });
-Deno.test("test names", () => { assert(isTest("Hub Test client") && isTest("John Test") && isTest("Stephanie Cramm")); assert(!isTest("Ann Testerman")); });
+Deno.test("test names", () => { assert(isTest("Hub Test client") && isTest("John Test") && isTest("Stephanie Cramm")); assert(!isTest("Ann Testerman") && !isTest("Pat Cramm")); assert(isTest("Any Name", "TMC-1006")); });
 Deno.test("a quiet week still reads well, and names are escaped", () => {
   const q = renderNote(buildNote({ clients: [], views: [], questions: [], homes: [], versions: [], asks: [] }, NOW)); assert(q.text.includes("No clients opened"));
   const e = renderNote(buildNote({ ...rows, clients: rows.clients.map((c) => c.id === "01" ? { ...c, client_name: "<b>Max</b>" } : c) }, NOW)); assert(!e.html.includes("<b>Max</b>"));
@@ -33,4 +33,8 @@ Deno.test("one or two reasons, home first; visit counts only when there's nothin
   const { text, html } = renderNote(x); assert(!/gift/i.test(text + html)); assert(text.indexOf("READY FOR A CALL") < text.indexOf("6 clients opened"));
   const v = rows.views[0], y = buildNote({ ...rows, questions: [], homes: [], versions: [], views: [6, 4, 2].map((d, i) => ({ ...v, visitor: i ? "b" : "a", started_at: new Date(NOW.getTime() - d * 864e5).toISOString() })) }, NOW);
   assertEquals(y.ready[0]?.why, ["opened it 3 times", "spent 21 minutes"]);
+});
+Deno.test("a phone that opened a practice file or two clients' links is ours, so its visits don't count", () => {
+  const from = (comparison_id: string, visitor: string) => ({ ...rows.views[0], comparison_id, visitor });
+  assertEquals(buildNote({ ...rows, views: [from("06", "ours"), from("01", "ours"), from("02", "both"), from("03", "both"), from("04", "client")] }, NOW).visits, 1);
 });

@@ -20,8 +20,10 @@ export const TOOLS: Record<string, string> = {
 };
 const MATTER: Record<string, string> = { cost: "lowest total cost", pay: "lowest payment", cash: "least cash to close", eq: "most equity" };
 
-// Made-up files (Hub Test client, John Test, samples) and David's and Stephanie's own
-export const isTest = (name: string) => /\b(test(er|ing)?|sample|demo|example|cramm)\b/i.test(name || "");
+// Made-up files (Hub Test client, John Test, samples), David's and Stephanie's own, and David's practice file (TMC-1006).
+// Other Cramms are family and can be real clients.
+const PRACTICE = ["TMC-1006"];
+export const isTest = (name: string, code?: string | null) => /\b(test(er|ing)?|sample|demo|example)\b|\b(david|stephanie)\b.*\bcramm\b/i.test(name || "") || PRACTICE.includes(code || "");
 // A real look: 10 seconds or more, and not mostly Stephanie or David presenting live
 const real = (v: View) => v.seconds >= 10 && (v.live_seconds || 0) < v.seconds * 0.7;
 const n = (x: number, one: string, many = one + "s") => `${x} ${x === 1 ? one : many}`;
@@ -52,10 +54,14 @@ export function toolSeconds(v: View, c: Client): Record<string, number> {
 export function buildNote(r: Rows, to: Date): Note {
   const end = to.getTime(), start = end - 7 * DAY, month = end - 30 * DAY;
   const inWeek = (t?: string | null) => !!t && Date.parse(t) >= start && Date.parse(t) < end;
-  const byId = new Map(r.clients.filter((c) => !isTest(c.client_name)).map((c) => [c.id, c]));
+  const byId = new Map(r.clients.filter((c) => !isTest(c.client_name, c.client_code)).map((c) => [c.id, c]));
   // One person can have several files with the same client code: count and show them once
   const person = (c: Client) => c.client_code || c.id;
-  const views = r.views.filter((v) => byId.has(v.comparison_id) && real(v) && Date.parse(v.started_at) < end);
+  // Our own phones that never signed in: any device that opened a practice file, or the links of two different clients
+  const opened = new Map<string, Set<string>>(), who = new Map(r.clients.map((c) => [c.id, c]));
+  for (const v of r.views) { const c = who.get(v.comparison_id); if (c && v.visitor) opened.set(v.visitor, (opened.get(v.visitor) || new Set()).add(byId.has(c.id) ? person(c) : "ours")); }
+  const ours = (d?: string | null) => { const o = d && opened.get(d); return !!o && (o.has("ours") || o.size > 1); };
+  const views = r.views.filter((v) => byId.has(v.comparison_id) && !ours(v.visitor) && real(v) && Date.parse(v.started_at) < end);
   const week = views.filter((v) => inWeek(v.started_at));
 
   const people = new Map<string, Client[]>();

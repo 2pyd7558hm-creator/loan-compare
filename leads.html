@@ -152,7 +152,7 @@ function draw() {
   if (!list.length) { $("list").innerHTML = `<div class="panel empty">${rows.length ? (show === "new" ? "No new leads right now. Nice work." : "Nothing here yet.") : "No website leads yet."}</div>`; return; }
   $("list").innerHTML = list.map((r) => {
     const done = r.status === "contacted", tel = r.phone ? escH(r.phone.replace(/[^\d+]/g, "")) : "";
-    const src = /workspace\.html|tool=/.test(r.page_url || "") ? "From a calculator" : "From the website chat";
+    const src = r.profile && r.profile.loan_check ? "Loan Estimate check" : /workspace\.html|tool=/.test(r.page_url || "") ? "From a calculator" : "From the website chat";
     const fx = facts(r.profile);
     return `<div class="panel lead${done ? " done" : ""}">
     <div class="lead-top"><div>
@@ -168,7 +168,7 @@ function draw() {
     ${r.conversation ? `<details><summary>Chat with the assistant</summary><pre class="chat">${escH(r.conversation)}</pre></details>` : ""}
     <details><summary>Consent on record</summary><p>${escH(r.consent_text)}</p><p>Agreed ${new Date(r.consent_at).toLocaleString()}${r.page_url ? " on " + escH(r.page_url) : ""}</p></details>
     <div class="actions">
-      <button type="button" data-act="toggle" data-id="${r.id}">${done ? "Mark as new" : "Mark contacted"}</button>
+      ${r.profile && r.profile.loan_check ? '<a href="loan-checks.html"><b>Price it</b></a> ' : ""}<button type="button" data-act="toggle" data-id="${r.id}">${done ? "Mark as new" : "Mark contacted"}</button>
       ${askDel === r.id ? `<span>Delete this lead for good?</span><button type="button" class="danger" data-act="delyes" data-id="${r.id}">Yes, delete</button><button type="button" data-act="delno">Keep it</button>`
         : `<button type="button" class="danger" data-act="del" data-id="${r.id}">Delete</button>`}
     </div></div>`;
