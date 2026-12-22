@@ -57,23 +57,56 @@
   const between = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi ? v : null;
 
   // "Pat Example and Sam Example" from the Applicants box on page 1 (a Closing Disclosure says Borrower). "" when unsure: they type it instead.
-  function namesOn(lines) {
-    const LAB = /^(?:APPLICANTS?|Borrowers?)\s*:?(?:\s+(.+))?$/, NEXT = /^(?:PROPERTY|SALE PRICE|Seller|Lender|(?:Est|App)\S* Prop\S*)\b/i, SIDE = /^(?:LOAN (?:TERM|TYPE|ID)|PURPOSE|PRODUCT|RATE LOCK|Loan Information)\b/i;
-    let at = null; for (const l of lines) for (const i of l.i) if (!at && LAB.test(i.s)) at = { l, i };
-    if (!at) return "";
-    const side = Math.min(...lines.flatMap((l) => l.i).filter((i) => SIDE.test(i.s) && i.x > at.i.x + 60).map((i) => i.x)); if (!isFinite(side)) return "";
-    const low = Math.max(-1e9, ...lines.filter((l) => l.y < at.l.y - 3.5 && l.i.some((i) => NEXT.test(i.s) && Math.abs(i.x - at.i.x) < 12)).map((l) => l.y)), got = [];
-    for (const l of lines.filter((l) => l.y <= at.l.y + 4 && l.y > low + 4)) {
-      const own = l === at.l && LAB.exec(at.i.s)[1], s = [own || "", ...l.i.filter((i) => i !== at.i && i.x > at.i.x + 12 && i.x < side - 4).map((i) => i.s)].join(" ").replace(/\s+/g, " ").trim();
-      if (!s) continue; if (/\d|P\.? ?O\.? BOX/i.test(s)) break; got.push(s); // the street starts here
+  // Lenders lay the box out differently: beside or below the label, word by word, all caps, "Last, First", or the address on the same line.
+  const squash = (s) => s.replace(/[\s:.]+/g, "").toUpperCase();
+  function labels(lines, re) { // every place a label starts, even when its words came apart
+    const out = [];
+    for (const l of lines) for (let a = 0; a < l.i.length; a++) {
+      if (a && re.test(squash(l.i[a - 1].s))) continue;
+      for (let b = a, t = ""; b < Math.min(l.i.length, a + 12); b++) { t += squash(l.i[b].s); if (re.test(t)) { out.push({ l, x: l.i[a].x, y: l.y, end: l.i[b].x, a, b }); break; } if (t.length > 24) break; }
     }
-    const people = got.join("\n").replace(/\n(?=(?:and|&)\s)/gi, " ").replace(/(\s(?:and|&)|,)\n/gi, "$1 ").split(/\n|;|\s+(?:and|&)\s+|,(?!\s*(?:Jr|Sr|I{2,3}|IV)\b)\s*/i).map((s) => s.replace(/^(?:and|&)\s+/i, "").replace(/[,\s]+$/, "").trim()).filter(Boolean);
-    const good = (s) => /^\p{L}[\p{L}\p{M}'’., -]{0,48}$/u.test(s) && s.split(" ").length <= 5 && !/\b(trust|llc|inc|corp|bank|lender|property|applicant|borrower|estate|company)\b/i.test(s);
-    // "Smith, John" would come apart as two single words, so the first may be one word only for "John and Jane Smith"
-    if (!people.length || people.length > 4 || !people.every(good) || !/ /.test(people[people.length - 1]) || people.length > 1 && !/ /.test(people[0]) && !/^\S+\s+(?:and|&)\s/i.test(got[0])) return "";
-    const tidy = (s) => /\p{Ll}/u.test(s) ? s : s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\bMc(\p{L})/gu, (_, b) => "Mc" + b.toUpperCase()).replace(/\b(Ii|Iii|Iv)$/, (x) => x.toUpperCase());
-    const all = people.map(tidy), join = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
-    return join(all).length <= 60 ? join(all) : join(all.slice(0, 2)).length <= 60 ? join(all.slice(0, 2)) : all[0].slice(0, 60);
+    return out;
+  }
+  const WHO = /^(?:CO-?)?(?:APPLICANT|BORROWER)(?:\(S\)|S)?$/, WHO_IN = /^\s*(?:APPLICANT|BORROWER)(?:\(S\)|S)?\s*:?\s+(?!signature)(\S.*)$/i;
+  const SIDE = /^(?:LOAN(?:TERM|TYPE|ID|INFORMATION)|PURPOSE|PRODUCT|RATELOCK)/, BELOW = /^(?:PROPERTY|SALEPRICE|APPRAISED|EST(?:IMATED)?PROP|PROPVALUE|SELLER|LENDER|LOANTERMS)/;
+  const one = (s) => s.trim().split(/\s+/).length === 1;
+  function people(text) { // one block of text -> names, or null when any part doesn't look like a name
+    const out = [];
+    for (const c of text.split(/\n|;|\/|\s+(?:and|&)\s+/i).map((s) => s.replace(/^(?:and|&)\s+/i, "").replace(/\s*\b(?:aka|a\.k\.a\.?|fka|nka)\b.*$/i, "").replace(/[,\s]+$/, "").trim()).filter(Boolean)) {
+      const p = c.split(/,(?!\s*(?:Jr|Sr|I{2,3}|IV)\b)\s*/i).map((s) => s.trim()).filter(Boolean);
+      if (p.length === 2 && one(p[0])) out.push(`${p[1]} ${p[0]}`); else out.push(...p); // "Smith, John"
+    }
+    const good = (s) => /^\p{L}[\p{L}\p{M}'’., -]{0,48}$/u.test(s) && s.split(/\s+/).length <= 6 && !/\b(trust|llc|inc|corp|bank|lender|property|applicants?|borrowers?|company|street|avenue|drive|suite|unit|apt)\b/i.test(s);
+    return out.length && out.length <= 4 && out.every(good) && !one(out[out.length - 1]) && (!one(out[0]) || out.length > 1) ? out : null;
+  }
+  function namesOn(lines) {
+    const at = [...labels(lines, WHO), ...lines.flatMap((l) => l.i.map((i, a) => ({ l, x: i.x, y: l.y, end: i.x, a, b: a, rest: (WHO_IN.exec(i.s) || [])[1] })).filter((i) => i.rest))].sort((a, b) => b.y - a.y);
+    for (const L of at) {
+      const side = Math.min(L.x + 290, ...labels(lines, SIDE).filter((s) => s.x > L.x + 60 && Math.abs(s.y - L.y) < 160).map((s) => s.x));
+      const low = Math.max(L.y - 100, ...labels(lines, BELOW).filter((s) => s.y < L.y - 3.5 && Math.abs(s.x - L.x) < 20).map((s) => s.y + 3.5));
+      let first = "", more = [], addr = false, seen = false;
+      for (const l of lines.filter((l) => l.y <= L.y + 5 && l.y > low)) {
+        const s = [l === L.l && L.rest || "", ...l.i.filter((i, k) => !(l === L.l && k >= L.a && k <= L.b) && i.x < side - 4 && (l.y < L.y - 3.5 ? i.x > L.x - 6 : i.x > L.end)).map((i) => i.s)].join(" ").replace(/\s+/g, " ").trim();
+        if (!s) continue;
+        if (/\d|P\.? ?O\.? BOX/i.test(s)) { // the address; a second person can follow it
+          if (l.y > L.y + 3.5) continue; // the date just above
+          const lead = s.split(/\s*(?:\d|P\.? ?O\.? BOX)/i)[0]; if (!first && !seen && people(lead)) first = lead;
+          seen = true; addr = !/\b\d{5}(?:-\d{4})?$/.test(s);
+        } else if (addr) continue; else if (!seen) first += (first ? "\n" : "") + s; else more.push(s);
+      }
+      const p = first && people(first.replace(/\n(?=(?:and|&)\s)/gi, " ").replace(/(\s(?:and|&)|,)\n/gi, "$1 ")); if (!p) continue;
+      for (const s of more) { const q = !one(s) && people(s); if (q) p.push(...q); }
+      const tidy = (s) => /\p{Ll}/u.test(s) ? s : s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\bMc(\p{L})/gu, (_, b) => "Mc" + b.toUpperCase()).replace(/\b(Ii|Iii|Iv)$/, (x) => x.toUpperCase());
+      const all = [...new Set(p.map(tidy))].slice(0, 4), join = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
+      return join(all).length <= 60 ? join(all) : join(all.slice(0, 2)).length <= 60 ? join(all.slice(0, 2)) : all[0].slice(0, 60);
+    }
+    return "";
+  }
+  // Preview only: the shape of the text around the Applicants box, with every letter and number covered, so a form we misread can be fixed without seeing it
+  function shapeOf(lines) {
+    const w = labels(lines, WHO)[0], top = w ? w.y + 40 : 1e9, near = lines.filter((l) => l.y <= top && (!w || l.y > w.y - 110)).slice(0, w ? 40 : 25);
+    const KEEP = /^(date|issued|applicants?|applicant\(s\)|borrowers?|property|sale|price|loan|term|purpose|product|type|id|#|rate|lock|estimate|closing|disclosure|and|&|seller|lender|appraised|estimated|est\.?|prop\.?|value)$/i;
+    return near.map((l) => `${Math.round(l.y)}: ` + l.i.map((i) => `[${Math.round(i.x)}] ` + i.s.split(/(\s+)/).map((t) => KEEP.test(t.replace(/:$/, "")) ? t : t.replace(/\p{Lu}/gu, "A").replace(/[\p{Ll}\p{Lo}]/gu, "a").replace(/\d/g, "9")).join("")).join("  ")).join("\n");
   }
   // "Pat Example and Sam Example" -> "Pat and Sam", for a greeting
   const firstNames = (s) => { const a = String(s || "").split(/,\s*|\s+(?:and|&)\s+/i).map((x) => x.trim().split(/\s+/)[0]).filter((x) => x && !/^(jr|sr|i{2,3}|iv)\.?$/i.test(x)); return a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || ""; };
@@ -105,7 +138,7 @@
       mi: between(R(/^Mortgage Insurance$/i, p1), 0, 20000) || 0, doc: p1 >= 0 && (/statement of final loan terms/i.test(t1) || !/Loan Estimate/i.test(t1)) ? "Closing Disclosure" : "", A, points: A === null ? null : ptLine ? between(ptLine, 0, A) || 0 : 0,
       credits: p2 < 0 ? null : between(R(/^Lender Credits$/i, p2), 0, 200000) || 0, cash: between(R(/^Estimated Cash to Close$/i, p1), 0, 20e6),
       apr: p3 < 0 ? null : between(R(/^Annual Percentage Rate(?: \(APR\))?$/i, p3), 0.5, 30),
-      names: p1 < 0 ? "" : namesOn(L[p1]),
+      names: p1 < 0 ? "" : namesOn(L[p1]), shape: p1 < 0 ? "Page 1 wasn't in the file." : shapeOf(L[p1]),
       penalty: /Prepayment Penalty\s+YES/i.test(t1), balloon: /Balloon Payment\s+YES/i.test(t1)
     };
     // Check it against itself: the payment must match the loan, rate and term, or the page asks instead of guessing
@@ -176,6 +209,6 @@
     return `She looks up the rate for you herself. Lenders post new ones on weekday mornings, so she’ll price yours once they’re out ${end ? "Monday" : h < 8 ? "this morning" : "tomorrow"}.`;
   }
 
-  const api = { STATES, pmt, bal, interest, cost5, aprOf, toLines, readPages, readLE, namesOn, firstNames, isoDate, market, theirs, ourApr, priced, whenShe };
+  const api = { STATES, pmt, bal, interest, cost5, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, whenShe };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LoanCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);

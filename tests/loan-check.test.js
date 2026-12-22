@@ -21,7 +21,15 @@ ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "
 // The Applicants box, in the ways lenders lay it out. Unsure = blank.
 const nm = (...rows) => LC.namesOn([["APPLICANTS", ...rows[0]], ...rows.slice(1).map((r) => ["", ...r])].map((r, k) => ({ y: 700 - k * 12, i: r.map((s, j) => ({ s, x: [40, 120, 200][j] })).filter((i) => i.s).concat(k ? [] : [{ s: "LOAN TERM", x: 320 }, { s: "30 years", x: 400 }]) })).concat([{ y: 600, i: [{ s: "PROPERTY", x: 40 }, { s: "Elm Court", x: 120 }] }]));
 const NAMES = [[nm(["JOHN Q MCDONALD"], ["MARY O'BRIEN-SMITH"], ["12 Elm St"]), "John Q McDonald and Mary O'Brien-Smith"], [nm(["Pat Example and"], ["Sam Example"], ["1 Lane"]), "Pat Example and Sam Example"], [nm(["John and Jane Smith"]), "John and Jane Smith"], [nm(["John", "Smith, Jr."], ["PO Box 4"]), "John Smith, Jr."],
-  [nm(["José Núñez"]), "José Núñez"], [nm(["Smith, John"]), ""], [nm(["The Smith Family Trust"]), ""], [nm(["1 Lane"]), ""], [nm([]), ""], [LC.namesOn([]), ""]];
+  [nm(["José Núñez"]), "José Núñez"], [nm(["Smith, John"]), "John Smith"], [nm(["SMITH, JOHN A AND SMITH, JANE"]), "John A Smith and Jane Smith"], [nm(["The Smith Family Trust"]), ""], [nm(["1 Lane"]), ""], [nm([]), ""], [LC.namesOn([]), ""]];
+const raw = (...L) => LC.namesOn(L.map(([y, ...i]) => ({ y, i: i.map(([x, s]) => ({ x, s })) })));
+NAMES.push([raw([712, [40, "DATE"], [66, "ISSUED"], [120, "11/30/2026"], [320, "LOAN"], [350, "TERM"], [400, "30"], [415, "years"]], [700, [40, "APPLICANTS"], [120, "PAT"], [145, "EXAMPLE"], [200, "AND"], [320, "PURPOSE"], [400, "Purchase"]], [690, [120, "SAM"], [145, "EXAMPLE"], [320, "PRODUCT"], [400, "Fixed Rate"]], [680, [120, "1 MADE UP LANE"]], [670, [120, "ANYTOWN,"], [170, "CO 80000"]], [655, [40, "PROPERTY"], [120, "22 PRETEND ST"]]), "Pat Example and Sam Example"],
+  [raw([700, [40, "Applicants"], [320, "LOAN TERM"]], [688, [40, "Pat Example"]], [676, [40, "1 Made Up Lane"]], [664, [40, "Anytown, CO 80000"]], [652, [40, "Sam Example"]], [640, [40, "9 Other Road"]], [628, [40, "Anytown, CO 80000"]], [610, [40, "Property"]], [598, [40, "Elm Court"]]), "Pat Example and Sam Example"],
+  [raw([700, [40, "APPLICANT(S):"], [120, "PAT EXAMPLE AND SAM EXAMPLE 1 MADE UP LANE, ANYTOWN, CO 80000"], [320, "PURPOSE Purchase"]], [688, [40, "SALE PRICE"], [120, "$500,000"]]), "Pat Example and Sam Example"],
+  [raw([704, [120, "Pat Example"]], [700, [40, "APPLICANTS"], [320, "PURPOSE"]], [692, [120, "1 Made Up Lane"]]), "Pat Example"],
+  [raw([700, [40, "APPLICANTS Pat Example"], [320, "PURPOSE"]], [688, [120, "PO Box 9"]]), "Pat Example"],
+  [raw([700, [40, "Applicant Signature: Pat Example"]]), ""], [raw([700, [40, "Jo Example"]], [688, [40, "PROPERTY"], [120, "Elm Court"]]), ""]);
+ok(!/Pat|Example|Lane|80000/.test(LC.shapeOf([{ y: 700, i: [{ x: 40, s: "APPLICANTS" }, { x: 120, s: "Pat Example 1 Lane 80000" }] }])) && /APPLICANTS/.test(LC.shapeOf([{ y: 700, i: [{ x: 40, s: "APPLICANTS" }] }])), "the preview's layout view covers every letter and number");
 for (const [a, b] of NAMES) ok(a === b, "names: " + (b || "unsure, left blank"), a);
 ok(LC.firstNames("John Smith, Jr. and Mary Lee") === "John and Mary" && LC.firstNames("Pat") === "Pat" && LC.firstNames("") === "", "first names for a greeting");
 const at = (s) => LC.whenShe(new Date(s)); // Mountain time
@@ -88,6 +96,7 @@ ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "
   await go('[data-go="taps"]'); await page.selectOption("[name=state]", "NY"); await go("#taps button.btn"); await page.waitForSelector("#taps", { state: "detached" }); t = await text(); ok(/We don’t lend in NY/.test(t) && !/today’s rates/.test(t), "not our state: no request form", t);
   await open(); await go('[data-go="hand"]'); await go("#fix button.btn"); await go('[data-go="taps"]'); await page.selectOption("[name=state]", "UT"); await go("#taps button.btn"); await page.waitForSelector("#taps", { state: "detached" }); ok(/teammate licensed in your state/.test(await text()), "teammate's state");
 
+  live = false; await add("page2"); await go('[data-go="taps"]'); await go("#taps button.btn"); await page.waitForSelector("#send"); ok(await page.inputValue("#fn") === "" && await page.isVisible("#shape"), "no page 1: blank, and the preview says why"); live = true;
   // Stephanie's side: page 1 only, then what the borrower opens
   live = false; const before = leads.length; await add("page1"); ok(await page.isVisible("#pre"), "preview says so"); await go('[data-go="taps"]'); await tap({ score: "740", live: "yes" }); await sendIt(); ok(/nothing was sent/.test(await h1()) && leads.length === before, "preview sends nothing");
   await go('a[href="loan-checks.html?example=1"]'); await page.waitForSelector(".req form"); t = await page.innerText("#list"); await shot("8-stephanie");
