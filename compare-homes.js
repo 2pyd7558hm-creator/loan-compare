@@ -92,6 +92,8 @@
   }
   const planKey = (h) => h ? [h.address || "", h.price, h.taxes, h.hoa, h.credit, h.credit_use, h.buydown].join("|") : "";
   let planOrig = null, planOn = "";
+  // The welcome's "picture yourself at <address>" (workspace.html drawHello): only a real street address, only when the plan uses that home
+  window.tmcPlanAddress = () => { const h = isClient() ? planHome() : null, a = h ? String(h.address || "").split(",")[0].trim() : ""; return /^\d+\S*\s+\S/.test(a) ? a : ""; };
   function planHome() { return homes.find((h) => h.inplan && h.status === "ok" && h.price > 0) || null; }
   // Client links: show the plan with their chosen home (or put Stephanie's numbers back)
   // Other calculators (Cost of waiting, Rent vs buy...) that have a home price take this home too
@@ -123,7 +125,7 @@
     if (!planOrig) { planOrig = {}; for (const c of file.calcs) planOrig[c.id] = JSON.parse(JSON.stringify(c.data)); }
     planOn = key;
     applyAll(h, planOrig);
-    paintPlanBar(h);
+    paintPlanBar(h); if (window.tmcHello) tmcHello();
   }
   /* A little drawing of each home (David 2026-12-19): we never keep the screenshot, so the reader notes a few facts
      (style, stories, garage, porch, color) and we draw it in our line style with the teal roofline. */
