@@ -106,7 +106,14 @@ const checkWhy = (page) => page.evaluate(() => {
     ok(!(await page.$(".oc-e")), `${tag}: no Edit button for clients`);
     ok(await page.evaluate((w) => document.documentElement.scrollWidth <= w, vp.width), `${tag}: no sideways scroll`);
     await page.screenshot({ path: `${OUT}/client-${tag}.png`, fullPage: true });
-    ok(/Jane Sample/.test(await page.textContent("#introFor")) && /Stephanie Cramm/.test(await page.textContent("#introTeam.solo")) && /243972/.test(await page.textContent("#introTeam")), `${tag}: welcome names the client and Stephanie`);
+    ok(/Jane Sample/.test(await page.textContent(".intro")) && /Stephanie Cramm/.test(await page.textContent("#introTeam.solo")) && /243972/.test(await page.textContent("#introTeam")), `${tag}: welcome names the client and Stephanie`);
+    const hello = () => page.evaluate(() => document.getElementById("ifName").textContent);
+    ok((await hello()) === "Jane, let's get you home." && /Prepared for Jane Sample/.test(await page.textContent(".intro .sample")), `${tag}: opens on the home, no address yet (${await hello()})`);
+    ok(await page.evaluate(async () => { const i = [...document.querySelectorAll("#introTeam .it-av.s img, .intro-with img")]; await Promise.all(i.map((x) => x.decode())); return i.length === 2 && i.every((x) => x.naturalWidth === 160); }), `${tag}: Stephanie's photo loads`);
+    const names = await page.evaluate(() => ["Jane & Tom Sample", "Jane Sample and Tom Sample", "Sample, Jane", "The Sample Family", "J. Sample", "Mary-Kate O'Sample", ""].map(firstNames).join("|"));
+    ok(names === "Jane & Tom|Jane & Tom|Jane|||Mary-Kate|", `${tag}: first names (${names})`);
+    const tagged = await page.evaluate(() => { const t = (f) => { state.scenarios.forEach(f); drawHello(); return document.getElementById("ifName").textContent; }; const r = [t((s) => { s.home_tag = "123 Main St"; }), t((s, i) => { if (i) delete s.home_tag; }), t((s) => { s.home_tag = "Home 1"; })]; t((s) => { delete s.home_tag; }); return r; });
+    ok(tagged[0] === "Jane, picture yourself at 123 Main St" && tagged[1] === "Jane, let's get you home." && tagged[2] === tagged[1], `${tag}: the address shows only when every option is for that home (${tagged})`);
     ok(await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect().top; return y("#introHomes") > y("#optCards"); }), `${tag}: Compare homes box sits under the answer`);
     const top = await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect().top + scrollY; return { team: y("#introTeam"), answer: y("#answerH"), tiles: y("#highlights"), next: y("#nextSteps"), calls: [...document.querySelectorAll('a[href="tel:+13039316776"]')].filter((a) => a.offsetParent && a.getBoundingClientRect().top + scrollY < y("#answerH")).length }; });
     ok(vp.width < 700 ? top.tiles < 480 && top.team > top.tiles && top.team < top.next : top.team < top.answer, `${tag}: ${vp.width < 700 ? "the answer is on the first screen, the team sits above Next steps" : "the team sits beside the name"} (${JSON.stringify(top)})`);

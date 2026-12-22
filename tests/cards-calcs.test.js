@@ -26,6 +26,12 @@ const top = async (page, sec, name) => { await page.evaluate((s) => scrollTo(0, 
     ok(!r.bad && r.wide <= 0, `${n}: rent vs buy has no broken numbers and fits the screen (${r.wide})`);
     ok(!r.inputs && /\$2,400 rent/.test(r.sum), `${n}: inputs start folded to one line (${r.sum})`);
     ok(/Home price/.test(r.summary) && /Rent/.test(r.summary), `${n}: the summary for Stephanie still lists the folded inputs${/Home price/.test(r.summary) ? "" : " " + JSON.stringify(r.summary)}`);
+    // Selling costs count (David 2026-12-21): this file has no sellPct (saved before), so it starts at 6%. Headline, bars, table and the line below agree
+    const sell = await page.evaluate(() => { const d = file.calcs.find((x) => x.id === "r1").data, T = (q) => document.querySelector("#rvbSec " + q).textContent.replace(/\s+/g, " "), out = {};
+      for (const [y, s] of [[7, 6], [10, 6], [5, 6], [7, 0]]) { d.years = y; d.sellPct = s; showCalc(); out[y + "/" + s] = { v: T(".rvb-hero > .v"), net: T(".rvb-net"), tbl: T("#rvbTable") }; } d.years = 7; d.sellPct = 6; showCalc(); return out; });
+    ok(/about even with renting\. Stay 10 years and you're \$[\d,]+ ahead|pulls ahead of renting at about 7 yr \d+ mo, even after paying to sell, and is \$[\d,]+ ahead by 10 years/.test(sell["7/6"].v) && /cost to sell/.test(sell["7/6"].tbl) && /in selling costs/.test(sell["7/6"].net), `${n}: 7 years counts selling (${sell["7/6"].v})`);
+    ok(/ahead of renting, even after paying to sell/.test(sell["10/6"].v) && /pulls ahead of renting at about 7 yr/.test(sell["5/6"].v), `${n}: 10 years ahead, 5 years says when (${sell["5/6"].v})`);
+    ok(/ahead of renting\.$/.test(sell["7/0"].v) && !/sell/i.test(sell["7/0"].v + sell["7/0"].tbl), `${n}: 0% leaves selling out`);
     await top(page, "#rvbSec", `rvb-${who}-${vp.width}`); await all(page, "#rvbSec", `rvb-all-${who}-${vp.width}`);
     const before = r.cards[0].v; await page.click('#rvbSec .rvb-seg [data-v="1"]'); r = await read(page, "#rvbSec");
     ok(r.cards[0].v !== before && !/cheaper/i.test(r.cards.map((c) => c.t).join()), `${n}: the year pills move the cards (${before} to ${r.cards[0].v})`);
@@ -47,6 +53,15 @@ const top = async (page, sec, name) => { await page.evaluate((s) => scrollTo(0, 
     ok(/wouldn't lower your payment/.test(r.a) && !r.w, `${n}: no savings today means no winner`);
     r = await page.evaluate(() => { file.active = "w1"; const c = file.calcs.find((x) => x.id === "w1"); c.data.appr = -5; showCalc(); const a = document.querySelector("#cowSec .rvb-hero").textContent, w = !!document.querySelector("#cowSec .oc.win"); return { a, w, k: apprOf(c.data) }; });
     ok(r.k >= 0 || (/wouldn't cost you equity/.test(r.a) && !r.w), `${n}: falling home values are not sold as a win (${r.k})`);
+    // Debt consolidation: the lifetime interest sits beside the monthly savings (checked against a separate month-by-month sum)
+    const debt = await page.evaluate(() => { addCalc("debt", null, true); const c = file.calcs.find((x) => x.kind === "debt"), d = c.data; Object.assign(d, { mBal: 320000, mRate: 7.25, mYears: 27, rate: 6.875, term: 30, cc: 6000 }); activate(c.id);
+      const run = (b, r, p) => { let t = 0, k = 0; while (b > 0.005 && k++ < 2000) { const i = b * r / 1200; t += i; b = b + i - p; } return t; }, P = (l, r, y) => l * r / 1200 / (1 - Math.pow(1 + r / 1200, -y * 12));
+      const now = run(320000, 7.25, P(320000, 7.25, 27)) + d.debts.reduce((a, x) => a + run(x.bal, x.rate, x.pay), 0), L = 375000, aft = run(L, 6.875, P(L, 6.875, 30));
+      const read = () => [...document.querySelectorAll("#debtHl .hl")][1].textContent.replace(/\s+/g, " "), t = read(); d.debts[0].pay = 100; showCalc(); const stuck = read(); d.debts[0].pay = 540; showCalc();
+      return { t, stuck, want: usd.format(aft - now), wide: document.documentElement.scrollWidth - innerWidth }; });
+    ok(debt.t.includes(debt.want + " more") && /Keep paying today's \$[\d,]+ a month and it's/.test(debt.t) && debt.wide <= 0, `${n}: debt shows lifetime interest (${debt.t})`);
+    ok(/Credit card never gets paid off/.test(debt.stuck), `${n}: a payment that never pays a debt off is said plainly`);
+    await page.locator("#debtHl").screenshot({ path: `${OUT}/debt-${who}-${vp.width}.png` });
     if (who === "staff") {
       const o = await page.evaluate(() => { addCalc("rvb"); return !document.querySelector("#rvbSec").classList.contains("in-fold"); });
       ok(o, "staff: a calculator you just added opens with its inputs showing");

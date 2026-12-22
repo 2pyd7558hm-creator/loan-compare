@@ -9,6 +9,8 @@
   const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const initials = (n) => String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
   const digits = (p) => String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  const FACE = "img/stephanie-headshot.jpg"; // same headshot as the website's About section
+  const photoOk = (a) => !!(a && a.photo && /^data:image\/(jpeg|png|webp);base64,/.test(a.photo));
   const fileOk = () => typeof file !== "undefined" && file;
   // The agent the client link may show (staff can hide them with "Show on the client link")
   window.tmcAgent = function () {
@@ -62,17 +64,17 @@
     const div = document.createElement("div");
     div.className = "intro-team" + (a ? "" : " solo"); div.id = "introTeam";
     div.innerHTML = `<div class="it-k">${a ? "YOUR HOME TEAM" : "HERE WHEN YOU NEED US"}</div><div class="it-pp">
-      <div class="it-p"><span class="it-av s" aria-hidden="true">SC</span><span class="it-who"><b>Stephanie Cramm</b><small>Your loan officer</small><small class="it-n">(303) 931-6776</small><i>NMLS #243972</i></span>
+      <div class="it-p"><span class="it-av s" aria-hidden="true"><img src="${FACE}" alt="" width="46" height="46"></span><span class="it-who"><b>Stephanie Cramm</b><small>Your loan officer</small><small class="it-n">(303) 931-6776</small><i>NMLS #243972</i></span>
         <span class="it-ct"><a href="tel:+13039316776" aria-label="Call Stephanie">Call</a><a href="sms:+13039316776" aria-label="Text Stephanie">Text</a></span></div>${!a ? "" : `
-      <div class="it-p"><span class="it-av a" aria-hidden="true">${a.photo && /^data:image\/(jpeg|png|webp);base64,/.test(a.photo) ? `<img src="${a.photo}" alt="">` : esc(initials(a.name))}</span>
+      <div class="it-p"><span class="it-av a" aria-hidden="true">${photoOk(a) ? `<img src="${a.photo}" alt="">` : esc(initials(a.name))}</span>
         <span class="it-who"><b>${esc(a.name)}</b><small>Your agent${a.broker ? " · " + esc(a.broker) : ""}</small>${a.license ? `<i>License #${esc(a.license)}</i>` : ""}</span>
         ${ap.length === 10 ? `<span class="it-ct"><a href="tel:+1${ap}" aria-label="Call ${esc(a.name)}">Call</a><a href="sms:+1${ap}" aria-label="Text ${esc(a.name)}">Text</a></span>` : ""}</div>`}</div>`;
     document.body.classList.add("has-team");
-    // An agent on the file still shows up top on phones, as one line that goes to the team card
+    // Phones: the faces up top as one line that goes to the team card (Stephanie's photo: David 2026-12-21)
     const was = intro.querySelector(".intro-with"); if (was) was.remove();
-    if (a) {
+    {
       const w = document.createElement("button"); w.type = "button"; w.className = "intro-with";
-      w.innerHTML = `With <b>Stephanie Cramm</b> and <b>${esc(a.name)}</b>`;
+      w.innerHTML = `<span class="iw-f"><img src="${FACE}" alt="">${photoOk(a) ? `<img src="${a.photo}" alt="">` : ""}</span><span>With <b>Stephanie Cramm</b>${a ? ` and <b>${esc(a.name)}</b>` : ""}</span>`;
       w.addEventListener("click", () => div.scrollIntoView({ behavior: "smooth", block: "center" }));
       intro.appendChild(w);
     }
