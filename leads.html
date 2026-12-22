@@ -116,7 +116,7 @@ details { font-size: 14px; margin-top: 6px } details summary { cursor: pointer; 
     <a href="workspace.html">Back to workspace</a>
   </div>
   <div class="panel" id="needLogin" hidden><p>Please <a href="workspace.html?back=leads.html"><b>sign in</b></a>. You'll come right back to this page.</p></div>
-  <div class="filters" id="filters" role="group" aria-label="Show"><button type="button" data-f="new" aria-pressed="true">New</button><button type="button" data-f="contacted" aria-pressed="false">Contacted</button><button type="button" data-f="all" aria-pressed="false">All</button></div>
+  <div class="filters" id="filters" role="group" aria-label="Show"><button type="button" data-f="new" aria-pressed="true">New</button><button type="button" data-f="contacted" aria-pressed="false">Contacted</button><button type="button" data-f="all" aria-pressed="false">All</button><button type="button" data-f="archived" aria-pressed="false">Archived</button></div>
   <div id="list"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -125,7 +125,7 @@ const sb = supabase.createClient("https://qrtyewmkarwtphcoqlko.supabase.co", "sb
 const $ = (id) => document.getElementById(id);
 const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const money = (v) => v > 0 ? "$" + Math.round(v).toLocaleString() : "";
-let rows = [], askDel = null;
+let every = [], askDel = null;
 // Programs from the lender directory that may fit this lead's situation (matched privately on the server; never shown to the visitor)
 function matches(m) {
   if (!m || (!m.fits?.length && !m.call?.length)) return m && m.verdict === "none" ? `<p class="meta">Product check: no program matched yet</p>` : "";
@@ -146,9 +146,11 @@ function facts(p) {
 let show = "new";
 const WIDE = new Set(["Income note", "Situation", "Who"]);
 function draw() {
-  const n = { new: rows.filter((r) => r.status !== "contacted").length, contacted: rows.filter((r) => r.status === "contacted").length, all: rows.length };
+  // Loan Estimate requests are kept at least 5 years: archived, never deleted (David 2026-12-22, SQL 040)
+  const old = every.filter((r) => r.archived_at), rows = every.filter((r) => !r.archived_at);
+  const n = { new: rows.filter((r) => r.status !== "contacted").length, contacted: rows.filter((r) => r.status === "contacted").length, all: rows.length, archived: old.length };
   $("filters").querySelectorAll("button").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.f === show)); b.innerHTML = b.textContent.replace(/\s*\d+$/, "") + `<span class="n">${n[b.dataset.f]}</span>`; });
-  const list = rows.filter((r) => show === "all" || (show === "contacted" ? r.status === "contacted" : r.status !== "contacted"));
+  const list = show === "archived" ? old : rows.filter((r) => show === "all" || (show === "contacted" ? r.status === "contacted" : r.status !== "contacted"));
   if (!list.length) { $("list").innerHTML = `<div class="panel empty">${rows.length ? (show === "new" ? "No new leads right now. Nice work." : "Nothing here yet.") : "No website leads yet."}</div>`; return; }
   $("list").innerHTML = list.map((r) => {
     const done = r.status === "contacted", tel = r.phone ? escH(r.phone.replace(/[^\d+]/g, "")) : "";
@@ -169,21 +171,22 @@ function draw() {
     <details><summary>Consent on record</summary><p>${escH(r.consent_text)}</p><p>Agreed ${new Date(r.consent_at).toLocaleString()}${r.page_url ? " on " + escH(r.page_url) : ""}</p></details>
     <div class="actions">
       ${r.profile && r.profile.loan_check ? '<a href="loan-checks.html"><b>Price it</b></a> ' : ""}<button type="button" data-act="toggle" data-id="${r.id}">${done ? "Mark as new" : "Mark contacted"}</button>
-      ${askDel === r.id ? `<span>Delete this lead for good?</span><button type="button" class="danger" data-act="delyes" data-id="${r.id}">Yes, delete</button><button type="button" data-act="delno">Keep it</button>`
+      ${r.profile && r.profile.loan_check ? `<button type="button" data-act="archive" data-id="${r.id}">${r.archived_at ? "Put back" : "Archive"}</button>` : askDel === r.id ? `<span>Delete this lead for good?</span><button type="button" class="danger" data-act="delyes" data-id="${r.id}">Yes, delete</button><button type="button" data-act="delno">Keep it</button>`
         : `<button type="button" class="danger" data-act="del" data-id="${r.id}">Delete</button>`}
     </div></div>`;
   }).join("");
 }
 $("filters").addEventListener("click", (e) => { const b = e.target.closest("button[data-f]"); if (b) { show = b.dataset.f; draw(); } });
 async function load() {
-  const { data, error } = await sb.from("web_leads").select("*").order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await sb.from("web_leads").select("*").order("created_at", { ascending: false }).limit(1000);
   if (error) { $("list").innerHTML = `<div class="panel">Couldn't load leads: ${escH(error.message)}</div>`; return; }
-  rows = data; draw();
+  every = data; draw();
 }
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
-  const id = b.dataset.id, r = rows.find((x) => x.id === id);
+  const id = b.dataset.id, r = every.find((x) => x.id === id);
   if (b.dataset.act === "toggle") { await sb.from("web_leads").update({ status: r.status === "contacted" ? "new" : "contacted" }).eq("id", id); return load(); }
+  if (b.dataset.act === "archive") { await sb.from("web_leads").update({ archived_at: r.archived_at ? null : new Date().toISOString() }).eq("id", id); return load(); }
   if (b.dataset.act === "del") { askDel = id; return draw(); }
   if (b.dataset.act === "delno") { askDel = null; return draw(); }
   if (b.dataset.act === "delyes") { askDel = null; await sb.from("web_leads").delete().eq("id", id); return load(); }
