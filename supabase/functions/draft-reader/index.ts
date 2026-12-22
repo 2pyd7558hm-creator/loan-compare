@@ -2540,7 +2540,8 @@ async function agentSeenTurn(origin: string | null, body: any, reply: (b: unknow
    Two RentCast lookups per home: the sale listing (price, HOA, beds/baths, new build) and the county property record
    (the latest year's property tax). Seller credits and buydowns aren't in any data service: those still come from a
    screenshot or the buyer. Key: RENTCAST_API_KEY (Supabase secret). Cap: RENTCAST_MAX_MONTH lookups a calendar month
-   (default 50, the free plan; each home uses 2). action "check" says whether it's on, without using a lookup. */
+   (default 50, the free plan; each home uses 2). action "check" says whether it's on, without using a lookup.
+   action "value" (signed-in staff only) is one lookup: see fromRentcastValue. */
 async function rentcast(path: string, q: Record<string, string>, key: string) {
   const r = await fetch("https://api.rentcast.io/v1/" + path + "?" + new URLSearchParams(q), { headers: { "X-Api-Key": key, Accept: "application/json" } });
   if (r.status === 404) return [];
@@ -2568,6 +2569,19 @@ export function fromRentcast(listing: any, prop: any, typed: string) {
     new_build: newBuild, builder: String((L.builder && (L.builder.development || L.builder.name)) || "").slice(0, 80), lot_only_tax: !!lotOnly,
   };
 }
+// Home value (staff only, home report after closing, David 2026-12-21): RentCast's estimate, its range, and the last
+// recorded sale. One lookup. An estimate for marketing, never an appraisal and never used for a loan decision.
+// deno-lint-ignore no-explicit-any
+export function fromRentcastValue(v: any) {
+  const n = (x: unknown) => { const r = Math.round(Number(x) || 0); return r >= 10000 && r <= 50000000 ? r : 0; };
+  const S = (v && v.subjectProperty) || {};
+  return {
+    value: n(v && v.price), low: n(v && v.priceRangeLow), high: n(v && v.priceRangeHigh),
+    last_sale_price: n(S.lastSalePrice), last_sale_date: String(S.lastSaleDate || "").slice(0, 10),
+    type: String(S.propertyType || "").slice(0, 40), sqft: Math.max(0, Math.round(Number(S.squareFootage) || 0)),
+    comps: Array.isArray(v && v.comparables) ? v.comparables.length : 0,
+  };
+}
 // deno-lint-ignore no-explicit-any
 async function addressTurn(origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, staff: boolean) {
   const key = Deno.env.get("RENTCAST_API_KEY");
@@ -2587,7 +2601,8 @@ async function addressTurn(origin: string | null, body: any, reply: (b: unknown,
   const left = cErr ? 0 : Math.max(0, cap - (count || 0));
   if (body.action === "check") return reply({ on: !!key && !cErr && left >= 2 });
   if (!key || cErr) return reply({ error: "off" }, 503);
-  if (left < 2) return reply({ error: "month_limit" }, 429);
+  const valueOnly = staff && body.action === "value";
+  if (left < (valueOnly ? 1 : 2)) return reply({ error: "month_limit" }, 429);
   const typed = String(body.address || "").replace(/\s+/g, " ").trim().slice(0, 160);
   if (typed.length < 8 || !/\d/.test(typed)) return reply({ error: "bad_address" }, 400);
   if (cid) {
@@ -2595,6 +2610,14 @@ async function addressTurn(origin: string | null, body: any, reply: (b: unknown,
     if ((mine || 0) >= envInt("ADDRESS_MAX_PER_LINK_DAY", 12)) return reply({ error: "limit" }, 429);
   }
   const who = staff ? "staff" : body.staff_device === true ? "staff" : null;
+  if (valueOnly) {
+    try {
+      const v = (await rentcast("avm/value", { address: typed }, key))[0] || null;
+      await admin.from("listing_reads").insert({ comparison_id: null, visitor: who, kind: "address" });
+      const home = fromRentcastValue(v);
+      return home.value ? reply({ home, left: left - 1 }) : reply({ error: "not_found", left: left - 1 }, 404);
+    } catch (e) { console.error("rentcast value failed", String(e).slice(0, 200)); return reply({ error: "lookup_failed" }, 502); }
+  }
   let listing = null, prop = null;
   try {
     const ls = await rentcast("listings/sale", { address: typed, limit: "1" }, key);
