@@ -138,6 +138,7 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
       `<div class="tt-m">` + CHAT.map((t) => `<a href="${esc(t.href)}"${isOn(t) ? ' aria-current="page"' : ""}><span>${esc(t.label)}</span>${t.leads ? '<span class="tt-badge" data-leads-row hidden></span>' : ""}</a>`).join("") + `</div>` +
       `<a href="workspace.html?settings=1"${page === "workspace.html" && q.has("settings") ? ' aria-current="page"' : ""} title="Fee templates and Quick starts: things you set up once">Settings</a>` +
       `<a href="home-reports.html"${page === "home-reports.html" ? ' aria-current="page"' : ""} title="The monthly home report for past clients (made-up clients for now)">Home reports</a>` +
+      `<a href="partners.html"${page === "partners.html" || page === "openhouse.html" ? ' aria-current="page"' : ""} title="Each agent's own page of our tools, and open house sheets">Agent pages</a>` +
       `<button type="button" data-signout>Sign out</button></div></details>`) +
       `</div>`;
     // The page's own email + Sign out now live in the account menu
