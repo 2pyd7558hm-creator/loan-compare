@@ -1989,6 +1989,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <path class="ln l4" pathLength="1" d="M128,302 V264 H150 V302 M176,262 H212 V286 H176 Z M194,262 V286"/></g>
       <rect class="pane" x="158" y="218" width="11" height="10" fill="#3CC0C1"/><rect class="pane" x="172" y="230" width="11" height="10" fill="#3CC0C1"/></svg>
   </div>
+  <p id="theirsNote" hidden style="margin:14px 0;background:#fff;border-left:4px solid #3CC0C1;border-radius:10px;padding:12px 14px;font-size:16px;font-weight:600">This is your offer from another lender, using the numbers you gave us. It isn't a loan offer or a rate from us.</p>
   <div class="homes-pub-box" id="homesPub" hidden></div>
   <!-- Settings (workspace redesign step 5, 2026-12-21): things set up once, reached from the account menu (workspace.html?settings=1).
        The fee template and Quick start editors move in here; their "Manage" links stay where they're used. -->
@@ -3788,6 +3789,10 @@ function drawIntro() {
   } else {
     q(".sample").textContent = ro ? "Prepared for" : "Estimates · not a rate quote"; q("h1").textContent = m.title(c.data); q("p").textContent = m.intro(c.data);
   }
+  // Their loan from another lender, sent back when we couldn't beat it (Loan Estimate check, David 2026-12-22): say whose offer it is, always in view
+  const theirs = !!c.theirs && (c.kind !== "compare" || state.scenarios.length === 1);
+  if (theirs && ro && c.kind === "compare" && !(state.frefi && state.frefi.on && state.frefi.view === "fr")) q("h1").innerHTML = "Your loan, <em>made easier to use</em>";
+  $("theirsNote").hidden = !theirs;
   // Client links: one quiet line; what the tool does waits behind a small (i) (David 2026-12-22: too noisy, too wordy)
   document.querySelector(".intro").classList.remove("say");
   if (ro && q("p").textContent) q("h1").insertAdjacentHTML("beforeend", ' <button type="button" class="intro-i" aria-expanded="false" aria-label="What this shows"></button>');
