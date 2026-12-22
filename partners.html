@@ -328,7 +328,7 @@ $("list").addEventListener("click", async (e) => {
   const say = (t, err) => { msg.className = "msg" + (err ? " err" : ""); msg.textContent = t; };
   if (b.dataset.act === "copy") { try { await navigator.clipboard.writeText(SITE + r.slug); b.textContent = "Copied ✓"; } catch (er) { b.textContent = "Select the link and copy"; } setTimeout(() => { b.textContent = "Copy link"; }, 2000); return; }
   if (b.dataset.act === "photo") { photoFor = id; $("photoIn").click(); return; }
-  if (b.dataset.act === "nophoto") { await sb.from("partner_agents").update({ photo: null, photo_source: null, photo_ok_at: null, updated_at: new Date().toISOString() }).eq("id", id); Object.assign(r, { photo: null, photo_source: null, photo_ok_at: null }); return draw(); }
+  if (b.dataset.act === "nophoto") { const { error } = await sb.from("partner_agents").update({ photo: null, photo_source: null, photo_ok_at: null, updated_at: new Date().toISOString() }).eq("id", id); if (error) return say("The photo wasn't removed: " + error.message, true); Object.assign(r, { photo: null, photo_source: null, photo_ok_at: null }); return draw(); }
   if (b.dataset.act === "findpic") {
     const p = pics[id] = pics[id] || {}; p.url = d.querySelector("[data-picurl]").value.trim();
     if (!p.url) { p.msg = "Please paste the agent's web page link."; p.err = true; return draw(); }
@@ -372,9 +372,11 @@ $("photoIn").addEventListener("change", async (e) => {
   const url = URL.createObjectURL(f), id = photoFor;
   try {
     const photo = await square160(url), up = { photo, photo_source: null, photo_ok_at: null, updated_at: new Date().toISOString() };
-    await sb.from("partner_agents").update(up).eq("id", id);
-    const r = rows.find((x) => x.id === id); if (r) Object.assign(r, up); draw();
-  } finally { URL.revokeObjectURL(url); }
+    const { error } = await sb.from("partner_agents").update(up).eq("id", id);
+    if (error) throw new Error(error.message);
+    const r = rows.find((x) => x.id === id); if (r) Object.assign(r, up); pics[id] = { msg: "Photo saved. The page shows it right away." }; draw();
+  } catch (er) { pics[id] = { msg: "The photo wasn't saved: " + (er.message === "not_image" ? "that file couldn't be read as a picture." : er.message) + " Please try again.", err: true }; draw(); }
+  finally { URL.revokeObjectURL(url); }
 });
 (async () => {
   const { data } = await sb.auth.getSession();

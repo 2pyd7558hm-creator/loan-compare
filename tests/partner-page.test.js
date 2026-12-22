@@ -26,9 +26,10 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
   });
   await page.route("**/cdn.jsdelivr.net/npm/@supabase/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
   await page.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com|pages\.dev/, (r) => r.abort());
+  let cardNow = CARD;
   await page.route("**/rest/v1/rpc/partner_page", (r) => {
     const b = JSON.parse(r.request().postData() || "{}"); rpcs.push(b);
-    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(b.p_slug === "jenna-ross" ? CARD : null) });
+    r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(b.p_slug === "jenna-ross" ? cardNow : null) });
   });
   await page.route("**/rest/v1/**", (r) => r.request().url().includes("partner_page") ? r.fallback() : r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.route("**/functions/v1/draft-reader", async (r) => {
@@ -54,7 +55,7 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
   await page.click(".t[href*='tool=aff']");
   await page.waitForSelector(".pt-bar", { timeout: 15000 });
   ok(/From Jenna Ross's page/.test(await page.textContent(".pt-bar")), "the tool shows where it came from");
-  ok(rpcs.length === 1, "no second visit counted (card kept for this visit)");
+  ok(rpcs.filter((x) => x.p_count).length === 1, "no second visit counted (the tool only checks for changes)");
   // With numbers filled in (the answer shows, then Next steps)
   await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=aff&site=new&partner=jenna-ross&income=120000&down=40000");
   await page.waitForSelector(".pt-bar", { timeout: 15000 });
@@ -76,6 +77,26 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
   await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=aff&site=new");
   await page.waitForSelector("#talkBtn", { state: "attached" }); await page.waitForTimeout(800);
   ok(!(await page.$(".pt-bar")), "no agent bar without ?partner");
+
+  // Staff add a photo after the buyer opened the page: going back shows it, without counting another visit
+  const PHOTO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==";
+  cardNow = Object.assign({}, CARD, { photo: PHOTO });
+  await page.goto("https://compare.thatmortgagecouple.com/a/jenna-ross");
+  await page.waitForSelector(".hero .team img[src^='data:image/jpeg']", { timeout: 10000 }).catch(() => {});
+  ok(!!(await page.$(".hero .team img[src^='data:image/jpeg']")), "a photo added later shows on the page");
+  ok(rpcs.filter((x) => x.p_count).length === 1, "still one visit counted");
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=aff&site=new&partner=jenna-ross");
+  await page.waitForSelector(".pt-bar img", { timeout: 10000 }).catch(() => {});
+  ok(!!(await page.$(".pt-bar img")), "and on the tool's bar");
+  // The page is turned off while the buyer has it open
+  cardNow = null;
+  await page.reload();
+  await page.waitForFunction(() => !document.querySelector(".pt-bar"), null, { timeout: 10000 }).catch(() => {});
+  ok(!(await page.$(".pt-bar")) && await page.evaluate(() => window.tmcPartner === null), "a page turned off: the tool drops the agent bar");
+  await page.goto("https://compare.thatmortgagecouple.com/a/jenna-ross");
+  await page.waitForSelector(".gone", { timeout: 10000 }).catch(() => {});
+  ok(!!(await page.$(".gone")), "and the agent page says it isn't available");
+  cardNow = CARD;
 
   // An unknown or switched-off agent
   await page.goto("https://compare.thatmortgagecouple.com/partner.html?a=nobody-here");
