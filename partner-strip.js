@@ -38,16 +38,21 @@
       consent.parentNode.insertBefore(l, consent);
     }
   }
-  let card = null;
-  try { card = JSON.parse(sessionStorage.getItem("tmc_partner_card:" + slug) || "null"); } catch (e) { card = null; }
-  const go = () => { if (card) paint(card); };
-  if (card) { document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", go) : go(); return; }
+  // Show this visit's saved card at once, then always ask for the latest (photo or details may have changed, or the page
+  // may have been turned off). Never counts a visit (the agent's page did that).
+  const KEYC = "tmc_partner_card:" + slug;
+  let cached = null; try { cached = sessionStorage.getItem(KEYC); } catch (e) { cached = null; }
+  const when = (fn) => { document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", fn) : fn(); };
+  const clear = () => { document.querySelectorAll(".pt-bar, .pt-tell").forEach((el) => el.remove()); };
+  if (cached) { try { const c = JSON.parse(cached); when(() => paint(c)); } catch (e) { cached = null; } }
   fetch("https://qrtyewmkarwtphcoqlko.supabase.co/rest/v1/rpc/partner_page", { method: "POST",
     headers: { "Content-Type": "application/json", apikey: "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT", Authorization: "Bearer sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT" },
     body: JSON.stringify({ p_slug: slug, p_count: false }) })
-    .then((r) => r.ok ? r.json() : null).then((a) => {
-      if (!a || !a.name) { window.tmcPartner = null; return; }
-      card = a; try { sessionStorage.setItem("tmc_partner_card:" + slug, JSON.stringify(a)); } catch (e) { /* private mode */ }
-      document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", go) : go();
-    }).catch(() => { window.tmcPartner = null; });
+    .then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then((a) => {
+      if (!a || !a.name) { try { sessionStorage.removeItem(KEYC); } catch (e) {} window.tmcPartner = null; when(clear); return; }
+      const fresh = JSON.stringify(a);
+      try { sessionStorage.setItem(KEYC, fresh); } catch (e) { /* private mode */ }
+      if (fresh === cached) return;
+      when(() => { const tick = document.getElementById("tPartner"), was = tick && tick.checked; clear(); paint(a); const t2 = document.getElementById("tPartner"); if (t2 && was) t2.checked = true; });
+    }).catch(() => { if (!cached) window.tmcPartner = null; });
 })();

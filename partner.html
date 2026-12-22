@@ -120,16 +120,19 @@ a { color: var(--deep) }
         <a class="btn" href="sms:+1${STEPH.phone}&body=${hello}">Text Stephanie</a></section>` + foot(a);
   }
   if (!slug) return gone();
-  const cached = sessionStorage.getItem("tmc_partner_card:" + slug);
-  const card = cached ? JSON.parse(cached) : null;
-  if (card) { draw(card); return; }
+  // Show this visit's saved card at once, but always ask for the latest (photo or details may have changed, or the page
+  // may have been turned off). The visit is counted only on the first load of the visit.
+  const KEYC = "tmc_partner_card:" + slug;
+  let cached = null; try { cached = sessionStorage.getItem(KEYC); } catch (e) { /* private mode */ }
+  if (cached) { try { draw(JSON.parse(cached)); } catch (e) { cached = null; } }
   fetch(SUPABASE_URL + "/rest/v1/rpc/partner_page", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY },
-    body: JSON.stringify({ p_slug: slug, p_count: true }) })
-    .then((r) => r.ok ? r.json() : null).then((a) => {
-      if (!a || !a.name) return gone();
-      try { sessionStorage.setItem("tmc_partner_card:" + slug, JSON.stringify(a)); } catch (e) { /* private mode */ }
-      draw(a);
-    }).catch(gone);
+    body: JSON.stringify({ p_slug: slug, p_count: !cached }) })
+    .then((r) => { if (!r.ok) throw new Error("http " + r.status); return r.json(); }).then((a) => {
+      if (!a || !a.name) { try { sessionStorage.removeItem(KEYC); } catch (e) {} return gone(); }
+      const fresh = JSON.stringify(a);
+      try { sessionStorage.setItem(KEYC, fresh); } catch (e) { /* private mode */ }
+      if (fresh !== cached) draw(a);
+    }).catch(() => { if (!cached) gone(); });
 })();
 </script>
 </body>
