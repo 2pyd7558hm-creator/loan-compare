@@ -127,6 +127,7 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
     await sp.goto("https://compare.thatmortgagecouple.com/partners.html");
     await sp.waitForSelector("#list details", { timeout: 15000 }).catch(async () => { console.log("staff page:", await sp.evaluate(() => [document.getElementById("list").innerHTML.slice(0, 300), getComputedStyle(document.querySelector(".wrap")).display, document.body.className])); await sp.screenshot({ path: path.join(OUT, "dbg-staff.png") }); });
     ok(/42/.test(await sp.textContent("#list details summary")), "staff list shows visits");
+    ok(await sp.$eval('#tmcTabs .tt-me a[href="partners.html"]', (a) => a.textContent === "Agent pages" && a.getAttribute("aria-current") === "page"), "the account menu links to Agent pages");
     await sp.fill("#newName", "Pat Lee"); await sp.click("#addBtn");
     await sp.waitForFunction(() => document.querySelectorAll("#list details").length === 2);
     const add = writes.find((w) => w[0] === "POST");
@@ -145,7 +146,7 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
     await sp.waitForSelector("#sugs:not([hidden]) button");
     await sp.screenshot({ path: path.join(OUT, "partners-find-agent.png") });
     await sp.fill("#newName", "peak"); await sp.waitForSelector("#sugs:not([hidden]) button");
-    await sp.click("#sugs button");
+    await sp.$eval("#sugs button", (b) => b.click());
     ok(/Adding Morgan Avery/.test(await sp.textContent("#picked")), "picking shows who will be added");
     await sp.click("#addBtn");
     await sp.waitForFunction(() => document.querySelectorAll("#list details").length === 3);
