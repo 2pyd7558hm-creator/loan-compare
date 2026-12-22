@@ -151,6 +151,34 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
     await sp.waitForFunction(() => document.querySelectorAll("#list details").length === 3);
     const add2 = writes.filter((w) => w[0] === "POST")[1];
     ok(add2 && add2[1].slug === "morgan-avery" && add2[1].broker === "Peak Realty" && add2[1].phone === "7205550111" && add2[1].license === "FA100" && add2[1].email === "morgan@example.com", "picking from Surefire fills brokerage, mobile, email and license");
+    // Photo from a link: find, pick, OK box, save
+    const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8DwnwEJMDIwMDAwAAAeEQH/vC3l6QAAAABJRU5ErkJggg==";
+    const photoCalls = [];
+    await sp.route("**/functions/v1/draft-reader", async (r) => {
+      const b = JSON.parse(r.request().postData() || "{}"); photoCalls.push(b);
+      if (b.url && /zillow/.test(b.url)) return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "blocked_site" }) });
+      if (b.action === "get") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: PNG }) });
+      return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ photos: [PNG, PNG] }) });
+    });
+    const card1 = 'details[data-id="p1"]';
+    await sp.evaluate((c) => { document.querySelector(c).open = true; }, card1);
+    await sp.fill(`${card1} [data-picurl]`, "https://www.zillow.com/profile/jenna");
+    await sp.click(`${card1} [data-act="findpic"]`);
+    await sp.waitForFunction((c) => /doesn't allow copying/.test(document.querySelector(c + " .getpic").textContent), card1);
+    ok(true, "Zillow links are refused with a plain message");
+    await sp.fill(`${card1} [data-picurl]`, "peakrealty.com/agents/jenna-ross");
+    await sp.click(`${card1} [data-act="findpic"]`);
+    await sp.waitForSelector(`${card1} .pics .pic`);
+    ok(photoCalls.at(-1).mode === "agent_photo" && photoCalls.at(-1).name === "Jenna Ross", "the link and agent's name go to the photo finder");
+    await sp.click(`${card1} .pics .pic >> nth=1`);
+    ok(await sp.isDisabled(`${card1} [data-act="usepic"]`), "can't save until the agent OK box is ticked");
+    await sp.check(`${card1} [data-picok]`);
+    await sp.screenshot({ path: path.join(OUT, "partners-photo-from-link.png") });
+    await sp.click(`${card1} [data-act="usepic"]`);
+    await sp.waitForFunction((c) => /Photo saved/.test(document.querySelector(c + " .getpic").textContent), card1);
+    const pw = writes.filter((w) => w[0] === "PATCH" && w[1].photo).at(-1);
+    ok(pw && /^data:image\/jpeg/.test(pw[1].photo) && pw[1].photo_source === "https://peakrealty.com/agents/jenna-ross" && pw[1].photo_ok_at, "saved: square photo, where it came from, when the agent OK'd it");
+    ok(/Current photo from peakrealty\.com, OK'd by the agent/.test(await sp.textContent(card1)), "the card says where the photo came from");
     // Loading a new Surefire file: former agents and non-agents are left out, the list is replaced
     const csv = 'surefire_id,first_name,last_name,brokerage,city_state,email,mobile,license_number,contact_type,loans_closed,dup_group,notes\n,Ana,"Diaz, Jr",Blue Door,"Aurora, CO",ANA@example.com,,,Real Estate Agent,2,,\n,Bo,Kim,,,,,,Former Realtor,0,,Former Realtor in Surefire\n,Cy,Ng,X,,cy@example.com,,,Not in Surefire,1,,\n,Di,Fox,Y,,di@example.com,,,Realtor & Client,0,,\n';
     const res = await sp.evaluate((t) => window.tmcLoadAgentList(t, "Agents-test.csv"), csv);

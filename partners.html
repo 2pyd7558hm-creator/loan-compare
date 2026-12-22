@@ -62,6 +62,13 @@ button.danger { color: var(--err) }
 #sugs .tag { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #E6F7F7; color: #1f7f80; margin-left: 6px }
 #sugs .tag.warn { background: #FFF4DC; color: #8a5a00 } #sugs .tag.gray { background: var(--soft); color: var(--muted) }
 .picked { font-size: 14px; color: var(--muted); margin: 8px 0 0 } .picked b { color: #1B2A3A }
+.getpic { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line) }
+.getpic .msg { margin: 8px 0 0 }
+.pics { display: flex; flex-wrap: wrap; gap: 10px }
+.pics .pic { width: 92px; height: 92px; padding: 0; border-radius: 12px; overflow: hidden; border: 2px solid var(--line); background: var(--soft) }
+.pics .pic img { width: 100%; height: 100%; object-fit: cover; display: block }
+.pics .pic.on { border-color: #3CC0C1; box-shadow: 0 0 0 3px rgba(60,192,193,.35) }
+.picsrc { font-size: 13px; color: var(--muted); margin: 8px 0 0 }
 .dirline { font-size: 13.5px; color: var(--muted); margin: 12px 0 0 }
 button.linkish { border: 0; background: none; padding: 0; color: #1f7f80; text-decoration: underline; font-weight: 600; font-size: 13.5px; border-radius: 0 }
 </style>
@@ -140,11 +147,46 @@ function card(r) {
       <div><label>Email <small>(private, for "let them know")</small></label><input type="text" data-f="email" value="${esc(r.email || "")}" maxlength="120"></div>
       <div><label>License #</label><input type="text" data-f="license" value="${esc(r.license || "")}" maxlength="40"></div>
     </div>
+    ${picBox(r)}
     <div class="row"><button type="button" class="primary" data-act="save">Save</button>
       <label class="chk"><input type="checkbox" data-f="page_on"${r.page_on ? " checked" : ""}> Page is on</label>
       ${r.photo ? '<button type="button" data-act="nophoto">Remove photo</button>' : ""}
       ${askDel === r.id ? '<span>Delete this agent and their page for good?</span><button type="button" class="danger" data-act="delyes">Yes, delete</button><button type="button" data-act="delno">Keep</button>' : '<button type="button" class="danger" data-act="del">Delete</button>'}
       <span class="msg" data-msg></span></div></div></div></details>`;
+}
+// Photo from a link: staff paste the agent's own website or brokerage page, pick the headshot, and tick that the agent OK'd it.
+// The server (draft-reader "agent_photo") refuses listing portals and social sites, whose terms forbid copying.
+const pics = {};
+const PIC_ERR = { blocked_site: "That site doesn't allow copying photos. Try the agent's own website or their brokerage's page, or upload a photo they send you.",
+  bad_link: "Please paste a full web page link, like peakrealty.com/agents/jenna-ross.", fetch_failed: "Couldn't open that page. Check the link, or upload a photo the agent sends you.",
+  not_page: "That link isn't a web page.", not_image: "That picture couldn't be used. Please pick another one.", too_big: "That page or picture is too big to read." };
+function picBox(r) {
+  const p = pics[r.id] || {};
+  const thumbs = (p.photos || []).map((u, i) => `<button type="button" class="pic${p.chosen === i ? " on" : ""}" data-act="pickpic" data-n="${i}" aria-pressed="${p.chosen === i}"><img src="${esc(u)}" alt="Photo ${i + 1}" loading="lazy" referrerpolicy="no-referrer"></button>`).join("");
+  const src = r.photo_source ? `<p class="picsrc">Current photo from ${esc(hostOf(r.photo_source))}${r.photo_ok_at ? ", OK'd by the agent " + esc(new Date(r.photo_ok_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })) : ""}.</p>` : "";
+  return `<div class="getpic">
+    <label>Photo from a link <small>(the agent's own website or brokerage page; not Zillow, Realtor.com or social media)</small></label>
+    <div class="row" style="margin-top:4px"><input type="text" data-picurl value="${esc(p.url || "")}" placeholder="e.g. peakrealty.com/agents/jenna-ross" style="flex:1;min-width:200px"><button type="button" data-act="findpic"${p.busy ? " disabled" : ""}>Find photos</button></div>
+    ${p.msg ? `<p class="msg${p.err ? " err" : ""}">${esc(p.msg)}</p>` : ""}
+    ${thumbs ? `<p class="note" style="margin:10px 0 6px">Tap the agent's photo:</p><div class="pics">${thumbs}</div>
+      <div class="row"><label class="chk"><input type="checkbox" data-picok${p.ok ? " checked" : ""}> The agent OK'd using this photo</label>
+      <button type="button" class="primary" data-act="usepic"${p.chosen == null || !p.ok || p.busy ? " disabled" : ""}>Use this photo</button></div>` : ""}
+    ${src}</div>`;
+}
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return u; } };
+// Any picture to a small square (160 px), same as the Buyer's agent box on client files
+function square160(src) {
+  return new Promise((ok, no) => {
+    const im = new Image();
+    im.onload = () => { const s = Math.min(im.naturalWidth, im.naturalHeight), c = document.createElement("canvas"); c.width = c.height = 160;
+      c.getContext("2d").drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 4, s, s, 0, 0, 160, 160); ok(c.toDataURL("image/jpeg", 0.82)); };
+    im.onerror = () => no(new Error("not_image")); im.src = src;
+  });
+}
+async function photoCall(body) {
+  const { data, error } = await sb.functions.invoke("draft-reader", { body: { mode: "agent_photo", ...body } });
+  if (error) { let code = "fetch_failed"; try { code = (await error.context.json()).error || code; } catch (e) {} throw new Error(code); }
+  return data;
 }
 function draw() {
   $("list").innerHTML = rows.length ? rows.map(card).join("") : '<div class="panel"><p class="note" style="margin:0">No agents yet. Add one above.</p></div>';
@@ -286,7 +328,27 @@ $("list").addEventListener("click", async (e) => {
   const say = (t, err) => { msg.className = "msg" + (err ? " err" : ""); msg.textContent = t; };
   if (b.dataset.act === "copy") { try { await navigator.clipboard.writeText(SITE + r.slug); b.textContent = "Copied ✓"; } catch (er) { b.textContent = "Select the link and copy"; } setTimeout(() => { b.textContent = "Copy link"; }, 2000); return; }
   if (b.dataset.act === "photo") { photoFor = id; $("photoIn").click(); return; }
-  if (b.dataset.act === "nophoto") { await sb.from("partner_agents").update({ photo: null, updated_at: new Date().toISOString() }).eq("id", id); r.photo = null; return draw(); }
+  if (b.dataset.act === "nophoto") { await sb.from("partner_agents").update({ photo: null, photo_source: null, photo_ok_at: null, updated_at: new Date().toISOString() }).eq("id", id); Object.assign(r, { photo: null, photo_source: null, photo_ok_at: null }); return draw(); }
+  if (b.dataset.act === "findpic") {
+    const p = pics[id] = pics[id] || {}; p.url = d.querySelector("[data-picurl]").value.trim();
+    if (!p.url) { p.msg = "Please paste the agent's web page link."; p.err = true; return draw(); }
+    Object.assign(p, { busy: true, msg: "Looking for photos…", err: false, photos: [], chosen: null, ok: false }); draw();
+    try { const r2 = await photoCall({ url: p.url, name: r.name }); p.photos = r2.photos || []; p.msg = p.photos.length ? "" : "No photos found on that page. Try the agent's own profile page, or upload a photo they send you."; p.err = !p.photos.length; }
+    catch (er) { p.msg = PIC_ERR[er.message] || PIC_ERR.fetch_failed; p.err = true; }
+    p.busy = false; return draw();
+  }
+  if (b.dataset.act === "pickpic") { const p = pics[id]; p.chosen = +b.dataset.n; return draw(); }
+  if (b.dataset.act === "usepic") {
+    const p = pics[id]; if (!p || p.chosen == null || !p.ok) return;
+    p.busy = true; p.msg = "Saving the photo…"; p.err = false; draw();
+    try {
+      const got = await photoCall({ url: p.photos[p.chosen], action: "get" });
+      const photo = await square160(got.data), up = { photo, photo_source: /^https?:/i.test(p.url) ? p.url : "https://" + p.url, photo_ok_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      const { error } = await sb.from("partner_agents").update(up).eq("id", id); if (error) throw new Error(error.message);
+      Object.assign(r, up); pics[id] = { msg: "Photo saved. The page shows it right away." };
+    } catch (er) { p.busy = false; p.msg = PIC_ERR[er.message] || "Not saved: " + er.message; p.err = true; }
+    return draw();
+  }
   if (b.dataset.act === "del") { askDel = id; return draw(); }
   if (b.dataset.act === "delno") { askDel = null; return draw(); }
   if (b.dataset.act === "delyes") { askDel = null; await sb.from("partner_agents").delete().eq("id", id); return load(); }
@@ -301,19 +363,18 @@ $("list").addEventListener("click", async (e) => {
   if (error) return say("Not saved: " + error.message, true);
   Object.assign(r, up); draw(); const d2 = $("list").querySelector(`details[data-id="${id}"] [data-msg]`); if (d2) d2.textContent = "Saved. The page shows it right away.";
 });
+$("list").addEventListener("change", (e) => { if (!e.target.matches("[data-picok]")) return; const id = e.target.closest("details").dataset.id; pics[id] = pics[id] || {}; pics[id].ok = e.target.checked; draw(); });
+$("list").addEventListener("input", (e) => { if (!e.target.matches("[data-picurl]")) return; const id = e.target.closest("details").dataset.id; pics[id] = pics[id] || {}; pics[id].url = e.target.value; });
 // A small square photo (160 px), same as the Buyer's agent box on client files
-$("photoIn").addEventListener("change", (e) => {
+$("photoIn").addEventListener("change", async (e) => {
   const f = e.target.files && e.target.files[0]; e.target.value = "";
   if (!f || !/^image\//.test(f.type) || !photoFor) return;
-  const url = URL.createObjectURL(f), im = new Image(), id = photoFor;
-  im.onload = async () => {
-    const s = Math.min(im.naturalWidth, im.naturalHeight), c = document.createElement("canvas"); c.width = c.height = 160;
-    c.getContext("2d").drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 4, s, s, 0, 0, 160, 160);
-    const photo = c.toDataURL("image/jpeg", 0.82); URL.revokeObjectURL(url);
-    await sb.from("partner_agents").update({ photo, updated_at: new Date().toISOString() }).eq("id", id);
-    const r = rows.find((x) => x.id === id); if (r) r.photo = photo; draw();
-  };
-  im.src = url;
+  const url = URL.createObjectURL(f), id = photoFor;
+  try {
+    const photo = await square160(url), up = { photo, photo_source: null, photo_ok_at: null, updated_at: new Date().toISOString() };
+    await sb.from("partner_agents").update(up).eq("id", id);
+    const r = rows.find((x) => x.id === id); if (r) Object.assign(r, up); draw();
+  } finally { URL.revokeObjectURL(url); }
 });
 (async () => {
   const { data } = await sb.auth.getSession();
