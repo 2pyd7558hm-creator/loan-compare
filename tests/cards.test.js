@@ -120,7 +120,7 @@ const checkWhy = (page) => page.evaluate(() => {
     ok(!/rate quote/.test(await page.innerText(".intro")) && /Estimates, not a rate quote/.test(await page.innerText("footer.disclosure")), `${tag}: "Estimates, not a rate quote" sits in the footer`);
     await page.evaluate(() => { ["cow", "rvb", "aff", "debt", "amort", "arm", "equity", "invest", "cash"].forEach((k) => addCalc(k, null, true)); drawTabs(); });
     if (vp.width < 700) {
-      await page.click("#toolMenu"); ok(await page.$$eval("#planWays .pw", (b) => b.length === 11 && b.every((x) => x.offsetParent && x.scrollWidth <= x.clientWidth)) && !(await page.$(".pw-more")), "phone: the menu opens with every tool listed");
+      await page.click("#toolMenu"); ok(await page.$$eval("#planWays .pw", (b) => b.length === 12 && b.every((x) => x.offsetParent && x.scrollWidth <= x.clientWidth)) && !(await page.$(".pw-more")), "phone: the menu opens with every tool listed");
       await page.setViewportSize({ width: vp.width, height: 560 }); await page.click("#toolMenu"); await page.click("#toolMenu");
       const bar = () => page.evaluate(() => { const b = document.querySelector(".pw-bar b").getBoundingClientRect(), p = document.querySelector("#planWays").getBoundingClientRect(); return { y: b.top, x: b.left + 2, h: b.height, in: b.height > 20 && b.top >= p.top && b.bottom <= p.bottom && b.right <= p.right }; });
       await page.$eval("#planWays", (p) => { p.scrollTop = 0; }); await page.waitForTimeout(100); const b0 = await bar();
@@ -130,7 +130,7 @@ const checkWhy = (page) => page.evaluate(() => {
       ok(await page.$$eval("#planWays .pw svg", (v) => new Set(v.map((x) => x.innerHTML)).size === v.length), "phone: every tool has its own icon");
       await page.click('#planWays .pw:has-text("Paying cash")').catch(() => page.click("#planWays .pw >> nth=9")); await page.waitForTimeout(500);
       ok(await page.evaluate(() => document.body.dataset.kind) === "cash" && !(await page.isVisible("#planWays")), "phone: picking one opens it and closes the menu");
-      ok(/Explore all 11 tools/.test(await page.innerText("#toolMenu")), "phone: the bar invites people to explore the tools");
+      ok(/Explore all 12 tools/.test(await page.innerText("#toolMenu")), "phone: the bar invites people to explore the tools");
     } else await page.evaluate(() => activate(file.calcs.find((c) => c.kind === "cash").id));
     const bad = []; for (const k of await page.evaluate(() => file.calcs.map((c) => c.kind))) {
       const v = await page.evaluate((k) => { activate(file.calcs.find((c) => c.kind === k).id); const w = document.querySelector("#whatIf"), b = [...w.querySelectorAll("button")], prev = w.previousElementSibling; return { n: b.length, seen: !!w.offsetParent, under: prev && (prev.matches(".highlights, .pair-w") || prev.id === "optCards") && !!prev.offsetParent, self: b.some((x) => wayTabs()[x.dataset.way].kind === k) }; }, k);
