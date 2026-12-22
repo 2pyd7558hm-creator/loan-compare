@@ -43,7 +43,7 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 18px 18px; display: grid;
 details.row { display: block } summary { cursor: pointer } .row summary { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; list-style: none; margin: -11px 0; padding: 11px 0 } .row summary::-webkit-details-marker { display: none } .row summary span::after, .tap::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 8px; border: solid var(--deep); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s } .row[open] summary span::after, .tap[aria-expanded=true]::after { transform: rotate(225deg) translate(-3px, -3px) }
 .ins { margin: 14px 0 4px; background: var(--sand); border-radius: 14px; padding: 6px 14px 12px } .ins .row { padding: 7px 0; font-size: 16px } .ins .row b { font-weight: 600 } .ins .small { margin-top: 8px }
 .lab { color: var(--muted) } .big { font: 600 44px/1 Lora, Georgia, serif } .bar { display: flex; gap: 2px; height: 14px; border-radius: 9px; overflow: hidden } .bar i { transform-origin: left; animation: wide .8s .1s var(--ease) both } .ky { display: grid; grid-template-columns: 14px 1fr auto; gap: 5px 9px; align-items: center } .ky i { width: 12px; height: 12px; border-radius: 4px } .ky b { text-align: right }
-.small { font-size: 14px; line-height: 1.45; color: var(--muted) } .note { background: #FFF6DF; border-radius: 16px; padding: 12px 16px } .must { background: #fff; padding: 11px 20px; text-align: center; font-size: 16px; line-height: 1.35; font-weight: 600 } .must > span { display: block; max-width: 560px; margin: 0 auto; text-wrap: balance }
+.small { font-size: 14px; line-height: 1.45; color: var(--muted) } .note { background: #FFF6DF; border-radius: 16px; padding: 12px 16px } .calm { background: var(--tint) } .must { background: #fff; padding: 11px 20px; text-align: center; font-size: 16px; line-height: 1.35; font-weight: 600 } .must > span { display: block; max-width: 560px; margin: 0 auto; text-wrap: balance }
 .say { padding: 11px 14px; background: var(--sand); border-radius: 12px; font: 500 18px/1.35 Lora, Georgia, serif } .steph { display: flex; gap: 14px; align-items: center } .steph img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none }
 /* Side by side */
 .duo { padding: 0; overflow: hidden; gap: 0 } .duo .two { gap: 0; align-items: stretch } .duo .two > div { padding: 16px 10px 14px; text-align: center } .duo .two > .win { background: var(--tint) } .duo .two > div + div:not(.win) { border-left: 1px solid var(--line) } .duo .two span { display: block; font-weight: 700; font-size: 15px } .duo .two b { display: block; font: 600 32px/1.15 Lora, Georgia, serif; margin: 3px 0 } .duo .two small { color: var(--muted); font-size: 14.5px; line-height: 1.25; display: block }
@@ -190,13 +190,16 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     return `${bar}<main class="scr"><div class="hd"><h1 tabindex="-1">${q}</h1>${d ? `<p>${d}</p>` : first}</div><div class="opts${one ? " one" : list.length === 3 ? " three" : ""}">${list.map(([v, t]) => `<button type="button" data-q="${k}" data-v="${v}" aria-pressed="${on === v}">${ICONS[v] ? IC(ICONS[v], 34) : ""}${t}</button>`).join("")}</div><button type="button" class="ln-b" data-go="next">${on ? "Next" : "Skip"}</button></main>`;
   };
   // The words by the box must match draft-reader's CONSENT_TEXT exactly, or the request is refused
-  V.send = () => `${nav(0.92)}<main class="scr"><div class="hd"><h1 tabindex="-1">Where should Stephanie send it?</h1><p>A phone or an email is enough.${whereIs(S.n.state) === "teammate" ? " A teammate licensed in your state may be the one to reply." : ""}</p></div>${S.q.close === "soon" ? '<p class="note">You’re closing soon, and switching lenders could delay it. She’ll tell you if it’s worth it.</p>' : ""}<form id="send" class="card" style="gap:16px" novalidate>
-    <label class="f">Your name<input id="fn" autocomplete="name" maxlength="60" value="${esc(S.name || "")}"></label><label class="f">Mobile phone<input id="ph" type="tel" autocomplete="tel" maxlength="30"></label><label class="f">Email<input id="em" type="email" autocomplete="email" maxlength="120"></label>
+  V.send = () => `${nav(0.92)}<main class="scr"><div class="hd"><h1 tabindex="-1">Where should Stephanie send it?</h1><p>A phone or an email is enough.${whereIs(S.n.state) === "teammate" ? " A teammate licensed in your state may be the one to reply." : ""}</p></div>${S.q.close === "soon" ? '<p class="note calm"><b>Closing soon? Don’t worry.</b> We move quickly, and there’s often still time to get you ' + (S.n.purpose === "Purchase" ? "home" : "to the finish line") + ". Before you switch, Stephanie will make sure it’s worth it for you and that we can meet your closing date.</p>" : ""}<form id="send" class="card" style="gap:16px" novalidate>
+    <label class="f">Your name<input id="fn" autocomplete="name" maxlength="60" value="${esc(S.name || "")}"></label><label class="f">Mobile phone<input id="ph" type="tel" autocomplete="tel" maxlength="30" value="${esc(S.ph || "")}"></label><label class="f">Email<input id="em" type="email" autocomplete="email" maxlength="120" value="${esc(S.em || "")}"></label>
     <label class="ok"><input type="checkbox" id="ok"><span id="okText">By checking this box and clicking "Send", I agree that That Mortgage Couple and Xpert Home Lending, Inc. (NMLS #2179191) may contact me at the phone number and email I entered, including by calls and texts that may use automated technology, about my home loan question and related offers. Consent is not required to get a loan; you can call us instead at (303) 931-6776. Message and data rates may apply. Reply STOP to any text to opt out. I agree to the <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Terms of Use</a>.</span></label>
     <div id="ts"></div><p class="err" id="err" role="alert"></p><button class="btn" id="go">Send</button></form>
     ${(cfg.live !== true || cfg.test === true) && S.shape && !S.name ? `<details class="card" id="shape"><summary><b>Test version only: why is the name blank?</b></summary><p class="small">This is the layout we found around the name. Every letter shows as A and every number as 9, so it’s safe to screenshot for Claude.</p><pre style="overflow:auto;font-size:11px;line-height:1.5;margin:0">${esc(S.shape)}</pre></details>` : ""}
     <details class="card"><summary><b>What she gets</b></summary><p class="small" style="white-space:pre-line">Your name and contact details, and:\n${esc(forSteph())}\n\nNot the Loan Estimate file. We never have it.</p></details>${FOOT}</main>`;
   V.done = () => `<div class="end nv"><span></span><div class="mid">${FACE}<h1 tabindex="-1">${cfg.live === true ? "Stephanie’s on it." : "Preview: nothing was sent."}</h1>${cfg.live === true ? `<p>${LC.whenShe(new Date())} You’ll get a private link with what she finds.</p>` : '<a class="btn" href="loan-checks.html?example=1">See what Stephanie would get</a>'}<p>Can’t wait? Call or text <a href="sms:+13039316776">(303) 931-6776</a>.</p><button type="button" class="ln-b" data-go="restart">Start over</button></div>${FOOT}</div>`;
+
+  // Send didn't work: say so on its own screen, never a small line they could miss (David 2026-12-22). S.miss: "limit" (too many today from one connection), "have" (this visit already sent some), else we can't tell
+  V.miss = () => { const m = S.miss, body = encodeURIComponent("Hi Stephanie, I'd like you to look at my Loan Estimate. Your page didn't go through."); return `<div class="end nv"><span></span><div class="mid">${FACE}<h1 tabindex="-1">${m === "have" ? "Stephanie already has your request." : m === "limit" ? "That didn’t go through." : "That may not have gone through."}</h1><p>${m === "have" ? "We didn’t send this one again. Is it a different Loan Estimate? Text her and she’ll look at that one too." : m === "limit" ? "Nothing was sent. This page has reached its limit for today from your internet connection. Text Stephanie and she’ll take it from there." : "Your numbers are still here, so you can try again. Or text Stephanie and she’ll take it from there."}</p>${m ? "" : '<button type="button" class="btn" data-go="again">Try again</button>'}<a class="btn${m ? "" : " o"}" href="sms:+13039316776?&body=${body}">Text Stephanie</a><p>Or call <a href="tel:+13039316776">(303) 931-6776</a>.</p></div>${FOOT}</div>`; };
 
   function forSteph() {
     const n = S.n, q = S.q, y = LC.theirs(n), x = [], add = (l, v) => { if (v) x.push(`${l}: ${v}`); }, miss = [];
@@ -319,7 +322,7 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   /* ---- Moving around ---- */
   const STEP = /^(offer|fix|q|send|away)$/;
   function draw(push) {
-    app.innerHTML = V[S.at](); document.body.classList.toggle("steps", STEP.test(S.at) || S.at === "done"); if (push) history.pushState({ at: S.at, i: S.i }, ""); window.scrollTo(0, 0);
+    app.innerHTML = V[S.at](); document.body.classList.toggle("steps", STEP.test(S.at) || S.at === "done" || S.at === "miss"); if (push) history.pushState({ at: S.at, i: S.i }, ""); window.scrollTo(0, 0);
     const h = $("h1", app); if (h && push) h.focus({ preventScroll: true });
     if (S.at === "send") human();
   }
@@ -330,7 +333,7 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   }
   function start() { S.had = { loan: has(S.n.loan), price: has(S.n.price), state: has(S.n.state) }; S.steps = plan(); go("q", 0); }
   const key = new URLSearchParams(location.search).get("k");
-  addEventListener("popstate", (e) => { if (key) return; const at = e.state && e.state.at || "add"; S.at = at === "done" || at !== "add" && at !== "fix" && !S.n || at === "q" && !S.steps ? "add" : at; S.i = e.state && e.state.i || 0; if (S.at === "q" && !path()[S.i]) S.i = 0; draw(); });
+  addEventListener("popstate", (e) => { if (key) return; const at = e.state && e.state.at || "add"; S.at = at === "done" || at === "miss" || at !== "add" && at !== "fix" && !S.n || at === "q" && !S.steps ? "add" : at; S.i = e.state && e.state.i || 0; if (S.at === "q" && !path()[S.i]) S.i = 0; draw(); });
   app.addEventListener("click", (e) => {
     const q = e.target.closest("[data-q]"), fees = e.target.closest("[data-fees]");
     if (fees) { const on = fees.getAttribute("aria-expanded") !== "true"; fees.setAttribute("aria-expanded", on); app.querySelectorAll(".fl").forEach((t) => { t.hidden = !on; }); return; }
@@ -340,6 +343,7 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     else if (k === "hand") { S = fresh(); S.byHand = true; go("fix"); }
     else if (k === "taps") { if (!S.n) S.n = {}; start(); }
     else if (k === "next") next();
+    else if (k === "again") go("send");
     else if (k === "back") history.back();
     else go(k);
   });
@@ -390,19 +394,23 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return msg("Please check the email address.");
     if (!$("#ok").checked) return msg("Please tick the box so we have your OK to contact you.");
     if (cfg.live !== true) { try { sessionStorage.setItem("lcExample", JSON.stringify({ first_name: $("#fn").value.trim() || "Pat", phone, email, profile: { loan_check: forStaff() } })); } catch (_) { /* private mode */ } return go("done"); }
-    if (!verified && !tsToken) return msg("One moment: we're running a quick \"I'm human\" check. Press Send again in a few seconds.");
-    const text = forSteph(), btn = $("#go"); btn.disabled = true; btn.textContent = "Sending…"; msg("");
-    let data = {};
+    const text = forSteph(), btn = $("#go"), miss = (why) => { S.miss = why || ""; go("miss"); }, human1 = "Please finish the quick \"I'm human\" check above, then press Send again."; btn.disabled = true; btn.textContent = "Sending…"; msg("");
+    Object.assign(S, { name: $("#fn").value.trim(), ph: phone, em: email });
+    // The human check runs by itself; wait for it instead of asking them to press Send twice
+    for (let i = 0; i < 40 && !verified && !tsToken; i++) { await new Promise((r) => setTimeout(r, 250)); if (S.at !== "send" || !btn.isConnected) return; }
+    if (!verified && !tsToken) { if (!window.turnstile || S.tried) return miss(); S.tried = true; btn.disabled = false; btn.textContent = "Send"; return msg(human1); }
+    let data = {}; const stop = new AbortController(), clock = setTimeout(() => stop.abort(), 30000);
     try {
-      const r = await fetch(SUPABASE_URL + "/functions/v1/draft-reader", { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY },
+      const r = await fetch(SUPABASE_URL + "/functions/v1/draft-reader", { method: "POST", signal: stop.signal, headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + KEY },
         body: JSON.stringify({ public: true, session, mode: "lead", source: "calculator", calculator: "Loan Estimate check", turnstile: verified ? "" : tsToken, first_name: $("#fn").value.trim(), phone, email, best_time: "",
           summary: "Loan Estimate check: " + text.split("\n").slice(0, 9).join("; ").slice(0, 700), conversation: text + "\n\nPrice it: https://compare.thatmortgagecouple.com/loan-checks.html", profile: { loan_check: forStaff() }, consent: true, consent_text: $("#okText").textContent.replace(/\s+/g, " ").trim(), page_url: location.origin + location.pathname + (from ? "?from=" + from : ""), partner: "", partner_tell: false }) });
       data = await r.json().catch(() => ({}));
     } catch (_) { data = { error: "network" }; }
-    if (data.ok) { verified = true; return go("done"); }
-    btn.disabled = false; btn.textContent = "Send";
-    if (data.error === "human_check") { tsToken = ""; if (window.turnstile && tsId !== null) window.turnstile.reset(tsId); return msg("Please finish the quick \"I'm human\" check above, then press Send again."); }
-    msg(data.error === "limit" ? "We already have your request. Stephanie will be in touch, or call or text (303) 931-6776." : "Sorry, that didn't go through. Please call or text Stephanie at (303) 931-6776.");
+    clearTimeout(clock); if (data.ok) verified = true;
+    if (S.at !== "send" || !btn.isConnected) return; // they went back while it was sending
+    if (data.ok) return go("done");
+    if (data.error === "human_check" && !S.tried) { S.tried = true; btn.disabled = false; btn.textContent = "Send"; tsToken = ""; if (window.turnstile && tsId !== null) window.turnstile.reset(tsId); return msg(human1); }
+    miss(data.error === "limit" ? data.which === "session" && verified ? "have" : "limit" : "");
   }
   if (key) return openAnswer(key);
   history.replaceState({ at: "add" }, ""); draw();
