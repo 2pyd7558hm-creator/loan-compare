@@ -43,6 +43,10 @@ a { color: var(--deep) }
 .ct { grid-area: ct; display: flex; gap: 6px; flex-wrap: wrap }
 .ct a { border: 1.5px solid rgba(255,255,255,.38); color: #fff; border-radius: 99px; padding: 3px 12px; font-size: 13px; font-weight: 600; text-decoration: none }
 .ct a:hover { border-color: var(--teal) }
+.search { margin-top: 18px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: grid; gap: 10px; justify-items: start }
+.search b { font-size: 16px } .search p { margin: 2px 0 0; color: var(--muted); font-size: 14.5px }
+.search .btn2 { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; text-decoration: none; color: var(--navy, #1B2A3A); border: 1.5px solid #3CC0C1; border-radius: 999px; padding: 9px 18px; background: #E6F7F7 }
+@media (min-width: 760px) { .search { grid-template-columns: 1fr auto; align-items: center } }
 .lbl { font-size: 12.5px; letter-spacing: .1em; font-weight: 700; color: var(--muted); margin: 22px 2px 10px }
 .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px }
 .t { display: block; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 13px 13px; text-decoration: none; color: var(--navy);
@@ -103,6 +107,14 @@ a { color: var(--deep) }
     page.innerHTML = `<div class="gone"><h1 style="font-size:24px">This page isn't available</h1><p>The link may be mistyped, or the page was turned off. You can still use our free tools at
       <a href="https://www.thatmortgagecouple.com">thatmortgagecouple.com</a>, or call or text Stephanie at <a href="sms:+13039316776">(303) 931-6776</a>.</p></div>` + foot(null);
   }
+  // The agent's own home search (optional): go find homes there, then come back and compare them here
+  function searchBox(a) {
+    let u = null; try { u = a.search_url ? new URL(a.search_url) : null; } catch (e) { u = null; }
+    if (!u || u.protocol !== "https:") return "";
+    const first = String(a.name).split(/\s+/)[0];
+    return `<section class="search"><div><b>Looking for homes?</b><p>Search with ${esc(first)}, then come back and compare the ones you like below.</p></div>
+      <a class="btn2" href="${esc(u.href)}" target="_blank" rel="noopener">Search homes with ${esc(first)} <span aria-hidden="true">↗</span></a></section>`;
+  }
   function draw(a) {
     const ap = digits(a.phone);
     document.title = a.name + " · Your home team | That Mortgage Couple";
@@ -113,6 +125,7 @@ a { color: var(--deep) }
         a.photo && /^data:image\/(jpeg|png|webp);base64,/.test(a.photo) ? a.photo : "")}
       ${person(STEPH.name, "Your loan officer", "NMLS #243972", STEPH.phone, STEPH.face)}</div>
       <p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div></section>
+      ${searchBox(a)}
       <div class="lbl">Start here</div>
       <div class="grid">${TOOLS.map((t) => `<a class="t${t.big ? " big" : ""}" href="${toolUrl(t.k)}"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[t.k]}</svg></span>
         <span><b>${esc(t.b)}</b><small>${esc(t.s)}</small></span>${t.big ? '<span class="go" aria-hidden="true">›</span>' : ""}</a>`).join("")}</div>
