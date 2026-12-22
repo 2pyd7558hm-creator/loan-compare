@@ -1330,8 +1330,8 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
     }
   };
 
-  // ip: requests a day from one internet connection (20 for a few hours on 2026-12-22 while David tested the Loan Estimate check)
-  const L = lead ? { s: 3, ip: 5, day: 50, month: 500 }
+  // ip: requests a day from one internet connection. 20 while David tests the Loan Estimate check (2026-12-22); back to 5 before that page goes public. The human check and 50 a day in all still apply.
+  const L = lead ? { s: 3, ip: 20, day: 50, month: 500 }
     : { s: envInt("CHAT_MAX_PER_CONVERSATION", 25), ip: envInt("CHAT_MAX_PER_VISITOR_DAY", 50), day: envInt("CHAT_MAX_PER_DAY", 100), month: envInt("CHAT_MAX_PER_MONTH", 600) };
   const { data: gate, error: gateErr } = await admin.rpc("ask_gate", { p_kind: lead ? "lead" : "chat", p_ip: ipHash, p_session: session,
     p_session_max: L.s, p_ip_max: L.ip, p_day_max: L.day, p_month_max: L.month });

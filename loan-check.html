@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Loan Estimate check (David 2026-12-22, PDFs first). PUBLIC since David's OK 2026-12-22; loan-check.json can turn Send off.
+<!-- Loan Estimate check (David 2026-12-22, PDFs first). David OK'd going public 2026-12-22, once the website's privacy policy covers it.
      Plan: https://claude.ai/artifact/X2Z3xHLh38Z3myoT4Fpgkc . The PDF is read in the visitor's own browser (loan-check.js + vendor/pdfjs);
      the file never leaves it. The rule below also stops the page from talking to anyone but us and the "I'm human" check. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qrtyewmkarwtphcoqlko.supabase.co https://challenges.cloudflare.com; form-action 'none'">
 <title>Are you overpaying? | That Mortgage Couple</title>
 <meta name="description" content="Let us run today's rates against your loan offer. If yours is better, we'll say so.">
-<link rel="canonical" href="https://compare.thatmortgagecouple.com/loan-check.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="That Mortgage Couple">
 <meta property="og:title" content="Are you overpaying?">
@@ -18,8 +17,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="That Mortgage Couple logo on navy">
-<script>/* a private answer link (?k=) stays out of search engines */
-if (/[?&]k=/.test(location.search)) { const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow"; document.head.appendChild(m); document.querySelector("link[rel=canonical]").remove(); }</script>
+<meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
 <link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,7 +117,7 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
 
   /* ---- Pieces ---- */
   const EHL = '<div class="ehl"><svg viewBox="0 0 64 64" width="28" height="28" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg>EQUAL HOUSING LENDER</div>';
-  const FOOT = `<footer><div>Not a loan offer, a rate quote or a commitment to lend. Rates change daily. We aren’t affiliated with your lender.</div><div>That Mortgage Couple with Xpert Home Lending, Inc. · Company NMLS #2179191 · David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972 · 8375 Willow St Suite 300, Lone Tree, CO 80124</div><div><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a></div>${EHL}</footer>`;
+  const FOOT = `<footer><div>Not a loan offer, a rate quote or a commitment to lend. Rates change daily and may not be available at commitment or closing. We aren’t affiliated with your lender.</div><div>That Mortgage Couple with Xpert Home Lending, Inc. · Company NMLS #2179191 · David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972 · California DRE #02166758 · 8375 Willow St Suite 300, Lone Tree, CO 80124 · (303) 931-6776 · thatmortgagecouple.com</div><div><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://xperthomelending.com/licenses" target="_blank" rel="noopener">State licenses</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a></div>${EHL}</footer>`;
   const has = (v) => v !== null && v !== undefined && v !== "", LATER = '<i>We’ll find out</i>', NONE = '<i>Not given</i>';
   const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
   const day = (iso, o) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", o || { month: "short", day: "numeric" });
