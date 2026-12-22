@@ -81,7 +81,7 @@ ok(HC(UN, { hoa: 85 }).parts.map((p) => p[0] + p[1]).join() === "Taxes and insur
   const tap = async (o) => { o = o || {}; for (let k = 0; k < 14; k++) { await page.waitForSelector(".opts, #nums, #send, .say, #thanks"); if (await page.$("#nums")) { if (o.state) await page.selectOption("[name=state]", o.state); await go("#nums button.btn"); await page.waitForTimeout(60); continue; } const q = await page.$(".opts button"); if (!q) return; const name = await q.getAttribute("data-q"), h = await h1(); await go(o[name] ? `[data-q=${name}][data-v="${o[name]}"]` : '[data-go="next"]'); await page.waitForFunction((h) => document.querySelector("h1").textContent !== h, h); } throw new Error("the questions never end"); };
   const quiet = (t) => !/average|second look|keep it|overpay|you.ll save/i.test(t);
 
-  await open(); ok(/noindex/.test(await page.getAttribute("meta[name=robots]", "content")), "kept out of search engines"); ok(await h1() === "Are you overpaying?", "the first screen"); await shot("1-add");
+  await open(); ok(/noindex/.test(await page.getAttribute("meta[name=robots]", "content")), "kept out of search engines"); const t0 = await page.textContent("footer"); ok(/\(303\) 931-6776/.test(t0) && /may not be available at commitment or closing/.test(t0) && /NMLS #2179191/.test(t0) && /DRE #02166758/.test(t0), "the footer has what state ad rules ask for"); ok(await h1() === "Are you overpaying?", "the first screen"); await shot("1-add");
   await add("second"); let t = await text(); await shot("2-offer");
   ok(/7\.625% for 30 years/.test(t) && /APR 8\.112%/.test(t) && /\$450,000 loan/.test(t) && /Loan\s*\$3,185/.test(t) && /Loan fees\s*\$7,115/.test(t) && /\$54,764/.test(t) && !/find out/.test(t.split("Rates change")[0].replace("Fix or add", "")), "a whole form: their offer in plain words", t);
   ok(quiet(t), "no verdict and no national average", t);
@@ -117,7 +117,7 @@ ok(HC(UN, { hoa: 85 }).parts.map((p) => p[0] + p[1]).join() === "Taxes and insur
   // Typed: one number is enough; a wrong one is questioned once
   await open(); await go('[data-go="hand"]'); await shot("7-type"); await page.fill("[name=rate]", "7.5"); await go("#fix button.btn"); ok(/7\.5%/.test(await h1()) && /We’ll find out/.test(await text()), "typing only the rate");
   await go('[data-go="fix"]'); await page.fill("[name=loan]", "45"); await go("#fix button.btn"); ok(/loan amount looks off/.test(await page.textContent("#err")), "an impossible number is questioned"); await go("#fix button.btn"); ok(/Your offer/.test(await text()), "…once, then left out");
-  await go('.ft [data-go="taps"], .up [data-go="taps"]'); await tap({ state: "NY" }); t = await text(); ok(/We don’t lend in NY/.test(t) && !/today’s rates/.test(t), "not our state: no request form", t);
+  await go('.ft [data-go="taps"], .up [data-go="taps"]'); await tap({ state: "NY" }); t = await text(); ok(/We’re not licensed in NY/.test(t) && !/today’s rates/.test(t), "not our state: no request form", t);
   await open(); await go('[data-go="hand"]'); await go("#fix button.btn"); await go('.ft [data-go="taps"], .up [data-go="taps"]'); await tap({ state: "UT" }); ok(/teammate licensed in your state/.test(await text()), "teammate's state");
 
   // Send always ends on the thank-you screen or a plain screen that says it didn't go through (David 2026-12-22: it sat there after his sixth test in a day)
