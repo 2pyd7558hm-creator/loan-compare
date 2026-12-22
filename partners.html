@@ -54,6 +54,16 @@ button.danger { color: var(--err) }
 .link { font-size: 14.5px; background: var(--soft); border-radius: 10px; padding: 8px 12px; word-break: break-all }
 .stats { display: flex; gap: 16px; font-size: 13.5px; color: var(--muted) } .stats b { color: #1B2A3A; font-size: 16px }
 .card summary .sub { color: var(--muted); font-size: 14px }
+.find { position: relative; flex: 1; min-width: 200px }
+#sugs { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(27,42,58,.14); max-height: 360px; overflow: auto; padding: 4px }
+#sugs button { display: block; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 8px 10px; font-weight: 400; background: #fff }
+#sugs button:hover, #sugs button.on { background: var(--soft) }
+#sugs b { font-weight: 600 } #sugs .s2 { display: block; color: var(--muted); font-size: 13.5px }
+#sugs .tag { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #E6F7F7; color: #1f7f80; margin-left: 6px }
+#sugs .tag.warn { background: #FFF4DC; color: #8a5a00 } #sugs .tag.gray { background: var(--soft); color: var(--muted) }
+.picked { font-size: 14px; color: var(--muted); margin: 8px 0 0 } .picked b { color: #1B2A3A }
+.dirline { font-size: 13.5px; color: var(--muted); margin: 12px 0 0 }
+button.linkish { border: 0; background: none; padding: 0; color: #1f7f80; text-decoration: underline; font-weight: 600; font-size: 13.5px; border-radius: 0 }
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;1,500&family=Source+Sans+3:wght@400;600;700&display=swap">
@@ -97,9 +107,11 @@ a { color: var(--brand-deep) }
   <p class="note">Each agent gets their own page of our tools, with their photo and Stephanie's. Add them, then text them the link.</p>
   <div class="panel" id="needLogin" hidden><p>Please <a href="workspace.html?back=partners.html"><b>sign in</b></a>. You'll come right back to this page.</p></div>
   <div class="panel" id="addBox" hidden>
-    <label for="newName" style="margin-top:0">Add an agent <small>(type a name, or pick one already on a client file)</small></label>
-    <div class="row" style="margin-top:4px"><input type="text" id="newName" list="known" maxlength="80" placeholder="e.g. Jenna Ross" style="flex:1;min-width:200px"><button type="button" class="primary" id="addBtn">Add</button><span class="msg" id="addMsg"></span></div>
-    <datalist id="known"></datalist>
+    <label for="newName" style="margin-top:0">Add an agent <small>(start typing a name or brokerage to find them in Surefire, or type a new name)</small></label>
+    <div class="row" style="margin-top:4px"><div class="find"><input type="text" id="newName" maxlength="80" placeholder="e.g. Jenna Ross" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="sugs"><div id="sugs" role="listbox" hidden></div></div><button type="button" class="primary" id="addBtn">Add</button><span class="msg" id="addMsg"></span></div>
+    <p class="picked" id="picked" hidden></p>
+    <p class="dirline"><span id="dirInfo">Surefire list: loading…</span> · <button type="button" class="linkish" id="dirBtn">Update from a Surefire file</button><span class="msg" id="dirMsg"></span></p>
+    <input type="file" id="dirIn" accept=".csv,text/csv" hidden>
   </div>
   <div id="list"></div>
   <input type="file" id="photoIn" accept="image/*" hidden>
@@ -113,7 +125,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const initials = (n) => String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
 const SITE = "https://compare.thatmortgagecouple.com/a/";
 const slugOf = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-let rows = [], open = new Set(), askDel = null, known = {}, photoFor = null;
+let rows = [], open = new Set(), askDel = null, known = {}, photoFor = null, dir = [], picked = null, sugList = [], sugAt = -1;
 function card(r) {
   const face = r.photo ? `<img src="${esc(r.photo)}" alt="">` : esc(initials(r.name));
   return `<details class="panel card${r.page_on ? "" : " off"}" data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
@@ -147,20 +159,124 @@ async function load() {
 async function loadKnown() {
   const { data } = await sb.from("comparisons").select("agent:data->agent").not("data->agent", "is", null).limit(500);
   (data || []).forEach((x) => { const a = x.agent; if (a && a.name && !known[a.name.toLowerCase()]) known[a.name.toLowerCase()] = a; });
-  $("known").innerHTML = Object.values(known).map((a) => `<option value="${esc(a.name)}">${esc(a.broker || "")}</option>`).join("");
 }
+// The Surefire agent list (table agent_directory, SQL 036). Staff only; replaced whole each time a new Surefire file is loaded.
+async function loadDir() {
+  const all = [];
+  for (let from = 0; from < 5000; from += 1000) {
+    const { data, error } = await sb.from("agent_directory").select("*").order("id").range(from, from + 999);
+    if (error) { $("dirInfo").textContent = "Surefire list: not set up yet."; return; }
+    all.push(...data); if (data.length < 1000) break;
+  }
+  dir = all;
+  const when = dir.length ? new Date(dir[0].imported_at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  $("dirInfo").textContent = dir.length ? `Surefire list: ${dir.length} agents, loaded ${when}` : "Surefire list: none loaded yet";
+}
+const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const hasPage = (a) => rows.find((r) => (a.email && r.email && r.email.toLowerCase() === a.email.toLowerCase()) || norm(r.name) === norm(a.name));
+function findAgents(q) {
+  const words = norm(q).split(/[\s,]+/).filter(Boolean); if (!words.length || q.trim().length < 2) return [];
+  const hit = (a) => { const h = norm([a.name, a.brokerage || a.broker, a.email, a.city_state].join(" ")); return words.every((w) => h.includes(w)); };
+  const fromDir = dir.filter(hit).map((a) => ({ ...a, from: "surefire" }));
+  const seen = new Set(fromDir.map((a) => norm(a.name)));
+  const fromFiles = Object.values(known).filter((a) => !seen.has(norm(a.name)) && hit({ ...a, brokerage: a.broker })).map((a) => ({ name: a.name, brokerage: a.broker, email: a.email, mobile: a.phone, license: a.license, photo: a.photo, from: "file" }));
+  const first = norm(words[0]);
+  return [...fromDir, ...fromFiles].sort((a, b) => (norm(b.name).startsWith(first) - norm(a.name).startsWith(first)) || ((b.loans_closed || 0) - (a.loans_closed || 0)) || a.name.localeCompare(b.name)).slice(0, 8);
+}
+function drawSugs() {
+  const box = $("sugs"), q = $("newName").value;
+  sugList = picked && picked.name === q.trim() ? [] : findAgents(q); sugAt = -1;
+  box.hidden = !sugList.length; $("newName").setAttribute("aria-expanded", String(!box.hidden));
+  box.innerHTML = sugList.map((a, i) => {
+    const tags = [];
+    if (hasPage(a)) tags.push('<span class="tag gray">Has a page</span>');
+    if (a.loans_closed) tags.push(`<span class="tag">${a.loans_closed} loan${a.loans_closed > 1 ? "s" : ""} with us</span>`);
+    if (a.dup_group) tags.push('<span class="tag warn">Maybe listed twice</span>');
+    if (a.from === "file") tags.push('<span class="tag gray">On a client file</span>');
+    const sub = [a.brokerage, a.city_state, a.email || "no email"].filter(Boolean).map(esc).join(" · ");
+    return `<button type="button" role="option" data-i="${i}"><b>${esc(a.name)}</b>${tags.join("")}<span class="s2">${sub}</span></button>`;
+  }).join("");
+}
+function pick(i) {
+  const a = sugList[i]; if (!a) return;
+  const page = hasPage(a);
+  $("sugs").hidden = true; $("newName").setAttribute("aria-expanded", "false");
+  if (page) { $("newName").value = ""; picked = null; $("picked").hidden = true; open.add(page.id); draw(); const el = $("list").querySelector(`details[data-id="${page.id}"]`); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  picked = a; $("newName").value = a.name;
+  const bits = [a.brokerage, a.email, a.mobile].filter(Boolean).map(esc).join(" · ");
+  $("picked").innerHTML = `Adding <b>${esc(a.name)}</b>${bits ? " · " + bits : ""}${a.notes ? ` <i>(${esc(a.notes)})</i>` : ""}. You can change anything after you add them.`;
+  $("picked").hidden = false; $("addBtn").focus();
+}
+$("newName").addEventListener("input", () => { if (picked && $("newName").value.trim() !== picked.name) { picked = null; $("picked").hidden = true; } drawSugs(); });
+$("newName").addEventListener("focus", drawSugs);
+$("newName").addEventListener("blur", () => setTimeout(() => { $("sugs").hidden = true; }, 200));
+$("sugs").addEventListener("mousedown", (e) => e.preventDefault());
+$("sugs").addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b) pick(+b.dataset.i); });
+$("newName").addEventListener("keydown", (e) => {
+  if ($("sugs").hidden || !sugList.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sugAt = (sugAt + (e.key === "ArrowDown" ? 1 : sugList.length - 1)) % sugList.length; $("sugs").querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", i === sugAt)); }
+  else if (e.key === "Enter" && sugAt >= 0) { e.preventDefault(); e.stopImmediatePropagation(); pick(sugAt); }
+  else if (e.key === "Escape") $("sugs").hidden = true;
+});
 $("addBtn").addEventListener("click", async () => {
   const name = $("newName").value.trim().replace(/\s+/g, " "), m = $("addMsg");
   if (name.length < 2) { m.className = "msg err"; m.textContent = "Please type the agent's name."; return; }
   let slug = slugOf(name); if (slug.length < 3) slug = (slug + "-agent").slice(0, 40);
   if (rows.some((r) => r.slug === slug)) slug = (slug.slice(0, 36) + "-" + Math.random().toString(36).slice(2, 4));
-  const k = known[name.toLowerCase()] || {};
-  const row = { slug, name, broker: k.broker || null, email: k.email || null, phone: k.phone || null, license: k.license || null, photo: k.photo || null };
+  const k = picked && picked.name === name ? { broker: picked.brokerage, email: picked.email, phone: picked.mobile, license: picked.license, photo: picked.photo } : known[name.toLowerCase()] || {};
+  const row = { slug, name, broker: k.broker || null, email: k.email ? k.email.toLowerCase() : null, phone: k.phone || null, license: k.license || null, photo: k.photo || null };
   m.className = "msg"; m.textContent = "Adding…";
   const { data, error } = await sb.from("partner_agents").insert(row).select().single();
   if (error) { m.className = "msg err"; m.textContent = "Not added: " + error.message; return; }
-  m.textContent = ""; $("newName").value = ""; open.add(data.id); rows.push(data); rows.sort((a, b) => a.name.localeCompare(b.name)); draw();
+  m.textContent = ""; $("newName").value = ""; picked = null; $("picked").hidden = true; open.add(data.id); rows.push(data); rows.sort((a, b) => a.name.localeCompare(b.name)); draw();
 });
+// Loading a new Surefire file: read the CSV here in the browser, keep only current agents, replace the whole list.
+function parseCsv(text) {
+  const out = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); f = ""; if (row.some((x) => x !== "")) out.push(row); row = []; }
+    else f += c;
+  }
+  row.push(f); if (row.some((x) => x !== "")) out.push(row);
+  const head = (out.shift() || []).map((h) => h.trim().toLowerCase().replace(/^\ufeff/, ""));
+  return out.map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()])));
+}
+// Keep real estate agents only: not "Former Realtor", not "Not in Surefire", not plain clients.
+const isAgent = (t) => /agent|realtor/i.test(t || "") && !/former|not in surefire/i.test(t || "");
+function dirRows(list, file) {
+  const cut = (v, n) => (v ? String(v).slice(0, n) : null);
+  return list.filter((r) => isAgent(r.contact_type)).map((r) => {
+    const name = [r.first_name, r.last_name].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    return { first_name: cut(r.first_name, 60), last_name: cut(r.last_name, 60), name: cut(name, 80), brokerage: cut(r.brokerage, 120), city_state: cut(r.city_state, 80),
+      email: cut((r.email || "").toLowerCase(), 120), mobile: cut(r.mobile, 30), license: cut(r.license_number, 40), contact_type: cut(r.contact_type, 60),
+      loans_closed: parseInt(r.loans_closed, 10) || 0, most_recent_deal: cut(r.most_recent_deal, 40), role_on_deals: cut(r.role_on_deals, 60),
+      dup_group: cut(r.dup_group, 20), notes: cut(r.notes, 200), surefire_id: cut(r.surefire_id, 40), source_file: cut(file, 120) };
+  }).filter((r) => r.name && r.name.length >= 2);
+}
+async function loadDirFile(text, file) {
+  const m = $("dirMsg"); m.className = "msg"; m.textContent = " Reading…";
+  const all = parseCsv(text);
+  if (!all.length || !("first_name" in all[0]) || !("contact_type" in all[0])) { m.className = "msg err"; m.textContent = " That doesn't look like the Surefire agent list (needs first_name and contact_type columns)."; return { ok: false }; }
+  const keep = dirRows(all, file);
+  if (!keep.length) { m.className = "msg err"; m.textContent = " No current agents found in that file. Nothing changed."; return { ok: false }; }
+  m.textContent = ` Loading ${keep.length} agents…`;
+  const del = await sb.from("agent_directory").delete().gt("id", 0);
+  if (del.error) { m.className = "msg err"; m.textContent = " Not loaded: " + del.error.message; return { ok: false }; }
+  for (let i = 0; i < keep.length; i += 250) {
+    const { error } = await sb.from("agent_directory").insert(keep.slice(i, i + 250));
+    if (error) { m.className = "msg err"; m.textContent = " Stopped partway: " + error.message + ". Please load the file again."; return { ok: false }; }
+  }
+  await loadDir();
+  m.textContent = ` Done: ${keep.length} agents loaded, ${all.length - keep.length} left out (former agents or not agents).`;
+  return { ok: true, kept: keep.length, skipped: all.length - keep.length };
+}
+window.tmcLoadAgentList = loadDirFile;
+$("dirBtn").addEventListener("click", () => $("dirIn").click());
+$("dirIn").addEventListener("change", async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) loadDirFile(await f.text(), f.name); });
 $("newName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("addBtn").click(); });
 $("list").addEventListener("toggle", (e) => { const d = e.target.closest("details"); if (d) d.open ? open.add(d.dataset.id) : open.delete(d.dataset.id); }, true);
 $("list").addEventListener("click", async (e) => {
@@ -204,7 +320,7 @@ $("photoIn").addEventListener("change", (e) => {
   if (!data.session) { $("needLogin").hidden = false; return; }
   const { data: ok } = await sb.rpc("is_staff");
   if (!ok) { $("needLogin").hidden = false; return; }
-  load(); loadKnown();
+  load(); loadKnown(); loadDir();
 })();
 </script>
 <script src="staff-nav.js?v=20261222b"></script>
