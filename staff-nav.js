@@ -47,7 +47,20 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
 .tmc-tabs .tt-who { padding: 8px 12px 10px; border-bottom: 1px solid #EEE7DC; margin-bottom: 4px; font-size: 13px; color: #55606A; white-space: nowrap }
 .tmc-tabs .tt-who b { display: block; color: #1B2A3A; font-size: 14px }
 .tt-hide-old { display: none !important }
-@media (max-width: 760px) { .tmc-tabs .tt-work { padding-left: 0; margin-left: 0; border-left: 0 } .tmc-tabs .tt-right { margin-left: 0 } .tmc-tabs .tt-chat .tt-drop { right: auto; left: 0 } }
+.tmc-tabs .tt-short { display: none }
+.tmc-tabs .tt-signin { color: #1B2A3A !important; background: #3CC0C1; font-weight: 700; font-size: 14.5px; text-decoration: none !important; padding: 6px 14px; border-radius: 999px; white-space: nowrap }
+/* Phones: one row (tabs slide sideways, Chat + account stay put), and menus open full width under the row, never off the screen */
+@media (max-width: 760px) {
+  nav.tmc-tabs { flex: 1 1 100%; flex-wrap: nowrap; position: relative; gap: 6px; min-width: 0 }
+  .tmc-tabs .tt-work { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding-left: 0; margin-left: 0; border-left: 0; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent) }
+  .tmc-tabs .tt-work::-webkit-scrollbar { display: none }
+  .tmc-tabs .tt-work > a, .tmc-tabs .tt-menu > summary { padding: 6px 9px; font-size: 14px }
+  .tmc-tabs .tt-right { flex: none; margin-left: 0; gap: 6px }
+  .tmc-tabs .tt-long { display: none } .tmc-tabs .tt-short { display: inline }
+  .tmc-tabs .tt-menu { position: static }
+  .tmc-tabs .tt-drop, .tmc-tabs .tt-chat .tt-drop { left: 0; right: 0; min-width: 0; top: calc(100% + 8px) }
+}
 @media print { .tmc-tabs { display: none !important } }`;
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
   function signedIn() {
@@ -114,16 +127,17 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
       `<div class="tt-work">` + TABS.filter((t) => !t.hide).map((t) =>
         `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}>${esc(t.label)}</a>`).join("") + `</div>` +
       `<div class="tt-right">` +
-      `<details class="tt-menu tt-chat${chatOn ? " on" : ""}"><summary title="The website chat: leads, preview, answers and tests">Website chat <span class="tt-badge" data-leads hidden></span><span class="tt-caret" aria-hidden="true">▾</span></summary><div class="tt-drop">` +
+      `<details class="tt-menu tt-chat${chatOn ? " on" : ""}"><summary title="The website chat: leads, preview, answers and tests"><span class="tt-long">Website chat</span><span class="tt-short">Chat</span> <span class="tt-badge" data-leads hidden></span><span class="tt-caret" aria-hidden="true">▾</span></summary><div class="tt-drop">` +
       CHAT.map((t) => `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}><span>${esc(t.label)}</span>${t.leads ? '<span class="tt-badge" data-leads-row hidden></span>' : ""}</a>`).join("") + `</div></details>` +
+      (!email && page !== "workspace.html" ? `<a class="tt-signin" href="workspace.html?back=${esc(page)}">Sign in</a>` :
       `<details class="tt-menu tt-me"><summary title="${esc(email ? "Signed in as " + email : "Your account")}" aria-label="Your account">${esc(initials(email))}</summary><div class="tt-drop">` +
       (email ? `<div class="tt-who">Signed in as<b>${esc(email)}</b></div>` : "") +
       `<a href="workspace.html?settings=1"${page === "workspace.html" && q.has("settings") ? ' aria-current="page"' : ""} title="Fee templates and Quick starts: things you set up once">Settings</a>` +
-      `<button type="button" data-signout>Sign out</button></div></details>` +
+      `<button type="button" data-signout>Sign out</button></div></details>`) +
       `</div>`;
     // The page's own email + Sign out now live in the account menu
     ["whoAmI", "signOutBtn", "who", "signOut"].forEach((id) => { const el = document.getElementById(id); if (el) el.classList.add("tt-hide-old"); });
-    nav.querySelector("[data-signout]").addEventListener("click", signOut);
+    const so = nav.querySelector("[data-signout]"); if (so) so.addEventListener("click", signOut);
     const menus = [...nav.querySelectorAll(".tt-menu")];
     menus.forEach((m) => m.addEventListener("toggle", () => { if (m.open) menus.forEach((o) => { if (o !== m) o.open = false; }); }));
     document.addEventListener("click", (e) => menus.forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; }));
