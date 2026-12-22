@@ -275,10 +275,12 @@
   // Each state: effective property tax rate on owner-occupied homes, 2024 (Tax Foundation) and yearly home insurance for $400,000 of coverage, 2026 (NerdWallet). Refresh yearly.
   const USUAL = Object.fromEntries("AL Alabama .37 4285,AK Alaska .94 1385,AZ Arizona .48 3415,AR Arkansas .56 4955,CA California .70 1820,CO Colorado .50 3910,CT Connecticut 1.54 2135,DE Delaware .54 1365,DC Washington DC 0 1645,FL Florida .78 2845,GA Georgia .79 3225,HI Hawaii .29 900,ID Idaho .50 2195,IL Illinois 1.88 3240,IN Indiana .76 2985,IA Iowa 1.33 3765,KS Kansas 1.21 5455,KY Kentucky .74 3795,LA Louisiana .55 2020,ME Maine .98 1525,MD Maryland .92 2375,MA Massachusetts 1.00 1645,MI Michigan 1.19 2415,MN Minnesota 1.00 3615,MS Mississippi .58 4445,MO Missouri .89 3805,MT Montana .61 3765,NE Nebraska 1.44 6015,NV Nevada .50 1635,NH New Hampshire 1.50 1500,NJ New Jersey 1.88 1480,NM New Mexico .63 2800,NY New York 1.30 1710,NC North Carolina .66 3025,ND North Dakota .92 3510,OH Ohio 1.36 2080,OK Oklahoma .79 7255,OR Oregon .81 1705,PA Pennsylvania 1.26 1720,RI Rhode Island 1.12 2230,SC South Carolina .49 3205,SD South Dakota 1.00 3965,TN Tennessee .52 4220,TX Texas 1.40 4915,UT Utah .48 1810,VT Vermont 1.51 1170,VA Virginia .78 2265,WA Washington .75 1880,WV West Virginia .51 2465,WI Wisconsin 1.32 2175,WY Wyoming .53 1805".split(",").map((s) => { const r = /^(\w\w) (.+) (\S+) (\S+)$/.exec(s); return [r[1], { name: r[2], tax: +r[3], ins: +r[4] }]; }));
   const stateName = (st) => USUAL[st] ? USUAL[st].name : "";
+  // Their form has a condo or HOA certification fee. The building often carries its own policy, so a house's insurance is no guide, whatever kind of home they tapped
+  const condoFee = (n) => ((n.form || {}).lines || []).some((l) => l[0] === "condo");
   // Dollars a month for this price and state, or null. Insurance is sized to 80% of the price (the land isn't insured) with NerdWallet's cost by coverage; a condo's own policy is much smaller, so no figure.
   function typical(n) {
     const s = USUAL[n.state]; if (!s || !(n.price > 0)) return null; const cover = Math.min(800, Math.max(150, n.price * 0.0008));
-    const tax = s.tax ? n.price * s.tax / 1200 : null, condo = (n.q || {}).home === "condo" || !(n.q || {}).home && ((n.form || {}).lines || []).some((l) => l[0] === "condo"), ins = condo ? null : s.ins * (465 + 5.06 * cover) / 2490 / 12;
+    const tax = s.tax ? n.price * s.tax / 1200 : null, condo = (n.q || {}).home === "condo" || condoFee(n), ins = condo ? null : s.ins * (465 + 5.06 * cover) / 2490 / 12;
     return { tax, ins, both: tax === null ? null : tax + (ins || 0), name: s.name };
   }
   const near5 = (v) => Math.round(v / 5) * 5, FIXABLE = { tax: "Property taxes", ins: "Home insurance", both: "Taxes and insurance", F: "Prepaids (F)", G: "Starting the escrow account (G)" };
@@ -602,6 +604,6 @@
     return `She looks up the rate for you herself. Lenders post new ones on weekday mornings, so she’ll price yours once they’re out ${end ? "Monday" : h < 8 ? "this morning" : "tomorrow"}.`;
   }
 
-  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, lessUpFront, span, homeCosts, stateName, typical, review, moved, theirCash, draftNote, implied, impliedRaw, aprFits, feeTemplate, feeLines, feeSum, feeKind, linesOn, loanFees, feeTable, slimList, fullList, theirApr, KIND, checks, lows, restOf, ourCash, clientTab, addTab, sameAs, whenShe };
+  const api = { STATES, pmt, bal, interest, costOver, payoff, aprOf, toLines, readPages, readLE, namesOn, shapeOf, firstNames, isoDate, market, theirs, ourApr, priced, lessUpFront, span, homeCosts, stateName, typical, condoFee, review, moved, theirCash, draftNote, implied, impliedRaw, aprFits, feeTemplate, feeLines, feeSum, feeKind, linesOn, loanFees, feeTable, slimList, fullList, theirApr, KIND, checks, lows, restOf, ourCash, clientTab, addTab, sameAs, whenShe };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LoanCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);
