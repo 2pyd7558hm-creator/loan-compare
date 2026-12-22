@@ -223,7 +223,7 @@ tbody tr:last-child td { border-bottom: 0 }
 .bar span { height: 100% }
 
 .disclosure { font-size: 12px; color: var(--muted); line-height: 1.55; border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 8px; max-width: 90ch }
-.disclosure p { margin: 0 }
+.disclosure p { margin: 0 } .disclosure .est-line { display: none; font-size: 14px; color: var(--navy) } body.readonly .disclosure .est-line { display: block } /* client links: moved down from the header (David 2026-12-22) */
 /* Disclosures spread to the full width of the calculator above them, in the public calculators and the staff workspace (David 2026-12-09) */
 body .disclosure { max-width: none }
 .opts-head { display: flex; justify-content: space-between; align-items: end; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px }
@@ -1289,26 +1289,31 @@ body.app .intro + #hubSec { margin-top: 6px }
 .sw-dots button.on { background: var(--navy); width: 20px }
 .sw-dots span { margin-left: 4px }
 /* Client links: tool cards on phones, "1 of 3" beside the tabs on computers, Next button under each tool (David 2026-12-18) */
-.plan-ways, .tab-count, .next-tool { display: none }
+.plan-ways, .tab-count, .next-tool, .tool-menu { display: none }
 @media screen and (max-width: 640px) {
   body.readonly .plan-ways:not([hidden]) { display: block; margin: 16px 0 10px }
 }
-.plan-ways h2 { font-family: var(--font-display); font-size: 19px; font-weight: 600; margin: 0 0 10px; color: var(--navy) }
-.plan-ways .pw { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 0 0 8px; cursor: pointer; box-shadow: 0 1px 2px rgba(27,42,58,.04) }
-.plan-ways .pw:last-child { margin-bottom: 0 }
+.plan-ways .pw { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--fg); background: none; border: 0; border-radius: 14px; padding: 8px 10px; cursor: pointer } .plan-ways:not(.all) .pw.rest { display: none }
+.plan-ways .pw-more { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; font-weight: 600; font-size: 15px; color: var(--brand-deep, #1f7f80); padding: 13px; margin-top: 4px; cursor: pointer } .plan-ways.all .pw-more { display: none }
+.tool-menu b { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .tool-menu .tm-n { flex: none; font-size: 14px; font-weight: 600; color: var(--brand-deep, #1f7f80) } .tool-menu .pw-i { display: grid; color: #1F8F90 }
+@media screen and (max-width: 640px) {
+  body.readonly.has-tools #tabWrap { display: none } body.readonly #hubSec { position: sticky }
+  body.readonly .tool-menu:not([hidden]) { display: flex; align-items: center; gap: 10px; width: 100%; font: inherit; color: var(--navy); text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 11px 18px 11px 14px; cursor: pointer } .tool-menu:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px }
+  body.readonly .plan-ways:not([hidden]) { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 45; margin: 0; padding: 8px; background: #fff; border-radius: 20px; box-shadow: 0 24px 50px -14px rgba(27,42,58,.5), 0 0 0 1px rgba(27,42,58,.06); max-height: min(66vh, 560px); overflow-y: auto; overscroll-behavior: contain }
+}
 .plan-ways .pw-i { flex: 0 0 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(60,192,193,.13); color: #1F8F90 }
 .plan-ways .pw-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px }
 .plan-ways .pw-t b { font-family: var(--font-display); font-weight: 600; font-size: 16.5px; color: var(--navy) }
 .plan-ways .pw-t span { font-size: 14px; color: var(--muted); line-height: 1.35 }
 .plan-ways .pw-go { flex: 0 0 auto; color: var(--navy); font-size: 20px; line-height: 1 }
-.plan-ways .pw[aria-current=true] { border-color: #3CC0C1; box-shadow: inset 3px 0 0 #3CC0C1 }
+.plan-ways .pw[aria-current=true] { background: #E8F7F7 }
 .plan-ways .pw-here { font-size: 12px; font-weight: 700; color: #1F8F90; white-space: nowrap }
 @media screen and (min-width: 641px) { body.readonly .tab-count:not([hidden]) { display: inline-flex; align-items: center; padding: 0 6px 0 10px; font-size: 13.5px; color: var(--muted); white-space: nowrap } }
 body.readonly .next-tool:not([hidden]) { display: flex; justify-content: flex-end; margin: 22px 0 6px }
 .next-tool button { font: inherit; font-size: 15.5px; font-weight: 600; color: #fff; background: var(--navy); border: 0; border-radius: 999px; padding: 11px 20px; cursor: pointer; box-shadow: 0 6px 16px rgba(27,42,58,.18); max-width: 100% }
 .next-tool button.back { color: var(--navy); background: var(--surface); border: 1px solid var(--line); box-shadow: none }
 @media screen and (max-width: 640px) { .next-tool button { width: 100% } }
-@media print { .plan-ways, .tab-count, .next-tool { display: none !important } }
+@media print { .plan-ways, .tool-menu, .tab-count, .next-tool { display: none !important } }
 /* Calculator tables on phones (David 2026-12-18): tighter spacing so two or three scenarios fit side by side; wider ones swipe with the tag and dots */
 @media screen and (max-width: 640px) {
   .calc-pane .table-wrap > table { min-width: 0; font-size: 13.5px }
@@ -1443,35 +1448,27 @@ body.app .fr-wrap:not(:empty) { display: block }
 #calcTabs .tab .tic { vertical-align: -2px; margin-right: 6px; color: #1f7f80; flex: none }
 #calcTabs .tab[aria-current=true] .tic { color: var(--teal, #3CC0C1) }
 #calcTabs .tab.fr-tab[aria-current=true] .tic { color: var(--navy, #1B2A3A) }
-/* Compare homes button in the navy header of client links (David 2026-12-19: "this spot", top right) */
-.intro-homes { display: block; float: right; clear: right; width: 360px; margin: 0 0 6px 18px; padding: 12px 10px 14px; border: 1.5px solid rgba(60,192,193,.55); border-radius: 18px; background: rgba(255,255,255,.05); color: #fff; font: inherit; text-align: center; cursor: pointer; transition: background .15s, border-color .15s }
-.intro-homes[hidden] { display: none }
+/* The client's own homes under the answer (David 2026-12-22): one row or card per home, best one for what matters to them raised.
+   Nothing saved yet: one slim line. Painted by paintIntro() in compare-homes.js; hidden on paper. */
+.hm[hidden] { display: none }
+.hm button { font: inherit; color: inherit; cursor: pointer; text-align: left } .hm button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px }
+.hm-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 12px } .hm-top h2 { font-family: var(--font-display); font-size: 24px; font-weight: 500; margin: 0; color: var(--navy) }
+.hm .hm-l { border: 0; background: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: var(--brand-deep, #1f7f80); white-space: nowrap } .hm .hm-l:hover { text-decoration: underline }
+.hm-c { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: stretch }
+.hm .hm-h { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: center; border: 0; background: #fff; border-radius: 20px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(27,42,58,.05), 0 12px 30px -16px rgba(27,42,58,.28) }
+.hm-h.win { box-shadow: inset 0 0 0 2px var(--teal), 0 22px 40px -20px rgba(27,42,58,.5) }
+.hm-n { min-width: 0 } .hm-n b { display: block; font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere } .hm-n small { display: block; font-size: 13.5px; color: #55606A; margin-top: 2px }
+.hm-p { grid-column: 1 / -1; margin-top: 12px } .hm-p b { font-family: var(--font-display); font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1 } .hm-p i { font-style: normal; font-size: 14px; color: #55606A } .hm-p small { display: block; font-size: 13.5px; font-weight: 700; color: var(--brand-deep, #1f7f80); margin-top: 3px; min-height: 1.3em }
+.hm .hm-add { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: #fff; border-radius: 18px; padding: 14px 18px; box-shadow: 0 1px 2px rgba(27,42,58,.05), 0 12px 30px -16px rgba(27,42,58,.28); font-size: 16px } .hm-add svg { flex: none; color: var(--brand-deep, #1f7f80) } .hm-add b { font-weight: 600; flex: 1 1 auto } .hm-add span { font-weight: 600; font-size: 15px; color: var(--brand-deep, #1f7f80); white-space: nowrap }
+body.tools-open .pc-btn, body.tools-open .pc-hint { display: none }
+@media (max-width: 760px) { .hm .hm-add { font-size: 15px; padding: 14px 16px; gap: 10px } .hm-top h2 { font-size: 21px } .hm-c { grid-template-columns: minmax(0, 1fr); gap: 10px }
+  .hm .hm-h { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; padding: 12px 16px 12px 12px; border-radius: 18px } .hm-p { grid-column: auto; margin: 0; text-align: right } .hm-p b { font-size: 22px } .hm-p small { min-height: 0; font-size: 12.5px } }
+@media print { .hm { display: none !important } }
 /* Website Compare homes: only the intro, the homes box, next steps and the disclosures */
 body.homes-pub #mainCol > :not(.intro):not(#homesPub):not(#nextSteps):not(#exSlot):not(.disclosure) { display: none !important }
 body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #printBtn, body.homes-pub .disclosure .calc-compare { display: none !important }
 .homes-pub-box[hidden] { display: none }
 .homes-pub-box { margin: 0 0 22px }
-.intro-homes:hover { background: rgba(255,255,255,.1); border-color: var(--teal, #3CC0C1) }
-.intro-homes:focus-visible { outline: 2px solid var(--teal, #3CC0C1); outline-offset: 2px }
-.intro-homes .ih-r { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px }
-.intro-homes .ih-ad { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14px; padding: 2px 4px }
-.intro-homes .ih-ad.add { font-weight: 600; color: var(--teal, #3CC0C1); background: transparent; border: 1px dashed rgba(60,192,193,.6) }
-.intro-homes .ih-mid { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px }
-.intro-homes .ih-c { width: 40px; height: 40px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; box-shadow: 0 0 0 4px rgba(60,192,193,.2) }
-.intro-homes .ih-c svg { width: 30px; height: 30px }
-.intro-homes .ih-vs { flex: none; font-size: 12.5px; font-weight: 600; color: #C9D3DC }
-.intro-homes .ih-cap { display: block; margin-top: 4px; font-size: 13.5px; color: #C9D3DC }
-.intro-homes .ih-cap b { color: var(--teal, #3CC0C1) }
-.intro-homes .ih-kick { display: block; font-size: 11.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--teal, #3CC0C1); margin-bottom: 6px }
-.intro-homes .th-art { padding-top: 46px }
-.intro-homes .ih-r { justify-content: space-around }
-.intro-homes .ih-ad { flex: 0 1 45% }
-.intro-homes .ih-go { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font-weight: 800; font-size: 15px; border-radius: 999px; padding: 9px 18px; box-shadow: 0 0 0 4px rgba(60,192,193,.18) }
-.intro-homes:hover .ih-go { box-shadow: 0 0 0 5px rgba(60,192,193,.3) }
-@media (max-width: 640px) {
-  /* Phones: a full-width strip under the title and AI line, above the house art and Print button (David 2026-12-19) */
-}
-@media print { .intro-homes { display: none !important } }
 /* "Want to see more?" on client links (David 2026-12-19) */
 .see-more { background: #fff; border: 1px solid var(--line, #E6DED1); border-radius: 18px; padding: 16px 18px 8px; margin: 18px 0 }
 .see-more[hidden] { display: none }
@@ -1498,21 +1495,11 @@ body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #print
 .th-art .th-bub { animation: thPop .45s cubic-bezier(.3,1.5,.6,1) 2.6s both }
 @keyframes thPop { from { opacity: 0; transform: translateX(-50%) scale(.6) } to { opacity: 1; transform: translateX(-50%) scale(1) } }
 @media (prefers-reduced-motion: reduce) { .th-art .ln, .th-art .pane, .th-art .th-bub { animation: none; stroke-dashoffset: 0; opacity: 1 } }
-@media (max-width: 640px) { .intro-homes .ih-cap { display: none }
-  /* About half the size on phones (David 2026-12-19): homes on the left, question + button on the right; Print below the box */
-  .next-look .intro-homes:not([hidden]) { display: grid; grid-template-columns: 50% 1fr; grid-template-areas: "art kick" "art go" "ad go"; column-gap: 10px; align-items: center; text-align: left; padding: 8px 12px 8px 8px; border-radius: 16px }
-  .intro-homes .th-art { grid-area: art; padding-top: 26px } .intro-homes .th-art svg { max-width: 100% }
-  .intro-homes .th-art .th-bub { font-size: 13px; padding: 5px 10px 6px } .intro-homes .th-art .th-bub::after { bottom: -5px; margin-left: -5px; border-width: 5px }
-  .intro-homes .ih-kick { grid-area: kick; align-self: end; font-size: 10px; letter-spacing: .03em; line-height: 1.3; margin: 0 0 6px }
-  .intro-homes .ih-r { grid-area: ad; margin: 1px 0 0; gap: 4px } .intro-homes .ih-ad { font-size: 11px; padding: 0; white-space: normal; line-height: 1.15; text-align: center; overflow: visible }
-  .intro-homes .ih-go { grid-area: go; align-self: start; justify-self: start; margin: 0; white-space: nowrap; font-size: 13.5px; padding: 8px 11px; box-shadow: 0 0 0 3px rgba(60,192,193,.18) }
-  .intro-homes .ih-sbs { display: none } }
 /* Client link welcome (The Cards, step 3, David 2026-12-21): edge-to-edge navy that carries on from the header, the client's name,
    the home team beside it, and our roofline along the bottom. The Compare homes box sits under the answer. */
 .next-look { display: contents }
 @media screen {
   body.readonly .next-look { display: grid; gap: 18px } body.readonly .next-look:not(:has(> :not([hidden]))) { display: none }
-  .next-look .intro-homes { float: none; margin: 0; width: 100%; background: var(--navy); border: 0; border-radius: 22px; box-shadow: 0 12px 30px -16px rgba(27,42,58,.5) } .next-look .intro-homes:hover { background: #22344a }
   body.readonly:not(.embed) .intro { --art-h: 104px; border-radius: 0; margin-top: var(--up, -57px); padding: 26px 0 calc(var(--art-h) + 14px); overflow: visible; box-shadow: 0 0 0 100vmax var(--navy); clip-path: inset(0 -100vmax) }
   body.readonly .intro .top-print { display: none }
   body.readonly .intro-for { margin: 6px 0 4px } body.readonly .intro-for b { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.08; letter-spacing: -.015em; font-weight: 500; overflow-wrap: anywhere }
@@ -1520,13 +1507,33 @@ body.homes-pub .intro .top-print, body.homes-pub #linkBtn, body.homes-pub #print
   body.readonly .intro-meta { margin-top: 16px }
   body.readonly .intro-team { margin: 18px 0 0; max-width: none; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); border-radius: 20px; padding: 18px 20px }
 }
-@media screen and (min-width: 900px) {
-  body.readonly:not(.embed) .intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); column-gap: 48px; align-content: center } body.readonly .intro > * { grid-column: 1 }
+@media screen and (min-width: 761px) {
+  body.readonly:not(.embed) .intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(520px, 50%)); column-gap: 32px; align-content: center } body.readonly .intro > * { grid-column: 1 }
   body.readonly .intro .house-art { grid-column: auto } body.readonly .intro > .intro-team { margin: 0; grid-column: 2; grid-row: 1 / span 6; align-self: center } body.readonly .intro > .intro-team.solo { justify-self: end; width: 330px }
-  .next-look .intro-homes:not([hidden]) { display: grid; grid-template-columns: 380px minmax(0, 1fr); grid-template-rows: 1fr 1fr auto; grid-template-areas: "art kick" "art go" "ad ."; column-gap: 40px; align-items: center; text-align: left; padding: 14px 34px 18px 24px }
-  .next-look .intro-homes .th-art { grid-area: art } .next-look .intro-homes .ih-r { grid-area: ad } .next-look .intro-homes .ih-kick { grid-area: kick; align-self: end; margin: 0; font-family: var(--font-display); font-size: 27px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #fff } .next-look .intro-homes .ih-go { grid-area: go; justify-self: start; align-self: start }
 }
 @media screen and (max-width: 760px) { body.app.readonly:not(.embed) .intro { --art-h: 74px; padding: 14px 0 calc(var(--art-h) + 10px); border-radius: 0; margin-top: var(--up, -57px) } body.readonly .intro-team { padding: 14px 14px 14px 16px } .intro-team .it-p { grid-template-columns: 46px minmax(0, 1fr) auto; grid-template-areas: "av who ct" } .intro-team .it-av { align-self: center } .intro-team .it-ct a { padding: 7px 11px } }
+/* A calm top for client links (David 2026-12-22: "too noisy and clunky, too wordy"). Phones: one slim row with Call and Text, the name,
+   one line on what this is, then the answer; the home team moves down to just above Next steps (agent-cobrand.js), where the AI line is.
+   Computers: Stephanie's number is in her card only. */
+.intro-i { appearance: none; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; margin-left: 4px; vertical-align: 2px; border-radius: 50%; border: 1.5px solid #9fb0bf; background: none; color: #C9D3DC; cursor: pointer; font: 600 12px/1 var(--font-display, Georgia, serif); position: relative }
+.intro-i::before { content: "i" } .intro-i::after { content: ""; position: absolute; inset: -12px } .intro-i[aria-expanded=true] { background: #C9D3DC; color: var(--navy) } .intro-i:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px }
+.intro-with { display: none }
+@media print { .intro-i { display: none } }
+@media screen {
+  body.app.readonly:not(.embed) .intro:not(.say) > p, body.readonly .intro .ai-line, body.readonly .if-t { display: none !important } body.ai-line-on.readonly .ns-head .ai-line { display: block }
+  body.readonly.has-team #brandMeta { display: none }
+  body.readonly:not(.embed) .intro { --art-h: 76px; padding-top: 14px }
+}
+@media screen and (max-width: 760px) {
+  body.readonly .brandbar .wrap { flex-wrap: nowrap; padding-block: 12px 10px; gap: 10px } body.readonly .logo { width: auto; min-width: 0; flex: 0 1 210px } body.readonly .logo img { width: 100%; height: auto }
+  body.readonly.has-team #brandMeta { display: block; flex: none; font-size: 0; line-height: 1 } body.readonly #brandMeta > br, body.readonly #brandMeta > a { display: none }
+  body.readonly #brandMeta .ct-btns { margin: 0; gap: 8px } body.readonly .brandbar .meta a.ct-b { padding: 9px 14px; font-size: 14px; line-height: 1.2 }
+  body.app.readonly:not(.embed) .intro { padding: 8px 0 18px } body.app.readonly:not(.embed) .intro .house-art { display: none }
+  body.readonly .intro .sample { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } body.readonly .intro-for { margin: 2px 0 2px } body.readonly .intro-for b { font-size: 29px }
+  body.app.readonly:not(.embed) .intro h1 { font-size: 18px } body.readonly .intro-meta { margin-top: 6px }
+  .intro-with { display: block; appearance: none; border: 0; background: none; padding: 6px 0 0; font: inherit; font-size: 14px; color: #C9D3DC; text-align: left; cursor: pointer } .intro-with b { color: #fff; font-weight: 600 }
+  body.readonly #mainCol > .intro-team { margin: 8px 0 22px; padding: 18px; background: var(--navy); border: 0; border-radius: 22px }
+}
 /* Website Compare homes page: the two homes instead of the mountains */
 .th-site { display: none }
 body.homes-pub .intro .th-site { display: block; max-width: 420px; margin: 14px auto 4px }
@@ -1925,6 +1932,8 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <button class="add-tab staff-only" id="addTabBtn" type="button" aria-expanded="false" aria-controls="bubbles" title="Add a calculator" aria-label="Add a calculator">+</button>
       <div class="tb-actions staff-only" id="tbActions"><span class="tb-status" id="tbStatus" aria-live="polite"></span><button class="btn" id="tbSave" type="button">Save</button><button class="btn" id="tbPresent" type="button" hidden>Present live</button><button class="btn share-btn" id="tbShare" type="button" aria-expanded="false" aria-controls="sharePop"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="tbShareTxt">Share &amp; present</span></button></div>
     </div>
+    <button type="button" class="tool-menu" id="toolMenu" aria-expanded="false" aria-controls="planWays" hidden></button>
+    <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
     <div class="share-pop staff-only" id="sharePop" role="dialog" aria-label="Share with your client" hidden>
       <div class="sp-head"><b>Share with your client</b><button class="icon-btn" id="spClose" type="button" aria-label="Close">×</button></div>
       <div class="sp-unsaved" id="spUnsaved"><span>Save this client first, then you can share it.</span> <button class="btn primary" id="spSave" type="button">Save</button></div>
@@ -1976,8 +1985,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <!-- Client links: what to look at next, under the answer. The Compare homes box, then on phones every tool on the link as a card,
        since the tab row gets cut off (David 2026-12-18) -->
   <div class="next-look" id="nextLook">
-    <button class="intro-homes" id="introHomes" type="button" data-homes="1" hidden aria-label="Shopping for a home? Compare homes side by side"><span class="ih-kick">Shopping for a home?</span><span class="th-slot"></span><span class="ih-r"><span class="ih-ad" id="ihA">123 Main St</span><span class="ih-ad" id="ihB">456 Park Ave</span></span><span class="ih-go">Compare homes<span class="ih-sbs"> side by side</span> <b aria-hidden="true">›</b></span></button>
-    <nav class="plan-ways" id="planWays" hidden aria-label="Ways to look at your plan"></nav>
+    <section class="hm" id="introHomes" aria-label="Homes you're considering" hidden></section>
   </div>
   <div class="ideas-spot" id="ideasSpot"></div>
   <section id="homeSec" class="calc-compare">
@@ -2132,6 +2140,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <!-- New-site calculators: the "Example only" box sits here, below the chat and above the disclosures (David 2026-12-09) -->
   <div id="exSlot" class="ex-slot"></div>
   <footer class="disclosure">
+    <p class="est-line"><strong>Estimates, not a rate quote.</strong></p>
     <p><strong>Disclaimer.</strong> Information and interactive calculators are made available to you as self-help tools for your independent use and are not intended to provide investment advice. We cannot and do not guarantee their applicability or accuracy in regards to your individual circumstances. All examples are hypothetical and are for illustrative purposes. We encourage you to seek personalized advice from qualified professionals regarding all personal finance issues.</p>
     <p><strong>For illustration only.</strong> This is not a loan offer, a commitment to lend, or a Loan Estimate. Figures are estimates based on the inputs shown. Actual rates, APRs, fees and payments depend on credit, property, loan amount, occupancy and market conditions, and are subject to underwriting approval. Rates can change daily.</p>
     <p id="calcNote" hidden></p>
@@ -3691,8 +3700,12 @@ function drawIntro() {
   } else {
     q(".sample").textContent = ro ? "Prepared for" : "Estimates · not a rate quote"; q("h1").textContent = m.title(c.data); q("p").textContent = m.intro(c.data);
   }
+  // Client links: one quiet line; what the tool does waits behind a small (i) (David 2026-12-22: too noisy, too wordy)
+  document.querySelector(".intro").classList.remove("say");
+  if (ro && q("p").textContent) q("h1").insertAdjacentHTML("beforeend", ' <button type="button" class="intro-i" aria-expanded="false" aria-label="What this shows"></button>');
   $("calcNote").hidden = c.kind === "compare"; $("calcNote").textContent = m ? m.note : "";
 }
+document.querySelector(".intro").addEventListener("click", (e) => { const b = e.target.closest(".intro-i"); if (b) b.setAttribute("aria-expanded", String(b.closest(".intro").classList.toggle("say"))); });
 let lastShownCalc = null;
 function showCalc() {
   const c = activeCalc();
@@ -3767,7 +3780,7 @@ function drawTabs() {
   }).join("");
   // Compare homes (David 2026-12-19, compare-homes.js): opens a full screen of its own, so it's never the "current" tab
   const homesOk = !publicTool && !!window.tmcHomesOk && tmcHomesOk();
-  $("introHomes").hidden = !(homesOk && ro);
+  $("introHomes").hidden = !(homesOk && ro && c.kind === "compare"); // once, with the loan options; on other tools it's in the menu
   if (homesOk && ro && window.tmcHomesPeek) tmcHomesPeek();
   if (homesOk) { extra++; $("calcTabs").insertAdjacentHTML("beforeend", `<button type="button" class="tab homes-tab" data-homes="1" aria-current="false" title="Snap the listings you like and compare payment and cash to close">${tabIcon("homes")}Compare homes</button>`); }
   // keep the open tab in view when the tabs scroll sideways (phones), without moving the page
@@ -3804,9 +3817,6 @@ function twoHomesArt() {
   // One drawing: the left home, then the same home mirrored on the right; the two ground lines meet in the middle
   return `<span class="th-art"><span class="th-row"><svg viewBox="8 140 594 180" aria-hidden="true" focusable="false"><g>${lines}${panes("#3CC0C1")}</g><g transform="translate(610,0) scale(-1,1)">${lines}${panes("#E9B95A")}</g></svg></span><span class="th-bub">Which one?</span></span>`;
 }
-(function placeTwoHomes() {
-  const slot = document.querySelector("#introHomes .th-slot"); if (slot) slot.outerHTML = twoHomesArt();
-})();
 const WAY_ICON = {
   compare: '<path d="M5 19V9M12 19V5M19 19v-7"/>',
   fr: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/>',
@@ -3909,16 +3919,27 @@ async function moreStaffNote() {
 function drawWays(on) {
   const ways = on ? wayTabs() : [], n = ways.length, cur = Math.max(0, ways.findIndex((w) => w.on));
   const pw = $("planWays"), cnt = $("tabCount"), nx = $("nextTool");
-  pw.hidden = cnt.hidden = nx.hidden = n < 2;
-  if (n === 2 && ways.some((w) => w.kind === "homes")) pw.hidden = true; // the Compare homes box above already says it
+  const tm = $("toolMenu"); toolsOpen(false);
+  tm.hidden = cnt.hidden = nx.hidden = n < 2; document.body.classList.toggle("has-tools", n > 1);
   if (n < 2) return;
   const icon = (k) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON[k] || WAY_ICON.other}</svg>`;
-  pw.innerHTML = `<h2>${WAY_WORDS[n] || n} ways to look at your plan</h2>` + ways.map((w, i) => `<button type="button" class="pw" data-way="${i}" aria-current="${i === cur}">
-    <span class="pw-i">${icon(w.kind)}</span><span class="pw-t"><b>${escH(w.name)}</b><span>${WAY_TEASE[w.kind] || "Tap to see your numbers"}</span></span>${i === cur ? '<span class="pw-here">Showing</span>' : '<span class="pw-go" aria-hidden="true">›</span>'}</button>`).join("");
+  tm.innerHTML = `<span class="pw-i">${icon(ways[cur].kind)}</span><b>${escH(ways[cur].name)}</b><span class="tm-n">${n > 2 ? `All ${n} tools` : "2 tools"} <span aria-hidden="true">▾</span></span>`;
+  // A long list starts with the first few (and the one that's open); "More tools" shows the rest
+  const few = n > 8 ? 6 : n;
+  pw.innerHTML = ways.map((w, i) => `<button type="button" class="pw${i >= few && i !== cur ? " rest" : ""}" data-way="${i}" aria-current="${i === cur}">
+    <span class="pw-i">${icon(w.kind)}</span><span class="pw-t"><b>${escH(w.name)}</b><span>${WAY_TEASE[w.kind] || "Tap to see your numbers"}</span></span>${i === cur ? '<span class="pw-here">Showing</span>' : ""}</button>`).join("") + (few < n ? '<button type="button" class="pw-more" data-moretools="1">More tools</button>' : "");
   cnt.textContent = `${cur + 1} of ${n}`;
   const last = cur >= n - 1, to = last ? 0 : cur + 1;
   nx.innerHTML = `<button type="button" data-way="${to}"${last ? ' class="back"' : ""}>${last ? `Back to ${escH(ways[0].name)} ↺` : `Next: ${escH(ways[to].name)} →`}</button>`;
 }
+// Phones: one tool menu under the header instead of the sliding tabs plus a long list (David 2026-12-22)
+function toolsOpen(on) { document.body.classList.toggle("tools-open", on); const pw = $("planWays"); pw.hidden = !on; $("toolMenu").setAttribute("aria-expanded", String(on)); if (!on) pw.classList.remove("all"); }
+$("toolMenu").addEventListener("click", () => toolsOpen($("planWays").hidden));
+document.addEventListener("click", (e) => {
+  if (!e.target.closest || $("planWays").hidden) return;
+  if (e.target.closest("[data-moretools]")) { const n = $("planWays").querySelector(".rest"); $("planWays").classList.add("all"); if (n) n.focus({ preventScroll: true }); } else if (!e.target.closest("#toolMenu, #planWays") || e.target.closest("#planWays [data-way]")) toolsOpen(false);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("planWays").hidden) { toolsOpen(false); $("toolMenu").focus(); } });
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("#planWays [data-way], #nextTool [data-way]"); if (b) goWay(+b.dataset.way); });
 function activate(id) {
   if (id === file.active) return; syncActive(); file.active = id; showCalc();
@@ -4034,7 +4055,7 @@ $("calcTabs").addEventListener("click", (e) => {
     activate(b.dataset.t);
   }
 });
-$("introHomes").addEventListener("click", () => { if (window.tmcCompareHomes) tmcCompareHomes.open(); });
+$("introHomes").addEventListener("click", (e) => { if (window.tmcCompareHomes && e.target.closest("button")) tmcCompareHomes.open(!!e.target.closest("[data-hmadd]")); });
 $("calcTabs").addEventListener("keydown", (e) => {
   const x = e.target.closest("[data-x]"); if (x && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); removeTab(x.dataset.x); }
 });
@@ -4083,7 +4104,8 @@ async function clientView() {
   $("cvDate").textContent = "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   // The client's name, the AI line and the date sit in the navy header now (David 2026-12-16), one box at the top
   $("ifName").textContent = c.client_name || "";
-  $("ifDate").textContent = [c.title, "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), "Estimates, not a rate quote"].filter(Boolean).join(" · ");
+  $("ifDate").innerHTML = '<span class="if-t"></span><span></span>'; $("ifDate").firstChild.textContent = c.title ? c.title + " · " : "";
+  $("ifDate").lastChild.textContent = "Updated " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(new Date(c.updated_at).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
   $("introFor").hidden = !c.client_name; $("introMeta").hidden = false;
   if (window.tmcAgentIntro) tmcAgentIntro(); // "Your home team": Stephanie + the buyer's agent (agent-cobrand.js)
   lock(false); show("vClient");
@@ -6610,7 +6632,7 @@ function drawSum() {
   $("sumStrip").innerHTML = res.map((r, i) => `<button type="button" data-opt="${i}" title="${escH(state.scenarios[i].name)}: ${usd.format(r.total)} a month, ${usd.format(r.cashToClose)} to close. Click to see how they compare."><span class="tag" style="background:var(${COLORS[i]})">${LETTERS[i]}</span><b>${usd.format(r.total)}</b><small>/mo</small><small class="cc"> · ${usd.format(r.cashToClose)} to close</small></button>`).join("");
 }
 const _renderSum = render;
-render = function () { _renderSum(); try { drawSum(); drawFolds(); onScrollLayout(); } catch (e) {} };
+render = function () { _renderSum(); try { drawSum(); drawFolds(); onScrollLayout(); } catch (e) {} if (window.tmcHomesPaint) tmcHomesPaint(); };
 try { drawSum(); } catch (e) {}
 
 // Staff on a computer: the workspace panel fills the screen height beside the calculator
@@ -6703,9 +6725,9 @@ new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, 
 onScrollLayout();
 </script>
 <script src="view-tracker.js?v=20261219a"></script>
-<script src="plan-chat.js?v=20261219a"></script>
-<script src="agent-cobrand.js?v=20261221b"></script>
-<script src="compare-homes.js?v=20261221b"></script>
+<script src="plan-chat.js?v=20261222a"></script>
+<script src="agent-cobrand.js?v=20261222a"></script>
+<script src="compare-homes.js?v=20261222a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.

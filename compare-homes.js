@@ -186,7 +186,7 @@
       bar.addEventListener("click", (e) => { if (e.target.closest("[data-planback]")) usePlan(null); else if (e.target.closest("[data-planswitch]")) open(); });
     }
     bar.hidden = false;
-    bar.innerHTML = `<span class="phb-i">${HOUSE}</span><span class="phb-t">Showing your plan with <button type="button" class="phb-ad" data-planswitch="1" title="Pick a different home">${esc(shortName(h, homes.indexOf(h)))} ▾</button> · ${money(h.price)}<small>Payment, Future Refinance and your calculators all use this home.</small></span><span class="phb-btns"><button type="button" class="phb-sw" data-planswitch="1">Switch home</button><button type="button" class="phb-b" data-planback="1">Back to Stephanie's plan</button></span>`;
+    bar.innerHTML = `<span class="phb-i">${HOUSE}</span><span class="phb-t"><span class="phb-w">Showing your plan with </span><button type="button" class="phb-ad" data-planswitch="1" title="Pick a different home">${esc(shortName(h, homes.indexOf(h)))}</button><span aria-hidden="true"> ▾</span><span class="phb-w"> · ${money(h.price)}</span></span><span class="phb-btns"><button type="button" class="phb-b" data-planback="1" aria-label="Back to Stephanie's plan"><span class="phb-l">Back to </span><span class="phb-s" aria-hidden="true">↺ </span>Stephanie's plan</button></span>`;
   }
   function usePlan(h) {
     homes.forEach((x) => { x.inplan = x === h; });
@@ -467,18 +467,25 @@
     if (row && Array.isArray(row.homes) && row.homes.length) { homes = fromSaved(row.homes); loan = Number.isInteger(row.loan) ? row.loan : 0; view = "compare"; }
     paintIntro(); syncPlan();
   }
-  // The navy header card on client links: "123 Main St vs 456 Park Ave", using the client's own homes once they've added some (David 2026-12-19)
+  // Client links, under the answer: their own homes with payment and cash to close (David 2026-12-22). One slim line until they add one.
   function paintIntro() {
-    const a = document.getElementById("ihA"), b = document.getElementById("ihB"); if (!a || !b) return;
-    const ok = homes.filter((h) => h.status === "ok" && h.price > 0).map((h) => ({ h, i: homes.indexOf(h) })).sort((x, y) => (y.h.pinned ? 1 : 0) - (x.h.pinned ? 1 : 0));
-    const nm = (x) => shortName(x.h, x.i);
-    a.textContent = ok[0] ? nm(ok[0]) : "123 Main St";
-    b.textContent = ok[1] ? nm(ok[1]) : ok[0] ? "+ Add a home" : "456 Park Ave";
-    b.classList.toggle("add", !!ok[0] && !ok[1]);
+    const el = document.getElementById("introHomes"); if (!el || el.hidden || !isClient()) return;
+    const res = results(), L = res ? [...res.list].sort((a, b) => (b.h.pinned ? 1 : 0) - (a.h.pinned ? 1 : 0)) : [];
+    let html;
+    if (!L.length) html = `<button type="button" class="hm-add" data-hmadd="1">${HOUSE}<b>Shopping for a home?</b><span>Compare ›</span></button>`;
+    else {
+      // Rank by the question picked at the top when it applies to homes (cash to close); otherwise by payment. Money only, never the home itself.
+      const m = typeof matterNow === "function" && withCompare(matterNow) === "cash" ? "cash" : "pay", M = HOME_MATTERS[m], O = HOME_MATTERS[m === "cash" ? "pay" : "cash"], R = homeRank(L, m), many = L.length > 1 && R.ties < L.length;
+      html = `<div class="hm-top"><h2>Your homes</h2><button type="button" class="hm-l" data-hmadd="1">+ Add a home</button></div><div class="hm-c">${L.slice(0, 4).map((x, i) => `<button type="button" class="hm-h${many && R.win[i] ? " win" : ""}">${houseSvg(x.h, homes.indexOf(x.h), 60)}<span class="hm-n"><b>${esc(nameOf(x))}</b><small>${money(O.f(x))}${m === "cash" ? "/mo" : " to close"}</small></span><span class="hm-p"><b>${money(R.v[i])}</b><i>${m === "cash" ? " to close" : "/mo"}</i>${many ? `<small>${R.win[i] ? (m === "cash" ? "Least cash" : "Lowest payment") : ""}</small>` : ""}</span></button>`).join("")}</div>
+        <button type="button" class="hm-l">${L.length > 4 ? `See all ${L.length} homes` : L.length > 1 ? "Compare side by side" : "See the details"} ›</button>`;
+    }
+    if (el._html !== html) { el._html = html; el.innerHTML = html; }
   }
+  let paintT = 0;
+  window.tmcHomesPaint = () => { clearTimeout(paintT); paintT = setTimeout(paintIntro, 60); }; // the plan's numbers or question changed
   // Called by the page once a client link has drawn: brings their saved homes forward into the header card
   window.tmcHomesPeek = async function () {
-    try { if (isClient() && window.tmcHomesOk() && !document.body.classList.contains("chm-open")) await loadSaved(); } catch (e) { /* keep the example addresses */ }
+    try { if (isClient() && window.tmcHomesOk() && !document.body.classList.contains("chm-open")) await loadSaved(); } catch (e) { /* the slim line stays */ paintIntro(); }
   };
 
   /* ---------- Staff: turn a home into its own loan option ---------- */
@@ -583,7 +590,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .chm-th b { display: block; margin-top: 6px; overflow-wrap: anywhere } .chm-th .ok { color: #1f7a4d } .chm-th .wait { color: #1f7f80 } .chm-th .bad { color: #9a3412; font-weight: 400 }
 .chm-th .chm-pics { display: block; font-size: 12px; color: #55606A; margin-top: 2px }
 .chm-th .chm-link.sm { display: block; font-size: 12.5px; padding: 4px 0 0; text-align: left; min-height: 0 }
-.plan-home-bar, .plan-home-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 12px; padding: 10px 14px; border-radius: 14px; background: #E6F6F6; border: 1.5px solid var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); font-size: 15px; line-height: 1.35 }
+.plan-home-bar, .plan-home-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 16px 8px 12px; border-radius: 14px; background: #E6F6F6; border: 0; color: var(--navy, #1B2A3A); font-size: 15px; line-height: 1.35 }
 .plan-home-bar[hidden] { display: none }
 .plan-home-bar .phb-i, .plan-home-note .phb-i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--teal, #3CC0C1); color: var(--navy, #1B2A3A); display: grid; place-items: center; font-weight: 800 }
 .plan-home-bar .phb-t, .plan-home-note .phb-t { flex: 1 1 200px }
@@ -593,10 +600,12 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 @media print { .plan-home-note, .plan-home-bar .phb-b { display: none !important } }
 .chm-plan { font-size: 13.5px; text-align: center; line-height: 1.25 }
 .plan-home-bar .phb-i svg, .plan-home-note .phb-i svg { width: 20px; height: 20px }
-.plan-home-bar .phb-t small { display: block; font-size: 13px; color: var(--muted, #55606A); margin-top: 2px }
 .plan-home-bar .phb-ad { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--navy, #1B2A3A); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer }
+.plan-home-bar .phb-s { display: none }
+.plan-home-bar .phb-b { background: none; color: #1f7f80; padding: 4px 0 }
 .plan-home-bar .phb-btns { display: flex; gap: 8px; flex-wrap: wrap }
-.plan-home-bar .phb-sw { border: 1.5px solid var(--navy, #1B2A3A); background: #fff; color: var(--navy, #1B2A3A); border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; padding: 6px 14px; cursor: pointer }
+@media screen and (max-width: 640px) { .plan-home-bar { flex-wrap: nowrap; padding: 8px 12px; margin: 0 0 12px; font-size: 14.5px } .plan-home-bar .phb-w { display: none } .plan-home-bar .phb-t { flex: 1 1 0; min-width: 0; display: flex; gap: 5px; white-space: nowrap } .plan-home-bar .phb-ad { overflow: hidden; text-overflow: ellipsis; min-width: 0; text-decoration: none }
+  .plan-home-bar .phb-b { padding: 6px 0; font-size: 13.5px } .plan-home-bar .phb-l { display: none } .plan-home-bar .phb-s { display: inline } .plan-home-bar:not([hidden]) + #hubSec { margin-top: -26px } }
 .chm-hd { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; height: 100% }
 .chm-t thead th { vertical-align: top !important; text-align: center !important; height: 1px }
 .chm-t thead th:first-child { text-align: left !important }
@@ -1117,12 +1126,13 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   });
 
   let lastFocus = null;
-  async function open() {
+  async function open(add) {
     if (!window.tmcHomesOk()) return;
     lastFocus = document.activeElement;
     document.body.classList.add("chm-open");
     inEl().innerHTML = `<p class="chm-lead">Loading…</p>`;
     await loadSaved();
+    if (add === true) view = "add";
     draw();
     addrCheck();
     box.querySelector(".chm-x").focus();

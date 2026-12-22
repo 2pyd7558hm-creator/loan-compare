@@ -74,13 +74,15 @@ const LISTINGS = [
   });
 
   await page.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1");
-    await page.waitForSelector("#planWays .pw", { timeout: 15000 });
+    await page.waitForSelector("#planWays .pw", { state: "attached", timeout: 15000 });
   const cards = await page.$$eval("#planWays .pw b", (b) => b.map((x) => x.textContent));
   ok(cards.includes("Compare homes"), `phone tool cards include Compare homes: ${cards.join(" / ")}`);
-  ok(/Three ways/.test(await page.textContent("#planWays h2")), "heading counts it: " + (await page.textContent("#planWays h2")));
+  ok(/All 3 tools/.test(await page.textContent("#toolMenu")), "the tool menu counts it: " + (await page.textContent("#toolMenu")));
   ok(await page.$("#calcTabs [data-homes]"), "Compare homes is also a tab");
   // the sliding tab row shows it slides: teal arrow on the side with more tabs (David 2026-12-19)
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(500);
+  ok(!(await page.isVisible("#tabWrap")) && await page.isVisible("#toolMenu"), "phones get one tool menu, not the sliding tabs too");
+  await page.evaluate(() => { document.body.classList.remove("has-tools"); dispatchEvent(new Event("resize")); }); await page.waitForTimeout(300); // the sliding row itself (computers, staff) still works
   const arrows = async () => page.evaluate(() => ({ cls: document.getElementById("tabWrap").className, l: getComputedStyle(document.querySelector(".tab-arr.l")).display, r: getComputedStyle(document.querySelector(".tab-arr.r")).display, x: document.getElementById("calcTabs").scrollLeft }));
   let ar = await arrows();
   ok(ar.r === "grid" && ar.l === "none", `tab row: right arrow only at the start (${ar.cls})`);
@@ -89,15 +91,15 @@ const LISTINGS = [
   ar = await arrows();
   ok(ar.x > 50 && ar.l === "grid", `tapping › slides the tabs (scrollLeft ${ar.x}, left arrow ${ar.l})`);
   await page.locator(".tabbar").screenshot({ path: "/tmp/tabs-moved.png" });
-  await page.evaluate(() => { const b = document.getElementById("calcTabs"); b.style.scrollBehavior = "auto"; b.scrollLeft = 0; b.style.scrollBehavior = ""; }); await page.waitForTimeout(200);
-  ok(await page.isVisible("#introHomes"), "round Compare homes button shows in the navy header");
+  await page.evaluate(() => { const b = document.getElementById("calcTabs"); b.style.scrollBehavior = "auto"; b.scrollLeft = 0; b.style.scrollBehavior = ""; document.body.classList.add("has-tools"); }); await page.waitForTimeout(200);
+  ok(await page.isVisible("#introHomes"), "the homes line shows under the answer");
   await page.screenshot({ path: "/tmp/ch-0-header.png" });
-  ok(await page.textContent("#ihA") === "123 Main St" && await page.textContent("#ihB") === "456 Park Ave", "header card shows the example addresses before any homes are added");
+  ok(/Shopping for a home/.test(await page.textContent("#introHomes")) && !(await page.$("#introHomes .hm-h")), "one slim line before any homes are added");
   await page.screenshot({ path: "/tmp/ch-1-cards.png" });
 
   // Open it from the card, on the Cost of waiting tab so the loan numbers come from the saved comparison
-  await page.click('#planWays .pw:has-text("Cost of waiting")');
-  await page.click('#planWays .pw:has-text("Compare homes")');
+  await page.click("#toolMenu"); await page.click('#planWays .pw:has-text("Cost of waiting")');
+  await page.click("#toolMenu"); await page.click('#planWays .pw:has-text("Compare homes")');
   await page.waitForSelector("#chm .chm-btn.teal");
   ok(await page.evaluate(() => document.body.classList.contains("chm-open")), "opens full screen");
   await page.screenshot({ path: "/tmp/ch-2-add.png" });
@@ -209,8 +211,8 @@ const LISTINGS = [
   await page.click(".chm-x");
   ok(!(await page.evaluate(() => document.body.classList.contains("chm-open"))), "X closes it");
   await page.reload();
-  await page.waitForSelector("#calcTabs [data-homes]", { timeout: 15000 });
-  await page.click("#calcTabs [data-homes]");
+  await page.waitForSelector("#toolMenu:not([hidden])", { timeout: 15000 });
+  await page.click("#toolMenu"); await page.click('#planWays .pw:has-text("Compare homes")');
   await page.waitForSelector(".chm-t");
   ok((await page.$$(".chm-t thead th")).length === 5, "a new visit shows the saved homes side by side");
   // Pin a home: it moves to the front, can't be removed, and the header card leads with it (David 2026-12-19)
@@ -239,11 +241,12 @@ const LISTINGS = [
   ok((await page.$$(".chm-th")).length === n0 - 1, "second tap removes it");
   await page.click(".chm-x"); await page.waitForTimeout(1800);
   const pinnedSt = nm(after[0]);
-  ok((await page.textContent("#ihA")) === pinnedSt && (await page.textContent("#ihB")) !== "456 Park Ave", `header card brings their homes forward, pinned first: ${await page.textContent("#ihA")} vs ${await page.textContent("#ihB")}`);
+  const mine = await page.$$eval("#introHomes .hm-h", (c) => c.map((x) => x.querySelector(".hm-n b").textContent + " " + x.querySelector(".hm-p b").textContent));
+  ok(mine[0].startsWith(pinnedSt) && mine.every((t) => /\$[\d,]+$/.test(t)), "their homes show as cards with payments, pinned first: " + mine.join(" / "));
   ok(savedRow.homes.filter((h) => h.pinned).length === 1, "the pin is saved with the homes");
   await page.reload();
   await page.waitForSelector("#introHomes:not([hidden])", { timeout: 15000 }); await page.waitForTimeout(800);
-  ok((await page.textContent("#ihA")) === pinnedSt, "after a reload the header still shows their pinned home: " + await page.textContent("#ihA"));
+  ok((await page.textContent("#introHomes .hm-n b")) === pinnedSt, "after a reload their pinned home still leads");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "/tmp/ch-header-real.png" });
   // "See my whole plan with this home": the Loan comparison follows that home on their screen only (David 2026-12-19)

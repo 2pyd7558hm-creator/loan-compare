@@ -47,6 +47,7 @@
   .it-ct { grid-area: ct; display: flex; gap: 6px }
   .it-ct a { border: 1.5px solid rgba(255,255,255,.35); color: #fff; border-radius: 99px; padding: 3px 11px; font-size: 13px; font-weight: 600; text-decoration: none }
   .it-ct a:hover { border-color: #3CC0C1 }
+  .it-who .it-n { color: #fff; font-weight: 600; font-size: 14px }
   @media (max-width: 640px) { .intro-team .it-pp { grid-template-columns: 1fr } }
   @media print { .intro-team { border-color: #ccc } .intro-team .it-who b { color: #1d1d1f } .it-ct { display: none } }
   `;
@@ -61,14 +62,31 @@
     const div = document.createElement("div");
     div.className = "intro-team" + (a ? "" : " solo"); div.id = "introTeam";
     div.innerHTML = `<div class="it-k">${a ? "YOUR HOME TEAM" : "HERE WHEN YOU NEED US"}</div><div class="it-pp">
-      <div class="it-p"><span class="it-av s" aria-hidden="true">SC</span><span class="it-who"><b>Stephanie Cramm</b><small>Your loan officer</small><i>NMLS #243972</i></span>
+      <div class="it-p"><span class="it-av s" aria-hidden="true">SC</span><span class="it-who"><b>Stephanie Cramm</b><small>Your loan officer</small><small class="it-n">(303) 931-6776</small><i>NMLS #243972</i></span>
         <span class="it-ct"><a href="tel:+13039316776" aria-label="Call Stephanie">Call</a><a href="sms:+13039316776" aria-label="Text Stephanie">Text</a></span></div>${!a ? "" : `
       <div class="it-p"><span class="it-av a" aria-hidden="true">${a.photo && /^data:image\/(jpeg|png|webp);base64,/.test(a.photo) ? `<img src="${a.photo}" alt="">` : esc(initials(a.name))}</span>
         <span class="it-who"><b>${esc(a.name)}</b><small>Your agent${a.broker ? " · " + esc(a.broker) : ""}</small>${a.license ? `<i>License #${esc(a.license)}</i>` : ""}</span>
         ${ap.length === 10 ? `<span class="it-ct"><a href="tel:+1${ap}" aria-label="Call ${esc(a.name)}">Call</a><a href="sms:+1${ap}" aria-label="Text ${esc(a.name)}">Text</a></span>` : ""}</div>`}</div>`;
-    const meta = document.getElementById("introMeta");
-    if (meta && meta.parentNode === intro) meta.after(div); else intro.appendChild(div);
+    document.body.classList.add("has-team");
+    // An agent on the file still shows up top on phones, as one line that goes to the team card
+    const was = intro.querySelector(".intro-with"); if (was) was.remove();
+    if (a) {
+      const w = document.createElement("button"); w.type = "button"; w.className = "intro-with";
+      w.innerHTML = `With <b>Stephanie Cramm</b> and <b>${esc(a.name)}</b>`;
+      w.addEventListener("click", () => div.scrollIntoView({ behavior: "smooth", block: "center" }));
+      intro.appendChild(w);
+    }
+    placeTeam(div);
   };
+  // Computers: beside the client's name. Phones: just above Next steps, so the answer comes first (David 2026-12-22)
+  const phone = matchMedia("(max-width: 760px)");
+  function placeTeam(div) {
+    const meta = document.getElementById("introMeta"), next = document.getElementById("nextSteps"); if (!div) return;
+    if (phone.matches && next && document.body.classList.contains("readonly")) {
+      next.before(div);
+    } else if (meta) meta.after(div); else document.querySelector(".intro").appendChild(div);
+  }
+  phone.addEventListener("change", () => placeTeam(document.getElementById("introTeam")));
 
   // The client link may have drawn before this file arrived
   if (document.body.classList.contains("readonly") && fileOk()) window.tmcAgentIntro();
