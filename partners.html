@@ -119,7 +119,7 @@ function card(r) {
   return `<details class="panel card${r.page_on ? "" : " off"}" data-id="${r.id}"${open.has(r.id) ? " open" : ""}>
   <summary><h2>${esc(r.name)}</h2><span class="sub">${esc(r.broker || "")}</span>${r.page_on ? "" : '<span class="pill off">Page off</span>'}
     <span class="stats"><span><b>${r.visits || 0}</b> visits</span><span><b>${r.leads || 0}</b> asked Stephanie</span></span></summary>
-  <div class="row"><span class="link">${SITE}${esc(r.slug)}</span><button type="button" class="primary" data-act="copy">Copy link</button><a href="${SITE}${esc(r.slug)}" target="_blank" rel="noopener">Open the page</a></div>
+  <div class="row"><span class="link">${SITE}${esc(r.slug)}</span><button type="button" class="primary" data-act="copy">Copy link</button><a href="${SITE}${esc(r.slug)}" target="_blank" rel="noopener">Open the page</a><a href="openhouse.html?a=${esc(r.slug)}">Open house sheet</a></div>
   <div class="ag" style="margin-top:14px"><button type="button" class="av" data-act="photo" title="Add or change the photo">${face}</button>
     <div><div class="grid">
       <div><label>Name</label><input type="text" data-f="name" value="${esc(r.name)}" maxlength="80"></div>
