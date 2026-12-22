@@ -102,7 +102,7 @@ a { color: var(--brand-deep) }
 .step table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums } .step th, .step td { padding: 8px 0; text-align: left; font-weight: 400; vertical-align: middle; border-top: 1px solid var(--line) } .step td { text-align: right; font-weight: 600; white-space: nowrap; padding-left: 10px } .step thead th, .step thead td, .step thead + tbody tr:first-child > * { border-top: 0 } .step thead th, .step thead td { font-size: 14px; font-weight: 600; color: var(--muted) } .step .sum > * { border-top: 1.5px solid var(--navy); font-weight: 700 } .step th small { color: var(--muted) }
 .vs { background: var(--tint); border-radius: 16px; padding: 12px 16px; margin-top: 16px } .vs td, .vs th { border-color: rgba(27,42,58,.12) !important } .vs .res { background: none; padding: 10px 0 0; margin: 0; border-top: 1.5px solid var(--navy); border-radius: 0 }
 .lo { background: #FFF4D6; border-radius: 14px; padding: 12px 14px; margin: 10px 0 0 } .lo p { margin: 0 0 8px } .step .pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .step .pick button { min-height: 44px; padding: 4px 15px; border-radius: 99px; border: 1.5px solid #8A939B; background: #fff; font-size: 16px; font-weight: 600; color: var(--navy) } .step .pick button[aria-pressed=true] { background: var(--navy); border-color: var(--navy); color: #fff } .step .pick label { margin: 0; display: flex; align-items: center; gap: 6px } .step .pick input { width: 104px; margin: 0; min-height: 44px }
-.step textarea { width: 100%; font: inherit; font-weight: 400; font-size: 16px; padding: 12px; border: 1px solid var(--field); border-radius: 12px; margin-top: 4px } .step .ln { background: none; border: 0; padding: 8px 0; min-height: 44px; color: var(--brand-deep); font-weight: 700; font-size: 16px } .src { font-size: 13.5px; color: var(--muted); margin: 8px 0 0 }
+.step textarea { width: 100%; font: inherit; font-weight: 400; font-size: 16px; padding: 12px; border: 1px solid var(--field); border-radius: 12px; margin-top: 4px } .step .ln { background: none; border: 0; padding: 8px 0; min-height: 44px; color: var(--brand-deep); font-weight: 700; font-size: 16px } .fx { display: inline-flex; align-items: center; gap: 4px } .step .fx input { width: 88px; margin: 0; min-height: 44px; text-align: right } @media (max-width: 359px) { .step .fx input, .step .fees td input[type=text] { width: 70px; padding-left: 6px; padding-right: 8px } .step td { padding-left: 6px } } .lks { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 6px } .src { font-size: 13.5px; color: var(--muted); margin: 8px 0 0 }
 .fees td { width: 92px } .fees td input[type=text] { width: 92px; text-align: right; margin: 0; min-height: 42px; font-size: 16px; padding: 6px 10px } .fees .hd > * { padding-top: 16px; border: 0; font-weight: 700 } .fees .hd small { display: block; font-weight: 400 } .all summary b { color: var(--brand-deep) }
 [hidden] { display: none !important }
 .go { width: 100%; min-height: 50px; font-size: 17px; margin-top: 14px }
@@ -128,7 +128,7 @@ a { color: var(--brand-deep) }
   <div id="list"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="loan-check.js?v=20261222i"></script>
+<script src="loan-check.js?v=20261222j"></script>
 <script>
 // Staff page (David 2026-12-22: "we won't know the interest rates until Stephanie puts them in at that moment in time").
 // Requests are website leads with profile.loan_check; prices are saved in loan_check_answers (SQL 033). She sends the link from her own phone.
@@ -149,25 +149,26 @@ function homeBits(n) {
   const h = n.home, c = LC.homeCosts(n); if (!c.real) return "";
   return h.worked && h.other > 0 ? `${esc(h.name)} is worked out: ${usd(h.total)} total less ${usd(h.total - h.other)} for taxes and insurance. ` : h.ask ? `${h.escrow !== null && h.total - h.escrow > 1 ? `${usd(h.total - h.escrow)} of the taxes and insurance line isn't in escrow. ` : ""}It could include HOA, so ask them. ` : "";
 }
-/* Their whole monthly payment, with what's typical for that price and state. A line that looks low or is missing has to be confirmed or corrected
-   before their page is made (David 2026-12-22): we use the same figure for both lenders, so a wrong one would mislead them either way. */
-const toCheck = (n) => LC.review(n).filter((x) => (n.fix || {})[x.k] === undefined);
+/* Their whole monthly payment, only what's on their form (David 2026-12-22: Stephanie judges taxes and insurance from experience). She can put in her own number,
+   which we use for both lenders, and tape a note to their page. Short prepaids or escrow still have to be confirmed or corrected before their page is made. */
+const toCheck = (n) => LC.review(n).filter((x) => (n.fix || {})[x.k] === undefined), MONTHLY = { tax: "Property taxes", ins: "Home insurance", both: "Taxes and insurance" };
 function payPanel(r) {
-  const a = sent[r.id], k = form[r.id], n = a ? a.numbers || r.profile.loan_check : who(r, k), raw = LC.homeCosts(n, true), now = LC.homeCosts(n), t = LC.typical(n), fix = n.fix || {}, rev = LC.review(n), pi = LC.theirs(n).pi, m = LC.moved(n), cash = LC.theirCash(n); if (!pi && !raw.real && !rev.length) return "";
-  const typ = (key) => t && t[key === "all" ? "both" : key] ? "about " + usd(Math.round(t[key === "all" ? "both" : key] / 5) * 5) : "", tr = (l, v, u, c) => `<tr${c ? ` class="${c}"` : ""}><th scope="row">${l}</th><td>${v}</td><td>${u || ""}</td></tr>`;
-  const parts = raw.real ? raw.parts : [], miss = rev.filter((x) => x.why === "missing"), sum = (pi || 0) + (n.mi || 0) + (raw.real ? raw.sum : 0), after = (pi || 0) + (n.mi || 0) + parts.reduce((s, p) => { const q = p[2] === "all" ? "both" : p[2]; return s + (typeof fix[q] === "number" ? fix[q] : p[1]); }, 0) + miss.reduce((s, x) => s + (typeof fix[x.k] === "number" ? fix[x.k] : 0), 0);
-  const changed = Object.values(fix).some((v) => typeof v === "number"), per = (x) => /[FG]/.test(x.k) ? "" : " a month";
-  const ask = (x) => { const v = fix[x.k], num = typeof v === "number"; return `<div class="lo"><p><b>${x.label}: ${x.said === null ? "not on their form" : `${usd(x.said)}${per(x)} looks low`}.</b> ${x.k === "F" ? "A full year of home insurance is usual on a purchase." : x.k === "G" ? "About three months is usual." : `Homes at this price in ${esc(t.name)} usually run about ${usd(x.usual)}.`}</p>
-    <div class="pick"><button type="button" data-fix="${x.k}" data-v="ok" aria-pressed="${v === "ok"}">${x.said === null ? "Leave it out" : "It's right"}</button><button type="button" data-fix="${x.k}" data-v="use" aria-pressed="${num}">Use a better number</button>${num ? `<label>$<input type="text" inputmode="decimal" data-fixv="${x.k}" value="${esc(k.fixRaw && k.fixRaw[x.k] !== undefined ? k.fixRaw[x.k] : v.toLocaleString("en-US"))}" aria-label="${x.label}, better number" autocomplete="off">${per(x)}</label>` : ""}${k.tape && k.tape.keys.includes(x.k) ? "" : `<button type="button" class="ln" data-note="${x.k}" style="border:0;background:none;padding:4px 6px">Add a note</button>`}</div></div>`; };
-  const tape = n.tape;
-  const left = rev.filter((x) => fix[x.k] === undefined).length;
-  return `<summary>${a ? "Their payment" : "1. Their payment"} <small>${usd(sum)} a month${a ? "" : left ? `, ${left} to check` : rev.length ? ", checked" : ", nothing looks off"}</small></summary><table><thead><tr><td></td><td>Their form</td><td>${parts.some((p) => typ(p[2])) || miss.length ? "Typical there" : ""}</td></tr></thead><tbody>${tr("Principal and interest", pi ? usd(pi) : "<i>Not read</i>")}${tr("Mortgage insurance", n.mi > 0 ? usd(n.mi) : n.pi ? "None" : "<i>Not read</i>")}${parts.map(([l, v, key]) => tr(esc(l), usd(v), typ(key))).join("")}${miss.map((x) => tr(x.label, "<i>Not on it</i>", "about " + usd(x.usual))).join("")}${tr("Total a month", usd(sum), "", "sum")}</tbody></table>
+  const a = sent[r.id], k = form[r.id], n = a ? a.numbers || r.profile.loan_check : who(r, k), raw = LC.knownCosts(n, true), fix = n.fix || {}, rev = LC.review(n), pi = LC.theirs(n).pi, m = LC.moved(n), miss = pi || raw.parts.length ? LC.notKnown(n, true) : []; if (!pi && !raw.parts.length && !rev.length) return "";
+  const isNum = (v) => typeof v === "number", mine = Object.keys(MONTHLY).some((q) => isNum(fix[q])), cols = mine || !a && k.edit, base = (pi || 0) + (n.mi || 0), sum = base + raw.sum, after = base + LC.knownCosts(n).sum, not = n.form || n.home ? "Not on their form" : "Not known";
+  const her = (q) => !MONTHLY[q] ? "" : a ? isNum(fix[q]) ? usd(fix[q]) : "" : `<span class="fx">$<input type="text" inputmode="decimal" data-fixv="${q}" value="${esc(k.fixRaw && k.fixRaw[q] !== undefined ? k.fixRaw[q] : isNum(fix[q]) ? fix[q].toLocaleString("en-US") : "")}" aria-label="${MONTHLY[q]} a month, your number" autocomplete="off"></span>`;
+  const tr = (l, v, q, c) => `<tr${c ? ` class="${c}"` : ""}><th scope="row">${l}</th><td>${v}</td>${cols ? `<td>${c ? mine ? usd(after) : "" : her(q)}</td>` : ""}</tr>`;
+  const lines = [...miss.map((q) => [MONTHLY[q], `<i>${not}</i>`, q]), ...raw.parts.map(([l, v, q]) => [esc(l), usd(v), q === "all" ? "both" : q])].sort((x, y) => ["tax", "both", "ins", "other"].indexOf(x[2]) - ["tax", "both", "ins", "other"].indexOf(y[2]));
+  const ask = (x) => { const v = fix[x.k], num = isNum(v); return `<div class="lo"><p><b>${x.label}: ${usd(x.said)} looks low.</b> ${x.k === "F" ? "A full year of home insurance is usual on a purchase." : "About three months is usual."}</p>
+    <div class="pick"><button type="button" data-fix="${x.k}" data-v="ok" aria-pressed="${v === "ok"}">It's right</button><button type="button" data-fix="${x.k}" data-v="use" aria-pressed="${num}">Use a better number</button>${num ? `<label>$<input type="text" inputmode="decimal" data-fixv="${x.k}" value="${esc(k.fixRaw && k.fixRaw[x.k] !== undefined ? k.fixRaw[x.k] : v.toLocaleString("en-US"))}" aria-label="${x.label}, better number" autocomplete="off"></label>` : ""}${k.tape && k.tape.keys.includes(x.k) ? "" : `<button type="button" class="ln" data-note="${x.k}" style="border:0;background:none;padding:4px 6px">Add a note</button>`}</div></div>`; };
+  const tape = n.tape, left = toCheck(n).length, bits = homeBits(n);
+  return `<summary>${a ? "Their payment" : "1. Their payment"} <small>${usd(sum)} a month${left && !a ? `, ${left} to check` : ""}</small></summary><table><thead${cols ? "" : ' class="sr"'}><tr><td></td><td>Their form</td>${cols ? "<td>Your number</td>" : ""}</tr></thead><tbody>${tr("Principal and interest", pi ? usd(pi) : "<i>Not read</i>")}${tr("Mortgage insurance", n.mi > 0 ? usd(n.mi) : n.pi ? "None" : "<i>Not read</i>")}${lines.map(([l, v, q]) => tr(l, v, q)).join("")}${tr("Total a month", usd(sum), "", "sum")}</tbody></table>
   ${a ? "" : rev.map(ask).join("")}
-  <p class="src">${homeBits(n)}${t && (raw.real || miss.length) ? `Typical is a guide for that price in ${esc(t.name)}, not a fact about this home. Taxes: Tax Foundation, 2024.${t.ins ? " Insurance: NerdWallet, 2026." : ""}${n.state === "CO" ? " New homes in Colorado run closer to 1.1% of the price in taxes." : /^(CA|FL)$/.test(n.state) ? " Taxes reset when a home sells there, so a buyer often pays more than the average." : ""} On a new home, check that taxes aren't on the land alone.` : ""}</p>
-  <p class="now" style="margin:10px 0 0"${changed ? "" : " hidden"}>${nowIs(after, sum, m)}</p>
-  ${a ? (tape && tape.text ? `<p style="margin:10px 0 0"><b>Your note on their page:</b> ${esc(tape.text).replace(/\n/g, "<br>")}</p>` : "") : tape ? `<div style="margin-top:12px"><label>Your note, taped to their page<textarea data-tape rows="5" maxlength="900">${esc(tape.text)}</textarea></label><button type="button" class="ln" data-note="off">Remove the note</button></div>` : `<button type="button" class="ln" data-note="blank">Add a note about something else</button>`}`;
+  ${bits ? `<p class="src">${bits}</p>` : ""}
+  <p class="now" style="margin:10px 0 0"${Object.values(fix).some(isNum) ? "" : " hidden"}>${nowIs(after, sum, m)}</p>
+  ${a ? "" : `<div class="lks">${cols ? "" : '<button type="button" class="ln" data-edit>Change taxes or insurance</button>'}${tape ? "" : '<button type="button" class="ln" data-note="blank">Add a note to their page</button>'}</div>`}
+  ${a ? (tape && tape.text ? `<p style="margin:10px 0 0"><b>Your note on their page:</b> ${esc(tape.text).replace(/\n/g, "<br>")}</p>` : "") : tape ? `<div style="margin-top:12px"><label>Your note, taped to their page<textarea data-tape rows="5" maxlength="900">${esc(tape.text)}</textarea></label><button type="button" class="ln" data-note="off">Remove the note</button></div>` : ""}`;
 }
-const nowIs = (after, sum, m) => `With your numbers: <b>${usd(after)} a month</b>, not ${usd(sum)}${m.cash ? `, and ${usd(Math.abs(m.cash))} ${m.cash > 0 ? "more" : "less"} cash at closing` : ""}. We use them for both lenders.`;
+const nowIs = (after, sum, m) => `With your numbers: <b>${usd(after)} a month</b>${Math.round(after) === Math.round(sum) ? "" : `, not ${usd(sum)}`}${m.cash ? `, and ${usd(Math.abs(m.cash))} ${m.cash > 0 ? "more" : "less"} cash at closing` : ""}. We use them for both lenders.`;
 /* Our own fees, from the fee templates (David 2026-12-22). Changes here are for this request only; the template stays as it is. */
 let tpls = [];
 // Loan fees: what goes into the APR, theirs beside ours, line by line. Box A is her box above, and what another company sets is the same on both.
@@ -220,7 +221,7 @@ function box(r) {
   <div class="four">${cell("Their rate", n.rate ? pct(n.rate) : "–", y.apr ? `${n.apr ? pct(n.apr) + " APR" : y.apr.toFixed(3) + "% estimated APR"}` : "APR not known")}${cell("Payment", whole ? usd(whole) : "–", whole ? hc.real ? "with taxes and insurance" : "before taxes and insurance" : "")}${cell("Loan fees", y.loanFees === null ? "–" : usd(y.loanFees), y.loanFees === null ? "" : `${y.known ? `${usd(n.fees)} in Box A` : "Box A only"}${n.points > 0 ? `, ${usd(n.points)} is points` : ""}`)}${cell("Cash to close", n.cash ? usd(n.cash) : "–", credits)}</div>
   ${miss.length ? `<p class="get"><b>Still to find out:</b> ${miss.join(", ")}.${tel ? ` <a href="tel:${esc(tel)}">Call ${nm}</a>` : r.email ? ` <a href="mailto:${encodeURIComponent(r.email)}">Email ${nm}</a>` : ""}</p>` : tel ? `<p class="get"><a href="tel:${esc(tel)}">Call ${nm}</a></p>` : ""}
   ${warn(n, about)}
-  ${a ? done(r, a) : ""}<details class="step pay"${!a && (toCheck(who(r, f)).length || f.tape) ? " open" : ""}>${payPanel(r)}</details>
+  ${a ? done(r, a) : ""}<details class="step pay"${a ? "" : " open"}>${payPanel(r)}</details>
   ${a ? "" : `<form novalidate><div class="step"><h3>2. Your price</h3>${gaps(n).length ? `<details class="all"${n.loan && n.term ? "" : " open"}><summary><b>Fill in what they told you</b></summary><div class="in3">${gaps(n).map(([k, l]) => `<label>${l}<input type="text" inputmode="decimal" data-fill="${k}" value="${esc(f.raw && f.raw[k] || "")}" autocomplete="off"></label>`).join("")}</div></details>` : ""}
     <div class="in3"><label>Your rate %<input type="text" inputmode="decimal" name="rate" value="${esc(f.rate)}" autocomplete="off"></label><label><span class="al">${f.own ? "APR %" : "Estimated APR %"}</span><input type="text" inputmode="decimal" name="apr" value="${esc(f.apr)}" autocomplete="off" placeholder="fills in"></label>
     <label>Points and fees (Box A) $<small class="ta">${boxA(who(r, f))}</small><input type="text" inputmode="decimal" name="fees" value="${esc(f.fees)}" autocomplete="off"></label><label>Lender credit $<small class="tc">${credIs(who(r, f))}</small><input type="text" inputmode="decimal" name="credit" value="${esc(f.credit)}" autocomplete="off" placeholder="0"></label>
@@ -349,7 +350,8 @@ $("list").addEventListener("submit", async (e) => {
   e.preventDefault(); const f = e.target, id = f.closest(".req").dataset.id, r = rows.find((x) => x.id === id), a = check(f), err = f.querySelector(".err");
   const n = who(r, form[id]);
   if (!a) { err.textContent = !(n.loan >= 5000 && n.term >= 5 && n.term <= 50) ? "Please fill in the loan amount and term. A price needs those two." : num(form[id].rate) >= 2 && num(form[id].rate) <= 15 && num(form[id].points || "0") <= num(form[id].fees || "0") ? "Please add the APR from your pricing. It can't be lower than the rate." : num(form[id].points || "0") > num(form[id].fees || "0") ? "Points can't be more than the Box A total." : "Please check the rate, Box A and lender credit."; return; }
-  const left = toCheck(n); if (left.length) { err.textContent = `Please check ${left.map((x) => x.label.toLowerCase().replace(/\((f|g)\)/, (m) => m.toUpperCase())).join(", ").replace(/, ([^,]*)$/, " and $1")} above first. Tap "${left[0].said === null ? "Leave it out" : "It's right"}" or use a better number.`; f.closest(".req").querySelector(`[data-fix="${left[0].k}"]`).focus(); return; }
+  const left = toCheck(n); if (left.length) { err.textContent = `Please check ${left.map((x) => x.label.toLowerCase().replace(/\((f|g)\)/, (m) => m.toUpperCase())).join(", ").replace(/, ([^,]*)$/, " and $1")} above first. Tap "It's right" or use a better number.`; f.closest(".req").querySelector(`[data-fix="${left[0].k}"]`).focus(); return; }
+  const odd = Object.keys(MONTHLY).find((q) => (form[id].fixRaw || {})[q] && form[id].fixRaw[q].trim() && isNaN(num(form[id].fixRaw[q]))); if (odd) { err.textContent = `Please check your number for ${MONTHLY[odd].toLowerCase()} above.`; f.closest(".req").querySelector(`[data-fixv="${odd}"]`).focus(); return; }
   if (n.tape && !n.tape.text.trim()) delete n.tape;
   const btn = f.querySelector(".go"); btn.disabled = true;
   if (EX) { const at = new Date().toISOString(); sessionStorage.setItem("lcAnswer", JSON.stringify({ first_name: r.first_name, numbers: n, answer: a, created_at: at })); sent[id] = { id: "example", numbers: n, answer: a, created_at: at }; return draw(); }
@@ -374,27 +376,29 @@ $("list").addEventListener("click", async (e) => {
 // The payment panel: confirm or correct a line, and the taped note
 const repaint = (id) => { const q = [...document.querySelectorAll(".req")].find((x) => x.dataset.id === id); q.querySelector(".pay").innerHTML = payPanel(rows.find((x) => x.id === id)); const f = q.querySelector("form"); if (f) { f.querySelector(".err").textContent = ""; check(f); } return q; };
 // A drafted note follows her numbers until she edits it
-const redraft = (r, k) => { if (k.tape && k.tape.auto && k.tape.text === k.tape.auto) k.tape.text = k.tape.auto = LC.draftNote(who(r, k), k.tape.keys); };
+const redraft = (r, k) => { if (k.tape && k.tape.text === (k.tape.auto || "")) { const n = who(r, k); k.tape.text = k.tape.auto = LC.draftNote(n, [...LC.raised(n), ...k.tape.keys]); } };
 $("list").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-fix], [data-note]"); if (!b) return; const id = b.closest(".req").dataset.id, r = rows.find((x) => x.id === id), k = form[id], key = b.dataset.fix || b.dataset.note; k.fixRaw = k.fixRaw || {};
+  const b = e.target.closest("[data-fix], [data-note], [data-edit]"); if (!b) return; const id = b.closest(".req").dataset.id, r = rows.find((x) => x.id === id), k = form[id], key = b.dataset.fix || b.dataset.note; k.fixRaw = k.fixRaw || {};
+  if ("edit" in b.dataset) { k.edit = true; repaint(id).querySelector("[data-fixv]").focus(); return; }
   if (b.dataset.fix) {
     delete k.fixRaw[key];
     if (b.dataset.v === "ok") k.fix[key] = "ok"; else if (typeof k.fix[key] !== "number") k.fix[key] = LC.review({ ...who(r, k), fix: { ...k.fix, [key]: undefined } }).find((x) => x.k === key).usual;
     redraft(r, k); repaint(id).querySelector(b.dataset.v === "ok" ? `[data-fix="${key}"]` : `[data-fixv="${key}"]`).focus(); return;
   }
-  if (key === "off") delete k.tape; else if (key === "blank") k.tape = { text: "", keys: [] };
-  else { const t = k.tape = k.tape || { text: "", keys: [] }; if (!t.keys.includes(key)) { const mine = t.text !== (t.auto || ""); t.keys.push(key); if (mine) t.text += (t.text ? "\n\n" : "") + LC.draftNote(who(r, k), [key]); else t.text = t.auto = LC.draftNote(who(r, k), t.keys); } }
+  if (key === "off") delete k.tape; else if (key === "blank") { k.tape = { text: "", auto: "", keys: [] }; redraft(r, k); }
+  else { const t = k.tape = k.tape || { text: "", keys: [] }; if (!t.keys.includes(key)) { const mine = t.text !== (t.auto || ""); t.keys.push(key); if (mine) t.text += (t.text ? "\n\n" : "") + LC.draftNote(who(r, k), [key]); else redraft(r, k); } }
   const q = repaint(id); (q.querySelector("[data-tape]") || q.querySelector('[data-note="blank"]')).focus();
 });
 $("list").addEventListener("input", (e) => {
   const t = e.target, q = t.closest(".req"); if (!q) return; const id = q.dataset.id, r = rows.find((x) => x.id === id), k = form[id];
   if ("tape" in t.dataset) k.tape.text = t.value;
   if (t.dataset.fixv) {
-    const v = num(t.value); k.fixRaw[t.dataset.fixv] = t.value; k.fix[t.dataset.fixv] = v >= 0 && v < 1e6 ? v : undefined; redraft(r, k);
-    const at = t.selectionStart; if (k.fix[t.dataset.fixv] === undefined) return; const i = repaint(id).querySelector(`[data-fixv="${t.dataset.fixv}"]`); i.focus(); i.setSelectionRange(at, at);
+    const key = t.dataset.fixv, v = num(t.value), said = MONTHLY[key] ? LC.onForm(who(r, k), key) : null; k.fixRaw[key] = t.value; // blank, or the same as their form, changes nothing
+    if (v >= 0 && v < 1e6 && !(said !== null && Math.round(said) === Math.round(v))) k.fix[key] = v; else delete k.fix[key]; redraft(r, k);
+    const at = t.selectionStart; if (k.fix[key] === undefined && !MONTHLY[key]) return; const i = repaint(id).querySelector(`[data-fixv="${t.dataset.fixv}"]`); i.focus(); i.setSelectionRange(at, at);
   }
   if (t.name === "fees") k.box = true;
-  if (t.dataset.fill) q.querySelector(".pay").innerHTML = payPanel(r); // the home price or HOA changes what is typical
+  if (t.dataset.fill) q.querySelector(".pay").innerHTML = payPanel(r); // an HOA they told her about
   if (t.dataset.fee) {
     const v = t.value.trim() ? num(t.value) : 0; if (!(v >= 0 && v < 1e6)) return; Object.assign(k.list[+t.dataset.fee], { amt: v, pct: 0, by: "B", auto: false }); k.feesOpen = true; const l = LC.feeLines(k.list, who(r, k), k.listFor);
     if (!k.box) q.querySelector("[name=fees]").value = LC.feeSum(l, "A").toLocaleString("en-US"); check(q.querySelector("form"));
