@@ -16,7 +16,7 @@ export const TOOLS: Record<string, string> = {
   compare: "Loan comparison", fr: "Future Refinance", homes: "Compare homes", cow: "Cost of waiting", rvb: "Rent vs buy", aff: "Affordability", debt: "Debt consolidation",
   amort: "Extra payments", arm: "ARM vs fixed", equity: "Equity & appreciation", invest: "Investment property", cash: "Cost of paying cash", points: "Should I pay points?",
   keep: "Keep and rent, or sell?", dscr: "Will the rent cover the payment?", heloc: "HELOC or cash-out refinance?", buydown: "Temporary buydown", offers: "Compare loan offers",
-  close: "Cash to close", power: "Buying power", bah: "Housing allowance", reinvest: "Growing your savings",
+  close: "Cash to close", power: "Buying power", bah: "Military housing allowance", reinvest: "Reinvest the savings",
 };
 const MATTER: Record<string, string> = { cost: "lowest total cost", pay: "lowest payment", cash: "least cash to close", eq: "most equity" };
 
