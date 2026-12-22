@@ -168,6 +168,12 @@ export function buildFile(f: ReturnType<typeof facts>) {
   return { file, title, rateEstimated: L.rate == null };
 }
 
+// Every status this loan has had, with the day we heard (the client link's road to keys reads it: 035_client_road.sql)
+export function track(prev: Row | null | undefined, f: { status: string | null; receivedAt: string }) {
+  const h: { s: string; at: string }[] = Array.isArray(prev?.history) ? prev!.history : prev?.status ? [{ s: prev.status, at: prev.receivedAt }] : [];
+  return f.status && h[h.length - 1]?.s !== f.status ? [...h, { s: f.status, at: f.receivedAt }].slice(-40) : h;
+}
+
 // Same data, any key order
 function canon(v: unknown): string {
   if (Array.isArray(v)) return "[" + v.map(canon).join(",") + "]";
@@ -218,7 +224,7 @@ export async function handle(req: Request, db: Db, env: { token: string; default
         const funded = (s: unknown) => FUNDED.test(str(s));
         const restart = !!row.shared && !!row.link_off_at && row.link_off_at > now && funded(f.status) && !funded(row.arive?.status);
         if (!dry) await db.update(row.id, {
-          arive: { ...(row.arive || {}), ...f, seed: row.arive?.seed ?? null },
+          arive: { ...(row.arive || {}), ...f, history: track(row.arive, f), seed: row.arive?.seed ?? null },
           ...(restart ? { link_off_at: graceEnd } : {}),
         });
         return reply(200, { ...base, result: "already_archived", clientCode: row.client_code });
@@ -226,7 +232,7 @@ export async function handle(req: Request, db: Db, env: { token: string; default
       const linkOffAt = row.shared ? graceEnd : null;
       if (!dry) await db.update(row.id, {
         archived: true, archived_at: now, archived_reason: "Arive: " + (f.status || "remove"), shared: !!linkOffAt, link_off_at: linkOffAt,
-        arive: { ...(row.arive || {}), ...f, seed: row.arive?.seed ?? null, sharedBeforeArchive: !!row.shared },
+        arive: { ...(row.arive || {}), ...f, history: track(row.arive, f), seed: row.arive?.seed ?? null, sharedBeforeArchive: !!row.shared },
       });
       return reply(200, { ...base, result: "archived", clientCode: row.client_code, linkOffAt: linkOffAt || undefined });
     }
@@ -257,7 +263,7 @@ export async function handle(req: Request, db: Db, env: { token: string; default
         (possibleMatches.length ? ` More than one saved client has this name (${possibleMatches.join(", ")}), so this is a separate client.` : "");
       const seed = { data: await hash(file), name, title: built ? built.title : null };
       const ins = { owner, client_name: name, title: seed.title, notes, data: file, arive_guid: guid,
-        arive: { ...f, seed, ownerMatched, possibleMatches: possibleMatches.length ? possibleMatches : undefined } };
+        arive: { ...f, history: track(null, f), seed, ownerMatched, possibleMatches: possibleMatches.length ? possibleMatches : undefined } };
       if (dry) return reply(200, { ...base, result: "would_create", clientName: name, title: seed.title, ownerMatched, preview: file });
       const out = await db.insert(ins);
       return reply(200, { ...base, result: "created", clientCode: out.client_code, ownerMatched });
@@ -285,7 +291,7 @@ export async function handle(req: Request, db: Db, env: { token: string; default
     let result = linked ? "linked" : "updated";
     const ar = String(row.archived_reason || "");
     if (row.archived && ar.startsWith("Arive")) { upd.archived = false; upd.archived_at = null; upd.archived_reason = null; upd.link_off_at = null; result = linked ? "linked_restored" : "restored"; }
-    upd.arive = { ...f, seed, ownerMatched: row.arive?.ownerMatched, sharedBeforeArchive: row.arive?.sharedBeforeArchive };
+    upd.arive = { ...f, history: track(row.arive, f), seed, ownerMatched: row.arive?.ownerMatched, sharedBeforeArchive: row.arive?.sharedBeforeArchive };
     if (dry) return reply(200, { ...base, result: "would_" + result, clientCode: row.client_code, kept, changes: Object.keys(upd) });
     await db.update(row.id, upd);
     return reply(200, { ...base, result, clientCode: row.client_code, kept: kept.length ? kept : undefined,
