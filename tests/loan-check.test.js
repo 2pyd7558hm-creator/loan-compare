@@ -3,7 +3,7 @@
 // verdict, no average), any page or number is enough, and Stephanie prices it. Nothing from the file goes anywhere. Forms are made up (loan-check-forms.js).
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
-const LC = require("../loan-check.js"), { forms, second } = require("./loan-check-forms.js");
+const LC = require("../loan-check.js"), { forms, homes, credits, second } = require("./loan-check-forms.js");
 const ROOT = path.join(__dirname, ".."), OUT = process.env.SHOTS_DIR || "/tmp", SITE = "https://compare.thatmortgagecouple.com/";
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".mjs": "application/javascript", ".json": "application/json", ".jpg": "image/jpeg" };
 let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x).slice(0, 900)); } else console.log("ok  ", m); };
@@ -37,8 +37,25 @@ ok(/between clients/.test(at("2026-12-22T17:00:00Z")) && /tomorrow/.test(at("202
 ok(LC.ourApr({ ...N, mi: 0 }, 7.25, 1495) === null && LC.ourApr({ ...N, type: "VA" }, 7.25, 1495) === null, "no guessed APR when mortgage insurance or the VA fee isn't known");
 ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "dates");
 
+// Taxes, insurance and HOA a month: whatever the form says, the pieces add up to its own total
+const HC = (home, n) => LC.homeCosts({ ...N, home, ...n }), HM = { total: 647, escrow: 562, tax: 333, ins: 229, other: 85, name: "HOA", worked: true, ask: false }, UN = { ...HM, tax: null, ins: null, other: null, name: "Other housing costs", worked: false, ask: true };
+ok(HC(HM).sum === 647 && HC(HM).parts.map((p) => p[0]).join() === "Property taxes,Home insurance,HOA" && HC({ ...HM, tax: null, ins: null }).parts.map((p) => p[0] + p[1]).join() === "Taxes and insurance562,HOA85" && HC(UN).parts.length === 1 && HC(UN).sum === 647, "home costs: the form's own total, split only when we know the split");
+// A refinance pays off the old loan: cash can come from them or go back to them
+const RF = { ...N, purpose: "Refinance", loan: 450000, cash: 35236, credits: 0, form: { payoffs: 400000, J: 14764, down: null, seller: null } }, OC = (n, a) => LC.ourCash(n, LC.priced(n, { rate: 7, points: 0, fees: 1590, apr: 7.2, ...a }));
+ok(LC.checks(RF).toYou === true && OC(RF).v === 40236 && OC(RF).toYou && LC.checks({ ...RF, cash: 9 }).cash === false && OC({ ...RF, cash: 9 }) === null, "cash back on a refinance: we know which way it goes, or we leave it out", OC(RF));
+ok(OC({ ...N, cash: 54764 }).v === 49764 && OC({ ...N, cash: 54764 }, { credit: 1000 }).v === 48764 && OC({ ...N, cash: 54764, fees: null }) === null && P(null, { credit: 500 }).ours.fees === 995, "our cash to close: only the lender's own charges change");
+ok(LC.lows({ ...N, form: { F: 900, insMonths: 6, days: 2, G: 0, B: 500, C: 300, E: 0 }, home: { total: 200, escrow: 200, tax: 120, ins: 80 } }).length === 7 && !LC.lows({ ...N, form: { F: 4158, insMonths: 12, days: 15, G: 1686, B: 835, C: 1350, E: 145 }, home: { total: 562, escrow: 562, tax: 333, ins: 229 } }).length, "costs that look low are pointed out, normal ones aren't");
+ok(HC(UN, { hoa: 85 }).parts.map((p) => p[0] + p[1]).join() === "Taxes and insurance562,HOA85" && HC(UN, { hoa: 0 }).parts[0][0] === "Taxes and insurance" && !HC(null).real && Math.round(HC(null).sum) === 563, "…what they tell Stephanie wins, and no form means our estimates");
+
 (async () => {
-  const browser = await chromium.launch(), F = await forms(browser);
+  const browser = await chromium.launch(), [F, H, K] = await Promise.all([forms(browser), homes(browser), credits(browser)]);
+  const lib = await import("../vendor/pdfjs/pdf.min.mjs"); lib.GlobalWorkerOptions.workerSrc = path.join(ROOT, "vendor/pdfjs/pdf.worker.min.mjs");
+  for (const [name, pdf, want] of H) { const h = (await LC.readLE(lib, [new Uint8Array(pdf)])).home; ok(h && Object.keys(want).every((k) => h[k] === want[k]) && !/Sunny/.test(JSON.stringify(h)), "taxes, insurance, HOA: " + name, h); }
+  for (const [name, pdf, o] of K) {
+    const r = await LC.readLE(lib, [new Uint8Array(pdf)]), f = r.form, k = LC.checks({ ...r, fees: r.A });
+    ok(r.credits === 1500 && f.seller === 5000 && f.adjust === -750 && f.deposit === 10000 && f.down === 50000 && f.B === 835 && f.C === 1350 && f.D === o.D && f.E === 145 && f.F === o.F && f.G === o.G && f.H === 0 && f.I === o.I && f.J === o.J && f.insMonths === 12 && f.days === 15 && f.five === o.five, "the whole form, with " + name, { c: r.credits, f });
+    ok(["loanCosts", "other", "closing", "cash", "five"].every((x) => k[x] === true) && k.toYou === false && LC.checks({ ...r, fees: r.A, cash: r.cash + 40 }).cash === false, "…and it adds up", k);
+  }
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => { window.turnstile = { render: (el, o) => { setTimeout(() => o.callback("tok-1"), 30); return 1; }, reset() {} }; });
   const page = await ctx.newPage(), sent = [], leads = []; let live = true, test = false;
@@ -65,7 +82,7 @@ ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "
 
   await open(); ok(/noindex/.test(await page.getAttribute("meta[name=robots]", "content")), "kept out of search engines"); ok(await h1() === "Are you overpaying?", "the first screen"); await shot("1-add");
   await add("second"); let t = await text(); await shot("2-offer");
-  ok(/7\.625% for 30 years/.test(t) && /\$3,185 a month/.test(t) && /8\.112%/.test(t) && /\$6,590 in lender fees, and \$4,500 of that is points/.test(t) && /\$54,764/.test(t) && !/find out/.test(t.split("Rates change")[0].replace("Fix or add", "")), "a whole form: their offer in plain words", t);
+  ok(/7\.625% for 30 years/.test(t) && /\$3,185 a month/.test(t) && /8\.112%/.test(t) && /\$6,590 in points and fees, and \$4,500 of that is points/.test(t) && /\$54,764/.test(t) && !/find out/.test(t.split("Rates change")[0].replace("Fix or add", "")), "a whole form: their offer in plain words", t);
   ok(quiet(t), "no verdict and no national average", t);
   await go('[data-go="taps"]'); t = await text(); await shot("3-taps"); ok(!/What kind of loan|Which state|About how much|What’s it for/.test(t) && /Rough credit/.test(t), "asks only what the form didn't say", t);
   await tap({ score: "740", live: "yes", home: "house", close: "ok" }); ok(/Where should Stephanie send it/.test(await h1()), "then where to send it"); ok(await page.inputValue("#fn") === "Pat Example and Sam Example" && !/Pat|Sam/.test(JSON.stringify(sent)), "their names are filled in, and nothing has left the page"); await shot("4-send"); await sendIt();
@@ -77,10 +94,16 @@ ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "
   await page.goBack(); ok(/Where should Stephanie/.test(await h1()), "the Back button goes one step back");
 
   // David 2026-12-22: it got stuck on the APR because he added only some of the pages. Any page is enough, all the way to Send.
-  for (const [k, has, lacks] of [["page1", /7\.625% for 30 years/, ["APR", "Points and lender fees"]], ["page2", /\$6,590 in lender fees/, ["Rate", "Loan", "APR"]], ["page3", /8\.112%/, ["Rate", "Points and lender fees"]]]) {
+  for (const [k, has, lacks] of [["page1", /7\.625% for 30 years/, ["APR", "Points and fees .Box A."]], ["page2", /\$6,590 in points and fees/, ["Rate", "Loan", "APR"]], ["page3", /8\.112%/, ["Rate", "Points and fees .Box A."]]]) {
     await add(k); t = await text(); ok(has.test(t) && lacks.every((l) => new RegExp(l + "\\s+We’ll find out").test(t)), k + " only: shows it, and \"We'll find out\" for the rest", t); if (k === "page1") await shot("5-page1");
     const n = leads.length; await go('[data-go="taps"]'); await go("#taps button.btn"); await sendIt(); ok(leads.length === n + 1 && /Still to find out: .*(apr|rate)/.test(leads[n].conversation) && !/undefined|null|NaN/.test(leads[n].conversation), "…and goes all the way through with every question skipped", leads[n] && leads[n].conversation);
   }
+  F.hoa = H[0][1]; await add("hoa"); await page.click(".rest summary"); t = await text(); ok(/Property taxes\s*\$333 a month/.test(t) && /HOA\s*\$85 a month/.test(t), "their HOA shows with their offer", t); await shot("hoa-offer");
+  F.credit = K[0][1]; await add("credit"); t = await text(); ok(/Lender credits\s*– \$1,500/.test(t) && !/Seller credits/.test(t), "lender credits show, the rest is behind a tap", t); await page.click(".rest summary"); t = await text(); ok(/Seller credits\s*– \$5,000/.test(t) && /Down payment\s*\$50,000/.test(t), "…and there when tapped", t); await shot("credit-offer");
+  { const n = leads.length; await go('[data-go="taps"]'); await go("#taps button.btn"); await sendIt(); const f = leads[n].profile.loan_check; ok(f.credits === 1500 && f.form.seller === 5000 && /Lender credits: \$1,500/.test(leads[n].conversation) && !/Lane|Street|000123456/.test(JSON.stringify(leads[n])), "Stephanie gets all of it, never an address or loan number", leads[n]);
+    await page.evaluate((p) => sessionStorage.setItem("lcExample", JSON.stringify({ first_name: "Pat Example", phone: "3035550199", email: "", profile: p })), leads[n].profile); await page.goto(SITE + "loan-checks.html?example=1"); await page.waitForSelector(".req form"); await page.fill("[name=rate]", "7.25"); await page.fill("[name=credit]", "500"); await page.click(".all summary"); t = await page.innerText(".req"); await shot("credit-staff");
+    ok(/Theirs: \$6,590/.test(t) && /Theirs: \$1,500/.test(t) && /Checked: closing costs, cash to close and the five-year total add up/.test(t) && !/Check their form|look low|Not read|undefined|NaN/.test(t), "she sees every line, checked", t);
+    await page.click(".go"); await page.goto(SITE + "loan-check.html?k=example"); await page.waitForSelector(".hero"); await page.click(".rest summary"); t = await text(); await shot("credit-page"); ok(/Lender credits\s*– \$1,500\s*– \$500/.test(t) && /Cash to close\s*\$47,514\s*\$43,419/.test(t) && /your \$5,000 seller credit/.test(t) && !/undefined|NaN|null/.test(t), "both sides: credits and cash to close, the rest kept the same", t); }
   await open(); await page.setInputFiles("#file", ["page3", "page1"].map((k) => ({ name: k + ".pdf", mimeType: "application/pdf", buffer: Buffer.from(F[k]) }))); await page.waitForSelector(".hero"); t = await text(); ok(/7\.625%/.test(t) && /8\.112%/.test(t), "pages saved as separate files, in any order");
   await add("drawn"); t = await text(); ok(/7\.625%/.test(t) && /8\.112%/.test(t) && /\$6,590/.test(t), "drawn boxes, letter by letter, behind other pages"); await go('[data-go="taps"]'); ok(/What kind of loan/.test(await text()), "…asks the kind of loan, since the check mark is a drawing");
   await tap({ close: "soon" }); ok(/switching lenders could delay it/.test(await text()), "closing soon: says so");
@@ -101,7 +124,7 @@ ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "
   // Stephanie's side: page 1 only, then what the borrower opens
   live = false; const before = leads.length; await add("page1"); ok(await page.isVisible("#pre"), "preview says so"); await go('[data-go="taps"]'); await tap({ score: "740", live: "yes" }); await sendIt(); ok(/nothing was sent/.test(await h1()) && leads.length === before, "preview sends nothing");
   await go('a[href="loan-checks.html?example=1"]'); await page.waitForSelector(".req form"); t = await page.innerText("#list"); await shot("8-stephanie");
-  ok(/Still to find out: their APR, their points \+ fees, kind of home, closing date, how long they'll keep it/.test(t) && /only you see this/.test(t) && /7\.25% on Dec 10/.test(t) && /Down 0\.20%/.test(t), "she sees what's missing, and the average as a private hint", t);
+  ok(/Still to find out: their APR, their points and fees \(Box A\), kind of home, closing date, how long they'll keep it/.test(t) && /only you see this/.test(t) && /7\.25% on Dec 10/.test(t) && /Down 0\.20%/.test(t), "she sees what's missing, and the average as a private hint", t);
   await page.fill("[name=rate]", "7.25"); ok(+await page.inputValue("[name=apr]") > 7.4, "the APR fills itself in"); ok(/can't say who's cheaper/.test(await page.textContent(".req .res")) && await page.isVisible('.calls [value=""]') && !(await page.isVisible('.calls [value=ours]')), "missing fees: no winner"); await go(".go"); await page.goto(SITE + "loan-check.html?k=example"); await page.waitForSelector(".hero"); t = await text(); ok(/Here’s today’s price/.test(t) && /Not given/.test(t), "the borrower sees her price without a claim", t); await shot("9-part");
   await page.goto(SITE + "loan-checks.html?example=1"); await page.waitForSelector(".req form"); await go(".req form summary"); await page.fill("[data-fill=fees]", "6590"); await page.fill("[data-fill=apr]", "8.112"); await page.fill("[name=rate]", "7.25"); ok(/Yours costs \$1\d,\d{3} less/.test(await page.textContent(".req .res")), "filling in what they told her completes it"); await go(".go");
   const txt = decodeURIComponent(await page.getAttribute(".out .main", "href")); ok(/^.*Hi Pat and Sam, it's Stephanie/.test(txt) && !/7\.25|\$/.test(txt), "the text has the link and no rate", txt);
