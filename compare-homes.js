@@ -27,7 +27,7 @@
   const isStaff = () => document.body.classList.contains("staff") && !document.body.classList.contains("readonly");
   const staffDev = () => ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1";
 
-  let agentOn = false, agentBusy = false, addrOn = null, addrBusy = false, whatOpen = false, typeOpen = false, foundId = null;
+  let agentOn = false, agentBusy = false, addrOn = null, addrBusy = false, whatOpen = false, typeOpen = false, foundId = null, addrRest = "";
   let homes = [], loan = 0, view = "add", show = "both", loadedFor = null, saveTimer = null, msg = "", pasteOpen = false, nextId = 1, batchNo = 0, addTo = null, preSent = {};
 
   /* ---------- Where the loan options come from ---------- */
@@ -659,6 +659,8 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .ah-grid .ah-in { padding: 9px 10px } .ah-grid .full { grid-column: 1 / -1 }
 .ah-solo { max-width: 520px; margin: 12px auto 0 } .chm-what { margin-top: 12px }
 .ah-quiet { margin: 14px 0 0; text-align: center; font-size: 14px; color: var(--muted, #55606A) } .ah-quiet .chm-link { font-size: 14px }
+.ah-rest { margin: 0 0 14px; background: #FFF8EC; border: 1.5px solid #E9B95A; border-radius: 14px; padding: 12px 14px; font-size: 14.5px; line-height: 1.45; color: var(--navy, #1B2A3A) }
+.ah-rest-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px } .ah-rest-b .chm-btn svg { width: 18px; height: 18px }
 .ah-found { margin-top: 14px; background: #fff; border: 1.5px solid var(--teal, #3CC0C1); border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start }
 .ah-found b { color: var(--navy, #1B2A3A) } .ah-found .ok { color: #1d7a46; font-weight: 700 } .ah-found p { margin: 4px 0; font-size: 14px; color: var(--muted, #55606A) } .ah-found .chm-btn { margin-top: 6px }
 @media (max-width: 640px) { .ah-two { grid-template-columns: 1fr } .ah-or { justify-self: center } }
@@ -818,6 +820,8 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     let j;
     try { j = await addrPost({ action: "lookup", address: v }); } catch (e) { j = { error: "server" }; }
     addrBusy = false;
+    // A lookup limit is never an error to the buyer (David 2026-12-22): their homes stay, and the other two ways are right there
+    if (j && (j.error === "limit" || j.error === "month_limit")) { addrRest = j.error === "limit" ? "day" : "month"; addrOn = false; msg = ""; draw(); return; }
     if (!j || !j.home) { msg = ADDR_ERR[j && j.error] || "We couldn't look that up just now. Try again, or add a screenshot."; draw(); return; }
     const x = j.home;
     const facts = { address: x.address, price: x.price || 0, taxes: x.taxes || 0, taxes_source: x.taxes ? "listing" : "none", hoa: x.hoa || 0, hoa_source: x.hoa ? "listing" : "not_shown",
@@ -855,6 +859,13 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
       <label class="full">Property taxes / yr (optional)<input id="chmTT" class="ah-in" type="text" inputmode="numeric" placeholder="We'll estimate"></label></div>
       <button type="button" class="chm-btn navy" data-act="typeadd"${full() ? " disabled" : ""}>Add this home</button></div>`;
   }
+  function restHtml() {
+    if (!addrRest) return "";
+    const n = homes.filter((h) => h.status === "ok").length;
+    const head = addrRest === "day" ? "You've looked up a lot of homes today!" : "Address lookups are taking a little break.";
+    return `<div class="ah-rest" role="status"><b>${head}</b> ${n ? `Your ${n === 1 ? "home is" : `${n} homes are`} saved right here. ` : ""}You can keep going: snap a screenshot of the listing, or type the numbers in.
+      <span class="ah-rest-b"><button type="button" class="chm-btn teal sm" data-act="pick">${IC_CAM} Add a screenshot</button><button type="button" class="chm-btn out sm" data-act="typefocus">${IC_PEN} Type it in</button></span></div>`;
+  }
   function foundHtml() {
     const h = homes.find((x) => x.id === foundId && x.status === "ok"); if (!h) return "";
     const i = homes.indexOf(h);
@@ -872,13 +883,14 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const h = { id: nextId++, status: "ok", address: val("chmTA").slice(0, 120), price, taxes: taxes >= 50 ? taxes : 0, taxes_source: taxes >= 50 ? "listing" : "none", hoa: hoa < 20000 ? hoa : 0, hoa_source: hoa ? "listing" : "none_stated",
       ans_hoa: true, credit: 0, credit_use: "costs", buydown: "none", seller_offer: "", typed: true };
     if (!h.taxes) { h.taxes = Math.round(price * taxPct(h) / 100); h.est_taxes = true; h.ans_taxes = true; }
-    homes.push(h); typeOpen = false; foundId = null;
+    homes.push(h); typeOpen = false; foundId = null; addrRest = "";
     msg = `Added ${shortName(h, homes.length - 1)}.`;
     draw(); queueSave();
   }
   function drawAdd() {
     const ok = homes.filter((h) => h.status === "ok").length, reading = homes.some((h) => h.status === "reading");
     return `<p class="chm-lead">Add up to ${MAX_HOMES} homes, any mix of ways. We'll line up payment and cash to close for each one.</p>
+      ${restHtml()}
       <div class="ah-two"><div class="ah-card"><h3><span class="ah-ic">${IC_CAM}</span>Snap the listing</h3>
         <p class="ah-s">Screenshots from Zillow, Redfin or any site. We read the price, taxes, HOA and seller offers.</p>
         <button type="button" class="chm-link ah-what" data-act="what" aria-expanded="${whatOpen}">What should I screenshot?</button>
@@ -1109,6 +1121,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     else if (a === "what") { whatOpen = !whatOpen; draw(); }
     else if (a === "typeopen") { typeOpen = !typeOpen; pasteOpen = false; draw(); const e = document.getElementById("chmTA"); if (typeOpen && e) e.focus(); }
     else if (a === "typeadd") typeAdd();
+    else if (a === "typefocus") { const e = document.getElementById("chmTA"); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); e.focus({ preventScroll: true }); } }
     else if (a === "lookup") addrLookup();
     else if (a === "paste") { pasteOpen = !pasteOpen; draw(); if (pasteOpen) $("chmPaste").focus(); }
     else if (a === "readpaste") {

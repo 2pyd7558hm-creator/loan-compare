@@ -116,6 +116,7 @@ const LISTINGS = [
     await p2.route("**/functions/v1/draft-reader", (r) => {
       const b = JSON.parse(r.request().postData() || "{}"); sent.push(b);
       if (b.mode === "address" && b.action === "check") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ on }) });
+      if (b.mode === "address" && sent.filter((x) => x.mode === "address" && x.address).length > 1) return r.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "limit" }) });
       if (b.mode === "address") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ home: { found: true, listed: true, address: "1190 Willow Ln, Erie, CO 80516", price: 510000, taxes: 3480, hoa: 0, beds: 4, baths: 2.5, sqft: 2100, new_build: false } }) });
       return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     });
@@ -139,6 +140,14 @@ const LISTINGS = [
       ok(/Found 1190 Willow Ln/.test(await p2.textContent("#homesPub .ah-found")) && await p2.$("#homesPub .ah-found [data-more]"), "found box invites a screenshot for seller offers");
       await p2.click('#homesPub [data-act="typeopen"]');
       ok(await p2.isVisible("#chmTP"), "'Enter the numbers yourself' opens the form");
+      // a second lookup hits the daily limit: a warm note, homes kept, both other ways right there
+      await p2.fill("#chmAddr", "77 Ridge View Dr, Erie, CO"); await p2.click('#homesPub [data-act="lookup"]');
+      await p2.waitForSelector("#homesPub .ah-rest", { timeout: 8000 });
+      const rest = await p2.textContent("#homesPub .ah-rest");
+      ok(/looked up a lot of homes today/.test(rest) && /home is saved/.test(rest) && !/error|sorry/i.test(rest), "limit note is friendly and says the home is saved: " + rest.replace(/\s+/g, " ").slice(0, 120));
+      ok(await p2.$('#homesPub .ah-rest [data-act="pick"]') && await p2.$('#homesPub .ah-rest [data-act="typefocus"]'), "note offers Add a screenshot and Type it in");
+      ok(!(await p2.$("#chmAddr")) && await p2.isVisible("#chmTP") && (await p2.$$("#homesPub .chm-th")).length === 1, "address card swaps to the Type it in form; the home stays");
+      await p2.screenshot({ path: path.join(OUT, "web-homes-limit.png") });
     }
     await c2.close();
   }

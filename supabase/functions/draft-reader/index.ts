@@ -2317,12 +2317,12 @@ async function listingTurn(req: Request, origin: string | null, body: any, reply
       }
     }
     pubVisitor = "ip:" + ipHash;
-    const { count: mine, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("visitor", pubVisitor).gte("created_at", dayAgo);
+    const { count: mine, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "read").eq("visitor", pubVisitor).gte("created_at", dayAgo);
     if (cErr) return reply({ error: "not_set_up" }, 503);
     if ((mine || 0) >= envInt("LISTING_MAX_PER_VISITOR_DAY", 15)) return reply({ error: "limit" }, 429);
-    const { count: web } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).like("visitor", "ip:%").gte("created_at", dayAgo);
+    const { count: web } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "read").like("visitor", "ip:%").gte("created_at", dayAgo);
     if ((web || 0) >= envInt("LISTING_MAX_PUBLIC_DAY", 150)) return reply({ error: "busy" }, 429);
-    const { count: all } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).gte("created_at", dayAgo);
+    const { count: all } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "read").gte("created_at", dayAgo);
     if ((all || 0) >= envInt("LISTING_MAX_PER_DAY", 300)) return reply({ error: "busy" }, 429);
   } else if (!staff) {
     const token = String(body.token || "");
@@ -2330,10 +2330,10 @@ async function listingTurn(req: Request, origin: string | null, body: any, reply
     const { data: cmp } = await admin.from("comparisons").select("id").eq("share_token", token).eq("shared", true).maybeSingle();
     if (!cmp) return reply({ error: "gone" }, 404);
     cid = cmp.id;
-    const { count: mine, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("comparison_id", cid).gte("created_at", dayAgo);
+    const { count: mine, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "read").eq("comparison_id", cid).gte("created_at", dayAgo);
     if (cErr) return reply({ error: "not_set_up" }, 503);
     if ((mine || 0) >= envInt("LISTING_MAX_PER_LINK_DAY", 30)) return reply({ error: "limit" }, 429);
-    const { count: all } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).gte("created_at", dayAgo);
+    const { count: all } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "read").gte("created_at", dayAgo);
     if ((all || 0) >= envInt("LISTING_MAX_PER_DAY", 300)) return reply({ error: "busy" }, 429);
   }
   // deno-lint-ignore no-explicit-any
@@ -2629,6 +2629,19 @@ export function fromRentcastValue(v: any) {
     comps: Array.isArray(v && v.comparables) ? v.comparables.length : 0,
   };
 }
+/* Counting who runs into an address-lookup limit (David 2026-12-22: "we'll ensure it's not too limiting"). One row a
+   day at most per client link / website visitor, in listing_reads: kind "limit_addr_day" (their own daily limit) or
+   "limit_addr_month" (the shared monthly ceiling). Website rows have visitor "ip:<hash>". These rows never count
+   toward any limit. How to pull the numbers: project memory compare-homes.md. */
+// deno-lint-ignore no-explicit-any
+async function noteLimit(admin: any, kind: "limit_addr_day" | "limit_addr_month", cid: string | null, visitor: string | null) {
+  try {
+    let q = admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", kind).gte("created_at", new Date(Date.now() - 864e5).toISOString());
+    q = cid ? q.eq("comparison_id", cid) : visitor ? q.eq("visitor", visitor) : q.is("comparison_id", null).is("visitor", null);
+    const { count } = await q;
+    if (!count) await admin.from("listing_reads").insert({ comparison_id: cid, visitor, kind });
+  } catch (e) { console.error("noteLimit", String(e).slice(0, 120)); }
+}
 // deno-lint-ignore no-explicit-any
 async function addressTurn(origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, staff: boolean, req: Request | null = null) {
   const key = Deno.env.get("RENTCAST_API_KEY");
@@ -2648,15 +2661,19 @@ async function addressTurn(origin: string | null, body: any, reply: (b: unknown,
   const cap = envInt("RENTCAST_MAX_MONTH", 150);
   const { count, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").gte("created_at", month.toISOString());
   const left = cErr ? 0 : Math.max(0, cap - (count || 0));
-  if (body.action === "check") return reply({ on: !!key && !cErr && left >= 2 });
+  const who0 = staff || body.staff_device === true ? "staff" : null;
+  if (body.action === "check") {
+    if (key && !cErr && left < 2) await noteLimit(admin, "limit_addr_month", cid, who0);
+    return reply({ on: !!key && !cErr && left >= 2 });
+  }
   if (!key || cErr) return reply({ error: "off" }, 503);
   const valueOnly = staff && body.action === "value";
-  if (left < (valueOnly ? 1 : 2)) return reply({ error: "month_limit" }, 429);
+  if (left < (valueOnly ? 1 : 2)) { await noteLimit(admin, "limit_addr_month", cid, who0); return reply({ error: "month_limit" }, 429); }
   const typed = String(body.address || "").replace(/\s+/g, " ").trim().slice(0, 160);
   if (typed.length < 8 || !/\d/.test(typed)) return reply({ error: "bad_address" }, 400);
   if (cid) {
     const { count: mine } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("comparison_id", cid).eq("kind", "address").gte("created_at", new Date(Date.now() - 864e5).toISOString());
-    if ((mine || 0) >= envInt("ADDRESS_MAX_PER_LINK_DAY", 12)) return reply({ error: "limit" }, 429);
+    if ((mine || 0) >= envInt("ADDRESS_MAX_PER_LINK_DAY", 12)) { await noteLimit(admin, "limit_addr_day", cid, who0); return reply({ error: "limit" }, 429); }
   }
   const who = staff ? "staff" : body.staff_device === true ? "staff" : null;
   if (valueOnly) {
@@ -2697,16 +2714,20 @@ async function addressPublic(req: Request, origin: string | null, body: any, rep
   const { count: all, error: cErr } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").gte("created_at", month.toISOString());
   const { count: web } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").like("visitor", "ip:%").gte("created_at", month.toISOString());
   const room = cErr ? 0 : publicAddressRoom(envInt("RENTCAST_MAX_MONTH", 150) - (all || 0), web || 0, envInt("ADDRESS_PUBLIC_MAX_MONTH", 100), envInt("RENTCAST_CLIENT_RESERVE", 30));
-  if (body.action === "check") return reply({ on: on && room >= 2 });
+  const xff = (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const ip = req.headers.get("cf-connecting-ip") || xff[xff.length - 1] || "unknown";
+  const ipHash = await sha(ip + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
+  const visitor = "ip:" + ipHash;
+  if (body.action === "check") {
+    if (on && !cErr && room < 2) await noteLimit(admin, "limit_addr_month", null, visitor);
+    return reply({ on: on && room >= 2 });
+  }
   if (!on) return reply({ error: "off" }, 503);
-  if (room < 2) return reply({ error: "month_limit" }, 429);
+  if (room < 2) { await noteLimit(admin, "limit_addr_month", null, visitor); return reply({ error: "month_limit" }, 429); }
   const typed = String(body.address || "").replace(/\s+/g, " ").trim().slice(0, 160);
   if (typed.length < 8 || !/\d/.test(typed)) return reply({ error: "bad_address" }, 400);
   const session = String(body.session || "");
   if (!/^[0-9a-f-]{36}$/i.test(session)) return reply({ error: "bad_session" }, 400);
-  const xff = (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean);
-  const ip = req.headers.get("cf-connecting-ip") || xff[xff.length - 1] || "unknown";
-  const ipHash = await sha(ip + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
   const tsSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
   if (tsSecret) {
     const { data: seen } = await admin.from("ask_sessions").select("id").eq("id", session).maybeSingle();
@@ -2720,9 +2741,8 @@ async function addressPublic(req: Request, origin: string | null, body: any, rep
       await admin.from("ask_sessions").insert({ id: session, ip_hash: ipHash });
     }
   }
-  const visitor = "ip:" + ipHash;
   const { count: mine } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").eq("visitor", visitor).gte("created_at", new Date(Date.now() - 864e5).toISOString());
-  if ((mine || 0) + 2 > envInt("ADDRESS_MAX_PER_VISITOR_DAY", 6)) return reply({ error: "limit" }, 429);
+  if ((mine || 0) + 2 > envInt("ADDRESS_MAX_PER_VISITOR_DAY", 6)) { await noteLimit(admin, "limit_addr_day", null, visitor); return reply({ error: "limit" }, 429); }
   let listing = null, prop = null;
   try {
     const ls = await rentcast("listings/sale", { address: typed, limit: "1" }, key!);
