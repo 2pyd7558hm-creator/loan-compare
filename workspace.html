@@ -1068,6 +1068,60 @@ body:not(.embed) .intro p { font-size: 16px }
   body.app.staff.cl-start:not(.locked):not([data-pop=list]) #vStaff[data-pane=list] #savedPane { display: none }
   body.staff.cl-start[data-pop=file] #vStaff[data-pane=list] #clientHead { display: grid }
 }
+/* Phones and tablets get the same calm page (David 2026-12-22): the client list is the start screen; an open client is one bar,
+   one tool button and the answer. The list and the file open as a sheet from the bottom, and the assistant waits in a slim bar. */
+.pop-x { display: none }
+@media screen and (max-width: 1099px) {
+  body.staff.cl-view:not(.locked):not(.settings-on) #ws, body.staff.cl-view:not(.locked) #vStaff { display: contents }
+  body.staff.cl-view:not(.locked) #mainCol { padding-bottom: 96px }
+  body.staff.cl-view main { row-gap: 14px }
+  /* no client open: just the list */
+  body.staff.cl-start.ghosted:not(.settings-on) #mainCol > :not(.disclosure) { display: none !important }
+  #savedPane { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 10px; align-items: center; padding: 18px 16px }
+  body.staff.cl-start #vStaff #savedPane, body.staff.cl-view[data-pop=list] #vStaff #savedPane { display: grid }
+  #savedPane > * { grid-column: 1 / -1; margin: 0 !important } #savedPane .sp-title { grid-column: 1; grid-row: 1; font-size: 24px } #savedPane .new-client { grid-column: 2; grid-row: 1; width: auto; padding: 9px 16px }
+  #savedPane .list { max-height: none; overflow: visible } #savedPane .list .m-t { display: none } #savedPane .list-tools label { display: flex; align-items: center; gap: 6px; white-space: nowrap }
+  body.staff.cl-start #vStaff #assist::before { display: none }
+  /* the bar */
+  body.staff.cl-view:not(.readonly) .who-bar { flex-wrap: nowrap; gap: 8px; padding: 6px 8px 6px 14px; border: 0; border-radius: 18px; margin: 0 0 8px }
+  body.staff.cl-view .who-id { display: grid; grid-template-columns: fit-content(calc(100% - 22px)) auto minmax(0, 1fr); column-gap: 7px; align-items: center; flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 2px 0; border: 0; background: none; color: var(--navy); cursor: pointer }
+  body.staff.cl-view .who-id::after { content: "▾"; grid-row: 1; grid-column: 2; font-size: 14px; color: var(--teal-d) } body.staff.cl-view .who-bar:not(.arch) .who-k { display: none } body.staff.cl-view .who-bar.arch .who-k { grid-column: 1 / -1 } body.staff.cl-view .who-bar.arch .who-id::after { grid-row: 2 }
+  body.staff.cl-view .who-id b, body.staff.cl-view .who-id .who-m { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } body.staff.cl-view .who-id .who-m { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.3 } .who-id .who-m:empty { display: none }
+  body.staff.cl-view .who-acts { flex: none; flex-wrap: nowrap; position: relative; gap: 6px } body.staff.cl-view .who-acts .tb-status:not(.err) { display: none } body.staff.cl-view .who-acts .tb-actions { order: 0; margin: 0 }
+  body.staff.cl-view .who-m .wm-a, body.staff.cl-view #waMore > span { display: none } body.staff.cl-view #waMore { display: flex; align-items: center; justify-content: center; order: 1; line-height: 1; width: 42px; height: 42px; padding: 0; border: 0; font-size: 0; background: none } #waMore::before { content: "•••"; font-size: 14px; letter-spacing: 1px; color: var(--navy) } #waMore[aria-expanded=true] { background: var(--tint) !important }
+  body.staff.cl-view .wa-menu { display: none; position: absolute; top: calc(100% + 10px); right: 0; min-width: min(290px, calc(100vw - 40px)); padding: 8px; background: #fff; border-radius: 16px; box-shadow: 0 24px 48px -16px rgba(27,42,58,.45), 0 0 0 1px rgba(27,42,58,.07); z-index: 41 }
+  body.staff.cl-view #waMore[aria-expanded=true] + .wa-menu { display: grid } body.staff.cl-view .wa-menu :is(#waFile, #waLenders, #waPre, #waPrint), body.staff.cl-view .wa-menu .who-chip { display: block; width: 100%; border: 0; border-radius: 10px; padding: 13px 12px; font-size: 16px; text-align: left; white-space: normal } body.staff.cl-view .wa-menu .who-chip svg { display: none } body.staff.cl-view .wa-pt { display: inline }
+  body:not(.public) #hubSec.stuck .who-bar { display: none !important }
+  /* the sheet */
+  body.staff.cl-view #vStaff #clientHead, body.staff.cl-view:not(.cl-start):not([data-pop=list]) #vStaff #savedPane { display: none }
+  body.staff.cl-view[data-pop=file] #vStaff #clientHead, body.staff.cl-view:not(.cl-start)[data-pop=list] #vStaff #savedPane { display: grid; position: fixed; left: 0; right: 0; bottom: 0; top: auto; max-width: 640px; max-height: 88vh; max-height: 88dvh; margin: 0 auto; padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; align-content: start; border: 0; border-radius: 24px 24px 0 0; z-index: 60; box-shadow: 0 0 0 100vmax rgba(27,42,58,.45) }
+  body.staff.cl-view[data-pop=file] .pop-x, body.staff.cl-view:not(.cl-start)[data-pop=list] .pop-x { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--soft); color: var(--navy); font: 400 24px/1 system-ui, sans-serif; cursor: pointer }
+  body.staff.cl-view:not(.cl-start)[data-pop=list] #savedPane { grid-template-columns: minmax(0, 1fr) auto auto } body.staff.cl-view[data-pop=list] #savedPane .pop-x { grid-column: 3; grid-row: 1 }
+  /* the assistant */
+  body.app.staff.cl-view:not(.locked):not(.settings-on) #vStaff #assist { display: block; position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: min(680px, calc(100vw - 20px)); margin: 0 auto; padding: 8px; border: 0; border-radius: 24px; z-index: 35; box-shadow: 0 18px 44px -12px rgba(27,42,58,.5), 0 0 0 1px rgba(27,42,58,.08) }
+  body.staff.cl-view #vStaff #assist > :not(.quick) { display: none } body.app.staff.cl-view #assist .quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 }
+  body.app.staff.cl-view #assist .quick textarea { flex: 1 1 0; min-width: 0; width: 0; height: 44px; min-height: 44px; max-height: 34vh; padding: 10px 12px; font-size: 16px; line-height: 1.4; border-color: transparent; background: none; resize: none; field-sizing: content } body.staff.cl-view:not(.as-on) #assist textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  body.staff.cl-view #assist .quick .btn { flex: none; margin: 0 } body.staff.cl-view:not(.as-on) #assist :is(#lenderBtn, #asShow), body.staff.cl-start #assist #asShow { display: none } body.staff.cl-view.as-on #assist .quick textarea { flex-basis: 100%; min-height: 66px } body.staff.cl-view.as-on:not(.as-open) .as-show { display: inline-block }
+  body.staff.cl-view.as-on #vStaff #assist > .ai-note { display: block; padding: 6px 12px 2px; margin: 0; font-size: 12.5px }
+  body.staff.cl-view.as-open #vStaff #assist > .as-head { display: flex; padding: 6px 10px 0 } body.staff.cl-view.as-open .as-hide { display: inline-block; margin-left: auto; order: 2 }
+  body.staff.cl-view.as-open #vStaff #assist > .quick-help { display: block; padding: 4px 12px } body.staff.cl-view.as-open #vStaff #assist .as-log { display: grid; max-height: min(42vh, 420px); overflow-y: auto; padding: 8px 6px; margin-bottom: 6px }
+}
+@media screen and (max-width: 1099px) { body.staff.cl-view:has(#sharePop:not([hidden]), #bubbles:not([hidden]), #planWays:not([hidden])) #vStaff #assist { visibility: hidden } }
+@media screen and (max-width: 360px) { #horizon button { padding-inline: 4px; font-size: 12.5px } }
+@media screen and (max-width: 640px) { body.staff.cl-view #tbShareTxt { font-size: 0 } body.staff.cl-view #tbShareTxt::after { content: "Share"; font-size: 15px } body.staff.cl-view #tbShare { padding: 9px 14px } }
+/* One tool button instead of the sliding tab row on phones, for staff too; its menu shows, hides, removes and adds tools */
+@media screen and (max-width: 640px) {
+  body.staff:not(.readonly) #tabWrap, body.staff:not(.readonly) #hubSec .tabbar, body.staff-tabs #tabWrap, body.staff:not(.readonly) #jumpBar, body.staff-tabs #jumpBar { display: none }
+  :is(body.staff:not(.readonly), body.staff-tabs) .tool-menu:not([hidden]) { display: flex; align-items: center; gap: 10px; width: 100%; font: inherit; color: var(--navy); text-align: left; background: #fff; border: 0; border-radius: 999px; padding: 11px 18px 11px 16px; box-shadow: 0 1px 2px rgba(27,42,58,.05), 0 10px 26px -16px rgba(27,42,58,.35); cursor: pointer }
+  :is(body.staff:not(.readonly), body.staff-tabs) .tool-menu b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .tool-menu .tm-c { flex: none; font-size: 14px; color: var(--muted) } :is(body.staff:not(.readonly), body.staff-tabs) .tool-menu .pw-i { color: #1F8F90 }
+  :is(body.staff:not(.readonly), body.staff-tabs) .plan-ways:not([hidden]) { display: block; position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 45; margin: 0; padding: 8px; background: #fff; border-radius: 20px; box-shadow: 0 24px 50px -14px rgba(27,42,58,.5), 0 0 0 1px rgba(27,42,58,.06); max-height: var(--tools-h, 66vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none }
+  .pw-r { display: flex; align-items: center } .pw-r .pw { flex: 1 1 auto; width: auto !important; min-width: 0 } .plan-ways.scrolls .pw-r, .plan-ways.scrolls .pw-add { width: calc(100% - 14px) } .pw-r .pw-here { display: none }
+  .pw-r .pw-b { flex: none; min-width: 42px; height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #1F8F90; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer } .pw-r .pw-b.off { color: #6b7178 } .pw-r .pw-b.x { color: #6b7178; font-size: 20px; font-weight: 400 } .pw-r .pw-b.sure { background: #d93025; color: #fff; font-size: 13px; font-weight: 600 }
+  .pw-add { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; font-size: 15.5px; font-weight: 600; color: var(--brand-deep, #1f7f80); padding: 14px; margin-top: 6px; cursor: pointer }
+  /* Quick calculators, signed in: straight to the numbers, four small tiles */
+  body.staff-tabs[data-kind=compare] #highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } body.staff-tabs[data-kind=compare] #highlights .hl { padding: 12px } body.staff-tabs[data-kind=compare] #highlights .hl .v { font-size: 21px } body.staff-tabs[data-kind=compare] #highlights .hl .k { font-size: 11px; letter-spacing: .03em } body.staff-tabs[data-kind=compare] #highlights .hl .s { font-size: 13px }
+}
+@media screen { body.staff-tabs .intro { display: none !important } } /* the welcome banner is for visitors */
 /* Under the cards: the next option, up to four (David 2026-12-21: "Didn't we have ABCD?") */
 .oc-more { display: none } body.staff:not(.readonly):not(.public):not(.ghosted) .oc-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 22px; font-size: 15px; color: #55606A }
 @media print { .oc-more { display: none !important } }
@@ -1168,7 +1222,7 @@ body.readonly #jumpBar { display: none }
   body:not(.public) #highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
   .hl.tile { padding: 14px 14px 13px; border-radius: 16px; gap: 5px } .hl.tile .k { font-size: 13.5px } .hl.tile .v { font-size: 25px } .hl.tile .s { font-size: 12.5px }
   .hl.tile .s .nm { font-size: 12.5px }
-  body:not(.public) .opt-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 18px }
+  body:not(.public) .opt-cards, body:not(.public) #optCards.opt-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 18px } /* the id: four options stack too */
   .oc, .oc.win { margin-top: 0; border-radius: 18px } .oc-top { min-height: 72px; padding: 12px 16px; cursor: pointer }
   .oc-l { font-size: 25px } .oc-n b { font-size: 15.5px } .oc-v { font-size: 46px } .oc-b { padding: 18px 18px 16px }
   .your-nums .btn { margin-left: 0 }
@@ -1222,7 +1276,7 @@ body.staff:not(.readonly) #tabTools.renaming { margin: 6px 0 10px }
 .tab .eye-t { display: inline-flex; align-items: center; gap: 3px; margin-left: 7px; padding: 2px 5px; border-radius: 999px; color: var(--teal-d); font-size: 12px; font-weight: 600; cursor: pointer }
 .tab .eye-t:hover { background: var(--tint) } .tab .eye-t.off { color: #8a8f96 }
 .tab[aria-current="true"] .eye-t { color: #9fe3e3 } .tab[aria-current="true"] .eye-t.off { color: #c9d3dc }
-@media (max-width: 760px) { #waCompare, #waLenders, #waPre { display: none } body.staff:not(.readonly) .who-bar b { font-size: 18px } }
+@media (max-width: 760px) { #waCompare { display: none } body.staff:not(.readonly) .who-bar b { font-size: 18px } }
 /* Chat dropdown in the staff header: Customer chat preview + Chat quality tests */
 body.staff .brandbar { overflow-x: clip; overflow-y: visible; z-index: 50 }
 .sm-menu { position: relative; display: inline-block }
@@ -1857,7 +1911,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <div id="vStaff" hidden data-pane="list">
       <!-- One client panel (David 2026-12-08): the client list until a client is open, then everything for that client in one place -->
       <div class="panel" id="savedPane">
-        <h3 class="sp-title">Your clients</h3>
+        <h3 class="sp-title">Your clients</h3><button type="button" class="pop-x" aria-label="Close">×</button>
         <input id="search" type="search" placeholder="Find a client by name or TMC code" aria-label="Find a client">
         <button class="btn primary new-client" id="newBtn" type="button">+ New client</button>
         <div class="list-tools"><label>Sort <select id="listSort" aria-label="Sort saved clients"><option value="new">Recent first</option><option value="az">Last name A to Z</option></select></label>
@@ -1865,7 +1919,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
         <div class="list" id="list"></div>
       </div>
       <div class="panel" id="clientHead">
-        <div class="ch-top"><button class="btn link ch-back" id="backBtn" type="button">← All clients</button><span class="status ch-saved" id="chSaved" aria-live="polite"></span></div>
+        <div class="ch-top"><button class="btn link ch-back" id="backBtn" type="button">← All clients</button><span class="status ch-saved" id="chSaved" aria-live="polite"></span><button type="button" class="pop-x" aria-label="Close">×</button></div>
         <div class="ch-k" id="chK">New client</div>
         <input id="cName" class="ch-name" type="text" autocomplete="off" aria-label="Client name(s)" placeholder="Client name, e.g. Sam & Alex Ray">
         <div class="arch-box" id="archBox" hidden><span id="archTxt"></span> <button class="btn" id="restoreBtn" type="button">Restore</button></div>
@@ -3211,7 +3265,7 @@ function renderAnswer(res, h, refi) {
     <div class="oc-rows">${lines.join("")}</div><div class="oc-f"><span>${refi ? usd.format(r.loan) + " loan" : pct(+r.s.downPct || 0, 2) + " down · " + usd.format(r.loan) + " loan"}</span>${ro ? "" : `<button type="button" class="oc-e" data-edit="${i}">Edit option</button>`}</div></div>` : ""}</article>`;
   }).join("");
   if (!ro) $("ocMore").innerHTML = n < 4 ? `<button type="button" class="btn" data-more="add">+ Add option ${LETTERS[n]}</button><button type="button" class="btn link" data-more="quick">Quick starts</button>`
-    : `<span>Four options is the most on one tab. For more, tap the + in the bar, then "+ another" beside Loan comparison.</span>`;
+    : `<span>Four options is the most on one tab. For more, add another Loan comparison to the tools (+ another).</span>`;
   answerHead();
   if (had && !had.isConnected) { const el = document.querySelector(had.dataset.m ? `#highlights [data-m="${had.dataset.m}"]` : `#optCards [data-oc="${had.dataset.oc}"]`); if (el) el.focus({ preventScroll: true }); }
 }
@@ -3840,7 +3894,7 @@ function drawTabs() {
   if (!drawTabs.end) { drawTabs.end = 1; addEventListener("scrollend", () => { if (performance.now() - (drawTabs.at || 0) < 4000) tabInView(); }, { passive: true }); }
   drawTabs.at = performance.now();
   $("hubSec").hidden = false; $("hubSec").classList.toggle("one-tab", publicTool ? file.calcs.length < 2 : ro && vis.length + extra < 2);
-  drawWays(ro && !publicTool);
+  if (!ro && (!publicTool || document.body.classList.contains("staff-tabs"))) drawStaffTools(); else drawWays(ro && !publicTool);
   drawSeeMore(ro && !publicTool && !!clientToken);
   tabArrows(); setTimeout(tabArrows, 400);
   if (ro) return;
@@ -3898,11 +3952,30 @@ const WAY_ICON = {
 const WAY_WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 // Every tab gets the same small icon (David 2026-12-19: only Future Refinance had one)
 function tabIcon(k) { return `<svg class="tic" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${WAY_ICON[k] || WAY_ICON.other}</svg>`; }
+// Staff on phones: the open tool's name on one button; the menu switches tools, and shows, hides, removes or adds them for the client
+function drawStaffTools() {
+  const pw = $("planWays"), tm = $("toolMenu"), open = !pw.hidden, top = pw.scrollTop, ways = wayTabs(), cur = Math.max(0, ways.findIndex((w) => w.on)), own = !publicTool;
+  tm.hidden = false; $("tabCount").hidden = $("nextTool").hidden = whatBox().hidden = true;
+  const icon = (k) => tabIcon(k).replace('width="15" height="15"', 'width="20" height="20"');
+  tm.innerHTML = `<span class="pw-i">${icon(ways[cur].kind)}</span><b>${escH(ways[cur].name)}</b><span class="tm-c">${ways.length} tool${ways.length > 1 ? "s" : ""}</span><span class="tm-n" aria-hidden="true">▾</span>`;
+  pw.classList.add("many");
+  pw.innerHTML = '<div class="pw-bar" aria-hidden="true"><i><b></b></i></div>' + ways.map((w, i) => {
+    const t = own && w.t, on = t && isShared(t), sure = t && removeAsk === t.id;
+    return `<div class="pw-r"><button type="button" class="pw" data-way="${i}" aria-current="${i === cur}"><span class="pw-i">${icon(w.kind)}</span><span class="pw-t"><b>${escH(w.name)}</b></span></button>${t ? `<button type="button" class="pw-b${on ? "" : " off"}" data-pw="eye" data-id="${t.id}" aria-pressed="${on}" aria-label="${escH(w.name)}: ${on ? "your client sees this. Hide it" : "hidden from your client. Show it"}">${on ? EYE_ON : EYE_OFF + "Hidden"}</button>${file.calcs.length > 1 ? `<button type="button" class="pw-b x${sure ? " sure" : ""}" data-pw="x" data-id="${t.id}" aria-label="Remove ${escH(w.name)}">${sure ? "Remove?" : "×"}</button>` : ""}` : ""}</div>`;
+  }).join("") + (own ? '<button type="button" class="pw-add" data-pw="add">+ Add or remove tools</button>' : "");
+  if (open) { toolsOpen(true); pw.scrollTop = top; toolsBar(); }
+}
+$("planWays").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pw]"); if (!b) return; e.stopPropagation(); // the menu stays open
+  if (b.dataset.pw === "add") { toolsOpen(false); return addMenu(true); }
+  if (b.dataset.pw === "x") return removeTab(b.dataset.id);
+  const eye = $("calcTabs").querySelector(`[data-eye="${b.dataset.id}"]`); if (eye) eye.click();
+});
 function wayTabs() {
   return [...$("calcTabs").querySelectorAll("button.tab")].map((b) => {
     const t = b.dataset.frt || b.dataset.homes ? null : file.calcs.find((c) => c.id === b.dataset.t);
     const kind = b.dataset.frt ? "fr" : b.dataset.homes ? "homes" : t ? t.kind : "other";
-    return { b, kind, name: b.dataset.frt ? "Future Refinance" : b.dataset.homes ? "Compare homes" : (t ? t.title : b.textContent.trim()), on: b.getAttribute("aria-current") === "true" };
+    return { b, t, kind, name: b.dataset.frt ? "Future Refinance" : b.dataset.homes ? "Compare homes" : (t ? t.title : b.textContent.trim()), on: b.getAttribute("aria-current") === "true" };
   });
 }
 function goWay(i) {
@@ -5028,7 +5101,7 @@ function drawWho() {
   document.body.classList.toggle("ws-has-client", !!current); answerHead();
   $("whoName").textContent = who || (current ? current.client_name : document.body.classList.contains("cl-start") ? "Choose a client" : "Not saved yet");
   const meta = current ? [current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : "", !current.archived && dupsOf(current).length ? "Possible duplicate" : ""].filter(Boolean).join(" · ") : who ? "Not saved yet" : document.body.classList.contains("cl-start") ? "or start a new one" : "";
-  $("whoMeta").textContent = meta;
+  $("whoMeta").innerHTML = escH(meta).replace("Arive: ", '<span class="wm-a">Arive: </span>');
   // The panel header: what kind of file this is, its code and Arive status
   $("chK").textContent = current ? [current.archived ? "Archived client" : "Client", current.client_code, current.arive && current.arive.statusLabel ? "Arive: " + current.arive.statusLabel : ""].filter(Boolean).join(" · ") : who ? "New client · saves once it has a name" : "New client";
   drawIdeas();
@@ -5659,7 +5732,7 @@ function drawList() {
     if (r.arive_guid) b.querySelector(".n").insertAdjacentHTML("beforeend", `<span class="chip ar" title="Comes from Arive">Arive${r.arive_status ? " · " + escH(r.arive_status) : ""}</span>`);
     if (!r.archived && dupsOf(r).length) b.querySelector(".n").insertAdjacentHTML("beforeend", '<span class="chip dup" title="Another saved client has the same name. Open both, keep one, delete the other.">Possible duplicate</span>');
     if (window.tmcViewChip) b.querySelector(".n").insertAdjacentHTML("beforeend", tmcViewChip(r.id));
-    b.querySelector(".m").textContent = (r.client_code ? r.client_code + " · " : "") + (r.title ? r.title + " · " : "") + new Date(r.updated_at).toLocaleDateString("en-US");
+    b.querySelector(".m").innerHTML = (r.client_code ? escH(r.client_code) + " · " : "") + (r.title ? `<span class="m-t">${escH(r.title)} · </span>` : "") + new Date(r.updated_at).toLocaleDateString("en-US");
   });
   if (document.body.classList.contains("ghosted")) renderStart(); // the latest clients on the start screen
 }
@@ -5722,7 +5795,7 @@ function paneShow(p) {
 $("backBtn").addEventListener("click", () => leaveClient(() => { asStash(); newComparison(); asReset(); paneShow("list"); scrollTo(0, 0); $("search").focus({ preventScroll: true }); }));
 // "Clients" in the header always shows the client list; the other header links save the open client before leaving (staff-nav.js).
 // Returns false when the plain link should just work (public calculators, not signed in).
-function showClientList() { if (wideBar.matches) { popOpen("list"); $("search").focus({ preventScroll: true }); } else scrollTo({ top: Math.max(0, $("ws").getBoundingClientRect().top + scrollY - 12), behavior: "smooth" }); }
+function showClientList() { if (wideBar.matches) { popOpen("list"); $("search").focus({ preventScroll: true }); } else scrollTo({ top: 0, behavior: "smooth" }); }
 window.tmcLeaveTo = (href) => {
   const b = document.body.classList;
   if (!b.contains("staff") || b.contains("locked") || b.contains("readonly")) return false;
@@ -6658,7 +6731,7 @@ function homesPublicView() {
   if (publicTool === "homes") return homesPublicView();
   if (publicTool && (publicTool === "all" || publicTool === "compare" || CALCS[publicTool])) {
     // Staff who open the Calculators tab (signed in, not inside the website) keep the tab row to get back
-    if (!embedded) sb.auth.getSession().then(({ data }) => { if (data && data.session) document.body.classList.add("staff-tabs"); }).catch(() => {});
+    if (!embedded) sb.auth.getSession().then(({ data }) => { if (data && data.session) { document.body.classList.add("staff-tabs"); if (file) drawTabs(); } }).catch(() => {});
     return publicView();
   }
   if (clientToken) return clientView();
@@ -6772,7 +6845,7 @@ function railFit() {
   ws.style.height = Math.max(420, innerHeight - top - 12) + "px";
 }
 /* The client bar (The Cards, step 2). Computers: the client list and the file open from the bar, the assistant sits at the bottom.
-   Smaller screens keep the stacked panel, so there the name and "File & notes" just go to it. */
+   Smaller screens (David 2026-12-22): the same, with the list and the file as a sheet from the bottom. */
 const wideBar = matchMedia("(min-width: 1100px)");
 function clientBar(on) {
   if (document.body.classList.contains("readonly")) return;
@@ -6791,7 +6864,11 @@ function popPlace() {
   document.body.style.setProperty("--pop-left", Math.max(10, Math.min(which === "list" ? r.left : r.right - w, innerWidth - w - 10)) + "px");
 }
 function nameFocus() { popOpen("file"); $("cName").focus(); }
-$("whoBtn").addEventListener("click", () => { if (!wideBar.matches) return scrollUnder($("ws")); const open = document.body.dataset.pop === "list"; popOpen(open ? "" : "list"); if (!open) $("search").focus({ preventScroll: true }); });
+document.querySelectorAll(".pop-x").forEach((b) => b.addEventListener("click", () => popOpen("")));
+// Smaller screens: Ask Lenders and History join the note box once it's in use
+$("assist").addEventListener("focusin", () => document.body.classList.add("as-on"));
+document.addEventListener("pointerdown", (e) => { if (e.target.closest && !e.target.closest("#assist")) document.body.classList.remove("as-on"); });
+$("whoBtn").addEventListener("click", () => { const open = document.body.dataset.pop === "list"; popOpen(open ? "" : "list"); if (!open && wideBar.matches) $("search").focus({ preventScroll: true }); });
 $("waMore").addEventListener("click", () => { const open = $("waMore").getAttribute("aria-expanded") === "true"; popOpen(""); $("waMore").setAttribute("aria-expanded", String(!open)); });
 $("waMenu").addEventListener("click", (e) => { if (e.target.closest("button") && !e.target.closest("#waFile")) $("waMore").setAttribute("aria-expanded", "false"); });
 $("waFile").addEventListener("click", () => { popOpen("file"); if (!current) $("cName").focus({ preventScroll: true }); });
@@ -6804,7 +6881,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !document.body.classList.contains("cl-view")) return;
   if (document.body.dataset.pop) { const b = document.body.dataset.pop === "list" ? $("whoBtn") : $("waMore"); popOpen(""); b.focus(); } else if ($("waMore").getAttribute("aria-expanded") === "true") { $("waMore").setAttribute("aria-expanded", "false"); $("waMore").focus(); } else document.body.classList.remove("as-open");
 });
-const asShowLog = () => { document.body.classList.add("as-open"); $("asLog").scrollTop = $("asLog").scrollHeight; };
+const asShowLog = () => { document.body.classList.add("as-open", "as-on"); $("asLog").scrollTop = $("asLog").scrollHeight; };
 $("quickForm").addEventListener("submit", asShowLog); $("lenderBtn").addEventListener("click", asShowLog); $("asShow").addEventListener("click", asShowLog);
 $("asHide").addEventListener("click", () => document.body.classList.remove("as-open"));
 $("ideasSpot").appendChild($("ideas"));
@@ -6896,6 +6973,6 @@ onScrollLayout();
 })();
 </script>
 
-<script src="staff-nav.js?v=20261222a"></script>
+<script src="staff-nav.js?v=20261222b"></script>
 </body>
 </html>

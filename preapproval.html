@@ -42,7 +42,7 @@ h1 em, h2 em { color: var(--teal-d); font-style: italic }
 .num, td { font-variant-numeric: tabular-nums }
 
 /* Header: navy, white logo, staff links, Sign out pill (as the workspace) */
-.brandbar { background: var(--navy); color: #fff; position: relative; overflow: hidden }
+.brandbar { background: var(--navy); color: #fff; position: relative; overflow-x: clip; overflow-y: visible; z-index: 50 }
 .brandbar .wrap { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding-block: 14px 24px; flex-wrap: wrap }
 .logo img { width: 330px; max-width: 100%; height: auto; display: block }
 .staff-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 18px; font-size: 14px }
@@ -154,23 +154,19 @@ td { padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowra
 tr:last-child td { border-bottom: 0 }
 .empty { color: var(--muted); font-size: 14.5px; padding: 6px 0; margin: 0 }
 
-/* Start screen (no client open) */
-.hero { background: var(--navy); color: #fff; border-radius: var(--radius); padding: 28px 28px 124px; position: relative; overflow: hidden }
-.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; pointer-events: none;
-  background: url("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg") left bottom / cover no-repeat }
-/* Once the mountain art is drawn inline (it can then animate, as on the workspace), the background copy steps aside */
-.hero.drawn::after { display: none }
-.range-art { position: absolute; left: 0; bottom: 0; width: 100%; height: 110px; pointer-events: none; display: block }
-.hero .kick { color: var(--teal) }
-.hero h1 { font-size: clamp(26px, 3.4vw, 38px); line-height: 1.15; margin: 8px 0 10px }
-.hero h1 em { color: var(--teal) }
-.hero p { color: var(--on-navy); max-width: 60ch; margin: 0; font-size: 16.5px }
-.att { display: grid; gap: 6px }
-.att button { text-align: left; font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; color: var(--fg) }
-.att button:hover { border-color: var(--teal-d) }
-.att b { font-weight: 700 }
-.att .chips, .client-head .meta .chips { display: inline-flex; gap: 4px; flex-wrap: wrap }
 
+.client-head .meta .chips { display: inline-flex; gap: 4px; flex-wrap: wrap }
+/* Phones and tablets (David 2026-12-22): title and + New client on one line, then the list; letters read as short lines, not a wide table */
+@media (max-width: 999px) {
+  #clientsPanel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 10px; align-items: center; padding: 18px 16px }
+  #clientsPanel > * { grid-column: 1 / -1; margin: 0 } #clientsPanel .sp-title { grid-column: 1; grid-row: 1; font-size: 24px } #clientsPanel .new-client { grid-column: 2; grid-row: 1; width: auto; padding: 9px 16px }
+  #clientsPanel .list { max-height: none }
+}
+@media (max-width: 640px) {
+  #home section .panel { padding: 4px 16px } #home thead { display: none } #home tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 11px 0; border-bottom: 1px solid var(--line) } #home tbody tr:last-child { border-bottom: 0 }
+  #home td { padding: 0; border: 0; font-size: 14.5px; color: var(--muted) } #home td:nth-child(2) { order: -2; flex: 1 1 60%; white-space: normal } #home td:nth-child(2) .btn.link { font-size: 15.5px; text-align: left } #home td:nth-child(1) { order: -1; flex: none; font-size: 13px }
+  #home td:nth-child(4)::after { content: " down" } #home td:nth-child(5), #home td:nth-child(6) { display: none } #home td:nth-child(7)::before { content: "expires " }
+}
 /* Computer screens: the client rail stays on the left while the client scrolls on the right */
 @media (min-width: 1000px) {
   main.app { grid-template-columns: minmax(310px, 360px) minmax(0, 1fr); column-gap: 28px; align-items: start }
@@ -221,9 +217,8 @@ tr:last-child td { border-bottom: 0 }
   <aside id="rail">
     <div class="panel" id="clientsPanel">
       <h2 class="sp-title">Your clients</h2>
-      <input id="search" type="search" placeholder="Find a client by name or Arrive loan #" aria-label="Find a client" autocomplete="off">
+      <input id="search" type="search" placeholder="Find a client by name or Arive loan #" aria-label="Find a client" autocomplete="off">
       <button class="btn primary new-client" id="newB" type="button">+ New client</button>
-      <div class="banner" id="sfPending" hidden style="margin-top:10px; font-size:13.5px"></div>
       <div class="list-tools">
         <label>Sort <select id="listSort" aria-label="Sort clients"><option value="att">Needs attention first</option><option value="new">Recent first</option><option value="az">Last name A to Z</option></select></label>
         <button class="btn link" id="showRemoved" type="button" aria-pressed="false" hidden>Show removed</button>
@@ -240,15 +235,6 @@ tr:last-child td { border-bottom: 0 }
   <div id="pane">
     <!-- Start screen: nothing open yet -->
     <div id="home" style="display:grid; gap:20px">
-      <div class="hero">
-        <span class="kick">Pre-approval letters · within the approval</span>
-        <h1>Answer the realtor in <em>under a minute</em></h1>
-        <p>Pick a client on the left, or start a new one. Their saved approval limits come back up so you can edit them, and every letter is checked against those limits before the PDF is made.</p>
-      </div>
-      <section id="attSec" hidden>
-        <h3>Needs your attention</h3>
-        <div class="att" id="attList"></div>
-      </section>
       <section>
         <h3>Recent letters</h3>
         <div class="panel"><div class="tablebox"><table>
@@ -295,8 +281,8 @@ tr:last-child td { border-bottom: 0 }
             </div>
             <ul class="checks" id="checks"><li class="warn"><span>•</span><span>Pick a client to start.</span></li></ul>
             <div class="override" id="ovBox" hidden>
-              <label class="confirm"><input type="checkbox" id="ovOn"><span>Override the red checks. We know something that isn't in Arrive yet.</span></label>
-              <input id="ovReason" placeholder="Reason (required), e.g. new paystub received, Arrive not updated yet" hidden>
+              <label class="confirm"><input type="checkbox" id="ovOn"><span>Override the red checks. We know something that isn't in Arive yet.</span></label>
+              <input id="ovReason" placeholder="Reason (required), e.g. new paystub received, Arive not updated yet" hidden>
             </div>
             <label class="confirm"><input type="checkbox" id="confirm"><span>I confirm this letter matches the borrower's approved file and I am OK sending it.</span></label>
             <button class="btn dark make" id="make" disabled>Create PDF letter</button>
@@ -315,7 +301,7 @@ tr:last-child td { border-bottom: 0 }
           <h3 class="sec-h">Approval limits <small>every letter is checked against these</small></h3>
           <form class="panel stack" id="bForm">
             <div class="banner" id="sfNote" hidden></div>
-            <div class="banner" id="auNote" hidden><span id="auText"></span> <button class="btn link" type="button" id="auUse">Use Arrive's numbers</button></div>
+            <div class="banner" id="auNote" hidden><span id="auText"></span> <button class="btn link" type="button" id="auUse">Use Arive's numbers</button></div>
             <div class="fields">
               <label class="f wide">Borrower name(s) as printed <input id="bName" required placeholder="John &amp; Jane Johnson"></label>
               <label class="f">Loan type
@@ -328,7 +314,7 @@ tr:last-child td { border-bottom: 0 }
               <label class="f">Qualifying rate <input id="bRate" value="Floating"></label>
               <label class="f">Approved on <input id="bApproved" type="date"></label>
               <label class="f">Approval expires <input id="bExpires" type="date" required></label>
-              <label class="f wide">Arrive loan # (optional) <input id="bLoanNo"></label>
+              <label class="f wide">Arive loan # (optional) <input id="bLoanNo"></label>
             </div>
             <details class="docs-det">
               <summary>Document checklist <span>printed on the letter</span></summary>
@@ -445,7 +431,7 @@ function evaluate() {
     add(c.loan <= b.maxLoan, `Loan ${money0(c.loan)} ${c.loan <= b.maxLoan ? "is within" : "is over"} the approved max of ${money0(b.maxLoan)}`);
     add(c.ltv <= b.maxLtv + 1e-9, `LTV ${c.ltv.toFixed(2)}% ${c.ltv <= b.maxLtv + 1e-9 ? "is within" : "is over"} the approved max of ${b.maxLtv}%`);
     const t = today();
-    add(b.expiresOn >= t, b.expiresOn >= t ? `Approval is current until ${usDate(b.expiresOn)}` : `Approval expired on ${usDate(b.expiresOn)}. Refresh it in ARIVE first.`);
+    add(b.expiresOn >= t, b.expiresOn >= t ? `Approval is current until ${usDate(b.expiresOn)}` : `Approval expired on ${usDate(b.expiresOn)}. Refresh it in Arive first.`);
   }
   if ($("expDate").value && $("letterDate").value && $("expDate").value < $("letterDate").value) add(false, "Letter expiry is before the letter date.");
   // Override: only when a borrower is picked and price/down are filled in, and a reason is given
@@ -560,21 +546,29 @@ const shortDate = s => s ? new Date(s).toLocaleDateString([], { month: "short", 
 const lastNameOf = n => { const p = String(n || "").split(/&| and /i)[0].trim().split(/\s+/); return (p[p.length - 1] || "").toLowerCase() };
 const lettersFor = id => letters.filter(l => l.borrowerId === id);
 const activity = b => [b.updatedAt, b.surefire?.receivedAt, b.ariveUpdate?.receivedAt, lettersFor(b.id)[0]?.createdAt].filter(Boolean).sort().pop() || "";
-const arStatus = b => b.loanStatus || b.surefire?.loanStatus || "";
-// 3 = imported, limits not confirmed; 2 = Arrive sent different numbers; 1 = approval expired
-function attention(b) { if (b.archived) return 0; if (b.needsReview) return 3; if (b.ariveUpdate?.changed) return 2; if (b.expiresOn && b.expiresOn < today()) return 1; return 0 }
+// The desk's own copy of the status stops at Pre-Approved (Arive only sends it the early ones), so a loan that has moved on kept its
+// old status here. The client's file in the workspace gets every change: use that one when it's as new or newer (2026-12-22).
+let wsStatus = new Map();
+const arLive = b => { const w = wsStatus.get(b.id); return w && w.status && (!b.surefire?.receivedAt || String(w.at || "") >= String(b.surefire.receivedAt).slice(0, 16)) ? w : null };
+const arStatus = b => arLive(b)?.status || b.loanStatus || b.surefire?.loanStatus || "";
+const arLabel = b => arLive(b)?.label || statusLabel(arStatus(b));
+// Under contract and past it: no letter is waiting on these limits, so they don't ask for attention (letters still need them confirmed)
+const movedOn = b => /LOAN_SETUP|UNDERWRIT|PROCESS|COND|CLEAR_TO_CLOSE|DOCS|FUNDED|CLOSED|ADVERSE|WITHDRAW|DENIED/.test(arStatus(b).toUpperCase());
+// 3 = imported, limits not confirmed; 2 = Arive sent different numbers; 1 = approval expired
+function attention(b) { if (b.archived || movedOn(b)) return 0; if (b.needsReview) return 3; if (b.ariveUpdate?.changed) return 2; if (b.expiresOn && b.expiresOn < today()) return 1; return 0 }
 function chips(b) {
-  if (b.archived) return `<span class="pill bad" title="${esc(b.archivedReason || "")}">${/arrive/i.test(b.archivedReason || "") ? "Loan closed" : "Removed"}</span>`;
+  if (b.archived) return `<span class="pill bad" title="${esc(b.archivedReason || "")}">${/arr?ive/i.test(b.archivedReason || "") ? "Loan closed" : "Removed"}</span>`;
   const c = [];
-  if (b.needsReview) c.push('<span class="pill warn">Confirm limits</span>');
+  if (movedOn(b)) { /* nothing to do here */ }
+  else if (b.needsReview) c.push('<span class="pill warn">Confirm limits</span>');
   else if (b.expiresOn && b.expiresOn < today()) c.push('<span class="pill bad">Approval expired</span>');
-  if (!b.needsReview && b.ariveUpdate?.changed) c.push('<span class="pill warn" title="Arrive sent different numbers. Open the client to compare.">Arrive changed</span>');
-  if (arStatus(b)) c.push(`<span class="pill ar">Arrive · ${esc(statusLabel(arStatus(b)))}</span>`);
+  if (!movedOn(b) && !b.needsReview && b.ariveUpdate?.changed) c.push('<span class="pill warn" title="Arive sent different numbers. Open the client to compare.">Arive changed</span>');
+  if (arStatus(b)) c.push(`<span class="pill ar">${esc(arLabel(b))}</span>`);
   return c.join("");
 }
 function metaLine(b) {
   const l = lettersFor(b.id)[0];
-  return [b.loanType, Number.isFinite(b.maxPrice) ? "up to " + money0(b.maxPrice) : "", b.loanNumber ? "Arrive #" + b.loanNumber : "",
+  return [b.loanType, Number.isFinite(b.maxPrice) ? "up to " + money0(b.maxPrice) : "", b.loanNumber ? "Arive #" + b.loanNumber : "",
     l ? "last letter " + shortDate(l.createdAt) : (b.expiresOn && !b.needsReview ? "approved to " + usDate(b.expiresOn) : "")].filter(Boolean).map(esc).join(" · ");
 }
 
@@ -592,10 +586,7 @@ function renderList() {
     : (attention(b) - attention(a)) || activity(b).localeCompare(activity(a)));
   $("list").innerHTML = list.length ? list.map(b => `<button type="button" data-id="${esc(b.id)}" aria-current="${b.id === selectedId}" class="${b.archived ? "removed" : ""}">
       <span class="n">${esc(b.name)} ${chips(b)}</span><span class="m">${metaLine(b)}</span></button>`).join("")
-    : `<p class="empty">${q ? "No client matches that search." : showRemoved ? "No removed clients." : "No clients yet. Tap + New client when a pre-approval is issued in Arrive."}</p>`;
-  const pending = borrowers.filter(b => !b.archived && b.needsReview).length;
-  $("sfPending").hidden = !pending;
-  $("sfPending").textContent = pending === 1 ? "1 client sent from Arrive needs their limits confirmed." : `${pending} clients sent from Arrive need their limits confirmed.`;
+    : `<p class="empty">${q ? "No client matches that search." : showRemoved ? "No removed clients." : "No clients yet. Tap + New client when a pre-approval is issued in Arive."}</p>`;
 }
 $("list").addEventListener("click", e => { const t = e.target.closest("button[data-id]"); if (t) openClient(t.dataset.id) });
 $("search").addEventListener("input", renderList);
@@ -614,12 +605,12 @@ function fillForm(b) {
   $("bSave").textContent = b?.needsReview ? "Confirm limits" : b ? "Save changes" : "Save client";
   const sf = b?.surefire;
   $("sfNote").hidden = !b?.needsReview;
-  if (b?.needsReview) $("sfNote").textContent = (b.source === "arive" ? "From Arrive" : "From Surefire") + (sf?.receivedAt ? " on " + new Date(sf.receivedAt).toLocaleDateString() : "") +
-    (sf?.loanStatus ? ". Loan status: " + statusLabel(sf.loanStatus) : "") + (sf?.buyingAgent ? ". Agent: " + sf.buyingAgent : "") +
-    ". Check every limit against the approval in Arrive and set the approval expiration before confirming.";
+  if (b?.needsReview) $("sfNote").textContent = (b.source === "arive" ? "From Arive" : "From Surefire") + (sf?.receivedAt ? " on " + new Date(sf.receivedAt).toLocaleDateString() : "") +
+    (arStatus(b) ? ". Loan status: " + arLabel(b) : "") + (sf?.buyingAgent ? ". Agent: " + sf.buyingAgent : "") +
+    ". Check every limit against the approval in Arive and set the approval expiration before confirming.";
   const au = !b?.needsReview && b?.ariveUpdate?.changed ? b.ariveUpdate : null;
   $("auNote").hidden = !au;
-  if (au) $("auText").textContent = "Arrive sent different numbers" + (au.loanStatus ? " at " + statusLabel(au.loanStatus) : "") +
+  if (au) $("auText").textContent = "Arive sent different numbers" + (au.loanStatus ? " at " + statusLabel(au.loanStatus) : "") +
     (au.receivedAt ? " on " + new Date(au.receivedAt).toLocaleDateString() : "") + ": " +
     Object.entries(au.changed).map(([k, v]) => `${AU_LABEL[k] || k} ${fmtAu(k, v.mine)} → ${fmtAu(k, v.arive)}`).join(", ") +
     ". Your limits still apply. Saving keeps what's in the form and clears this note.";
@@ -645,7 +636,7 @@ $("auUse").onclick = () => {
   if (ch.maxLtv) $("bMaxLtv").value = ch.maxLtv.arive;
   if (ch.term) $("bTerm").value = ch.term.arive;
   setDirty(true);
-  $("bMsg").textContent = "Filled in Arrive's numbers. Check them, then save."; $("bMsg").className = "msg";
+  $("bMsg").textContent = "Filled in Arive's numbers. Check them, then save."; $("bMsg").className = "msg";
 };
 $("bForm").addEventListener("submit", async e => {
   e.preventDefault();
@@ -704,8 +695,8 @@ function renderClientHead() {
   $("chK").textContent = b ? (b.archived ? "Removed client" : "Client") : "New client";
   $("chName").textContent = b ? b.name : "Not saved yet";
   $("chMeta").innerHTML = b ? [chips(b), esc(b.loanType), Number.isFinite(b.maxPrice) ? "Max price " + money0(b.maxPrice) : "",
-    b.loanNumber ? "Arrive #" + esc(b.loanNumber) : "", b.expiresOn ? "Approval expires " + usDate(b.expiresOn) : ""].filter(Boolean).map(x => `<span>${x}</span>`).join("")
-    : "<span>Enter the approval limits from Arrive, then save. Letters open up once the client is saved.</span>";
+    b.loanNumber ? "Arive #" + esc(b.loanNumber) : "", b.expiresOn ? "Approval expires " + usDate(b.expiresOn) : ""].filter(Boolean).map(x => `<span>${x}</span>`).join("")
+    : "<span>Enter the approval limits from Arive, then save. Letters open up once the client is saved.</span>";
   $("archBtn").textContent = b?.archived ? "Restore to the list" : "Remove from the list";
   $("archBtn").className = b?.archived ? "btn" : "btn danger";
 }
@@ -745,7 +736,7 @@ function newClient() {
 }
 function goHome() {
   if (!leaveOk()) return;
-  selectedId = null; formDirty = false; setPane("home"); renderList(); renderHome(); evaluate();
+  selectedId = null; formDirty = false; setPane("home"); renderList(); evaluate();
 }
 $("newB").onclick = newClient;
 $("backBtn").onclick = goHome;
@@ -758,14 +749,6 @@ async function setArchived(id, on) {
 }
 $("archBtn").onclick = () => { const b = borrowers.find(x => x.id === selectedId); if (b) setArchived(b.id, !b.archived) };
 
-// ---------- start screen ----------
-function renderHome() {
-  const att = borrowers.filter(b => attention(b) > 0).sort((a, b) => attention(b) - attention(a));
-  $("attSec").hidden = !att.length;
-  $("attList").innerHTML = att.map(b => `<button type="button" data-id="${esc(b.id)}"><span><b>${esc(b.name)}</b> <span class="sub" style="font-size:14px">${
-    b.needsReview ? "sent from Arrive, confirm the limits" : b.ariveUpdate?.changed ? "Arrive sent different numbers" : "approval expired " + usDate(b.expiresOn)}</span></span><span class="chips">${chips(b)}</span></button>`).join("");
-}
-$("attList").addEventListener("click", e => { const t = e.target.closest("button[data-id]"); if (t) openClient(t.dataset.id) });
 function renderLetters(rows) {
   $("lRows").innerHTML = rows.slice(0, 25).map(l => `<tr><td>${esc(new Date(l.createdAt).toLocaleString([], {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}))}</td>
     <td>${borrowers.some(b => b.id === l.borrowerId) ? `<button class="btn link" type="button" data-id="${esc(l.borrowerId)}">${esc(l.borrower)}</button>` : esc(l.borrower)}${l.override ? ` <span class="pill warn" title="${esc("Override: " + l.override.reason)}">Override</span>` : ""}</td><td class="num">${money0(l.price)}</td><td class="num">${l.downPct}%</td><td class="num">${money0(l.loan)}</td><td class="num">${l.ltv}%</td><td>${usDate(l.expires)}</td></tr>`).join("");
@@ -787,7 +770,7 @@ function takePreHandoff() {
   newClient(); $("bName").value = h.name; formDirty = true; evaluate();
 }
 function renderBorrowers() {
-  renderList(); renderHome(); renderLetters(letters);
+  renderList(); renderLetters(letters);
   if (!renderBorrowers.took) { renderBorrowers.took = 1; setTimeout(takePreHandoff); }
   if (selectedId) {
     const b = borrowers.find(x => x.id === selectedId);
@@ -843,6 +826,17 @@ downloads = { save: async ({ filename, data }) => {
 window.addEventListener("focus", () => { if (db) { refresh("borrowers"); refresh("letters") } });
 
 function showApp(on) { $("app").hidden = !on; $("vLogin").hidden = on; if (!on) $("staffMeta").hidden = true }
+async function loadWsStatus() {
+  const [c, p] = await Promise.all([
+    sb.from("comparisons").select("id, arive_guid, st:arive->>status, label:arive->>statusLabel, at:arive->>receivedAt, no:arive->>loanNumber").not("arive_guid", "is", null).limit(1000),
+    sb.from("preapproval_borrowers").select("id, comparison_id, guid:data->>losGuid, no:data->>loanNumber").limit(1000)]);
+  if (c.error || p.error) return; // keep the desk's own status
+  wsStatus = new Map(p.data.map(b => {
+    const w = c.data.find(x => b.guid && x.arive_guid === b.guid) || c.data.find(x => b.no && x.no === b.no) || c.data.find(x => b.comparison_id && x.id === b.comparison_id);
+    return [b.id, w ? { status: w.st || "", label: w.label || "", at: w.at || "" } : null];
+  }));
+  renderList(); const b = borrowers.find(x => x.id === selectedId); if (b) renderClientHead();
+}
 async function startSession(session) {
   if (!session) { showApp(false); return }
   const { data: ok } = await sb.rpc("is_staff");
@@ -855,6 +849,7 @@ async function startSession(session) {
   showApp(true);
   db.collection("borrowers").orderBy("name").onSnapshot(s => { borrowers = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.needsReview ? 1 : 0) - (a.needsReview ? 1 : 0)); renderBorrowers() },
     err => { $("list").innerHTML = `<p class="empty">Clients couldn't load: ${esc(err.message)}</p>` });
+  loadWsStatus(); window.addEventListener("focus", loadWsStatus);
   db.collection("letters").orderBy("createdAt", "desc").limit(1000).onSnapshot(s => lettersIn(s.docs.map(d => d.data())), () => {});
 }
 $("loginForm").addEventListener("submit", async e => {
@@ -867,41 +862,5 @@ evaluate();
 (async () => { const { data } = await sb.auth.getSession(); startSession(data.session) })();
 })();
 </script>
-<script>
-/* ---- Start-screen art (same as the workspace calculator header): the house draws itself in one line as the page opens ----
-   Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.
-   If the file can't load, the plain background art stays. Reduced motion: shown finished, no drawing. */
-(async () => {
-  const intro = document.querySelector(".hero");
-  if (!intro) return;
-  try {
-    const r = await fetch("https://thatmortgagecouple.pages.dev/assets/img/range-night.svg", { cache: "force-cache" });
-    if (!r.ok) return;
-    let svg = await r.text();
-    if (!/^\s*<svg[\s>]/.test(svg) || /<script|on\w+=/i.test(svg)) return;
-    const style = "<style>.ln{stroke-dasharray:1;stroke-dashoffset:1;animation:d 1.6s ease-out .3s forwards}.l2{animation-duration:.7s;animation-delay:1.7s}.l3,.l4{animation-duration:.6s;animation-delay:1.4s}.pane{opacity:0;animation:f .5s ease-out 1.9s forwards}@keyframes d{to{stroke-dashoffset:0}}@keyframes f{to{opacity:1}}@media (prefers-reduced-motion:reduce){.ln{animation:none;stroke-dashoffset:0}.pane{animation:none;opacity:1}}</style>";
-    let n = 0;
-    svg = svg.replace(/<svg([^>]*)>/, '<svg$1 class="range-art" aria-hidden="true" focusable="false">' + style)
-      .replace(/<path (d="[^"]*" fill="none" stroke=)/g, (m, rest) => `<path class="ln l${++n}" pathLength="1" ${rest}`)
-      .replace(/<rect /g, '<rect class="pane" ');
-    const holder = document.createElement("div");
-    holder.innerHTML = svg;
-    const el = holder.querySelector("svg");
-    if (!el) return;
-    intro.appendChild(el);
-    intro.classList.add("drawn");
-    // Draw it again from the start (a fresh copy restarts the animation)
-    window.replayHouse = () => { const cur = intro.querySelector(".range-art"); if (cur) cur.replaceWith(cur.cloneNode(true)); };
-    // Signed-in pages show the calculator only after sign-in is checked, so play it when it first comes into view
-    if ("IntersectionObserver" in window) {
-      let seen = false;
-      new IntersectionObserver((ents, obs) => {
-        if (seen || !ents.some((x) => x.isIntersecting)) return;
-        seen = true; obs.disconnect(); if (performance.now() > 1500) window.replayHouse();
-      }).observe(intro);
-    }
-  } catch (e) { /* keep the background art */ }
-})();
-</script>
-<script src="staff-nav.js?v=20261222a"></script>
+<script src="staff-nav.js?v=20261222b"></script>
 </body></html>

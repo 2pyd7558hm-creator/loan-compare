@@ -9,9 +9,9 @@
   const TABS = [
     { href: "workspace.html?clients=1", label: "Clients", title: "Your clients, their loan comparisons and shared client links", match: (p, q) => p === "workspace.html" && !q.has("tool") && !q.has("settings") },
     { href: "crm.html", label: "CRM", title: "Contacts, follow-ups and campaigns", hide: !CRM_ON },
-    { href: "lenders.html", label: "Lender Finder", title: "Search our lender programs by score, LTV, loan amount and client situation" },
-    { href: "preapproval.html", label: "Pre-Approvals", title: "Make a pre-approval letter for a client" },
-    { href: "workspace.html?tool=all", label: "Quick calculators", title: "Every calculator, without a client", match: (p, q) => p === "workspace.html" && q.get("tool") === "all" },
+    { href: "lenders.html", label: "Lender Finder", short: "Lenders", title: "Search our lender programs by score, LTV, loan amount and client situation" },
+    { href: "preapproval.html", label: "Pre-Approvals", short: "Approvals", title: "Make a pre-approval letter for a client" },
+    { href: "workspace.html?tool=all", label: "Quick calculators", short: "Calculators", title: "Every calculator, without a client", match: (p, q) => p === "workspace.html" && q.get("tool") === "all" },
   ];
   const CHAT = [
     { href: "leads.html", label: "Website leads", title: "People who asked Stephanie to reach out from the website chat", leads: true },
@@ -47,15 +47,17 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
 .tmc-tabs .tt-who { padding: 8px 12px 10px; border-bottom: 1px solid #EEE7DC; margin-bottom: 4px; font-size: 13px; color: #55606A; white-space: nowrap }
 .tmc-tabs .tt-who b { display: block; color: #1B2A3A; font-size: 14px }
 .tt-hide-old { display: none !important }
-.tmc-tabs .tt-short { display: none }
+.tmc-tabs .tt-short, .tmc-tabs .tt-m, .tmc-tabs .tt-dot { display: none }
 .tmc-tabs .tt-signin { color: #1B2A3A !important; background: #3CC0C1; font-weight: 700; font-size: 14.5px; text-decoration: none !important; padding: 6px 14px; border-radius: 999px; white-space: nowrap }
-/* Phones: one row (tabs slide sideways, Chat + account stay put), and menus open full width under the row, never off the screen */
+/* Phones: one row with all four tabs and the account button; the chat pages sit in the account menu. Menus open full width, never off the screen */
 @media (max-width: 760px) {
   nav.tmc-tabs { flex: 1 1 100%; flex-wrap: nowrap; position: relative; gap: 6px; min-width: 0 }
-  .tmc-tabs .tt-work { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow-x: auto; padding-left: 0; margin-left: 0; border-left: 0; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent) }
+  .tmc-tabs .tt-work { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; justify-content: space-between; gap: 2px; overflow-x: auto; padding-left: 0; margin-left: 0; border-left: 0; scrollbar-width: none }
   .tmc-tabs .tt-work::-webkit-scrollbar { display: none }
-  .tmc-tabs .tt-work > a, .tmc-tabs .tt-menu > summary { padding: 6px 9px; font-size: 14px }
+  .tmc-tabs .tt-work > a, .tmc-tabs .tt-menu > summary { padding: 8px clamp(4px, 1.8vw, 10px); font-size: clamp(12.5px, 3.5vw, 15px) }
+  .tmc-tabs .tt-chat { display: none } .tmc-tabs .tt-m { display: block; border-bottom: 1px solid #EEE7DC; padding-bottom: 4px; margin-bottom: 4px }
+  .tmc-tabs .tt-dot:not([hidden]) { display: block; position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: #E8913A; border: 2px solid #1B2A3A }
+  .tmc-tabs .tt-me > summary { position: relative }
   .tmc-tabs .tt-right { flex: none; margin-left: 0; gap: 6px }
   .tmc-tabs .tt-long { display: none } .tmc-tabs .tt-short { display: inline }
   .tmc-tabs .tt-menu { position: static }
@@ -80,7 +82,8 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
       const { count, error } = await c.from("web_leads").select("id", { count: "exact", head: true }).or("status.is.null,status.neq.contacted");
       if (error || !count) return;
       b.textContent = count + " new"; b.hidden = false;
-      const row = nav.querySelector("[data-leads-row]"); if (row) { row.textContent = count; row.hidden = false; }
+      nav.querySelectorAll("[data-leads-row]").forEach((row) => { row.textContent = count; row.hidden = false; });
+      const dot = nav.querySelector("[data-leads-dot]"); if (dot) { dot.hidden = false; dot.closest("summary").setAttribute("aria-label", "Your account, " + count + " new website leads"); }
     } catch (e) {}
   }
   function signOut() {
@@ -125,13 +128,14 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
     const me = signedIn(), email = (me && me.email) || "";
     nav.innerHTML =
       `<div class="tt-work">` + TABS.filter((t) => !t.hide).map((t) =>
-        `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}>${esc(t.label)}</a>`).join("") + `</div>` +
-      `<div class="tt-right">` +
+        `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}>${t.short ? `<span class="tt-long">${esc(t.label)}</span><span class="tt-short">${esc(t.short)}</span>` : esc(t.label)}</a>`).join("") + `</div>` +
+      `<div class="tt-right">` + /* phones: the chat pages move into the account menu, so all four tabs fit */
       `<details class="tt-menu tt-chat${chatOn ? " on" : ""}"><summary title="The website chat: leads, preview, answers and tests"><span class="tt-long">Website chat</span><span class="tt-short">Chat</span> <span class="tt-badge" data-leads hidden></span><span class="tt-caret" aria-hidden="true">▾</span></summary><div class="tt-drop">` +
       CHAT.map((t) => `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}><span>${esc(t.label)}</span>${t.leads ? '<span class="tt-badge" data-leads-row hidden></span>' : ""}</a>`).join("") + `</div></details>` +
       (!email && page !== "workspace.html" ? `<a class="tt-signin" href="workspace.html?back=${esc(page)}">Sign in</a>` :
-      `<details class="tt-menu tt-me"><summary title="${esc(email ? "Signed in as " + email : "Your account")}" aria-label="Your account">${esc(initials(email))}</summary><div class="tt-drop">` +
+      `<details class="tt-menu tt-me"><summary title="${esc(email ? "Signed in as " + email : "Your account")}" aria-label="Your account">${esc(initials(email))}<span class="tt-dot" data-leads-dot hidden></span></summary><div class="tt-drop">` +
       (email ? `<div class="tt-who">Signed in as<b>${esc(email)}</b></div>` : "") +
+      `<div class="tt-m">` + CHAT.map((t) => `<a href="${esc(t.href)}"${isOn(t) ? ' aria-current="page"' : ""}><span>${esc(t.label)}</span>${t.leads ? '<span class="tt-badge" data-leads-row hidden></span>' : ""}</a>`).join("") + `</div>` +
       `<a href="workspace.html?settings=1"${page === "workspace.html" && q.has("settings") ? ' aria-current="page"' : ""} title="Fee templates and Quick starts: things you set up once">Settings</a>` +
       `<button type="button" data-signout>Sign out</button></div></details>`) +
       `</div>`;

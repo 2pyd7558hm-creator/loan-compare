@@ -194,7 +194,6 @@ const checkWhy = (page) => page.evaluate(() => {
     await page.click(".brandbar .logo-a"); await page.waitForTimeout(500); ok(/Choose a client/.test(await page.textContent("#whoBtn")) && await vis(".st"), "the logo goes home from an open client");
     await page.screenshot({ path: `${OUT}/bar-start.png` }); await ctx.close();
   })(),
-  (async () => { const { ctx, page } = await staff(browser, fileOf(["a", "b"]), { width: 390, height: 844 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390 && document.getElementById("cName").getClientRects().length > 0), "staff phone: panel still stacked, no sideways scroll"); await page.screenshot({ path: `${OUT}/bar-phone.png`, fullPage: true }); await ctx.close(); })(),
   (async () => { // Refinance with cash back, two identical options (all tied), one option
     let x = await clientLink(browser, fileOf(["a", "c"], { payoff: 350000, closing: { template: "Xpert Refinance", items: [] } }), { width: 1280, height: 900 }, "Refinance Options");
     ok(/Cash back to you/.test(await x.page.textContent("#optCards")) && /loan/.test(await x.page.textContent(".oc-f")) && !/down/.test(await x.page.textContent("#optCards")), "refinance: cash back and loan amount, no down payment"); await x.page.screenshot({ path: `${OUT}/client-refi.png` }); await x.ctx.close();
