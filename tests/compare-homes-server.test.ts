@@ -2,7 +2,7 @@
 // "Compare homes" (David 2026-12-19): what the listing reader returns is cleaned, saved homes keep numbers only,
 // and Stephanie's view email lists the homes.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { cleanListing, cleanHome, homesLines, LISTING_SYSTEM } from "../supabase/functions/draft-reader/index.ts";
+import { cleanListing, cleanHome, homesLines, LISTING_SYSTEM, publicAddressRoom } from "../supabase/functions/draft-reader/index.ts";
 
 Deno.test("listing numbers are cleaned and a % seller credit becomes dollars", () => {
   const x = cleanListing({ is_listing: true, address: "  1190 Willow Ln,\n Denver ", price: 510000.4, taxes_yearly: 3480, taxes_source: "listing", hoa_monthly: 45, hoa_source: "listing",
@@ -61,4 +61,11 @@ Deno.test("reader prompt: 'Tax history is unavailable' never cancels the payment
 Deno.test("cleanListing passes new_build through (CO new construction tax estimate 1.1%)", () => {
   assertEquals(cleanListing({ is_listing: true, address: "13754 Daffodil Way, Parker, CO 80134", price: 699990, new_build: true }).new_build, true);
   assertEquals(cleanListing({ is_listing: true, price: 500000 }).new_build, false);
+});
+
+Deno.test("website address lookups keep the client reserve and the website's own monthly cap", () => {
+  assertEquals(publicAddressRoom(50, 0, 20, 20), 20); // fresh month: the website's own cap
+  assertEquals(publicAddressRoom(24, 4, 20, 20), 4); // clients used a lot: only what's above the reserve
+  assertEquals(publicAddressRoom(18, 0, 20, 20), 0); // inside the reserve: website gets none
+  assertEquals(publicAddressRoom(40, 20, 20, 20), 0); // website cap used up
 });

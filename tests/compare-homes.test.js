@@ -186,7 +186,9 @@ const LISTINGS = [
   await page.click('#chmSteps [data-step="found"]');
   ok(await page.isVisible(".chm-card"), "steps bar goes back to Check numbers");
   await page.click('#chmSteps [data-step="add"]');
-  ok(await page.isVisible(".chm-what"), "Add homes tells them what to screenshot");
+  ok(!(await page.isVisible(".chm-what")) && await page.isVisible('[data-act="what"]'), "Add homes has a 'What should I screenshot?' link, demo folded away");
+  await page.click('[data-act="what"]');
+  ok(await page.isVisible(".chm-what"), "the link opens what to screenshot");
   await page.screenshot({ path: "/tmp/ch-6c-add.png" });
   await page.click('#chmSteps [data-step="compare"]');
   await page.waitForSelector(".chm-t");

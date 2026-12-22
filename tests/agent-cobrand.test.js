@@ -66,9 +66,8 @@ function sampleFile(agent) {
 
     // Compare homes: look up an address
     await page.evaluate(() => tmcCompareHomes.open());
-    await page.waitForSelector('#chm [data-act="addr"]', { timeout: 10000 });
+    await page.waitForSelector('#chm #chmAddr', { timeout: 10000 });
     ok(!(await page.$("#chm .chm-ag")), `${tag}: no agent card before any home`);
-    await page.click('#chm [data-act="addr"]');
     await page.fill("#chmAddr", "1190 Willow Ln, Erie, CO");
     await page.screenshot({ path: `${OUT}/2-address-${tag}.png` });
     await page.click('#chm [data-act="lookup"]');
