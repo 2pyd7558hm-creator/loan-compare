@@ -41,14 +41,14 @@ ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "
   const browser = await chromium.launch(), F = await forms(browser);
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.addInitScript(() => { window.turnstile = { render: (el, o) => { setTimeout(() => o.callback("tok-1"), 30); return 1; }, reset() {} }; });
-  const page = await ctx.newPage(), sent = [], leads = []; let live = true;
+  const page = await ctx.newPage(), sent = [], leads = []; let live = true, test = false;
   page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
   page.on("console", (m) => { if (/Content Security Policy/.test(m.text())) { fail++; console.log("FAIL", m.text()); } });
   page.on("request", (r) => { if (!/^(data|blob):/.test(r.url())) sent.push({ m: r.method(), u: r.url(), b: r.postData() || "" }); });
   await page.route(/fonts\.(googleapis|gstatic)\.com|pages\.dev/, (r) => r.abort());
   await page.route(SITE + "**", (r) => {
     const p = new URL(r.request().url()).pathname.slice(1), f = path.join(ROOT, p);
-    const j = p === "loan-check.json" ? { live } : p === "rates-weekly.json" ? WEEKLY : null;
+    const j = p === "loan-check.json" ? { live, test } : p === "rates-weekly.json" ? WEEKLY : null;
     if (!j && !fs.existsSync(f)) return r.fulfill({ status: 404, body: "" });
     r.fulfill({ status: 200, contentType: TYPES[path.extname(p)] || "text/plain", body: j ? JSON.stringify(j) : fs.readFileSync(f) });
   });
@@ -96,7 +96,8 @@ ok(LC.isoDate("2/30/2026") === null && LC.isoDate("12/5/26") === "2026-12-05", "
   await go('[data-go="taps"]'); await page.selectOption("[name=state]", "NY"); await go("#taps button.btn"); await page.waitForSelector("#taps", { state: "detached" }); t = await text(); ok(/We don’t lend in NY/.test(t) && !/today’s rates/.test(t), "not our state: no request form", t);
   await open(); await go('[data-go="hand"]'); await go("#fix button.btn"); await go('[data-go="taps"]'); await page.selectOption("[name=state]", "UT"); await go("#taps button.btn"); await page.waitForSelector("#taps", { state: "detached" }); ok(/teammate licensed in your state/.test(await text()), "teammate's state");
 
-  live = false; await add("page2"); await go('[data-go="taps"]'); await go("#taps button.btn"); await page.waitForSelector("#send"); ok(await page.inputValue("#fn") === "" && await page.isVisible("#shape"), "no page 1: blank, and the preview says why"); live = true;
+  live = false; await add("page2"); await go('[data-go="taps"]'); await go("#taps button.btn"); await page.waitForSelector("#send"); ok(await page.inputValue("#fn") === "" && await page.isVisible("#shape"), "no page 1: blank, and the preview says why");
+  live = true; test = true; await add("page2"); ok(await page.isVisible("#pre") && /Send really goes to Stephanie/.test(await page.textContent("#pre")), "test version: the banner says Send is real"); await go('[data-go="taps"]'); await go("#taps button.btn"); await page.waitForSelector("#send"); ok(await page.isVisible("#shape"), "test version: a blank name is still explained"); const had = leads.length; await sendIt(); ok(leads.length === had + 1 && /on it/.test(await h1()), "test version: Send sends"); await page.goto(SITE + "loan-check.html?k=00000000-0000-4000-8000-000000000000"); await page.waitForFunction(() => /isn’t open/.test(document.body.innerText)); ok(!(await page.isVisible("#pre")), "Stephanie's private link has no test banner"); test = false;
   // Stephanie's side: page 1 only, then what the borrower opens
   live = false; const before = leads.length; await add("page1"); ok(await page.isVisible("#pre"), "preview says so"); await go('[data-go="taps"]'); await tap({ score: "740", live: "yes" }); await sendIt(); ok(/nothing was sent/.test(await h1()) && leads.length === before, "preview sends nothing");
   await go('a[href="loan-checks.html?example=1"]'); await page.waitForSelector(".req form"); t = await page.innerText("#list"); await shot("8-stephanie");

@@ -1,4 +1,4 @@
--- Loan Estimate check (loan-check.html, David 2026-12-22). NOT RUN YET. Run once in the Supabase SQL editor; safe to run again.
+-- Loan Estimate check (loan-check.html, David 2026-12-22). RUN 2026-12-22; safe to run again.
 -- 1) licensed_states(): the states we lend in, codes only. The list comes from the Investor Directory send, never typed into a page.
 -- 2) loan_check_answers: what Stephanie priced for one request (loan-checks.html). The borrower opens it with a private link.
 --    Holds loan numbers only: no address, loan number, lender or file (we never get those). Deleting the lead deletes it.
