@@ -1,7 +1,7 @@
 // Run: DRAFT_READER_TEST=1 deno test --no-check --allow-env tests/agent-updates-server.test.ts
 // Buyer's agent updates + address lookup (David 2026-12-21): what the agent is told, and never told; RentCast results cleaned.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { agentOf, agentNews, agentEmail, homeKeyOf, fromRentcast, cleanHome } from "../supabase/functions/draft-reader/index.ts";
+import { agentOf, agentNews, agentEmail, homeKeyOf, fromRentcast, fromRentcastValue, cleanHome } from "../supabase/functions/draft-reader/index.ts";
 
 Deno.test("agent card: hidden or nameless agents get nothing", () => {
   assertEquals(agentOf({ agent: { name: "Jenna Ruiz", show: false } }), null);
@@ -38,4 +38,10 @@ Deno.test("RentCast: latest tax year, HOA, new build; a new build's lot-only tax
   assertEquals([nb.new_build, nb.taxes, nb.lot_only_tax, nb.builder], [true, 0, true, "Erie Highlands"]);
   const off = fromRentcast(null, { formattedAddress: "9 Off Market Rd", propertyTaxes: { "2025": { total: 2500 } } }, "9 off market");
   assertEquals([off.listed, off.price, off.taxes], [false, 0, 2500]);
+});
+Deno.test("home value: estimate, range and last sale; junk and empty answers give 0", () => {
+  const v = fromRentcastValue({ price: 612345.6, priceRangeLow: 570000, priceRangeHigh: 655000, comparables: [{}, {}], subjectProperty: { lastSalePrice: 590000, lastSaleDate: "2026-04-02T00:00:00.000Z", propertyType: "Single Family", squareFootage: 2100 } });
+  assertEquals([v.value, v.low, v.high, v.last_sale_price, v.last_sale_date, v.comps], [612346, 570000, 655000, 590000, "2026-04-02", 2]);
+  assertEquals(fromRentcastValue(null).value, 0);
+  assertEquals(fromRentcastValue({ price: 5, subjectProperty: { lastSalePrice: 10 } }).last_sale_price, 0);
 });
