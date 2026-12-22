@@ -1,7 +1,4 @@
 {
-  "note": "Settings for loan-check.html and loan-checks.html. live: false = preview, the Send button sends nothing. compare: false = hide the private 'average that day' hint on Stephanie's page (borrowers never see it). max_loan = 2027 conforming limit; no hint above it.",
-  "live": false,
-  "compare": true,
-  "fees": 1495,
-  "max_loan": 855400
+  "note": "Settings for loan-check.html. live: false = preview, the Send button sends nothing.",
+  "live": false
 }

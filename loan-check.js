@@ -1,6 +1,6 @@
 /* The Loan Estimate check: reading, math and Stephanie's comparison (loan-check.html and loan-checks.html draw them). No page code here, so tests can run it in Node.
-   Reading happens in the borrower's own browser. Only the fields in readLE's result can come out: never a name, street,
-   loan number or lender. */
+   Reading happens in the borrower's own browser. Only the fields in readLE's result can come out: never a street,
+   loan number or lender. The applicants' names fill in the send form (David 2026-12-22) and leave only if they press Send. */
 (function (root) {
   "use strict";
   const STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR GU VI AS MP".split(" ");
@@ -56,6 +56,28 @@
   }
   const between = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi ? v : null;
 
+  // "Pat Example and Sam Example" from the Applicants box on page 1 (a Closing Disclosure says Borrower). "" when unsure: they type it instead.
+  function namesOn(lines) {
+    const LAB = /^(?:APPLICANTS?|Borrowers?)\s*:?(?:\s+(.+))?$/, NEXT = /^(?:PROPERTY|SALE PRICE|Seller|Lender|(?:Est|App)\S* Prop\S*)\b/i, SIDE = /^(?:LOAN (?:TERM|TYPE|ID)|PURPOSE|PRODUCT|RATE LOCK|Loan Information)\b/i;
+    let at = null; for (const l of lines) for (const i of l.i) if (!at && LAB.test(i.s)) at = { l, i };
+    if (!at) return "";
+    const side = Math.min(...lines.flatMap((l) => l.i).filter((i) => SIDE.test(i.s) && i.x > at.i.x + 60).map((i) => i.x)); if (!isFinite(side)) return "";
+    const low = Math.max(-1e9, ...lines.filter((l) => l.y < at.l.y - 3.5 && l.i.some((i) => NEXT.test(i.s) && Math.abs(i.x - at.i.x) < 12)).map((l) => l.y)), got = [];
+    for (const l of lines.filter((l) => l.y <= at.l.y + 4 && l.y > low + 4)) {
+      const own = l === at.l && LAB.exec(at.i.s)[1], s = [own || "", ...l.i.filter((i) => i !== at.i && i.x > at.i.x + 12 && i.x < side - 4).map((i) => i.s)].join(" ").replace(/\s+/g, " ").trim();
+      if (!s) continue; if (/\d|P\.? ?O\.? BOX/i.test(s)) break; got.push(s); // the street starts here
+    }
+    const people = got.join("\n").replace(/\n(?=(?:and|&)\s)/gi, " ").replace(/(\s(?:and|&)|,)\n/gi, "$1 ").split(/\n|;|\s+(?:and|&)\s+|,(?!\s*(?:Jr|Sr|I{2,3}|IV)\b)\s*/i).map((s) => s.replace(/^(?:and|&)\s+/i, "").replace(/[,\s]+$/, "").trim()).filter(Boolean);
+    const good = (s) => /^\p{L}[\p{L}\p{M}'’., -]{0,48}$/u.test(s) && s.split(" ").length <= 5 && !/\b(trust|llc|inc|corp|bank|lender|property|applicant|borrower|estate|company)\b/i.test(s);
+    // "Smith, John" would come apart as two single words, so the first may be one word only for "John and Jane Smith"
+    if (!people.length || people.length > 4 || !people.every(good) || !/ /.test(people[people.length - 1]) || people.length > 1 && !/ /.test(people[0]) && !/^\S+\s+(?:and|&)\s/i.test(got[0])) return "";
+    const tidy = (s) => /\p{Ll}/u.test(s) ? s : s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\bMc(\p{L})/gu, (_, b) => "Mc" + b.toUpperCase()).replace(/\b(Ii|Iii|Iv)$/, (x) => x.toUpperCase());
+    const all = people.map(tidy), join = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
+    return join(all).length <= 60 ? join(all) : join(all.slice(0, 2)).length <= 60 ? join(all.slice(0, 2)) : all[0].slice(0, 60);
+  }
+  // "Pat Example and Sam Example" -> "Pat and Sam", for a greeting
+  const firstNames = (s) => { const a = String(s || "").split(/,\s*|\s+(?:and|&)\s+/i).map((x) => x.trim().split(/\s+/)[0]).filter((x) => x && !/^(jr|sr|i{2,3}|iv)\.?$/i.test(x)); return a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || ""; };
+
   function readPages(pages) {
     const L = pages.map(toLines), T = L.map((p) => p.map((l) => l.t).join("\n"));
     if (T.join("").replace(/\s/g, "").length < 200) return { ok: false, why: "no_text" };
@@ -83,6 +105,7 @@
       mi: between(R(/^Mortgage Insurance$/i, p1), 0, 20000) || 0, doc: p1 >= 0 && (/statement of final loan terms/i.test(t1) || !/Loan Estimate/i.test(t1)) ? "Closing Disclosure" : "", A, points: A === null ? null : ptLine ? between(ptLine, 0, A) || 0 : 0,
       credits: p2 < 0 ? null : between(R(/^Lender Credits$/i, p2), 0, 200000) || 0, cash: between(R(/^Estimated Cash to Close$/i, p1), 0, 20e6),
       apr: p3 < 0 ? null : between(R(/^Annual Percentage Rate(?: \(APR\))?$/i, p3), 0.5, 30),
+      names: p1 < 0 ? "" : namesOn(L[p1]),
       penalty: /Prepayment Penalty\s+YES/i.test(t1), balloon: /Balloon Payment\s+YES/i.test(t1)
     };
     // Check it against itself: the payment must match the loan, rate and term, or the page asks instead of guessing
@@ -108,39 +131,22 @@
     const r = readPages(pages); return r.ok || !bad ? r : { ok: false, why: bad };
   }
 
-  /* ---- The market that day: a private hint for Stephanie only ---- */
-  // Rates change all the time, so an offer is set beside the average rate people locked on the day the Loan Estimate was WRITTEN.
+  /* ---- The market that week: a private hint for Stephanie only ---- */
+  // Freddie Mac's average the week the Loan Estimate was WRITTEN, and how it has moved since, because rates change all the time.
   // Never shown to the borrower: it isn't our pricing (David 2026-12-22). They see their own offer, then Stephanie's real numbers.
   // n: the numbers (loan, rate, term, fees = points + lender fees, credits, points, price, type, purpose, state, apr, locked, issued, odd)
-  // q: score "740" | "680" | "620" | "500" | "0", live "yes" | "no", close "soon" | "ok" | "none"
-  // cfg: loan-check.json; daily: rates-daily.json; where: "ours" | "teammate" | "not_licensed" | "unknown"
   function isoDate(s) {
     const r = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(String(s || "").trim()) || (/^(\d{4})-(\d\d)-(\d\d)$/.exec(s || "") || []).length && [0, s.slice(5, 7), s.slice(8, 10), s.slice(0, 4)];
     if (!r) return null; const y = +r[3] < 100 ? 2000 + +r[3] : +r[3], d = new Date(Date.UTC(y, r[1] - 1, +r[2]));
     return d.getUTCMonth() === r[1] - 1 && d.getUTCDate() === +r[2] ? d.toISOString().slice(0, 10) : null;
   }
-  const apart = (a, b) => (Date.parse(b) - Date.parse(a)) / 864e5;
-  // Which daily averages fit this loan. Conventional 30-year goes by score and down payment; the others have one average for everyone.
-  function keysFor(n, q) {
-    if (!["740", "680", "620"].includes(q.score)) return null;
-    if (n.type === "Conventional" && n.term === 30) { const s = n.loan / n.price <= 0.8001 ? "le80_" : "gt80_"; return q.score === "680" ? [s + "680", s + "700", s + "720"] : [s + q.score]; }
-    return n.type === "Conventional" && n.term === 15 && q.score === "740" ? ["c15"] : n.term === 30 && n.type === "FHA" ? ["fha30"] : n.term === 30 && n.type === "VA" ? ["va30"] : null;
-  }
-  function onDay(daily, keys, iso) { // that day's average, or the last business day before it
-    const day = Object.keys(daily.days).filter((d) => d <= iso).sort().pop(); if (!day || apart(day, iso) > 5) return null;
-    const v = keys.map((k) => daily.days[day][daily.keys.indexOf(k)]).filter((x) => typeof x === "number");
-    return v.length === keys.length ? { day, rate: v.reduce((a, x) => a + x, 0) / v.length } : null;
-  }
-  // One score group can jump around from day to day with who happened to lock, so "rates went up/down" uses everyone's average
-  const broad = (keys) => keys[0].includes("0_") ? ["c30"] : keys;
-  function market(n, q, cfg, daily) {
-    if (!cfg || cfg.compare !== true || !daily || !daily.days || n.odd || q.live && q.live !== "yes") return null;
-    if (n.purpose !== "Purchase" || !n.price || !n.loan || !n.term || n.loan > n.price * 1.04 || n.loan > cfg.max_loan) return null;
-    const keys = keysFor(n, q), iso = isoDate(n.issued); if (!keys || !iso) return null;
-    const then = onDay(daily, keys, iso); if (!then) return null;
-    const first = onDay(daily, broad(keys), iso), last = onDay(daily, broad(keys), daily.asof), N = n.term * 12;
-    return { rate: then.rate, day: then.day, issued: iso, fees: cfg.fees, pi: pmt(n.loan, then.rate, N), cost: cost5(n.loan, then.rate, N, cfg.fees),
-      byScore: keys[0].includes("0_"), since: first && last && last.day > first.day ? { day: last.day, change: last.rate - first.rate } : null };
+  // weekly: rates-weekly.json. rate = that week's average, only when it fits the loan (a plain conventional 30 or 15 year)
+  function market(n, weekly) {
+    const iso = isoDate(n.issued), W = weekly && weekly.weeks; if (!iso || !W) return null;
+    const all = Object.keys(W).sort(), week = all.filter((d) => d <= iso).pop(), last = all[all.length - 1], i = n.term === 15 ? 1 : 0;
+    if (!week || (Date.parse(iso) - Date.parse(week)) / 864e5 > 10) return null;
+    const fits = !n.odd && n.type === "Conventional" && (n.term === 30 || n.term === 15);
+    return { week, rate: fits ? W[week][i] : null, change: last > week ? W[last][i] - W[week][i] : null };
   }
   /* ---- Stephanie's price, beside theirs (loan-checks.html makes it, loan-check.html?k= shows it) ---- */
   // Our APR, when everything it needs is known. null = she types it from her pricing instead.
@@ -162,10 +168,6 @@
     return { yours, ours, gap, kind: gap === null ? (n.odd ? "look" : "part") : gap > 500 ? "less" : gap < -500 ? "keep" : "same" };
   }
   // How the average moved between two days, for this loan (null when we can't tell)
-  function movedSince(n, q, daily, to) {
-    const keys = daily && daily.days && n.price && n.loan && keysFor(n, { score: q.score || "740" }), iso = isoDate(n.issued); if (!keys || !iso) return null;
-    const a = onDay(daily, broad(keys), iso), b = onDay(daily, broad(keys), to); return a && b && b.day > a.day ? b.rate - a.rate : null;
-  }
   // She prices it herself, and lenders post rates on weekday mornings. Say that, never a number of hours (David 2026-12-22).
   function whenShe(now) {
     const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(now).map((x) => [x.type, x.value])), h = +p.hour, wk = p.weekday;
@@ -174,6 +176,6 @@
     return `She looks up the rate for you herself. Lenders post new ones on weekday mornings, so she’ll price yours once they’re out ${end ? "Monday" : h < 8 ? "this morning" : "tomorrow"}.`;
   }
 
-  const api = { STATES, pmt, bal, interest, cost5, aprOf, toLines, readPages, readLE, isoDate, market, theirs, ourApr, priced, movedSince, whenShe };
+  const api = { STATES, pmt, bal, interest, cost5, aprOf, toLines, readPages, readLE, namesOn, firstNames, isoDate, market, theirs, ourApr, priced, whenShe };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.LoanCheck = api;
 })(typeof window !== "undefined" ? window : globalThis);

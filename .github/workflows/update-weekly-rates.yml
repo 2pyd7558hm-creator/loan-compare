@@ -1,16 +1,17 @@
-# Every business morning: copies the average rate people locked each day (Optimal Blue Mortgage Market Indices, via FRED)
-# into rates-daily.json, so the Loan Estimate check can compare an offer with the day it was written.
+# Every Thursday after Freddie Mac publishes: copies its last 30 weekly averages into rates-weekly.json, so Stephanie can see
+# the average the week a Loan Estimate was written (loan-checks.html). Borrowers don't see it.
 # No secrets and no client data.
-name: Update daily rates
+name: Update weekly rates
 
 on:
   schedule:
-    - cron: "20 14 * * 1-6"   # about 7:20 AM Mountain; the day before is out by then
+    - cron: "55 17 * * 4"   # Thursday about 10:55 AM Mountain, after update-rates.yml
+    - cron: "55 15 * * 5"   # Friday morning, in case Thursday's number was late
   workflow_dispatch: {}
-  pull_request:                # test the download (without saving) whenever these files change
+  pull_request:              # test the download (without saving) whenever these files change
     paths:
-      - .github/workflows/update-daily-rates.yml
-      - scripts/update_daily_rates.py
+      - .github/workflows/update-weekly-rates.yml
+      - scripts/update_weekly_rates.py
 
 permissions:
   contents: write
@@ -24,16 +25,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
-      - name: Get the daily averages
-        run: python3 scripts/update_daily_rates.py ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
-      - name: Save rates-daily.json
+      - name: Get the weekly averages
+        run: python3 scripts/update_weekly_rates.py ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+      - name: Save rates-weekly.json
         if: github.event_name != 'pull_request'
         run: |
-          git add rates-daily.json
+          git add rates-weekly.json
           if git diff --cached --quiet; then echo "No change."; exit 0; fi
           git config user.name "rates-updater"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Daily average rates $(python3 -c 'import json;print(json.load(open("rates-daily.json"))["asof"])')"
+          git commit -m "Weekly average rates $(python3 -c 'import json;print(max(json.load(open("rates-weekly.json"))["weeks"]))')"
           git pull --rebase origin main && git push origin HEAD:main
           curl -s -o /dev/null -w "Pages rebuild request: HTTP %{http_code}\n" -X POST \
             -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" \
