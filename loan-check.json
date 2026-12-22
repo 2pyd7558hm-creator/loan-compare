@@ -1,5 +1,5 @@
 {
-  "note": "Settings for loan-check.html. live: true = Send really sends to Stephanie; false = it sends nothing. test: true = not public yet (a banner says so, and a blank name can be explained). The page stays unlinked and out of search engines until David says it can go public.",
+  "note": "Settings for loan-check.html. live: true = Send really sends to Stephanie; false = it sends nothing. test: true = a banner says it is a test version, and a blank name can be explained. Public since David said so on 2026-12-22.",
   "live": true,
-  "test": true
+  "test": false
 }

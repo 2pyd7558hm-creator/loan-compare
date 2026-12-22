@@ -3,13 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Loan Estimate check (David 2026-12-22, PDFs first). PREVIEW: not linked anywhere until loan-check.json says live.
+<!-- Loan Estimate check (David 2026-12-22, PDFs first). PUBLIC since David's OK 2026-12-22; loan-check.json can turn Send off.
      Plan: https://claude.ai/artifact/X2Z3xHLh38Z3myoT4Fpgkc . The PDF is read in the visitor's own browser (loan-check.js + vendor/pdfjs);
      the file never leaves it. The rule below also stops the page from talking to anyone but us and the "I'm human" check. -->
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qrtyewmkarwtphcoqlko.supabase.co https://challenges.cloudflare.com; form-action 'none'">
 <title>Are you overpaying? | That Mortgage Couple</title>
 <meta name="description" content="Let us run today's rates against your loan offer. If yours is better, we'll say so.">
-<meta name="robots" content="noindex, nofollow">
+<link rel="canonical" href="https://compare.thatmortgagecouple.com/loan-check.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="That Mortgage Couple">
+<meta property="og:title" content="Are you overpaying?">
+<meta property="og:description" content="Let us run today's rates against your loan offer. If yours is better, we'll say so.">
+<meta property="og:image" content="https://compare.thatmortgagecouple.com/img/link-preview-navy.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="That Mortgage Couple logo on navy">
+<script>/* a private answer link (?k=) stays out of search engines */
+if (/[?&]k=/.test(location.search)) { const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow"; document.head.appendChild(m); document.querySelector("link[rel=canonical]").remove(); }</script>
 <link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
 <link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
