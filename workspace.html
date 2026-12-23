@@ -6412,7 +6412,17 @@ function calcQuestion() {
    ({tmcScroll: y}) and it scrolls its own page to that spot, below its sticky header. Without it, the browser's own
    scrollIntoView is used (it can stop short under a sticky header, and on iPhones it may not move the page at all). */
 let parentScrolls = false;
-addEventListener("message", (e) => { if (window.parent !== window && e.source === window.parent && e.data && e.data.tmcEmbed >= 2) parentScrolls = true; });
+/* Campaign tag (Surefire's "Went Elsewhere" emails, 2026-12-23): a link with ?from=<tag> (our page, or the website page around
+   us: embed.js passes it with {tmcEmbed}) puts "Came from: <tag>" on a Talk this over lead, as the Loan Estimate check does.
+   Kept for this visit only; never added to the shared numbers link. */
+const cleanFrom = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30);
+let campaignFrom = (() => { try { const f = cleanFrom(new URLSearchParams(location.search).get("from")); if (f) sessionStorage.setItem("tmcFrom", f); return f || sessionStorage.getItem("tmcFrom") || ""; } catch (e) { return cleanFrom(new URLSearchParams(location.search).get("from")); } })();
+addEventListener("message", (e) => {
+  if (window.parent === window || e.source !== window.parent || !e.data || !(e.data.tmcEmbed >= 2)) return;
+  parentScrolls = true;
+  const f = cleanFrom(e.data.from);
+  if (f && f !== campaignFrom) { campaignFrom = f; try { sessionStorage.setItem("tmcFrom", f); } catch (er) {} }
+});
 const isPhone = () => (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) && Math.min(screen.width || 9999, screen.height || 9999) < 600;
 function tmcScrollTo(el, gap) {
   if (!el) return false;
@@ -6613,7 +6623,7 @@ $("talk").addEventListener("submit", async (e) => {
     const r = await fetch(LEAD_FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
       body: JSON.stringify({ public: true, session: talkSession, mode: "lead", source: "calculator", calculator: sm.title, turnstile: talkVerified ? "" : talkTs,
         first_name: $("tName").value.trim(), phone, email, best_time: $("tTime").value.trim(),
-        summary: (note ? `Their question: ${note}\n` : "") + sm.short, conversation: (note ? `Their question: ${note}\n\n` : "") + sm.text + "\n\nOpen their numbers: " + link,
+        summary: (note ? `Their question: ${note}\n` : "") + sm.short + (campaignFrom ? `\nCame from: ${campaignFrom}` : ""), conversation: (note ? `Their question: ${note}\n\n` : "") + sm.text + "\n\nOpen their numbers: " + link + (campaignFrom ? `\nCame from: ${campaignFrom}` : ""),
         profile: null, consent: true, consent_text: $("tText").textContent.replace(/\s+/g, " ").trim(), page_url: link,
         partner: window.tmcPartner ? window.tmcPartner.slug : "", partner_tell: !!(window.tmcPartner && $("tPartner") && $("tPartner").checked) }) });
     try { data = await r.json(); } catch (er) { data = {}; }

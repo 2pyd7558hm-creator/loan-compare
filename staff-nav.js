@@ -1,14 +1,12 @@
 /* The staff header for every staff page (David 2026-12-17; sorted by kind 2026-12-21, "Rethink the workspace header flow").
-   Left: the daily work (Clients, Lender Finder, Pre-Approvals, Quick calculators, CRM when it's ready).
+   Left: the daily work (Clients, Lender Finder, Pre-Approvals, Quick calculators).
    Right: "Website chat ▾" (the website's back office, with a count of new leads) and the round account button
    (who's signed in, Sign out). The logo goes home to Clients.
    Each page keeps its own sign-in check; this only draws into <nav id="tmcTabs">.
-   CRM: hidden until the Surefire project's crm.html exists; then set CRM_ON = true. */
+   CRM: no tab of its own. It lives inside Clients as views (follow-ups, leads, applying, closed) and panels (David 2026-12-21). */
 (function () {
-  const CRM_ON = false;
   const TABS = [
     { href: "workspace.html?clients=1", label: "Clients", title: "Your clients, their loan comparisons and shared client links", match: (p, q) => p === "workspace.html" && !q.has("tool") && !q.has("settings") },
-    { href: "crm.html", label: "CRM", title: "Contacts, follow-ups and campaigns", hide: !CRM_ON },
     { href: "lenders.html", label: "Lender Finder", short: "Lenders", title: "Search our lender programs by score, LTV, loan amount and client situation" },
     { href: "preapproval.html", label: "Pre-Approvals", short: "Approvals", title: "Make a pre-approval letter for a client" },
     { href: "workspace.html?tool=all", label: "Quick calculators", short: "Calculators", title: "Every calculator, without a client", match: (p, q) => p === "workspace.html" && q.get("tool") === "all" },
