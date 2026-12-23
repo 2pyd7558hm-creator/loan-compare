@@ -49,9 +49,9 @@ const seen = (page) => page.evaluate(() => { const e = document.getElementById("
   { const { ctx, page } = await staff(browser, fileOf(["a", "b"]), { width: 1280, height: 900 });
     ok(!(await seen(page)).on, "staff screen: not shown"); await paper(page, "staff-printout");
     const copied = () => page.evaluate(() => ({ email: clientMessage().body, text: clientText() }));
-    let m = await copied(); for (const k of ["email", "text"]) ok(/\$\d/.test(m[k]) && m[k].startsWith(WORDS + "\n\nHi Jane"), `Copy message, ${k}: opens with the sentence when it shows dollar amounts`);
+    let m = await copied(); for (const k of ["email", "text"]) ok(/\$\d/.test(m[k]) && m[k].startsWith("Hi Jane") && m[k].endsWith("\n\n" + WORDS), `Copy message, ${k}: ends with the sentence when it shows dollar amounts`);
     await page.evaluate(() => { state.scenarios = [state.scenarios[0]]; }); m = await copied(); // one option: just the link, no amounts
-    for (const k of ["email", "text"]) ok(!/\$\d/.test(m[k]) && m[k].startsWith("Hi Jane"), `Copy message, ${k}: unchanged with no dollar amounts`);
+    for (const k of ["email", "text"]) ok(!/\$\d/.test(m[k]) && !m[k].includes(WORDS), `Copy message, ${k}: unchanged with no dollar amounts`);
     await ctx.close(); }
   { const ctx = await browser.newContext(), page = await ctx.newPage(); await serve(page);
     await page.route("**/rest/v1/rpc/get_shared_comparison", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
