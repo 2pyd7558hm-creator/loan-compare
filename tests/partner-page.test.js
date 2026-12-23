@@ -214,10 +214,21 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
     ok(pw && /^data:image\/jpeg/.test(pw[1].photo) && pw[1].photo_source === "https://peakrealty.com/agents/jenna-ross" && pw[1].photo_ok_at, "saved: square photo, where it came from, when the agent OK'd it");
     ok(/Current photo from peakrealty\.com, OK'd by the agent/.test(await sp.textContent(card1)), "the card says where the photo came from");
     // Loading a new Surefire file: former agents and non-agents are left out, the list is replaced
-    const csv = 'surefire_id,first_name,last_name,brokerage,city_state,email,mobile,license_number,contact_type,loans_closed,dup_group,notes\n,Ana,"Diaz, Jr",Blue Door,"Aurora, CO",ANA@example.com,,,Real Estate Agent,2,,\n,Bo,Kim,,,,,,Former Realtor,0,,Former Realtor in Surefire\n,Cy,Ng,X,,cy@example.com,,,Not in Surefire,1,,\n,Di,Fox,Y,,di@example.com,,,Realtor & Client,0,,\n';
+    const csv = 'surefire_id,first_name,last_name,brokerage,city_state,email,mobile,license_number,contact_type,loans_closed,dup_group,notes,photo_url\n,Ana,"Diaz, Jr",Blue Door,"Aurora, CO",ANA@example.com,,,Real Estate Agent,2,,,https://cdn.example.com/ana.png\n,Bo,Kim,,,,,,Former Realtor,0,,Former Realtor in Surefire,https://cdn.example.com/bo.png\n,Cy,Ng,X,,cy@example.com,,,Not in Surefire,1,,,\n,Di,Fox,Y,,di@example.com,,,Realtor & Client,0,,,\n,Ed,Lo,Z,,ed@example.com,,,Not found in Surefire export,0,,,\n';
+    const getsBefore = photoCalls.filter((b) => b.action === "get").length;
     const res = await sp.evaluate((t) => window.tmcLoadAgentList(t, "Agents-test.csv"), csv);
     const ins = dirWrites.filter((w) => w[0] === "POST").flatMap((w) => w[1]);
-    ok(res.ok && res.kept === 2 && res.skipped === 2 && dirWrites[0][0] === "DELETE", "loading a file replaces the list and leaves out former agents");
+    ok(res.ok && res.kept === 2 && res.skipped === 3 && dirWrites[0][0] === "DELETE", "loading a file replaces the list and leaves out former agents");
+    const gets = photoCalls.filter((b) => b.action === "get").slice(getsBefore);
+    ok(res.photos === 1 && gets.length === 1 && gets[0].url === "https://cdn.example.com/ana.png", "only current agents' Surefire photos are fetched");
+    ok(/^data:image\/jpeg/.test(ins[0].photo) && ins[0].photo_source === "https://cdn.example.com/ana.png" && !("photo_url" in ins[0]), "a private 160px copy is saved with the agent");
+    ok(/1 photo saved/.test(await sp.textContent("#dirMsg")), "the message counts saved photos");
+    await sp.fill("#newName", "ana di"); await sp.waitForSelector("#sugs button");
+    ok(/Has a photo/.test(await sp.textContent("#sugs")), "suggestion shows the agent has a photo");
+    await sp.$eval("#sugs button", (b) => b.click()); await sp.click("#addBtn");
+    await sp.waitForFunction(() => !document.querySelector("#newName").value);
+    const addPic = writes.filter((w) => w[0] === "POST").at(-1);
+    ok(addPic && /^data:image\/jpeg/.test(addPic[1].photo) && addPic[1].photo_source === "https://cdn.example.com/ana.png", "adding that agent carries the photo onto their page");
     ok(ins[0] && ins[0].name === "Ana Diaz, Jr" && ins[0].email === "ana@example.com" && ins[0].city_state === "Aurora, CO" && ins[0].loans_closed === 2, "quoted CSV fields read right");
     ok(/Surefire list: 2 agents/.test(await sp.textContent("#dirInfo")), "count updates after loading");
     const bad = await sp.evaluate(() => window.tmcLoadAgentList("name,email\nX,y", "x.csv"));

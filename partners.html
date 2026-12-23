@@ -164,7 +164,7 @@ const PIC_ERR = { blocked_site: "That site doesn't allow copying photos. Try the
 function picBox(r) {
   const p = pics[r.id] || {};
   const thumbs = (p.photos || []).map((u, i) => `<button type="button" class="pic${p.chosen === i ? " on" : ""}" data-act="pickpic" data-n="${i}" aria-pressed="${p.chosen === i}"><img src="${esc(u)}" alt="Photo ${i + 1}" loading="lazy" referrerpolicy="no-referrer"></button>`).join("");
-  const src = r.photo_source ? `<p class="picsrc">Current photo from ${esc(hostOf(r.photo_source))}${r.photo_ok_at ? ", OK'd by the agent " + esc(new Date(r.photo_ok_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })) : ""}.</p>` : "";
+  const src = r.photo_source ? `<p class="picsrc">Current photo from ${/(^|\.)tomnx\.com$/i.test(hostOf(r.photo_source)) ? "Surefire" : esc(hostOf(r.photo_source))}${r.photo_ok_at ? ", OK'd by the agent " + esc(new Date(r.photo_ok_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })) : ""}.</p>` : "";
   return `<div class="getpic">
     <label>Photo from a link <small>(the agent's own website or brokerage page; not Zillow, Realtor.com or social media)</small></label>
     <div class="row" style="margin-top:4px"><input type="text" data-picurl value="${esc(p.url || "")}" placeholder="e.g. peakrealty.com/agents/jenna-ross" style="flex:1;min-width:200px"><button type="button" data-act="findpic"${p.busy ? " disabled" : ""}>Find photos</button></div>
@@ -234,6 +234,7 @@ function drawSugs() {
     const tags = [];
     if (hasPage(a)) tags.push('<span class="tag gray">Has a page</span>');
     if (a.loans_closed) tags.push(`<span class="tag">${a.loans_closed} loan${a.loans_closed > 1 ? "s" : ""} with us</span>`);
+    if (a.photo && a.from === "surefire") tags.push('<span class="tag gray">Has a photo</span>');
     if (a.dup_group) tags.push('<span class="tag warn">Maybe listed twice</span>');
     if (a.from === "file") tags.push('<span class="tag gray">On a client file</span>');
     const sub = [a.brokerage, a.city_state, a.email || "no email"].filter(Boolean).map(esc).join(" · ");
@@ -266,8 +267,8 @@ $("addBtn").addEventListener("click", async () => {
   if (name.length < 2) { m.className = "msg err"; m.textContent = "Please type the agent's name."; return; }
   let slug = slugOf(name); if (slug.length < 3) slug = (slug + "-agent").slice(0, 40);
   if (rows.some((r) => r.slug === slug)) slug = (slug.slice(0, 36) + "-" + Math.random().toString(36).slice(2, 4));
-  const k = picked && picked.name === name ? { broker: picked.brokerage, email: picked.email, phone: picked.mobile, license: picked.license, photo: picked.photo } : known[name.toLowerCase()] || {};
-  const row = { slug, name, broker: k.broker || null, email: k.email ? k.email.toLowerCase() : null, phone: k.phone || null, license: k.license || null, photo: k.photo || null };
+  const k = picked && picked.name === name ? { broker: picked.brokerage, email: picked.email, phone: picked.mobile, license: picked.license, photo: picked.photo, photo_source: picked.photo_source } : known[name.toLowerCase()] || {};
+  const row = { slug, name, broker: k.broker || null, email: k.email ? k.email.toLowerCase() : null, phone: k.phone || null, license: k.license || null, photo: k.photo || null, photo_source: (k.photo && k.photo_source) || null };
   m.className = "msg"; m.textContent = "Adding…";
   const { data, error } = await sb.from("partner_agents").insert(row).select().single();
   if (error) { m.className = "msg err"; m.textContent = "Not added: " + error.message; return; }
@@ -289,7 +290,7 @@ function parseCsv(text) {
   return out.map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()])));
 }
 // Keep real estate agents only: not "Former Realtor", not "Not in Surefire", not plain clients.
-const isAgent = (t) => /agent|realtor/i.test(t || "") && !/former|not in surefire/i.test(t || "");
+const isAgent = (t) => /agent|realtor/i.test(t || "") && !/former|not (found )?in surefire/i.test(t || "");
 function dirRows(list, file) {
   const cut = (v, n) => (v ? String(v).slice(0, n) : null);
   return list.filter((r) => isAgent(r.contact_type)).map((r) => {
@@ -297,7 +298,8 @@ function dirRows(list, file) {
     return { first_name: cut(r.first_name, 60), last_name: cut(r.last_name, 60), name: cut(name, 80), brokerage: cut(r.brokerage, 120), city_state: cut(r.city_state, 80),
       email: cut((r.email || "").toLowerCase(), 120), mobile: cut(r.mobile, 30), license: cut(r.license_number, 40), contact_type: cut(r.contact_type, 60),
       loans_closed: parseInt(r.loans_closed, 10) || 0, most_recent_deal: cut(r.most_recent_deal, 40), role_on_deals: cut(r.role_on_deals, 60),
-      dup_group: cut(r.dup_group, 20), notes: cut(r.notes, 200), surefire_id: cut(r.surefire_id, 40), source_file: cut(file, 120) };
+      dup_group: cut(r.dup_group, 20), notes: cut(r.notes, 200), surefire_id: cut(r.surefire_id, 40), source_file: cut(file, 120),
+      photo_url: /^https:\/\/\S+$/i.test(r.photo_url || "") ? r.photo_url.slice(0, 500) : null };
   }).filter((r) => r.name && r.name.length >= 2);
 }
 async function loadDirFile(text, file) {
@@ -306,6 +308,15 @@ async function loadDirFile(text, file) {
   if (!all.length || !("first_name" in all[0]) || !("contact_type" in all[0])) { m.className = "msg err"; m.textContent = " That doesn't look like the Surefire agent list (needs first_name and contact_type columns)."; return { ok: false }; }
   const keep = dirRows(all, file);
   if (!keep.length) { m.className = "msg err"; m.textContent = " No current agents found in that file. Nothing changed."; return { ok: false }; }
+  // Photos: Surefire goes away in spring, so keep our own small copy (160px) rather than linking to theirs.
+  let gotPics = 0, missPics = 0;
+  const withPic = keep.filter((r) => r.photo_url);
+  for (const r of withPic) {
+    m.textContent = ` Saving agent photos (${gotPics + missPics + 1} of ${withPic.length})…`;
+    try { const g = await photoCall({ url: r.photo_url, action: "get" }); r.photo = await square160(g.data); r.photo_source = r.photo_url; gotPics++; }
+    catch (e) { missPics++; }
+  }
+  for (const r of keep) delete r.photo_url;
   m.textContent = ` Loading ${keep.length} agents…`;
   const del = await sb.from("agent_directory").delete().gt("id", 0);
   if (del.error) { m.className = "msg err"; m.textContent = " Not loaded: " + del.error.message; return { ok: false }; }
@@ -314,8 +325,9 @@ async function loadDirFile(text, file) {
     if (error) { m.className = "msg err"; m.textContent = " Stopped partway: " + error.message + ". Please load the file again."; return { ok: false }; }
   }
   await loadDir();
-  m.textContent = ` Done: ${keep.length} agents loaded, ${all.length - keep.length} left out (former agents or not agents).`;
-  return { ok: true, kept: keep.length, skipped: all.length - keep.length };
+  m.textContent = ` Done: ${keep.length} agents loaded, ${all.length - keep.length} left out (former agents or not agents).` +
+    (withPic.length ? ` ${gotPics} photo${gotPics === 1 ? "" : "s"} saved${missPics ? `, ${missPics} couldn't be fetched` : ""}.` : "");
+  return { ok: true, kept: keep.length, skipped: all.length - keep.length, photos: gotPics, photoMisses: missPics };
 }
 window.tmcLoadAgentList = loadDirFile;
 $("dirBtn").addEventListener("click", () => $("dirIn").click());
