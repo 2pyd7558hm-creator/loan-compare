@@ -6343,6 +6343,8 @@ function greeting() {
   return firsts.length ? joinList(firsts) : "there";
 }
 function joinList(a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]; }
+// The required estimate sentence (see #mustSay) also opens an email or text that quotes the client's own dollar amounts (2026-12-22)
+const mustSayFirst = (sum) => sum.some((x) => x.includes("$")) ? $("mustSay").textContent.trim() + "\n\n" : "";
 function clientMessage() {
   const hi = greeting();
   const shared = file.calcs.filter(isShared);
@@ -6354,14 +6356,14 @@ function clientMessage() {
   const sum = compareSummary(false);
   const quick = sum.length ? `\n\nA quick look at what you'll see in the loan comparison:\n${sum.map((x) => "- " + x).join("\n")}` : "";
   // Signed with name, brand and phone; the loan officer's own email signature adds the rest
-  const body = `Hi ${hi},\n\nHere are the numbers for us to review together. ${see}\n\n${$("shareUrl").value}${quick}\n\nWe'll go through all of it together, so don't worry about the details yet. Let's find a time when you get a chance.\n\n${presenterName !== "Loan officer" ? presenterName + "\n" : ""}${BRAND.name}\n${BRAND.phone}`;
+  const body = `${mustSayFirst(sum)}Hi ${hi},\n\nHere are the numbers for us to review together. ${see}\n\n${$("shareUrl").value}${quick}\n\nWe'll go through all of it together, so don't worry about the details yet. Let's find a time when you get a chance.\n\n${presenterName !== "Loan officer" ? presenterName + "\n" : ""}${BRAND.name}\n${BRAND.phone}`;
   return { body };
 }
 // A short version for a text message: the same summary in a line or two, the link, and the sign-off on one line
 function clientText() {
   const sum = compareSummary(true);
   const who = [presenterName !== "Loan officer" ? presenterName : "", BRAND.name].filter(Boolean).join(", ");
-  return `Hi ${greeting()}, here are your numbers to review: ${$("shareUrl").value}${sum.length ? "\n\nQuick look: " + sum.join(" ") : ""}\n\nWe'll go through it all together. ${who}`;
+  return `${mustSayFirst(sum)}Hi ${greeting()}, here are your numbers to review: ${$("shareUrl").value}${sum.length ? "\n\nQuick look: " + sum.join(" ") : ""}\n\nWe'll go through it all together. ${who}`;
 }
 async function copyOut(text, done) {
   try { await navigator.clipboard.writeText(text); say("saveStatus", done); }
