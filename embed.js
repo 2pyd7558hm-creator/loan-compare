@@ -6,9 +6,13 @@
        style="width:100%;border:0;height:1900px" loading="lazy" allow="clipboard-write"></iframe>
    The calculator posts {tmcHeight: <px>} whenever its height changes; this sets that frame's height and answers {tmcEmbed: 2}.
    It may also post {tmcScroll: <px>} to show a spot inside the calculator ("Change my answers", the chat, the Stephanie form):
-   this page then scrolls to that spot, just below any sticky header (David 2026-12-11). Nothing else is read or sent. */
+   this page then scrolls to that spot, just below any sticky header (David 2026-12-11). The only other thing sent is a campaign
+   tag from this page's address (?from=<letters, numbers, dashes>), so a calculator lead says which email it came from (2026-12-23). */
 (function () {
   var FROM = "https://compare.thatmortgagecouple.com";
+  var fromTag = ((/[?&]from=([^&#]*)/.exec(location.search) || [])[1] || "");
+  try { fromTag = decodeURIComponent(fromTag); } catch (er) {}
+  fromTag = fromTag.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30);
   function frameOf(win) {
     var frames = document.getElementsByTagName("iframe");
     for (var i = 0; i < frames.length; i++) if (frames[i].contentWindow === win) return frames[i];
@@ -48,7 +52,8 @@
       var h = Math.max(300, Math.min(20000, Math.round(e.data.tmcHeight)));
       f.style.height = h + "px";
       // Tell the calculator this page can scroll to a spot inside it
-      try { e.source.postMessage({ tmcEmbed: 2 }, FROM); } catch (er) {}
+      // ...and pass on a campaign tag from this page's address (?from=went-elsewhere-d0), so a lead says which email it came from
+      try { e.source.postMessage({ tmcEmbed: 2, from: fromTag }, FROM); } catch (er) {}
     }
     // The calculator asks to show a spot inside it (pixels from the top of the calculator)
     if (typeof e.data.tmcScroll === "number" && isFinite(e.data.tmcScroll)) {
