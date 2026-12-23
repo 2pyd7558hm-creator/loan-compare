@@ -1,5 +1,5 @@
 {
-  "note": "Settings for loan-check.html. live: true = Send really sends to Stephanie; false = it sends nothing. test: true = a banner says it is a test version, and a blank name can be explained. David OK'd going public on 2026-12-22; that waits for the privacy policy wording on the website.",
+  "note": "Settings for loan-check.html. live: true = Send really sends to Stephanie; false = it sends nothing. test: true = a banner says it is a test version, and a blank name can be explained. Public since 2026-12-23.",
   "live": true,
-  "test": true
+  "test": false
 }
