@@ -149,7 +149,7 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
     const so = nav.querySelector("[data-signout]"); if (so) so.addEventListener("click", signOut);
     const bk = nav.querySelector("[data-2fa-backup]"); if (bk) bk.addEventListener("click", () => { if (window.tmc2faAddBackup) window.tmc2faAddBackup(); });
     // Two-step sign-in (code from an authenticator app) on every staff page; it checks the session itself
-    if (!document.getElementById("tmc2faJs")) { const s2 = document.createElement("script"); s2.id = "tmc2faJs"; s2.src = "staff-2fa.js?v=20261224a"; document.body.appendChild(s2); }
+    if (!document.getElementById("tmc2faJs")) { const s2 = document.createElement("script"); s2.id = "tmc2faJs"; s2.src = "staff-2fa.js?v=20261224b"; document.body.appendChild(s2); }
     const menus = [...nav.querySelectorAll(".tt-menu")];
     menus.forEach((m) => m.addEventListener("toggle", () => { if (m.open) menus.forEach((o) => { if (o !== m) o.open = false; }); }));
     document.addEventListener("click", (e) => menus.forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; }));
