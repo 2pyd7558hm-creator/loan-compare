@@ -137,11 +137,15 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
       `<a href="workspace.html?settings=1"${page === "workspace.html" && q.has("settings") ? ' aria-current="page"' : ""} title="Fee templates and Quick starts: things you set up once">Settings</a>` +
       `<a href="home-reports.html"${page === "home-reports.html" ? ' aria-current="page"' : ""} title="The monthly home report for past clients (made-up clients for now)">Home reports</a>` +
       `<a href="partners.html"${page === "partners.html" || page === "openhouse.html" ? ' aria-current="page"' : ""} title="Each agent's own page of our tools, and open house sheets">Agent pages</a>` +
+      `<button type="button" data-2fa-backup title="Add a second authenticator app, in case your phone is lost">Add a backup code app</button>` +
       `<button type="button" data-signout>Sign out</button></div></details>`) +
       `</div>`;
     // The page's own email + Sign out now live in the account menu
     ["whoAmI", "signOutBtn", "who", "signOut"].forEach((id) => { const el = document.getElementById(id); if (el) el.classList.add("tt-hide-old"); });
     const so = nav.querySelector("[data-signout]"); if (so) so.addEventListener("click", signOut);
+    const bk = nav.querySelector("[data-2fa-backup]"); if (bk) bk.addEventListener("click", () => { if (window.tmc2faAddBackup) window.tmc2faAddBackup(); });
+    // Two-step sign-in (code from an authenticator app) on every staff page; it checks the session itself
+    if (!document.getElementById("tmc2faJs")) { const s2 = document.createElement("script"); s2.id = "tmc2faJs"; s2.src = "staff-2fa.js?v=20261224a"; document.body.appendChild(s2); }
     const menus = [...nav.querySelectorAll(".tt-menu")];
     menus.forEach((m) => m.addEventListener("toggle", () => { if (m.open) menus.forEach((o) => { if (o !== m) o.open = false; }); }));
     document.addEventListener("click", (e) => menus.forEach((m) => { if (m.open && !m.contains(e.target)) m.open = false; }));
