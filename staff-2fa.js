@@ -6,7 +6,7 @@
    Lost phone: David removes that person's app in Supabase (Authentication > Users > the person > remove the MFA factor),
    then they sign in with the password and set up the new phone. A second app (backup) can be added from the account menu. */
 (function () {
-  const REQUIRED = false;
+  const REQUIRED = true; // required since 2026-12-24: both staff sign-ins have a verified app (David)
   const LATER_KEY = "tmc2faLater";
   const client = () => { try { return typeof sb !== "undefined" ? sb : null; } catch (e) { return null; } };
   const css = `
