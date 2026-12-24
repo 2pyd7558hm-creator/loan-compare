@@ -74,14 +74,18 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
     return (m ? m[1] + "C" : local.slice(0, 2)).toUpperCase();
   }
   function client() { try { return typeof sb !== "undefined" ? sb : null; } catch (e) { return null; } }
+  // New = not contacted and not archived, the same as the "New" list on leads.html
+  let asked = 0;
   async function countLeads(nav) {
     const c = client(); const b = nav.querySelector("[data-leads]"); if (!c || !b) return;
+    const mine = ++asked;
     try {
-      const { count, error } = await c.from("web_leads").select("id", { count: "exact", head: true }).or("status.is.null,status.neq.contacted");
-      if (error || !count) return;
-      b.textContent = count + " new"; b.hidden = false;
-      nav.querySelectorAll("[data-leads-row]").forEach((row) => { row.textContent = count; row.hidden = false; });
-      const dot = nav.querySelector("[data-leads-dot]"); if (dot) { dot.hidden = false; dot.closest("summary").setAttribute("aria-label", "Your account, " + count + " new website leads"); }
+      const { count, error } = await c.from("web_leads").select("id", { count: "exact", head: true }).is("archived_at", null).or("status.is.null,status.neq.contacted");
+      if (error || mine !== asked) return; // a later count is on its way
+      const n = count || 0;
+      b.textContent = n ? n + " new" : ""; b.hidden = !n;
+      nav.querySelectorAll("[data-leads-row]").forEach((row) => { row.textContent = n || ""; row.hidden = !n; });
+      const dot = nav.querySelector("[data-leads-dot]"); if (dot) { dot.hidden = !n; dot.closest("summary").setAttribute("aria-label", n ? "Your account, " + n + " new website leads" : "Your account"); }
     } catch (e) {}
   }
   function signOut() {
@@ -158,7 +162,12 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
       if (window.tmcLeaveTo(a.getAttribute("href"))) { e.preventDefault(); menus.forEach((m) => { m.open = false; }); }
     });
     // The page's Supabase client may still be starting: count new leads once the page has settled
-    if (me) setTimeout(() => countLeads(nav), 1200);
+    if (me) {
+      setTimeout(() => countLeads(nav), 1200);
+      // Count again when a page changes a lead (window.tmcCountLeads) and when they come back to this browser tab
+      window.tmcCountLeads = () => countLeads(nav);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) countLeads(nav); });
+    }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", draw); else draw();
   if (typeof module !== "undefined") module.exports = { TABS, CHAT };
