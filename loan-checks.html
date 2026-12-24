@@ -384,11 +384,11 @@ $("list").addEventListener("click", async (e) => {
   if (act === "newclient") makeClient(r);
   if (act === "addto") makeClient(r, clients.find((c) => c.id === b.dataset.c));
   if (act === "again") { sent0[id] = sent[id]; delete sent[id]; delete asc[id]; draw(); }
-  if (b.dataset.act === "sent") { if (EX) { e.preventDefault(); b.textContent = "Example: not sent"; return; } await sb.from("web_leads").update({ status: "contacted" }).eq("id", id); }
+  if (b.dataset.act === "sent") { if (EX) { e.preventDefault(); b.textContent = "Example: not sent"; return; } await sb.from("web_leads").update({ status: "contacted" }).eq("id", id); if (window.tmcCountLeads) window.tmcCountLeads(); }
 });
 async function archive(id, on) {
   if (!EX) { const { data, error } = await sb.from("web_leads").update({ archived_at: on ? new Date().toISOString() : null }).eq("id", id).select("id"); if (error || !data.length) return alert("That didn't save. Please try again."); }
-  const [from, to] = on ? [rows, arch] : [arch, rows], i = from.findIndex((r) => r.id === id); if (i < 0) return; to.unshift(...from.splice(i, 1)); draw();
+  const [from, to] = on ? [rows, arch] : [arch, rows], i = from.findIndex((r) => r.id === id); if (i < 0) return; to.unshift(...from.splice(i, 1)); draw(); if (!EX && window.tmcCountLeads) window.tmcCountLeads();
 }
 // The payment panel: confirm or correct a line, and the taped note
 const repaint = (id) => { const q = [...document.querySelectorAll(".req")].find((x) => x.dataset.id === id); q.querySelector(".pay").innerHTML = payPanel(rows.find((x) => x.id === id)); const f = q.querySelector("form"); if (f) { f.querySelector(".err").textContent = ""; check(f); } return q; };
@@ -441,6 +441,6 @@ $("list").addEventListener("input", (e) => {
   arch = leads.filter((r) => r.archived_at); rows = leads.filter((r) => !r.archived_at).slice(0, 50).sort((x, y) => !!sent[x.id] - !!sent[y.id]); draw();
 })();
 </script>
-<script src="staff-nav.js?v=20261224a"></script>
+<script src="staff-nav.js?v=20261224b"></script>
 </body>
 </html>
