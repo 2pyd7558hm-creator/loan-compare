@@ -180,7 +180,7 @@ $("filters").addEventListener("click", (e) => { const b = e.target.closest("butt
 async function load() {
   const { data, error } = await sb.from("web_leads").select("*").order("created_at", { ascending: false }).limit(1000);
   if (error) { $("list").innerHTML = `<div class="panel">Couldn't load leads: ${escH(error.message)}</div>`; return; }
-  every = data; draw();
+  every = data; draw(); if (window.tmcCountLeads) window.tmcCountLeads();
 }
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
@@ -199,6 +199,6 @@ $("list").addEventListener("click", async (e) => {
   load();
 })();
 </script>
-<script src="staff-nav.js?v=20261224a"></script>
+<script src="staff-nav.js?v=20261224b"></script>
 </body>
 </html>
