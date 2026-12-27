@@ -2325,6 +2325,7 @@ async function listingTurn(req: Request, origin: string | null, body: any, reply
     if ((web || 0) >= envInt("LISTING_MAX_PUBLIC_DAY", 150)) return reply({ error: "busy" }, 429);
     const { count: all } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "read").gte("created_at", dayAgo);
     if ((all || 0) >= envInt("LISTING_MAX_PER_DAY", 300)) return reply({ error: "busy" }, 429);
+    if (helloFirst(body) && helloBlocks(mine || 0, envInt("HOMES_FREE_READS", 2)) && !(await saidHello(admin, session, ipHash))) return reply({ error: "hello" }, 403);
   } else if (!staff) {
     const token = String(body.token || "");
     if (!UUID.test(token) || /^[0-]+$/.test(token)) return reply({ error: "gone" }, 404);
@@ -2708,6 +2709,22 @@ export function publicAddressRoom(capLeft: number, webUsed: number, webCap: numb
   return Math.max(0, Math.min(capLeft - reserve, webCap - webUsed));
 }
 // deno-lint-ignore no-explicit-any
+/* Say hi first (David 2026-12-27): on the website, address lookups (HOMES_FREE_LOOKUPS homes a day free, default 0) and
+   screenshot reads past HOMES_FREE_READS a day (default 2) wait until the visitor has sent the "Talk with Stephanie" form
+   (a web_leads row from this browser session or this internet address in the last 90 days). Typing a home in never asks.
+   On for everyone with HOMES_HELLO_FIRST=true; the page's ?hello=1 preview asks for it on that visit only. */
+// deno-lint-ignore no-explicit-any
+export function helloFirst(body: any) { return Deno.env.get("HOMES_HELLO_FIRST") === "true" || (body && body.hello_preview === true); }
+export function helloBlocks(used: number, free: number) { return used >= Math.max(0, free); }
+// deno-lint-ignore no-explicit-any
+async function saidHello(admin: any, session: string, ipHash: string) {
+  const since = new Date(Date.now() - 90 * 864e5).toISOString();
+  const or = [session ? `session_id.eq.${session}` : "", /^[0-9a-f]{32}$/.test(ipHash) ? `ip_hash.eq.${ipHash}` : ""].filter(Boolean).join(",");
+  if (!or) return false;
+  const { data, error } = await admin.from("web_leads").select("id").or(or).gte("created_at", since).limit(1);
+  if (error) { console.error("hello check failed", String(error.message || error).slice(0, 160)); return true; } // never lock people out on our error
+  return !!(data && data.length);
+}
 async function addressPublic(req: Request, origin: string | null, body: any, reply: (b: unknown, status?: number) => Response, admin: any, key: string | undefined) {
   if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
   const on = Deno.env.get("ADDRESS_PUBLIC_ON") !== "false" && Deno.env.get("COMPARE_HOMES_PUBLIC_ON") !== "false" && !!key;
@@ -2719,15 +2736,16 @@ async function addressPublic(req: Request, origin: string | null, body: any, rep
   const ip = req.headers.get("cf-connecting-ip") || xff[xff.length - 1] || "unknown";
   const ipHash = await sha(ip + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
   const visitor = "ip:" + ipHash;
+  const session = String(body.session || "");
+  const askHello = async () => helloFirst(body) && !(await saidHello(admin, /^[0-9a-f-]{36}$/i.test(session) ? session : "", ipHash));
   if (body.action === "check") {
     if (on && !cErr && room < 2) await noteLimit(admin, "limit_addr_month", null, visitor);
-    return reply({ on: on && room >= 2 });
+    return reply({ on: on && room >= 2, hello: on && room >= 2 && (await askHello()) });
   }
   if (!on) return reply({ error: "off" }, 503);
   if (room < 2) { await noteLimit(admin, "limit_addr_month", null, visitor); return reply({ error: "month_limit" }, 429); }
   const typed = String(body.address || "").replace(/\s+/g, " ").trim().slice(0, 160);
   if (typed.length < 8 || !/\d/.test(typed)) return reply({ error: "bad_address" }, 400);
-  const session = String(body.session || "");
   if (!/^[0-9a-f-]{36}$/i.test(session)) return reply({ error: "bad_session" }, 400);
   const tsSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
   if (tsSecret) {
@@ -2743,6 +2761,7 @@ async function addressPublic(req: Request, origin: string | null, body: any, rep
     }
   }
   const { count: mine } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "address").eq("visitor", visitor).gte("created_at", new Date(Date.now() - 864e5).toISOString());
+  if (helloFirst(body) && helloBlocks(Math.floor((mine || 0) / 2), envInt("HOMES_FREE_LOOKUPS", 0)) && (await askHello())) return reply({ error: "hello" }, 403);
   if ((mine || 0) + 2 > envInt("ADDRESS_MAX_PER_VISITOR_DAY", 6)) { await noteLimit(admin, "limit_addr_day", null, visitor); return reply({ error: "limit" }, 429); }
   let listing = null, prop = null;
   try {
