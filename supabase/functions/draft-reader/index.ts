@@ -2712,9 +2712,10 @@ export function publicAddressRoom(capLeft: number, webUsed: number, webCap: numb
 /* Say hi first (David 2026-12-27): on the website, address lookups (HOMES_FREE_LOOKUPS homes a day free, default 0) and
    screenshot reads past HOMES_FREE_READS a day (default 2) wait until the visitor has sent the "Talk with Stephanie" form
    (a web_leads row from this browser session or this internet address in the last 90 days). Typing a home in never asks.
-   On for everyone with HOMES_HELLO_FIRST=true; the page's ?hello=1 preview asks for it on that visit only. */
+   ON for everyone since David picked it (2026-12-27 card: "Hello before lookups"); HOMES_HELLO_FIRST=false turns it off
+   (the page's ?hello=1 preview still asks on that visit). */
 // deno-lint-ignore no-explicit-any
-export function helloFirst(body: any) { return Deno.env.get("HOMES_HELLO_FIRST") === "true" || (body && body.hello_preview === true); }
+export function helloFirst(body: any) { return Deno.env.get("HOMES_HELLO_FIRST") !== "false" || (body && body.hello_preview === true); }
 export function helloBlocks(used: number, free: number) { return used >= Math.max(0, free); }
 // deno-lint-ignore no-explicit-any
 async function saidHello(admin: any, session: string, ipHash: string) {
