@@ -338,7 +338,7 @@ function wireCalc(sec, data, compute0, changed) {
     const x = e.target.closest(".help-x");
     if (x) { e.preventDefault(); const i = closeHelp(x.parentElement); if (i) i.focus({ preventScroll: true }); return; }
     if (!document.body.classList.contains("readonly") && typeof feeClick === "function" && feeClick(sec, data, e)) { sync(); compute(); changed(); return; }
-    if (e.target.closest(".help, .hint")) { e.preventDefault(); return; } // reading help text shouldn't open the keyboard
+    if (e.target.closest(".help, .hint")) { if (!e.target.closest("a[href]")) e.preventDefault(); return; } // reading help text shouldn't open the keyboard
     const i = e.target.closest("button.info");
     if (i) {
       e.preventDefault();
