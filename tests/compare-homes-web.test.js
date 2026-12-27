@@ -151,6 +151,69 @@ const LISTINGS = [
     }
     await c2.close();
   }
+
+  // Say hi first (David 2026-12-27, preview with ?hello=1): typing stays free; lookups and reads past the free ones wait
+  // for a quick hello (the usual consent wording), then carry on by themselves
+  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844, phone: true }]) {
+    const c3 = await browser.newContext(vp.phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: vp, deviceScaleFactor: 2 });
+    await c3.addInitScript(() => { window.turnstile = { render: (el, o) => { setTimeout(() => o.callback("tok-3"), 30); return 1; }, reset() {} }; });
+    const p3 = await c3.newPage(); p3.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); });
+    const sent = []; let said = false, rd = 0;
+    await c3.route("https://compare.thatmortgagecouple.com/**", (r) => { const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }); });
+    await c3.route("**/cdn.jsdelivr.net/npm/@supabase/**", (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
+    await c3.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com/, (r) => r.abort());
+    await c3.route("**/rest/v1/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+    await c3.route("**/functions/v1/draft-reader", (r) => {
+      const b = JSON.parse(r.request().postData() || "{}"); sent.push(b);
+      const j = (o, st) => r.fulfill({ status: st || 200, contentType: "application/json", body: JSON.stringify(o) });
+      if (b.mode === "lead") { said = true; return j({ kind: "lead", ok: true }); }
+      if (b.mode === "address" && b.action === "check") return j({ on: true, hello: b.hello_preview === true && !said });
+      if (b.mode === "address") return said ? j({ home: { found: true, listed: true, address: "1190 Willow Ln, Erie, CO 80516", price: 510000, taxes: 3480, hoa: 0, beds: 4, baths: 2.5, sqft: 2100 } }) : j({ error: "hello" }, 403);
+      if (b.mode === "listing") return (++rd > 1 && !said) ? j({ error: "hello" }, 403) : j({ home: rd === 1 ? LISTINGS[0] : { ...LISTINGS[0], address: "88 Elm St, Parker, CO", price: 450000, look: null } });
+      return j({});
+    });
+    await p3.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes&hello=1");
+    await p3.waitForSelector("#homesPub .ah-two", { timeout: 15000 }); await p3.waitForTimeout(600);
+    ok(/quick hello first/.test(await p3.textContent("#homesPub .ah-two")), `${vp.phone ? "phone" : "computer"}: address card says a quick hello comes first`);
+    if (!vp.phone) await p3.screenshot({ path: path.join(OUT, "hello-0-card.png") });
+    // the first read is free, the second waits
+    for (const t of ["4821 Aspen Ct, Denver CO. Price $485,000. Taxes $3,120 per year.", "88 Elm St, Parker CO. Price $450,000. HOA $40."]) {
+      await p3.click("#homesPub [data-act='paste']"); await p3.fill("#homesPub textarea", t); await p3.click("#homesPub [data-act='readpaste']"); await p3.waitForTimeout(400);
+    }
+    ok(sent.filter((b) => b.mode === "listing").every((b) => b.hello_preview === true), "reads carry the preview flag");
+    ok(await p3.isVisible("#homesPub .ah-hello") && /after you say hi/.test(await p3.textContent("#homesPub .chm-thumbs")), "second read waits for a hello; the first home is in");
+    await p3.fill("#chmAddr", "1190 Willow Ln, Erie, CO"); await p3.click('#homesPub [data-act="lookup"]'); await p3.waitForTimeout(400);
+    const card = await p3.textContent("#homesPub .ah-hello");
+    ok(/Let's say hi first/.test(card) && /look up 1190 Willow Ln/.test(card) && /Consent is not required/.test(card), "hello card names the home and carries the consent wording");
+    await p3.$eval("#homesPub .ah-hello", (e) => e.scrollIntoView({ block: "start" })); await p3.evaluate(() => window.scrollBy(0, -12));
+    await p3.screenshot({ path: path.join(OUT, `hello-1-ask${vp.phone ? "-phone" : ""}.png`) });
+    await p3.click('#homesPub [data-act="hellosend"]'); await p3.waitForTimeout(200);
+    ok(/first name/.test(await p3.textContent("#homesPub .ah-hello .chm-msg")) && !sent.some((b) => b.mode === "lead"), "nothing sent without a name");
+    await p3.fill("#chmHN", "Jordan"); await p3.fill('#homesPub [data-hello="e"]', "jordan@example.com");
+    await p3.click('#homesPub [data-act="hellosend"]'); await p3.waitForTimeout(200);
+    ok(/tick the box/.test(await p3.textContent("#homesPub .ah-hello .chm-msg")) && !sent.some((b) => b.mode === "lead"), "nothing sent without the consent box");
+    await p3.check('#homesPub [data-hello="ok"]');
+    await p3.click('#homesPub [data-act="hellosend"]');
+    await p3.waitForSelector("#homesPub .ah-found", { timeout: 8000 }).catch(() => {});
+    const lead = sent.find((b) => b.mode === "lead"), tt = await p3.$eval("#tText", (e) => e.textContent.replace(/\s+/g, " ").trim());
+    ok(lead && lead.public && lead.consent === true && lead.consent_text === tt && lead.calculator === "Compare homes" && lead.first_name === "Jordan" && lead.session, "hello goes as a website lead with the exact consent wording");
+    ok(lead && /look up 1190 Willow Ln/.test(lead.summary) && /4821 Aspen Ct/.test(lead.conversation), "Stephanie sees why they said hi and their homes");
+    await p3.waitForTimeout(500);
+    ok(!(await p3.$("#homesPub .ah-hello")) && await p3.$("#homesPub .ah-found") && !/after you say hi/.test(await p3.textContent("#homesPub .chm-thumbs")), "after the hello the lookup and the waiting read carry on");
+    ok((await p3.$$("#homesPub .chm-th")).length === 3, "three homes in: " + (await p3.$$("#homesPub .chm-th")).length);
+    await p3.evaluate(() => window.scrollTo(0, 0)); await p3.$eval("#homesPub", (e) => e.scrollIntoView({ block: "start" }));
+    await p3.screenshot({ path: path.join(OUT, `hello-2-after${vp.phone ? "-phone" : ""}.png`) });
+    if (!vp.phone) { // "Rather not?" goes to typing it in
+      const p4 = await c3.newPage(); said = false; rd = 5;
+      await p4.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes&hello=1");
+      await p4.evaluate(() => localStorage.clear()); await p4.reload();
+      await p4.waitForSelector("#chmAddr", { timeout: 15000 }); await p4.waitForTimeout(500);
+      await p4.fill("#chmAddr", "1190 Willow Ln, Erie, CO"); await p4.click('#homesPub [data-act="lookup"]'); await p4.waitForSelector("#homesPub .ah-hello");
+      await p4.click('#homesPub [data-act="hellono"]'); await p4.waitForTimeout(300);
+      ok(!(await p4.$("#homesPub .ah-hello")) && await p4.isVisible("#chmTP"), "'Rather not?' closes the card and opens Type it in");
+    }
+    await c3.close();
+  }
   await browser.close();
   console.log(fail ? `${fail} FAILED` : "All passed");
   process.exit(fail ? 1 : 0);

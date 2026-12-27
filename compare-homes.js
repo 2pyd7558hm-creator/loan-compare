@@ -28,6 +28,9 @@
   const staffDev = () => ls.get("tmc_staff_device") === "1" || new URLSearchParams(location.search).get("notrack") === "1";
 
   let agentOn = false, agentBusy = false, addrOn = null, addrBusy = false, whatOpen = false, typeOpen = false, foundId = null, addrRest = "";
+  // Website: a quick hello to Stephanie before the parts that cost money (David 2026-12-27). helloNeed: lookups ask first;
+  // helloAsk: the card is up ("lookup" or "read"); helloAddr: the address waiting for it; hv: what they typed in the card.
+  let helloNeed = false, helloAsk = "", helloAddr = "", helloBusy = false, helloMsg = "", hv = {};
   let guest = null; // Decide together's "Add a home" sheet, while it is up
   let homes = [], loan = 0, view = "add", show = "both", loadedFor = null, saveTimer = null, msg = "", pasteOpen = false, nextId = 1, batchNo = 0, addTo = null, preSent = {};
 
@@ -235,6 +238,8 @@
   const TS_KEY = "0x4AAAAAAGbkbApInf63ml_s";
   const pubSession = (() => { try { let v = sessionStorage.getItem("tmc_homes_sess"); if (!v) { v = crypto.randomUUID(); sessionStorage.setItem("tmc_homes_sess", v); } return v; } catch (e) { return crypto.randomUUID(); } })();
   let tsTok = "", tsWidget = null, pubVerified = false, pubFirst = null;
+  // ?hello=1 on the website page: try the "say hi first" step before it is switched on for everyone (HOMES_HELLO_FIRST)
+  const HELLO_PREV = /[?&]hello=1\b/.test(location.search);
   function tsLoad() {
     if (window.turnstile) { tsRender(); return; }
     window.tmcHomesTs = tsRender;
@@ -249,7 +254,7 @@
   async function pubPost(payload) {
     await waitHuman();
     const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
-      body: JSON.stringify({ mode: "listing", public: true, session: pubSession, turnstile: pubVerified ? "" : tsTok, ...payload }) });
+      body: JSON.stringify({ mode: "listing", public: true, session: pubSession, turnstile: pubVerified ? "" : tsTok, hello_preview: HELLO_PREV || undefined, ...payload }) });
     const j = await r.json().catch(() => ({ error: "server" }));
     if (j && j.home) pubVerified = true;
     if (j && j.error === "human_check") { pubVerified = false; tsTok = ""; try { if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); } catch (e) { /* fine */ } }
@@ -285,7 +290,8 @@
         credit: x.credit, credit_use: x.offer_choice ? "" : "costs", offer_choice: x.offer_choice, buydown: x.buydown === "other" ? "none" : x.buydown, other_offer: x.buydown === "other",
         seller_offer: x.seller_offer, beds: x.beds, baths: x.baths, sqft: x.sqft, note: x.note, est_taxes: false, look: x.look || null, new_build: !!x.new_build });
       if (h.status === "ok") { h.parts = [snap(h)]; combine(); }
-    } else { h.status = "err"; h.err = ERR[j && j.error] || "We couldn't read this one. Try a clearer screenshot, or type it in."; }
+    } else if (j && j.error === "hello") { h.status = "hello"; h.pay = payload; helloAsk = helloAsk || "read"; helloNeed = true; }
+    else { h.status = "err"; h.err = ERR[j && j.error] || "We couldn't read this one. Try a clearer screenshot, or type it in."; }
     if (!homes.some((x) => x.status === "reading") && homes.length > MAX_HOMES) { homes = homes.slice(0, MAX_HOMES); msg = `Up to ${MAX_HOMES} homes at a time. We kept the first ${MAX_HOMES}.`; }
     draw(); queueSave();
   }
@@ -664,6 +670,11 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
 .ah-quiet { margin: 14px 0 0; text-align: center; font-size: 14px; color: var(--muted, #55606A) } .ah-quiet .chm-link { font-size: 14px }
 .ah-rest { margin: 0 0 14px; background: #FFF8EC; border: 1.5px solid #E9B95A; border-radius: 14px; padding: 12px 14px; font-size: 14.5px; line-height: 1.45; color: var(--navy, #1B2A3A) }
 .ah-rest-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px } .ah-rest-b .chm-btn svg { width: 18px; height: 18px }
+.ah-hello { margin: 0 0 16px; background: #fff; border: 2px solid var(--teal, #3CC0C1); border-radius: 16px; padding: 16px 18px; box-shadow: 0 6px 20px rgba(27,42,58,.08) }
+.ah-hello h3 { margin: 0 0 6px; font-family: Lora, Georgia, serif; font-size: 21px; color: var(--navy, #1B2A3A) } .ah-hello > p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; color: var(--navy, #1B2A3A) }
+.ah-hello .ah-grid { margin-bottom: 4px } .ah-hello .chm-btn { margin-top: 10px } .ah-hello p.ah-s { margin: 6px 0 0 }
+.ah-ok { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: var(--muted, #55606A); margin-top: 10px } .ah-ok input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: #167f80 } .ah-ok a { color: #167f80 }
+.ah-hint { margin: 8px 0 0; font-size: 13px; color: var(--muted, #55606A) }
 .ah-found { margin-top: 14px; background: #fff; border: 1.5px solid var(--teal, #3CC0C1); border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start }
 .ah-found b { color: var(--navy, #1B2A3A) } .ah-found .ok { color: #1d7a46; font-weight: 700 } .ah-found p { margin: 4px 0; font-size: 14px; color: var(--muted, #55606A) } .ah-found .chm-btn { margin-top: 6px }
 @media (max-width: 640px) { .ah-two { grid-template-columns: 1fr } .ah-or { justify-self: center } }
@@ -754,7 +765,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   }
   function thumbHtml(h, i) {
     const pic = h.thumb ? `<img src="${h.thumb}" alt="">` : `<div class="chm-ph" aria-hidden="true">⌂</div>`;
-    const st = h.status === "reading" ? `<b class="wait">Reading…</b>` : h.status === "err" ? `<b class="bad">${esc(h.err)}</b>` : `<b class="ok">✓ ${esc(shortName(h, i))}</b>${h.price ? money(h.price) : '<span class="chm-miss">No price yet</span>'}`;
+    const st = h.status === "reading" ? `<b class="wait">Reading…</b>` : h.status === "hello" ? `<b class="wait">Ready to read after you say hi</b>` : h.status === "err" ? `<b class="bad">${esc(h.err)}</b>` : `<b class="ok">✓ ${esc(shortName(h, i))}</b>${h.price ? money(h.price) : '<span class="chm-miss">No price yet</span>'}`;
     const n = (h.parts || []).length;
     const more = h.status === "ok" ? `${n > 1 ? `<span class="chm-pics">${n} screenshots put together</span><button type="button" class="chm-link sm" data-split="${h.id}">Not the same home? Split</button>` : ""}<button type="button" class="chm-link sm" data-more="${h.id}">+ Another screenshot of this home</button>` : "";
     return `<div class="chm-th">${pic}${st}${more}${h.status === "ok" ? pinBtn(h, true) : ""}${h.status === "reading" || h.pinned ? "" : h.rmAsk ? `<button type="button" class="chm-rm ask" data-rm="${h.id}" aria-label="Yes, remove this home">Remove?</button>` : `<button type="button" class="chm-rm" data-rm="${h.id}" aria-label="Remove this home">×</button>`}</div>`;
@@ -793,7 +804,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     if (isPub()) {
       if (payload.action === "check") {
         const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
-          body: JSON.stringify({ mode: "address", public: true, action: "check" }) });
+          body: JSON.stringify({ mode: "address", public: true, action: "check", session: pubSession, hello_preview: HELLO_PREV || undefined }) });
         return r.json().catch(() => ({ error: "server" }));
       }
       return pubCall({ mode: "address", ...payload });
@@ -810,7 +821,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   async function addrCheck() {
     if (addrOn !== null || !(isClient() || isStaff() || isPub())) return;
     addrOn = false;
-    try { const j = await addrPost({ action: "check" }); addrOn = !!(j && j.on); } catch (e) { addrOn = false; }
+    try { const j = await addrPost({ action: "check" }); addrOn = !!(j && j.on); helloNeed = !!(j && j.hello); } catch (e) { addrOn = false; }
     if (addrOn && view === "add") draw();
   }
   const ADDR_ERR = { not_found: "We couldn't find that address. Check the spelling, or add a screenshot instead.", bad_address: "Type the full address, like 1190 Willow Ln, Erie, CO.",
@@ -824,6 +835,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     try { j = await addrPost({ action: "lookup", address: v }); } catch (e) { j = { error: "server" }; }
     addrBusy = false;
     // A lookup limit is never an error to the buyer (David 2026-12-22): their homes stay, and the other two ways are right there
+    if (j && j.error === "hello") { helloAsk = "lookup"; helloAddr = v; helloNeed = true; draw(); const f = document.getElementById("chmHN"); if (f) { f.closest(".ah-hello").scrollIntoView({ behavior: "smooth", block: "center" }); f.focus({ preventScroll: true }); } return; }
     if (j && (j.error === "limit" || j.error === "month_limit")) { addrRest = j.error === "limit" ? "day" : "month"; addrOn = false; msg = ""; draw(); return; }
     if (!j || !j.home) { msg = ADDR_ERR[j && j.error] || "We couldn't look that up just now. Try again, or add a screenshot."; draw(); return; }
     const x = j.home;
@@ -851,8 +863,9 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   function addrCard() {
     return `<div class="ah-card"><h3><span class="ah-ic">${IC_PIN}</span>Type the address</h3>
       <p class="ah-s">We fill in the price, taxes and size from public records.</p>
-      <input id="chmAddr" class="ah-in" type="text" autocomplete="street-address" maxlength="160" placeholder="1190 Willow Ln, Erie, CO" aria-label="Home address">
-      <button type="button" class="chm-btn navy" data-act="lookup"${addrBusy || full() ? " disabled" : ""}>${addrBusy ? "Looking…" : "Look it up"}</button></div>`;
+      <input id="chmAddr" class="ah-in" type="text" autocomplete="street-address" maxlength="160" placeholder="1190 Willow Ln, Erie, CO" aria-label="Home address" value="${esc(helloAddr)}">
+      <button type="button" class="chm-btn navy" data-act="lookup"${addrBusy || full() ? " disabled" : ""}>${addrBusy ? "Looking…" : "Look it up"}</button>
+      ${helloNeed ? '<p class="ah-hint">Free. We\'ll ask for a quick hello first.</p>' : ""}</div>`;
   }
   function typeCard() {
     return `<div class="ah-card"><h3><span class="ah-ic">${IC_PEN}</span>Type it in</h3>
@@ -868,6 +881,57 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const head = addrRest === "day" ? "You've looked up a lot of homes today!" : "Address lookups are taking a little break.";
     return `<div class="ah-rest" role="status"><b>${head}</b> ${n ? `Your ${n === 1 ? "home is" : `${n} homes are`} saved right here. ` : ""}You can keep going: snap a screenshot of the listing, or type the numbers in.
       <span class="ah-rest-b"><button type="button" class="chm-btn teal sm" data-act="pick">${IC_CAM} Add a screenshot</button><button type="button" class="chm-btn out sm" data-act="typefocus">${IC_PEN} Type it in</button></span></div>`;
+  }
+  /* ---------- Say hi first (website, David 2026-12-27) ----------
+     Typing a home in is always open. Address lookups (and screenshots past the first free ones) wait for a quick hello:
+     first name, phone or email, and the same consent box as every other "Talk with Stephanie" form (draft-reader mode
+     "lead", so it lands in Website leads and Stephanie's email). The server checks it too (HOMES_HELLO_FIRST). */
+  function helloHtml() {
+    if (!helloAsk) return "";
+    const tt = document.getElementById("tText"), consent = tt ? tt.innerHTML : "";
+    const what = helloAsk === "lookup" ? `look up ${helloAddr ? esc(helloAddr.split(",")[0]) : "this home"}` : "read your screenshot";
+    return `<div class="ah-hello" role="region" aria-label="Say hi to Stephanie"><h3>Let's say hi first</h3>
+      <p>Looking up homes is a free extra for buyers we're working with. Tell Stephanie who you are and we'll ${what} right away, plus any other homes you're considering. No hard credit check, no pressure.</p>
+      <div class="ah-grid"><label class="full">First name<input id="chmHN" data-hello="n" class="ah-in" type="text" autocomplete="given-name" maxlength="60" value="${esc(hv.n || "")}"></label>
+      <label>Phone<input data-hello="p" class="ah-in" type="tel" autocomplete="tel" maxlength="30" value="${esc(hv.p || "")}"></label>
+      <label>Email<input data-hello="e" class="ah-in" type="email" autocomplete="email" maxlength="120" value="${esc(hv.e || "")}"></label></div>
+      <p class="ah-s">A phone or an email is all we need.</p>
+      ${consent ? `<label class="ah-ok"><input type="checkbox" data-hello="ok"${hv.ok ? " checked" : ""}><span>${consent}</span></label>` : ""}
+      ${helloMsg ? `<div class="chm-msg">${esc(helloMsg)}</div>` : ""}
+      <button type="button" class="chm-btn navy" data-act="hellosend"${helloBusy ? " disabled" : ""}>${helloBusy ? "Sending…" : "Send"}</button>
+      <p class="ah-s">Rather not? Typing a home's numbers in is always free. <button type="button" class="chm-link" data-act="hellono">Type them in</button></p></div>`;
+  }
+  async function helloSend() {
+    const tt = document.getElementById("tText"), name = (hv.n || "").trim(), phone = (hv.p || "").trim(), email = (hv.e || "").trim(), digits = phone.replace(/\D/g, "");
+    const say = (t) => { helloMsg = t; draw(); };
+    if (!name) return say("Please add your first name.");
+    if (!phone && !email) return say("Please add a phone number or an email.");
+    if (phone && !(digits.length === 10 || (digits.length === 11 && digits[0] === "1"))) return say("Please check the phone number (10 digits).");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say("Please check the email address.");
+    if (!hv.ok || !tt) return say("Please tick the box so we have your OK to contact you.");
+    helloBusy = true; helloMsg = ""; draw();
+    await waitHuman();
+    const sm = window.tmcHomesSummary(), why = helloAsk === "lookup" ? `asked to look up ${helloAddr}` : "added listing screenshots";
+    const link = (() => { const u = new URL(location.href); u.search = "?tool=homes"; u.hash = ""; return u.toString(); })();
+    let j = {};
+    try {
+      const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
+        body: JSON.stringify({ public: true, session: pubSession, mode: "lead", source: "calculator", calculator: "Compare homes", turnstile: pubVerified ? "" : tsTok,
+          first_name: name, phone, email, best_time: "", summary: `Said hi on Compare homes (${why}). ${sm.short}`.slice(0, 800),
+          conversation: `They said hi on the website's Compare homes page so we could look up homes for them (${why}).\n\n${sm.text}`,
+          profile: null, consent: true, consent_text: tt.textContent.replace(/\s+/g, " ").trim(), page_url: link }) });
+      j = await r.json().catch(() => ({}));
+    } catch (e) { j = { error: "network" }; }
+    helloBusy = false;
+    if (!(j && j.ok)) {
+      if (j && j.error === "human_check") { pubVerified = false; tsTok = ""; try { if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); } catch (e) { /* fine */ } return say("Please finish the quick \"I'm human\" check below, then press the button again."); }
+      return say("Sorry, that didn't go through. Please call or text Stephanie at (303) 931-6776, or type the numbers in yourself.");
+    }
+    pubVerified = true; helloNeed = false; hv = {}; const was = helloAsk; helloAsk = ""; helloMsg = "";
+    msg = `Thanks, ${name}! Stephanie will say hi soon.`;
+    homes.filter((h) => h.status === "hello").forEach((h) => { const pay = h.pay; delete h.pay; read(h, pay); });
+    draw();
+    if (was === "lookup" && helloAddr) { const v = helloAddr; helloAddr = ""; addrLookup(v); }
   }
   function foundHtml() {
     const h = homes.find((x) => x.id === foundId && x.status === "ok"); if (!h) return "";
@@ -894,6 +958,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const ok = homes.filter((h) => h.status === "ok").length, reading = homes.some((h) => h.status === "reading");
     return `<p class="chm-lead">Add up to ${MAX_HOMES} homes, any mix of ways. We'll line up payment and cash to close for each one.</p>
       ${restHtml()}
+      ${helloHtml()}
       <div class="ah-two"><div class="ah-card"><h3><span class="ah-ic">${IC_CAM}</span>Snap the listing</h3>
         <p class="ah-s">Screenshots from Zillow, Redfin or any site. We read the price, taxes, HOA and seller offers.</p>
         <button type="button" class="chm-link ah-what" data-act="what" aria-expanded="${whatOpen}">What should I screenshot?</button>
@@ -1127,6 +1192,8 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     else if (a === "typeadd") typeAdd();
     else if (a === "typefocus") { const e = document.getElementById("chmTA"); if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); e.focus({ preventScroll: true }); } }
     else if (a === "lookup") addrLookup();
+    else if (a === "hellosend") { if (!helloBusy) helloSend(); }
+    else if (a === "hellono") { helloAsk = ""; helloMsg = ""; homes = homes.filter((h) => h.status !== "hello"); typeOpen = true; draw(); const e = document.getElementById("chmTA"); if (e && helloAddr && !e.value) e.value = helloAddr; helloAddr = ""; if (e) { e.scrollIntoView({ behavior: "smooth", block: "center" }); e.focus({ preventScroll: true }); } }
     else if (a === "paste") { pasteOpen = !pasteOpen; draw(); if (pasteOpen) $("chmPaste").focus(); }
     else if (a === "readpaste") {
       const v = ($("chmPaste").value || "").trim(); if (v.length < 15) return;
@@ -1162,7 +1229,9 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   });
   // The buyer's own notes on a home (David 2026-12-20: "strange hallway or beige paint"): saved as they type, no redraw
   box.addEventListener("input", (e) => {
-    const t = e.target; if (!t.dataset || !t.dataset.bnote) return;
+    const t = e.target;
+    if (t.dataset && t.dataset.hello) { hv[t.dataset.hello] = t.type === "checkbox" ? t.checked : t.value; return; }
+    if (!t.dataset || !t.dataset.bnote) return;
     const h = homes.find((x) => String(x.id) === t.dataset.h); if (!h) return;
     h.buyer_note = t.value.slice(0, 300); queueSave();
   });
