@@ -70,9 +70,9 @@ Deno.test("website address lookups keep the client reserve and the website's own
   assertEquals(publicAddressRoom(40, 20, 20, 20), 0); // website cap used up
 });
 
-Deno.test("say hi first: lookups and reads past the free ones wait; off unless switched on or previewed", () => {
+Deno.test("say hi first: lookups and reads past the free ones wait; on for everyone unless switched off", () => {
   assert(helloBlocks(0, 0), "no free lookups: the first one asks");
   assert(!helloBlocks(1, 2) && helloBlocks(2, 2), "2 free reads, the third asks");
-  assert(!helloFirst({}), "off for everyone by default");
+  assert(helloFirst({}), "on for everyone (David 2026-12-27)");
   assert(helloFirst({ hello_preview: true }), "the ?hello=1 preview turns it on for that visit");
 });
