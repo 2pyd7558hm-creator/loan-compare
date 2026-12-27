@@ -2325,7 +2325,7 @@ async function listingTurn(req: Request, origin: string | null, body: any, reply
     if ((web || 0) >= envInt("LISTING_MAX_PUBLIC_DAY", 150)) return reply({ error: "busy" }, 429);
     const { count: all } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("kind", "read").gte("created_at", dayAgo);
     if ((all || 0) >= envInt("LISTING_MAX_PER_DAY", 300)) return reply({ error: "busy" }, 429);
-    if (helloFirst(body) && helloBlocks(mine || 0, envInt("HOMES_FREE_READS", 2)) && !(await saidHello(admin, session, ipHash))) return reply({ error: "hello" }, 403);
+    if (helloFirst(body) && helloBlocks(mine || 0, envInt("HOMES_FREE_READS", 2)) && !(await saidHello(admin, session, body.browser))) return reply({ error: "hello" }, 403);
   } else if (!staff) {
     const token = String(body.token || "");
     if (!UUID.test(token) || /^[0-]+$/.test(token)) return reply({ error: "gone" }, 404);
@@ -2711,16 +2711,18 @@ export function publicAddressRoom(capLeft: number, webUsed: number, webCap: numb
 // deno-lint-ignore no-explicit-any
 /* Say hi first (David 2026-12-27): on the website, address lookups (HOMES_FREE_LOOKUPS homes a day free, default 0) and
    screenshot reads past HOMES_FREE_READS a day (default 2) wait until the visitor has sent the "Talk with Stephanie" form
-   (a web_leads row from this browser session or this internet address in the last 90 days). Typing a home in never asks.
+   (a web_leads row from this browser, by its own code in profile.homes_browser, or this tab's session, in the last 90 days;
+   not by internet address, so others on a shared office or home connection are still asked, David 2026-12-27). Typing a home in never asks.
    ON for everyone since David picked it (2026-12-27 card: "Hello before lookups"); HOMES_HELLO_FIRST=false turns it off
    (the page's ?hello=1 preview still asks on that visit). */
 // deno-lint-ignore no-explicit-any
 export function helloFirst(body: any) { return Deno.env.get("HOMES_HELLO_FIRST") !== "false" || (body && body.hello_preview === true); }
 export function helloBlocks(used: number, free: number) { return used >= Math.max(0, free); }
 // deno-lint-ignore no-explicit-any
-async function saidHello(admin: any, session: string, ipHash: string) {
+async function saidHello(admin: any, session: string, browser: unknown) {
   const since = new Date(Date.now() - 90 * 864e5).toISOString();
-  const or = [session ? `session_id.eq.${session}` : "", /^[0-9a-f]{32}$/.test(ipHash) ? `ip_hash.eq.${ipHash}` : ""].filter(Boolean).join(",");
+  const b = String(browser || "");
+  const or = [/^[0-9a-f-]{36}$/i.test(session) ? `session_id.eq.${session}` : "", /^[0-9a-f-]{36}$/i.test(b) ? `profile->>homes_browser.eq.${b}` : ""].filter(Boolean).join(",");
   if (!or) return false;
   const { data, error } = await admin.from("web_leads").select("id").or(or).gte("created_at", since).limit(1);
   if (error) { console.error("hello check failed", String(error.message || error).slice(0, 160)); return true; } // never lock people out on our error
@@ -2738,7 +2740,7 @@ async function addressPublic(req: Request, origin: string | null, body: any, rep
   const ipHash = await sha(ip + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
   const visitor = "ip:" + ipHash;
   const session = String(body.session || "");
-  const askHello = async () => helloFirst(body) && !(await saidHello(admin, /^[0-9a-f-]{36}$/i.test(session) ? session : "", ipHash));
+  const askHello = async () => helloFirst(body) && !(await saidHello(admin, session, body.browser));
   if (body.action === "check") {
     if (on && !cErr && room < 2) await noteLimit(admin, "limit_addr_month", null, visitor);
     return reply({ on: on && room >= 2, hello: on && room >= 2 && (await askHello()) });
