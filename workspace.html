@@ -1488,6 +1488,7 @@ body.newsite .calc-in label.f > .hint:empty, body.app .calc-in label.f > .hint:e
 .need-rate .results-head:not(.rate-free), .need-rate .highlights:not(.rate-free), .need-rate .table-wrap, .need-rate .charts, .need-rate .cobrand-row { display: none !important }
 /* "Did you know" notes: taped paper like the new website's "Recently added" box. Only in the staff workspace and client links (body.app). */
 .pts-cases { margin: 8px 0; padding-left: 1.2em } .pts-cases li { margin: 3px 0 }
+#pwTable .est, #rfTable .est { display: block; font-size: 13px; color: var(--muted); font-weight: 400 }
 .pts-note { margin: 24px 0 18px; max-width: 620px } .pts-note:empty { display: none }
 .fr-wrap { display: none; margin: 22px 0 6px }
 body.app .fr-wrap:not(:empty) { display: block }
@@ -2190,6 +2191,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section id="powerSec" class="calc-pane" hidden></section>
   <section id="bahSec" class="calc-pane" hidden></section>
   <section id="reinvestSec" class="calc-pane" hidden></section>
+  <section id="refiSec" class="calc-pane" hidden></section>
   <div class="what-if" id="whatIf" role="group" aria-label="What if" hidden></div>
   <div class="next-tool" id="nextTool" hidden></div>
   <section class="see-more" id="seeMore" hidden aria-label="Want to see more?"></section>
@@ -3715,13 +3717,14 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261222c"></script>
+<script src="calcs.js?v=20261227a"></script>
 <script src="calcs-site.js?v=20261222c"></script>
 <script src="calcs-site2.js?v=20261218b"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261221a"></script>
+<script src="compact.js?v=20261227a"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
+<script src="calcs-site4.js?v=20261227a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -6666,10 +6669,10 @@ function numbersFromLink(kind, base) {
    price (home price), down (down payment $), downpct (down payment %), income (yearly, before taxes), debts (monthly payments),
    savings (cash saved), value (current home value), balance (mortgage owed), currate (current mortgage rate), yearsleft,
    payment (current monthly payment), cash (cash to take out), loan (loan amount), rate (new loan rate), term (years),
-   rent (monthly), hoa (monthly), state (two letters). */
+   rent (monthly), hoa (monthly), bah (monthly housing allowance), monthly (money freed up each month), state (two letters). */
 const LINK_NUMS = { price: [10000, 1e8], down: [0, 1e8], downpct: [0, 100], income: [1000, 1e8], debts: [0, 1e6], savings: [0, 1e8],
   value: [10000, 1e8], balance: [0, 1e8], currate: [0.5, 25], yearsleft: [1, 40], payment: [50, 1e6], cash: [1000, 1e8],
-  loan: [10000, 1e8], rate: [0.5, 25], term: [1, 40], rent: [100, 1e6], hoa: [0, 1e5] };
+  loan: [10000, 1e8], rate: [0.5, 25], term: [1, 40], rent: [100, 1e6], hoa: [0, 1e5], bah: [100, 20000], monthly: [1, 1e6] };
 function plainFromLink(kind, d) {
   const p = new URLSearchParams(location.search), v = {};
   Object.entries(LINK_NUMS).forEach(([k, [lo, hi]]) => {
@@ -6693,6 +6696,10 @@ function plainFromLink(kind, d) {
   switch (kind) {
     case "aff": set("income", v.income); set("debts", v.debts); set("down", downUsd !== undefined ? downUsd : v.savings); set("rate", v.rate); set("term", v.term); set("hoa", v.hoa); break;
     case "cow": case "equity": buy(); break;
+    case "power": buy(); if (downUsd !== undefined) d.downPct = String(Math.round(downUsd)); break;
+    case "bah": set("bah", v.bah); set("rate", v.rate); set("term", v.term); set("hoa", v.hoa); break;
+    case "refi": set("bal", v.balance !== undefined ? v.balance : loan); set("curRate", v.currate !== undefined ? v.currate : v.rate); set("yrsLeft", v.yearsleft !== undefined ? v.yearsleft : v.term); break;
+    case "reinvest": set("monthly", v.monthly); set("lump", v.cash); break;
     case "rvb": case "invest": case "dscr": buy(); set("rent", v.rent); break;
     case "cash": buy(); set("liquid", v.savings); break;
     case "buydown": set("loan", loan); set("rate", v.rate); set("term", v.term); break;
@@ -6712,7 +6719,7 @@ function publicView() {
   if (embedded) document.body.classList.add("embed");
   if (newSite) document.body.classList.add("newsite");
   // The new website leaves out the loan comparison (a loan officer tool with many boxes); it stays on the current website
-  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k !== "points" && !["power", "bah", "reinvest"].includes(k) && ((k === "compare" && !newSite) || CALCS[k])).concat(newSite ? SITE_PREVIEW.filter((k) => CALCS[k]) : []) : [newSite && publicTool === "compare" ? "offers" : publicTool]; // the new website's loan comparison is the simpler Compare loan offers
+  const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k !== "points" && !["power", "bah", "reinvest"].includes(k) && ((k === "compare" && !newSite) || CALCS[k])).concat(newSite ? SITE_PREVIEW.filter((k) => CALCS[k] && !SITE4_HOLD.includes(k)) : []) : [newSite && publicTool === "compare" ? "offers" : publicTool]; // the new website's loan comparison is the simpler Compare loan offers
   // Short tab names for the 4 new-website calculators on the all-in-one page
   const SHORT = { keep: "Keep or sell", dscr: "Rent covers payment?", heloc: "HELOC vs cash-out", buydown: "Temporary buydown", offers: "Compare loan offers", close: "Cash to close", points: "Pay points?" };
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
