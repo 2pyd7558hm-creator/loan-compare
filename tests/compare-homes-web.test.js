@@ -197,6 +197,8 @@ const LISTINGS = [
     await p3.waitForSelector("#homesPub .ah-found", { timeout: 8000 }).catch(() => {});
     const lead = sent.find((b) => b.mode === "lead"), tt = await p3.$eval("#tText", (e) => e.textContent.replace(/\s+/g, " ").trim());
     ok(lead && lead.public && lead.consent === true && lead.consent_text === tt && lead.calculator === "Compare homes" && lead.first_name === "Jordan" && lead.session, "hello goes as a website lead with the exact consent wording");
+    const bid = await p3.evaluate(() => localStorage.getItem("tmc_homes_browser"));
+    ok(bid && lead && lead.profile && lead.profile.homes_browser === bid && sent.filter((x) => x.mode === "listing" || (x.mode === "address" && x.action === "check")).every((x) => x.browser === bid), "the hello is remembered for this browser (its own code), not the internet connection");
     ok(lead && /look up 1190 Willow Ln/.test(lead.summary) && /4821 Aspen Ct/.test(lead.conversation), "Stephanie sees why they said hi and their homes");
     await p3.waitForTimeout(500);
     ok(!(await p3.$("#homesPub .ah-hello")) && await p3.$("#homesPub .ah-found") && !/after you say hi/.test(await p3.textContent("#homesPub .chm-thumbs")), "after the hello the lookup and the waiting read carry on");

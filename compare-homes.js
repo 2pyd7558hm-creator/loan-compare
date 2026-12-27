@@ -240,6 +240,8 @@
   let tsTok = "", tsWidget = null, pubVerified = false, pubFirst = null;
   // ?hello=1 on the website page: try the "say hi first" step before it is switched on for everyone (HOMES_HELLO_FIRST)
   const HELLO_PREV = /[?&]hello=1\b/.test(location.search);
+  // This browser's own code for "already said hi" (David 2026-12-27: per browser, not per internet connection), kept between visits
+  const homesBrowser = (() => { try { let v = localStorage.getItem("tmc_homes_browser"); if (!v) { v = crypto.randomUUID(); localStorage.setItem("tmc_homes_browser", v); } return v; } catch (e) { return pubSession; } })();
   function tsLoad() {
     if (window.turnstile) { tsRender(); return; }
     window.tmcHomesTs = tsRender;
@@ -254,7 +256,7 @@
   async function pubPost(payload) {
     await waitHuman();
     const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
-      body: JSON.stringify({ mode: "listing", public: true, session: pubSession, turnstile: pubVerified ? "" : tsTok, hello_preview: HELLO_PREV || undefined, ...payload }) });
+      body: JSON.stringify({ mode: "listing", public: true, session: pubSession, turnstile: pubVerified ? "" : tsTok, hello_preview: HELLO_PREV || undefined, browser: homesBrowser, ...payload }) });
     const j = await r.json().catch(() => ({ error: "server" }));
     if (j && j.home) pubVerified = true;
     if (j && j.error === "human_check") { pubVerified = false; tsTok = ""; try { if (window.turnstile && tsWidget !== null) window.turnstile.reset(tsWidget); } catch (e) { /* fine */ } }
@@ -804,7 +806,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     if (isPub()) {
       if (payload.action === "check") {
         const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
-          body: JSON.stringify({ mode: "address", public: true, action: "check", session: pubSession, hello_preview: HELLO_PREV || undefined }) });
+          body: JSON.stringify({ mode: "address", public: true, action: "check", session: pubSession, browser: homesBrowser, hello_preview: HELLO_PREV || undefined }) });
         return r.json().catch(() => ({ error: "server" }));
       }
       return pubCall({ mode: "address", ...payload });
@@ -919,7 +921,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
         body: JSON.stringify({ public: true, session: pubSession, mode: "lead", source: "calculator", calculator: "Compare homes", turnstile: pubVerified ? "" : tsTok,
           first_name: name, phone, email, best_time: "", summary: `Said hi on Compare homes (${why}). ${sm.short}`.slice(0, 800),
           conversation: `They said hi on the website's Compare homes page so we could look up homes for them (${why}).\n\n${sm.text}`,
-          profile: null, consent: true, consent_text: tt.textContent.replace(/\s+/g, " ").trim(), page_url: link }) });
+          profile: { homes_browser: homesBrowser }, consent: true, consent_text: tt.textContent.replace(/\s+/g, " ").trim(), page_url: link }) });
       j = await r.json().catch(() => ({}));
     } catch (e) { j = { error: "network" }; }
     helloBusy = false;
