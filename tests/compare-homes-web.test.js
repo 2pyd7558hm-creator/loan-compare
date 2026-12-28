@@ -36,7 +36,7 @@ const LISTINGS = [
     if (b.mode === "lead") { leads.push(b); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }); }
     return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
   });
-  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes");
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes&stay=1");
   await page.waitForSelector("#homesPub .chm", { timeout: 15000 });
   ok(/Compare homes/.test(await page.textContent(".intro h1")), "page title says Compare homes");
   ok(!(await page.isVisible("#hubSec")), "no calculator tabs on this page");
@@ -120,7 +120,7 @@ const LISTINGS = [
       if (b.mode === "address") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ home: { found: true, listed: true, address: "1190 Willow Ln, Erie, CO 80516", price: 510000, taxes: 3480, hoa: 0, beds: 4, baths: 2.5, sqft: 2100, new_build: false } }) });
       return r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     });
-    await p2.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes");
+    await p2.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes&stay=1");
     await p2.waitForSelector("#homesPub .ah-two", { timeout: 15000 }); await p2.waitForTimeout(600);
     if (!on) {
       ok(await p2.isVisible("#chmTP") && !(await p2.$("#chmAddr")), "lookups off: 'Type it in' card beside 'Snap the listing'");
@@ -172,7 +172,7 @@ const LISTINGS = [
       if (b.mode === "listing") return (++rd > 1 && !said) ? j({ error: "hello" }, 403) : j({ home: rd === 1 ? LISTINGS[0] : { ...LISTINGS[0], address: "88 Elm St, Parker, CO", price: 450000, look: null } });
       return j({});
     });
-    await p3.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes&hello=1");
+    await p3.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes&hello=1&stay=1");
     await p3.waitForSelector("#homesPub .ah-two", { timeout: 15000 }); await p3.waitForTimeout(600);
     ok(/quick hello first/.test(await p3.textContent("#homesPub .ah-two")), `${vp.phone ? "phone" : "computer"}: address card says a quick hello comes first`);
     if (!vp.phone) await p3.screenshot({ path: path.join(OUT, "hello-0-card.png") });
@@ -207,7 +207,7 @@ const LISTINGS = [
     await p3.screenshot({ path: path.join(OUT, `hello-2-after${vp.phone ? "-phone" : ""}.png`) });
     if (!vp.phone) { // "Rather not?" goes to typing it in
       const p4 = await c3.newPage(); said = false; rd = 5;
-      await p4.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes&hello=1");
+      await p4.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=homes&hello=1&stay=1");
       await p4.evaluate(() => localStorage.clear()); await p4.reload();
       await p4.waitForSelector("#chmAddr", { timeout: 15000 }); await p4.waitForTimeout(500);
       await p4.fill("#chmAddr", "1190 Willow Ln, Erie, CO"); await p4.click('#homesPub [data-act="lookup"]'); await p4.waitForSelector("#homesPub .ah-hello");

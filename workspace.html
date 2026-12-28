@@ -14,6 +14,31 @@
   if (!allowed) { document.documentElement.style.display = "none"; if (window.stop) window.stop(); throw new Error("framing blocked"); }
 })();
 </script>
+<script>
+/* A bare calculator link opened by someone who isn't signed in goes to that calculator's page on our website (David 2026-12-27).
+   Runs before anything draws. The rest of the address goes along (campaign tags, plain numbers like &price=), and the website hands
+   it to the calculator. Stays here: calculators inside a page (embed=1 or any frame), signed-in staff, client links (?c=), an agent's
+   page (&partner=), our own pages that ask to stay (&stay=1, e.g. a client's home report), and "Copy a link to my numbers" (&n=: the website cuts each value at 40
+   characters, which would lose the numbers). The staff loan comparison (tool=compare)
+   has no page of its own, so it goes to the simpler Compare loan offers (David picked this 2026-12-27). */
+(function () {
+  var PAGES = { all: "", aff: "how-much-can-i-afford", rvb: "rent-vs-buy", cow: "cost-of-waiting", close: "cash-to-close", offers: "compare-loan-offers", compare: "compare-loan-offers",
+    points: "should-i-pay-points", buydown: "temporary-buydown", arm: "arm-vs-fixed", cash: "cash-vs-financing", heloc: "heloc-vs-cash-out",
+    debt: "debt-consolidation", amort: "pay-off-faster", equity: "home-equity-growth", keep: "keep-or-sell", invest: "rental-income", dscr: "dscr",
+    power: "buying-power", bah: "military-housing-allowance", refi: "when-to-refinance", reinvest: "payment-savings", homes: "compare-homes" };
+  if (window.top !== window.self) return;
+  var q = new URLSearchParams(location.search), tool = q.get("tool");
+  if (!tool || ["embed", "c", "partner", "stay", "n"].some(function (k) { return q.has(k); })) return;
+  var has = function (k) { return Object.prototype.hasOwnProperty.call(PAGES, k); };
+  if (tool === "all" && has(q.get("t"))) tool = q.get("t"); // one calculator picked on the all-in-one page
+  if (!has(tool)) return;
+  try { if (localStorage.getItem("sb-qrtyewmkarwtphcoqlko-auth-token")) return; } catch (e) { /* storage blocked: not signed in */ }
+  ["tool", "site", "t"].forEach(function (k) { q.delete(k); });
+  var rest = q.toString();
+  if (window.stop) window.stop();
+  location.replace("https://www.thatmortgagecouple.com/calculators/" + (PAGES[tool] ? PAGES[tool] + "/" : "") + (rest ? "?" + rest : "") + location.hash);
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
 <link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
