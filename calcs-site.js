@@ -134,6 +134,11 @@ function wireEstimates(sec, d, kindOf, only) {
     if (!one && !all) return;
     ev.preventDefault(); ev.stopPropagation();
     (one ? [one.dataset.est] : keys.filter((k) => !(+d[k] > 0) || d.est[k])).forEach(fill);
+    // Cost of waiting: today's rate is in but "Rate if you wait" is empty. Fill it 0.5% under today's, as when a rate is typed (2026-12-28)
+    if (all && "rateLater" in d && +d.rate > 0 && !(+d.rateLater > 0)) {
+      d.laterAuto = true; filling = true;
+      sec.querySelector('input[data-k="rate"]:not([data-list])').dispatchEvent(new Event("input", { bubbles: true })); filling = false;
+    }
   };
   // Typing a rate yourself replaces the estimate (before the calculator recomputes)...
   const onType = (ev) => { const k = ev.target.dataset && ev.target.dataset.k; if (!filling && keys.includes(k)) delete d.est[k]; };

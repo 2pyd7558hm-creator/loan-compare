@@ -3779,7 +3779,7 @@ render();
 </script>
 
 <script src="calcs.js?v=20261227a"></script>
-<script src="calcs-site.js?v=20261222c"></script>
+<script src="calcs-site.js?v=20261228a"></script>
 <script src="calcs-site2.js?v=20261218b"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261228a"></script>
@@ -6757,7 +6757,8 @@ function plainFromLink(kind, d) {
   const buy = () => { set("price", price); home(price); if (dp !== undefined && dp <= 100) set("downPct", dp); set("rate", v.rate); set("term", v.term); set("hoa", v.hoa); };
   switch (kind) {
     case "aff": set("income", v.income); set("debts", v.debts); set("down", downUsd !== undefined ? downUsd : v.savings); set("rate", v.rate); set("term", v.term); set("hoa", v.hoa); break;
-    case "cow": case "equity": buy(); break;
+    case "cow": buy(); if (v.rate !== undefined) d.rateLater = r2(v.rate - 0.5); break; // the rate if you wait starts 0.5% under today's, same as when the rate is typed
+    case "equity": buy(); break;
     case "power": buy(); if (downUsd !== undefined) d.downPct = String(Math.round(downUsd)); break;
     case "bah": set("bah", v.bah); set("rate", v.rate); set("term", v.term); set("hoa", v.hoa); break;
     case "refi": set("bal", v.balance !== undefined ? v.balance : loan); set("curRate", v.currate !== undefined ? v.currate : v.rate); set("yrsLeft", v.yearsleft !== undefined ? v.yearsleft : v.term); break;

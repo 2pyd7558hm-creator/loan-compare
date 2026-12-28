@@ -61,6 +61,13 @@ let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m,
   // The estimate line still prints
   { const page = await open(PHONE, "tool=cow&site=new&embed=1&price=450000"); await page.emulateMedia({ media: "print" }); ok(await page.isVisible(".intro .sample"), "printed: the line is at the top too"); await page.context().close(); }
 
+  // Cost of waiting: a link that brings today's rate opens with results; "Estimate my rate" fills an emptied "Rate if you wait" and keeps the typed rate
+  { const page = await open(PHONE, "tool=cow&site=new&embed=1&price=450000&rate=6.5"), val = (k) => page.inputValue(`#cowSec input[data-k="${k}"]`);
+    ok((await val("rateLater")) === "6" && await page.isVisible("#cowHl .hl .v"), "cost of waiting: a link with today's rate shows results", await val("rateLater"));
+    await page.fill('#cowSec input[data-k="rateLater"]', ""); ok(!(await page.isVisible("#cowHl")), "cost of waiting: emptied rate if you wait hides results");
+    await page.click("#cowSec [data-est-all]"); ok((await val("rate")) === "6.5" && (await val("rateLater")) === "6" && await page.isVisible("#cowHl .hl .v"), "cost of waiting: Estimate my rate fills it, today's typed rate stays", [await val("rate"), await val("rateLater")]);
+    await page.fill('#cowSec input[data-k="rate"]', "7"); ok((await val("rateLater")) === "6.5", "cost of waiting: and it follows today's rate again"); await page.context().close(); }
+
   // Loading: nothing but a quiet line until the calculator is ready
   for (const q of ["tool=rvb&site=new&embed=1", "tool=homes&embed=1", "tool=rvb&site=new"]) {
     const page = await open(PHONE, q, { slow: /\/(calcs|compare-homes)\.js/ }); await page.waitForTimeout(1300);
