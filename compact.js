@@ -170,6 +170,22 @@ function chatLink(q) {
 // Show a spot in the calculator: inside the website, the website page scrolls to it (see tmcScrollTo in workspace.html)
 const showSpot = (el) => typeof window.tmcScrollTo === "function" ? window.tmcScrollTo(el) : (el.scrollIntoView({ block: "start" }), false);
 
+// Inside the website, the "not a rate quote" line sits with the numbers instead of at the top of the page (David 2026-12-28).
+// It's the last line of the answer card, and is put back each time the calculator redraws the card (before the screen updates).
+// Rent vs buy's card is a full phone screen tall, so there it goes right under the headline.
+const EST_NOTE = "Estimates · not a rate quote";
+function estOnAnswer(ans) {
+  const put = () => {
+    const card = ans.querySelector(".hl"); ans.closest(".compact").classList.toggle("no-answer", !card); // no card to sit on: the line under the buttons shows instead
+    if (!card || card.querySelector(".est-note")) return;
+    const p = document.createElement("p"); p.className = "est-note"; p.textContent = EST_NOTE;
+    if (card.classList.contains("rvb-hero")) (card.querySelector(":scope > .s") || card.querySelector(":scope > .v")).after(p); else card.appendChild(p);
+  };
+  if (ans._estMo) ans._estMo.disconnect();
+  (ans._estMo = new MutationObserver(put)).observe(ans, { childList: true, subtree: true });
+  put();
+}
+
 function compactCalc(sec, kind, d) {
   const cfg = COMPACT[kind];
   if (!cfg || !document.body.classList.contains("newsite") || sec.querySelector(".c-in")) return;
@@ -182,7 +198,7 @@ function compactCalc(sec, kind, d) {
 
   // 1. Everything before the results (headings, notes, input panels) goes into the Fine-tune drawer
   const box = document.createElement("div"); box.className = "c-in";
-  const go = `<div class="c-go"><button type="button" class="btn primary big c-see">See my results</button>${full ? '<button type="button" class="btn c-simple">Back to the simple view</button>' : `<button type="button" class="btn c-more" aria-label="${cfg.moreText || "Adjust loan details"}: show every number this calculator uses">${cfg.moreText || "Adjust loan details"}</button>`}<span class="c-miss" role="status"></span></div>`;
+  const go = `<div class="c-go"><button type="button" class="btn primary big c-see">See my results</button>${full ? '<button type="button" class="btn c-simple">Back to the simple view</button>' : `<button type="button" class="btn c-more" aria-label="${cfg.moreText || "Adjust loan details"}: show every number this calculator uses">${cfg.moreText || "Adjust loan details"}</button>`}<span class="c-miss" role="status"></span>${embedded ? `<p class="est-note est-wait">${EST_NOTE}</p>` : ""}</div>`;
   box.innerHTML = full
     ? `<div class="c-full-bar"><p><strong>All the details.</strong> These are every number the results use. Most start at typical amounts, so change any you know. Tap <span class="info static">i</span> to see what a box means.</p><button type="button" class="c-simple">Back to the simple view</button></div><div class="c-fine c-all"></div>${go}`
     : `<div class="panel fields calc-in c-main"></div>${go}<div class="c-fine" hidden></div>`;
@@ -217,6 +233,11 @@ function compactCalc(sec, kind, d) {
   const ans = (cfg.answer && sec.querySelector(cfg.answer)) || sec.querySelector(".highlights");
   if (ans) {
     ans.classList.add("c-answer");
+    if (embedded) {
+      estOnAnswer(ans);
+      // Figures that show even before there's a rate ("Your equity", "What this rent supports") get the line too
+      sec.querySelectorAll(".highlights.rate-free").forEach((h) => h.insertAdjacentHTML("afterend", `<p class="est-note est-free">${EST_NOTE}</p>`));
+    }
     ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>${cfg.chatTitle || "Keep going in our chat"}</h3><div class="c-chips"></div></div>`); // "Change my answers" / second "Adjust loan details" links dropped (plan 2026-12-21): the boxes sit right above
     // Answer first: the rate prompt (if any), the answer's heading, the answer and the chat questions sit right under the questions
     const head = ans.previousElementSibling && ans.previousElementSibling.classList.contains("results-head") ? ans.previousElementSibling : null;

@@ -40,6 +40,25 @@
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* Calculator links (?tool=): keep the page out of sight until the calculator is set up, so visitors never see the generic
+   loan comparison page or staff switches flash by first (David 2026-12-28). tmcToolReady() shows it. visibility, not display:
+   the layout still has its real height, so the website's frame is sized right. If a script can't load, the visitor gets a
+   plain message with Stephanie's number instead of a half-built page. */
+(function () {
+  if (!new URLSearchParams(location.search).get("tool")) return;
+  var root = document.documentElement, slow;
+  root.classList.add("tool-loading"); if (/[?&]embed=1(&|$)/.test(location.search)) root.classList.add("tool-embed");
+  window.tmcToolReady = function () { clearTimeout(slow); root.classList.remove("tool-loading"); };
+  function stuck() {
+    var w = document.getElementById("toolWait"); if (!w || !root.classList.contains("tool-loading")) return;
+    root.classList.add("tool-stuck");
+    w.innerHTML = "This calculator didn't finish loading. Please refresh the page, or call or text Stephanie at <a href=\"tel:+13039316776\">(303) 931-6776</a>.";
+  }
+  slow = setTimeout(stuck, 20000); // still loading after 20 seconds; it still opens if the rest arrives
+  window.addEventListener("load", function () { setTimeout(stuck, 2000); });
+})();
+</script>
 <link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
 <link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
 <meta name="description" content="Compare mortgage options side by side: monthly payment, cash to close, total cost and break-even. From That Mortgage Couple, powered by Xpert Home Lending, Inc.">
@@ -547,6 +566,12 @@ body.readonly .cash-steps, body.readonly .cs-open { display: none }
 .list-h { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
 .ai-note { font-size: 12px; color: var(--muted); margin: -8px 0 12px }
 body.readonly .staff-only, body.readonly .fee-x { display: none }
+/* While a calculator link loads (see tmcToolReady at the top): a quiet line, only if it takes more than half a second */
+.tool-wait { display: none }
+html.tool-loading body { visibility: hidden } html.tool-loading.tool-embed body { background: transparent }
+html.tool-loading .tool-wait { display: block; visibility: visible; position: absolute; top: 40px; left: 16px; right: 16px; text-align: center; font-size: 16px; color: #55606A; animation: toolWait .2s .5s both }
+html.tool-loading .tool-wait a { color: #167f80; font-weight: 600 }
+@keyframes toolWait { from { opacity: 0 } to { opacity: 1 } }
 /* Public calculators (?tool=...): anyone can use them, nothing is saved. ?embed=1 drops the logo bar when the page sits inside thatmortgagecouple.com */
 body.public .staff-only, body.public #ws, body.public .fee-x { display: none }
 body.embed .brandbar { display: none }
@@ -1431,6 +1456,17 @@ body.readonly .next-tool:not([hidden]) { display: flex; justify-content: flex-en
 @media print { .sw-dots, .sw-tip-box { display: none !important } .table-wrap.can-swipe { -webkit-mask-image: none; mask-image: none } }
 .top-print { display: none; float: right; align-items: center; gap: 7px; margin: 0 0 8px 12px }
 /* One Print button per page (plan 2026-12-21): the one in Next steps. The top one stays only as the target of staff's Print chip */
+/* "Estimates · not a rate quote" on the website's calculators (David 2026-12-28): off the top, onto the answer itself. It sits under
+   the buttons until the results open. The top line steps aside only where compact.js has put the new ones in (body.est-moved). */
+.est-note { font-size: 14px; font-weight: 600; line-height: 1.4; color: #55606A; margin: 10px 0 0 }
+.est-wait { display: none; flex-basis: 100% } .compact:is(.need-main, .need-rate, .no-answer) .est-wait { display: block }
+.est-free { display: none; margin: 0 0 14px } .compact.need-rate:not(.need-main) .est-free { display: block }
+@media screen {
+  body.embed.est-moved .intro { display: none }
+  /* Compare homes: the results already say it, so the line sits at the top of the disclosures */
+  body.homes-pub.embed .intro .sample { display: none } body.homes-pub.embed .disclosure .est-line { display: block }
+  body.homes-pub.embed .intro:not(:has(.th-site)) { display: none } /* nothing left up there once the two homes drawing goes */
+}
 /* Next steps on public calculators (plan 2026-12-21): one big chat button, Copy link and Print as small round icons beside it;
    on the new website "Talk this over with Stephanie" (the contact form) becomes a quiet text link under them */
 body.public #linkBtn .bt, body.public #printBtn .bt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
@@ -1897,7 +1933,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
 <meta name="robots" content="noindex">
 </head>
 <body>
-
+<div class="tool-wait" id="toolWait" role="status">Loading the calculator…</div>
 
 <!-- Required on any written estimate made for one person, before they have an official Loan Estimate: Reg Z 1026.19(e)(2)(ii).
      Exact words, top of the first page, 12-point or bigger. Don't reword, shrink, move or hide it. Same sentence as loan-check.html. -->
@@ -3746,7 +3782,7 @@ render();
 <script src="calcs-site.js?v=20261222c"></script>
 <script src="calcs-site2.js?v=20261218b"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261227a"></script>
+<script src="compact.js?v=20261228a"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
@@ -3886,6 +3922,7 @@ function showCalc() {
     const sp = document.createElement("span"); sp.className = "lab"; l.insertBefore(sp, t); sp.appendChild(t);
   });
   if (document.body.classList.contains("newsite") && typeof compactCalc === "function") compactCalc($(c.kind + "Sec"), c.kind, c.data);
+  document.body.classList.toggle("est-moved", !!document.querySelector(`#${c.kind}Sec .est-wait`)); // the top "not a rate quote" line stays wherever the new ones aren't
   placeExample(c.kind);
   drawIntro(); drawTabs(); queueState(); noFeesWarn();
 }
@@ -6816,12 +6853,14 @@ function homesPublicView() {
 /* ---- Start ---- */
 (async function start() {
   lock(true);
-  if (publicTool === "homes") return homesPublicView();
+  if (publicTool === "homes") return homesPublicView(); // compare-homes.js shows the page once it has drawn
   if (publicTool && (publicTool === "all" || publicTool === "compare" || CALCS[publicTool])) {
     // Staff who open the Calculators tab (signed in, not inside the website) keep the tab row to get back
     if (!embedded) sb.auth.getSession().then(({ data }) => { if (data && data.session) { document.body.classList.add("staff-tabs"); if (file) drawTabs(); } }).catch(() => {});
-    return publicView();
+    publicView();
+    return tmcToolReady();
   }
+  if (publicTool) tmcToolReady(); // not a calculator we have: carry on to the sign-in page
   if (clientToken) return clientView();
   const { data } = await sb.auth.getSession();
   if (linkType === "invite" || linkType === "recovery") { show("vSetPw"); return; }
@@ -7024,7 +7063,7 @@ onScrollLayout();
 <script src="agent-cobrand.js?v=20261222c"></script>
 <script src="road.js?v=20261222b"></script>
 <script src="my-version.js?v=20261222a"></script>
-<script src="compare-homes.js?v=20261227j"></script>
+<script src="compare-homes.js?v=20261228a"></script>
 <script src="decide-together.js?v=20261222g"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
