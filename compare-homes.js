@@ -1312,6 +1312,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     const ts = document.createElement("div"); ts.id = "chmTs"; ts.className = "chm-ts"; box.querySelector(".chm-box").appendChild(ts);
     pubScenario();
     await loadSaved(); draw();
+    if (window.tmcToolReady) tmcToolReady(); // the page stays out of sight until now (workspace.html)
     tsLoad(); addrCheck();
     if (typeof ratesReady !== "undefined" && ratesReady.then) ratesReady.then(() => { if (!pub.rateTyped) { pubScenario(); draw(); } });
   }
