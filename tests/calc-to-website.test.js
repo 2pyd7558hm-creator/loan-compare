@@ -34,7 +34,9 @@ const PAGES = { aff: "how-much-can-i-afford", rvb: "rent-vs-buy", cow: "cost-of-
   await goes("tool=compare", WWW + "compare-loan-offers/"); await goes("tool=all&t=compare", WWW + "compare-loan-offers/");
   await goes("tool=compare&site=new", WWW + "compare-loan-offers/");
   await goes("tool=rvb&site=new&from=down-payment-d30&utm_source=surefire&utm_campaign=a%20b", WWW + "rent-vs-buy/?from=down-payment-d30&utm_source=surefire&utm_campaign=a+b", "campaign tags go along");
-  await goes("tool=aff&site=new&income=120000&down=40000&state=CO", WWW + "how-much-can-i-afford/?income=120000&down=40000&state=CO", "plain numbers go along");
+  // For now links that carry numbers stay: the website's Google Analytics would receive them (2026-12-28)
+  { const src = fs.readFileSync(path.join(ROOT, "workspace.html"), "utf8"), names = [...src.match(/const LINK_NUMS = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): \[/g)].map((m) => m[1]).concat("state");
+    ok(names.length === 20, "every plain name is known", names); for (const n of names) await stays(out, `tool=aff&site=new&from=x-1&${n}=${n === "state" ? "CO" : 6}`, `a link with ${n}= stays`); }
   await goes("from=x-1&tool=dscr", WWW + "dscr/?from=x-1", "tag before the tool name goes along");
 
   await stays(out, "tool=rvb&site=new&embed=1", "embed=1 stays");
@@ -52,10 +54,10 @@ const PAGES = { aff: "how-much-can-i-afford", rvb: "rent-vs-buy", cow: "cost-of-
   // Read the frame's src, not the page inside it: now and then (about 1 in 20) Chromium keeps the frame's first address after the
   // website's calc-pass.js has added the numbers. That is the website's to fix (reported 2026-12-27).
   if (LIVE) { const todo = Object.entries(PAGES); await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) {
-    const [k, slug] = todo.shift(), p = await out.newPage(); await p.goto(HERE + "tool=" + k + "&price=612000&from=test-tag").catch(() => {});
-    await p.waitForFunction(() => /price=/.test((document.querySelector("iframe.calcframe") || {}).src || ""), null, { timeout: 15000 }).catch(() => {});
+    const [k, slug] = todo.shift(), p = await out.newPage(); await p.goto(HERE + "tool=" + k + "&from=test-tag").catch(() => {});
+    await p.waitForFunction(() => /from=/.test((document.querySelector("iframe.calcframe") || {}).src || ""), null, { timeout: 15000 }).catch(() => {});
     const src = await p.evaluate(() => (document.querySelector("iframe.calcframe") || {}).src || "").catch(() => ""), q = new URLSearchParams(src.split("?")[1]);
-    ok(p.url().startsWith(WWW + slug + "/?") && q.get("tool") === k && q.get("embed") === "1" && q.get("price") === "612000", `live: ${slug} holds ${k} and is handed the numbers`, src);
+    ok(p.url().startsWith(WWW + slug + "/?") && q.get("tool") === k && q.get("embed") === "1" && q.get("from") === "test-tag", `live: ${slug} holds ${k} and is handed the tag`, src);
     await p.close();
   } })); }
   await browser.close(); console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);

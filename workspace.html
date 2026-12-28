@@ -16,7 +16,7 @@
 </script>
 <script>
 /* A bare calculator link opened by someone who isn't signed in goes to that calculator's page on our website (David 2026-12-27).
-   Runs before anything draws. The rest of the address goes along (campaign tags, plain numbers like &price=), and the website hands
+   Runs before anything draws. The rest of the address goes along (campaign tags), and the website hands
    it to the calculator. Stays here: calculators inside a page (embed=1 or any frame), signed-in staff, client links (?c=), an agent's
    page (&partner=), our own pages that ask to stay (&stay=1, e.g. a client's home report), and "Copy a link to my numbers" (&n=: the website cuts each value at 40
    characters, which would lose the numbers). The staff loan comparison (tool=compare)
@@ -29,6 +29,9 @@
   if (window.top !== window.self) return;
   var q = new URLSearchParams(location.search), tool = q.get("tool");
   if (!tool || ["embed", "c", "partner", "stay", "n"].some(function (k) { return q.has(k); })) return;
+  // Links that carry the visitor's numbers stay here for now: the website's Google Analytics would receive them in the address
+  // (2026-12-28). Remove this line once the website keeps them out of what it reports. Same names as LINK_NUMS below, plus state.
+  if (["price", "down", "downpct", "income", "debts", "savings", "value", "balance", "currate", "yearsleft", "payment", "cash", "loan", "rate", "term", "rent", "hoa", "bah", "monthly", "state"].some(function (k) { return q.has(k); })) return;
   var has = function (k) { return Object.prototype.hasOwnProperty.call(PAGES, k); };
   if (tool === "all" && has(q.get("t"))) tool = q.get("t"); // one calculator picked on the all-in-one page
   if (!has(tool)) return;
