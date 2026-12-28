@@ -57,7 +57,7 @@ const seen = (page) => page.evaluate(() => { const e = document.getElementById("
     await page.route("**/rest/v1/rpc/get_shared_comparison", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
     await page.goto("https://compare.thatmortgagecouple.com/workspace.html?c=11111111-2222-4333-8444-555555555555&notrack=1"); await page.waitForSelector("#vClientMissing:not([hidden])");
     ok(!(await seen(page)).on, "link that's turned off: not shown");
-    await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=compare"); await page.waitForTimeout(1500);
+    await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=compare&stay=1"); await page.waitForTimeout(1500);
     ok(!(await seen(page)).on, "public calculator: not shown");
     await page.emulateMedia({ media: "print" }); ok(!(await seen(page)).on, "public calculator printout: not shown"); await ctx.close(); }
   await browser.close(); console.log(failed() ? `\n${failed()} FAILED` : "\nall passed"); process.exit(failed() ? 1 : 0);
