@@ -26,27 +26,34 @@ async function readRows(admin: any, now: Date): Promise<Rows> {
   const month = new Date(now.getTime() - 30 * 864e5).toISOString();
   // The database hands back at most 1,000 rows at a time
   // deno-lint-ignore no-explicit-any
-  const all = async (table: string, cols: string, order: string, since?: string): Promise<any[]> => {
+  const all = async (table: string, cols: string, order: string, since?: string, from = month): Promise<any[]> => {
     // deno-lint-ignore no-explicit-any
     const out: any[] = [];
     for (let i = 0; ; i += 1000) {
       let q = admin.from(table).select(cols).order(order).range(i, i + 999);
-      if (since) q = q.gte(since, month);
+      if (since) q = q.gte(since, from);
       const { data, error } = await q;
       if (error) throw new Error(`${table}: ${error.message}`);
       out.push(...data);
       if (data.length < 1000) return out;
     }
   };
-  const [clients, views, questions, homes, versions, asks] = await Promise.all([
+  // The month so far (Compare homes cost, from the 1st) can reach further back than 30 days on the 31st
+  const since40 = new Date(now.getTime() - 40 * 864e5).toISOString();
+  const [clients, views, questions, homes, versions, asks, reads, leads] = await Promise.all([
     all("comparisons", "id, client_name, client_code, archived, data", "id"),
     all("comparison_views", "id, comparison_id, visitor, started_at, seconds, live_seconds, tabs, actions", "id", "started_at"),
     all("plan_questions", "id, comparison_id, visitor, question, follow_up, created_at", "id", "created_at"),
     all("compare_homes", "comparison_id, homes, visitor, sent_at, preapprove_at, updated_at", "comparison_id", "updated_at"),
     all("client_versions", "comparison_id, version, updated_at", "comparison_id", "updated_at"),
     all("more_asks", "comparison_id, kind, visitor, asked_at", "asked_at", "asked_at"),
+    all("listing_reads", "id, comparison_id, visitor, kind, created_at", "id", "created_at", since40),
+    // Website leads: only the time, the short summary and the Compare homes browser mark, never names or contact details
+    all("web_leads", "id, created_at, summary, profile->homes_browser", "id", "created_at", since40),
   ]);
-  return { clients, views, questions, homes, versions, asks };
+  // deno-lint-ignore no-explicit-any
+  const leadRows = leads.map((l: any) => ({ created_at: l.created_at, summary: l.summary, profile: l.homes_browser ? { homes_browser: l.homes_browser } : null }));
+  return { clients, views, questions, homes, versions, asks, reads, leads: leadRows };
 }
 
 async function handle(req: Request): Promise<Response> {
