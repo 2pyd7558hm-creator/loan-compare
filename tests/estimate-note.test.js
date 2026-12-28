@@ -68,6 +68,15 @@ let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m,
     await page.click("#cowSec [data-est-all]"); ok((await val("rate")) === "6.5" && (await val("rateLater")) === "6" && await page.isVisible("#cowHl .hl .v"), "cost of waiting: Estimate my rate fills it, today's typed rate stays", [await val("rate"), await val("rateLater")]);
     await page.fill('#cowSec input[data-k="rate"]', "7"); ok((await val("rateLater")) === "6.5", "cost of waiting: and it follows today's rate again"); await page.context().close(); }
 
+  // ARM vs fixed: after the fixed rate is estimated, the page says the ARM rate is still needed, and never fills one in
+  for (const how of ["estimate", "typed"]) { const page = await open(PHONE, "tool=arm&site=new&embed=1&loan=400000"), ask = "#armSec [data-rateask]", arm = '#armSec input[data-k="armRate"]';
+    ok(/let us estimate one/.test(await page.innerText(ask)), `arm ${how}: starts by asking for a rate or an estimate`);
+    how === "typed" ? await page.fill('#armSec input[data-k="fixedRate"]', "6.5") : await page.click("#armSec [data-est-all]");
+    const t = await page.innerText(ask); ok(/^Now type the ARM starting rate/.test(t) && !/let us estimate/.test(t) && !(await page.isVisible("#armSec [data-est-all]")) && (await page.inputValue(arm)) === "", `arm ${how}: then asks for the ARM rate`, t);
+    if (OUT) await page.locator("#armSec").screenshot({ path: `${OUT}/arm-${how}.png` });
+    await page.fill(arm, "5.875"); ok(await page.isVisible("#armHl .hl .v") && !(await page.isVisible(ask)), `arm ${how}: results open once it's typed`);
+    await page.fill('#armSec input[data-k="fixedRate"]', ""); await page.fill(arm, ""); ok(await page.isVisible("#armSec [data-est-all]") && /let us estimate one/.test(await page.innerText(ask)), `arm ${how}: both emptied, back to the first prompt`); await page.context().close(); }
+
   // Loading: nothing but a quiet line until the calculator is ready
   for (const q of ["tool=rvb&site=new&embed=1", "tool=homes&embed=1", "tool=rvb&site=new"]) {
     const page = await open(PHONE, q, { slow: /\/(calcs|compare-homes)\.js/ }); await page.waitForTimeout(1300);

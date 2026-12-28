@@ -52,6 +52,13 @@ function siteify(kind, spec) {
       const need = spec.need ? spec.need(d) : spec.rateKeys;
       const has = need.every((k) => rateIs(d[k]));
       rateGate(sec, has);
+      // A rate we don't estimate is still missing (ARM vs fixed): the prompt asks for that one, without the Estimate button (2026-12-28)
+      const ask = sec.querySelector("[data-rateask]"), next = !has && spec.askNext ? spec.askNext(d) : "";
+      if (ask) {
+        const b = ask.querySelector("b"); if (!ask.dataset.first) { ask.dataset.first = b.textContent; b.setAttribute("role", "status"); b.insertAdjacentHTML("afterend", '<span class="ask-tip"></span>'); }
+        const t = next ? next[0] : ask.dataset.first; if (b.textContent !== t) b.textContent = t;
+        ask.querySelector(".ask-tip").textContent = next ? next[1] : ""; ask.classList.toggle("ask-next", !!next);
+      }
       sec.querySelectorAll(".apr-h").forEach((e) => e.remove());
       if (!has) { setExample(sec, [`Type ${need.length > 1 ? "the rates" : "a rate"} to see ${spec.what}.`]); return; }
       const loans = spec.loans(d).filter((L) => rateIs(d[L.k]));
@@ -141,6 +148,8 @@ function armPays(d) {
 siteify("arm", {
   rateKeys: ["fixedRate", "armRate"], estKeys: ["fixedRate"], what: "how the two loans compare",
   est: (d) => termKind(d.term),
+  // We don't estimate ARM rates (that needs Stephanie's pricing), so say plainly it's still needed
+  askNext: (d) => rateIs(d.fixedRate) && !rateIs(d.armRate) ? ["Now type the ARM starting rate above to see how the two loans compare.", "We don't estimate ARM rates here. Use one you've been quoted, or one you'd like to test. Want today's rate for your situation? Use the \"Let's chat about it\" button below."] : "",
   rateHelp: { armRate: "The rate for the first years, before it can change. Your loan officer can quote it." },
   loans: (d) => {
     const loan = +d.loan || 0, term = +d.term || 30;

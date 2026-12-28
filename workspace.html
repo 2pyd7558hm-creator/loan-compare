@@ -1458,6 +1458,7 @@ body.readonly .next-tool:not([hidden]) { display: flex; justify-content: flex-en
 /* One Print button per page (plan 2026-12-21): the one in Next steps. The top one stays only as the target of staff's Print chip */
 /* "Estimates · not a rate quote" on the website's calculators (David 2026-12-28): off the top, onto the answer itself. It sits under
    the buttons until the results open. The top line steps aside only where compact.js has put the new ones in (body.est-moved). */
+.rate-ask .ask-tip:empty, .rate-ask.ask-next :is([data-est-all], [data-est-why], [data-est-off]) { display: none !important }
 .est-note { font-size: 14px; font-weight: 600; line-height: 1.4; color: #55606A; margin: 10px 0 0 }
 .est-wait { display: none; flex-basis: 100% } .compact:is(.need-main, .need-rate, .no-answer) .est-wait { display: block }
 .est-free { display: none; margin: 0 0 14px } .compact.need-rate:not(.need-main) .est-free { display: block }
@@ -3780,7 +3781,7 @@ render();
 
 <script src="calcs.js?v=20261227a"></script>
 <script src="calcs-site.js?v=20261228a"></script>
-<script src="calcs-site2.js?v=20261218b"></script>
+<script src="calcs-site2.js?v=20261228a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261228a"></script>
 <script src="calcs-points.js?v=20261210a"></script>
