@@ -6760,6 +6760,13 @@ function plainFromLink(kind, d) {
     case "cow": buy(); if (v.rate !== undefined) d.rateLater = r2(v.rate - 0.5); break; // the rate if you wait starts 0.5% under today's, same as when the rate is typed
     case "equity": buy(); break;
     case "power": buy(); if (downUsd !== undefined) d.downPct = String(Math.round(downUsd)); break;
+    // Boxes that take dollars or a percent: the dollars stay exact (6.2% of $650,000 isn't quite $40,000)
+    case "close": case "points":
+      set("price", price); home(price);
+      if (v.down !== undefined) d.downPct = String(Math.round(v.down)); else if (v.downpct !== undefined) set("downPct", v.downpct);
+      if (kind === "points") { set("rateNo", v.rate); if ([15, 20, 30].includes(v.term)) d.term = v.term; }
+      break;
+    case "offers": set("loan", loan); set("term", v.term); break; // not the rate: each offer's rate comes off its own quote
     case "bah": set("bah", v.bah); set("rate", v.rate); set("term", v.term); set("hoa", v.hoa); break;
     case "refi": set("bal", v.balance !== undefined ? v.balance : loan); set("curRate", v.currate !== undefined ? v.currate : v.rate); set("yrsLeft", v.yearsleft !== undefined ? v.yearsleft : v.term); break;
     case "reinvest": set("monthly", v.monthly); set("lump", v.cash); break;
