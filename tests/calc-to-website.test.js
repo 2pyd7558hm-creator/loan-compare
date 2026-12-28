@@ -23,7 +23,7 @@ const PAGES = { aff: "how-much-can-i-afford", rvb: "rent-vs-buy", cow: "cost-of-
     if (signedIn) await ctx.addInitScript(([k]) => { if (location.hostname.startsWith("compare")) localStorage.setItem(k, JSON.stringify({ access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: "u1", email: "staff@example.com" } })); }, [KEY]);
     return ctx;
   };
-  const land = async (ctx, q) => { const p = await ctx.newPage(); await p.goto(HERE + q, { waitUntil: "commit" }).catch(() => {}); await p.waitForTimeout(LIVE ? 1500 : 500); const u = p.url(); return { p, u }; };
+  const land = async (ctx, q) => { const p = await ctx.newPage(); let sent = ""; p.on("request", (r) => { if (!sent && r.isNavigationRequest() && r.url().startsWith("https://www.")) sent = r.url(); }); await p.goto(HERE + q, { waitUntil: "commit" }).catch(() => {}); await p.waitForTimeout(LIVE ? 1500 : 500); const u = sent || p.url(); return { p, u }; }; // u: where we sent them (the website then tidies its own address)
   const out = await context(false);
   const goes = async (q, want, m) => { const { p, u } = await land(out, q); ok(u === want, m || `${q} -> ${want.replace(WWW, "/calculators/")}`, u); await p.close(); };
   const stays = async (ctx, q, m) => { const { p, u } = await land(ctx, q); const drawn = await p.evaluate(() => document.body && document.body.className).catch(() => ""); ok(u === HERE + q, m, u); await p.close(); return drawn; };
@@ -34,15 +34,15 @@ const PAGES = { aff: "how-much-can-i-afford", rvb: "rent-vs-buy", cow: "cost-of-
   await goes("tool=compare", WWW + "compare-loan-offers/"); await goes("tool=all&t=compare", WWW + "compare-loan-offers/");
   await goes("tool=compare&site=new", WWW + "compare-loan-offers/");
   await goes("tool=rvb&site=new&from=down-payment-d30&utm_source=surefire&utm_campaign=a%20b", WWW + "rent-vs-buy/?from=down-payment-d30&utm_source=surefire&utm_campaign=a+b", "campaign tags go along");
-  // For now links that carry numbers stay: the website's Google Analytics would receive them (2026-12-28)
-  { const src = fs.readFileSync(path.join(ROOT, "workspace.html"), "utf8"), names = [...src.match(/const LINK_NUMS = \{([\s\S]*?)\};/)[1].matchAll(/(\w+): \[/g)].map((m) => m[1]).concat("state");
-    ok(names.length === 20, "every plain name is known", names); for (const n of names) await stays(out, `tool=aff&site=new&from=x-1&${n}=${n === "state" ? "CO" : 6}`, `a link with ${n}= stays`); }
+  await goes("tool=aff&site=new&income=120000&down=40000&state=CO", WWW + "how-much-can-i-afford/?income=120000&down=40000&state=CO", "plain numbers go along");
+  const N = "eyJwcmljZSI6NTAwMDAwfQ_-".repeat(30);
+  await goes("tool=rvb&site=new&n=" + N, WWW + "rent-vs-buy/?n=" + N, "a copied link to my numbers goes along, whole");
+  await goes("tool=all&t=aff&n=" + N, WWW + "how-much-can-i-afford/?n=" + N, "so does one from the all-in-one page");
   await goes("from=x-1&tool=dscr", WWW + "dscr/?from=x-1", "tag before the tool name goes along");
 
   await stays(out, "tool=rvb&site=new&embed=1", "embed=1 stays");
   await stays(out, "tool=aff&site=new&partner=jenna-ross", "an agent page's tool stays");
   await stays(out, "tool=keep&site=new&stay=1&value=500000", "a client's home report link stays");
-  await stays(out, "tool=rvb&site=new&n=eyJwcmljZSI6NTAwMDAwfQ", "a copied link to my numbers stays");
   await stays(out, "tool=constructor", "an unknown tool stays");
   await stays(out, "c=tok123", "a client link stays"); await stays(out, "c=tok123&t=rvb", "a client link to one tab stays");
   await stays(out, "clients=1", "the Workspace stays");
@@ -51,13 +51,16 @@ const PAGES = { aff: "how-much-can-i-afford", rvb: "rent-vs-buy", cow: "cost-of-
   const staff = await context(true);
   for (const q of ["tool=all", "tool=compare", "tool=rvb&site=new", "tool=homes"]) await stays(staff, q, `signed-in staff: ${q} stays`);
 
-  // Read the frame's src, not the page inside it: now and then (about 1 in 20) Chromium keeps the frame's first address after the
-  // website's calc-pass.js has added the numbers. That is the website's to fix (reported 2026-12-27).
-  if (LIVE) { const todo = Object.entries(PAGES); await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) {
-    const [k, slug] = todo.shift(), p = await out.newPage(); await p.goto(HERE + "tool=" + k + "&from=test-tag").catch(() => {});
-    await p.waitForFunction(() => /from=/.test((document.querySelector("iframe.calcframe") || {}).src || ""), null, { timeout: 15000 }).catch(() => {});
-    const src = await p.evaluate(() => (document.querySelector("iframe.calcframe") || {}).src || "").catch(() => ""), q = new URLSearchParams(src.split("?")[1]);
-    ok(p.url().startsWith(WWW + slug + "/?") && q.get("tool") === k && q.get("embed") === "1" && q.get("from") === "test-tag", `live: ${slug} holds ${k} and is handed the tag`, src);
+  // The real pages: each holds its calculator, hands it the numbers whole, and leaves none where Google's script reads. That script is
+  // replaced by one that notes the address and the page before (what Google reports), here and after a click to another page.
+  if (LIVE) { await out.route(/googletagmanager\.com/, (r) => r.fulfill({ contentType: "application/javascript", body: "window.__ga=[location.href,document.referrer,JSON.stringify([...dataLayer].map(a=>[...a]))].join(' ')" }));
+    const todo = Object.entries(PAGES), leak = /612000|123456|eyJw/; await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) {
+    const [k, slug] = todo.shift(), p = await out.newPage(); await p.goto(HERE + "tool=" + k + "&price=612000&income=123456&from=test-tag&n=" + N).catch(() => {});
+    await p.waitForFunction(() => window.__ga && /price=/.test((document.querySelector("iframe.calcframe") || {}).src || ""), null, { timeout: 15000 }).catch(() => {});
+    const [src, ga] = await p.evaluate(() => [(document.querySelector("iframe.calcframe") || {}).src || "", window.__ga || ""]).catch(() => ["", ""]), q = new URLSearchParams(src.split("?")[1]);
+    ok(p.url().startsWith(WWW + slug + "/") && q.get("tool") === k && q.get("embed") === "1" && q.get("price") === "612000" && q.get("n") === N, `live: ${slug} holds ${k} and is handed the numbers whole`, src);
+    ok(ga.includes("from=test-tag") && !leak.test(ga), `live: ${slug} shows Google the tag but no numbers`, ga);
+    if (k === "aff") { await p.evaluate(() => { location.href = "/calculators/"; }); await p.waitForFunction(() => window.__ga && location.pathname === "/calculators/", null, { timeout: 15000 }).catch(() => {}); const g2 = await p.evaluate(() => window.__ga || ""); ok(g2 && !leak.test(g2), "live: nor on the next page they open", g2); }
     await p.close();
   } })); }
   await browser.close(); console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
