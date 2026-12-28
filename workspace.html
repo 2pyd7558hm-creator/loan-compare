@@ -6720,6 +6720,11 @@ function numbersFromLink(kind, base) {
       else if (typeof v === "boolean") base[k] = v;
       else if (typeof v === "string" && /^[\w .-]{0,12}$/.test(v)) base[k] = v;
       else if (v === null && /Pct$/.test(k)) base[k] = null;
+      // The debts being rolled in: a short list, each field checked (it was dropped before, so a copied link lost them)
+      else if (k === "debts" && Array.isArray(base[k]) && Array.isArray(v)) base[k] = v.slice(0, 15).filter((x) => x && typeof x === "object").map((x) => {
+        const num = (n) => (typeof n === "number" && isFinite(n) && n >= 0 ? n : "");
+        return { name: String(x.name ?? "").replace(/[^\p{L}\p{N} .,&'()/-]/gu, "").slice(0, 30), kind: ["revolving", "installment", "other"].includes(x.kind) ? x.kind : "other", bal: num(x.bal), rate: num(x.rate), pay: num(x.pay), payoff: x.payoff !== false };
+      });
     });
   } catch (e) {}
   return base;

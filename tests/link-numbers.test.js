@@ -32,5 +32,22 @@ const CASES = [ // tool, link, boxes
     if (k === "close" && /down=40000/.test(link) && /price/.test(link)) { const t = await p.textContent("#clHl"); ok(/\$40,000/.test(t) && !/NaN/.test(t), "close: the answer shows right away, with exactly $40,000 down", t); }
     await p.close();
   } }));
+  // "Copy a link to my numbers" opens on the website page: every box filled in on the version it was copied from (the website's
+  // or the older one without &site=new) must show the same on the website's version
+  const kinds = [...new Set(CASES.map((c) => c[0]))].flatMap((k) => [[k, ""], [k, "&site=new&embed=1"]]);
+  const boxes = (p, k) => p.evaluate((k) => Object.fromEntries([...document.querySelectorAll(`#${k}Sec [data-k]`)].filter((e) => "value" in e && e.type !== "hidden" && e.tagName !== "BUTTON").map((e) => [e.dataset.k + (e.dataset.row || ""), e.type === "checkbox" ? e.checked : e.value])), k);
+  await Promise.all([0, 1, 2, 3].map(async () => { while (kinds.length) {
+    const [k, from] = kinds.shift(), p = await ctx.newPage();
+    await p.goto(`${HERE}tool=${k}${from}&stay=1&price=655000&down=65500&rate=6.4&income=121000&value=612000&balance=303000&currate=4.2&yearsleft=24&rent=2650&savings=701000&cash=51000&bah=2750&monthly=260`);
+    await p.waitForSelector(`#${k}Sec:not([hidden]) [data-k]`, { state: "attached" });
+    if (k === "debt") for (const [f, v] of [["name", "Store card & co"], ["bal", "7300"], ["rate", "22.9"], ["pay", "210"]]) await p.locator(`#debtSec [data-row="1"][data-k="${f}"]`).evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, v);
+    // change every plain number box a little, the way a person would
+    await p.evaluate((k) => { document.querySelectorAll(`#${k}Sec input[type=number][data-k]`).forEach((e) => { if (e.value === "" || +e.value === 0) return; const st = +e.step > 0 ? +e.step : 1; e.value = String(Math.round((+e.value + st) * 1000) / 1000); e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }); }, k);
+    const was = await boxes(p, k), n = new URL(await p.evaluate(() => calcLink())).searchParams.get("n"); ok(n && n.length <= 4000, `${k}${from || " (older)"}: the copied link is ${n && n.length} characters`);
+    await p.goto(`${HERE}tool=${k}&site=new&embed=1&n=${n}`); await p.waitForSelector(`#${k}Sec:not([hidden]) [data-k]`, { state: "attached" });
+    const now = await boxes(p, k), off = Object.keys(was).filter((x) => x in now && was[x] !== now[x]).map((x) => [x, was[x], now[x]]);
+    if (k === "debt") ok(now.name1 === "Store card & co" && +now.bal1 >= 7300, `debt${from || " (older)"}: the debts come along`, now);
+    ok(Object.keys(was).length && !off.length, `${k}${from || " (older)"}: opens with the same numbers`, off); await p.close();
+  } }));
   await browser.close(); console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
 })();
