@@ -1,6 +1,6 @@
 // Run: deno test --no-check tests/weekly-note.test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { buildNote, isTest, renderNote } from "../supabase/functions/weekly-note/note.ts";
+import { buildNote, homesCost, homesLines, isTest, renderNote } from "../supabase/functions/weekly-note/note.ts";
 import { denverDate, isTime } from "../supabase/functions/weekly-note/index.ts";
 import { NOW, rows } from "./fixtures/weekly-sample.ts";
 
@@ -37,4 +37,24 @@ Deno.test("one or two reasons, home first; visit counts only when there's nothin
 Deno.test("a phone that opened a practice file or two clients' links is ours, so its visits don't count", () => {
   const from = (comparison_id: string, visitor: string) => ({ ...rows.views[0], comparison_id, visitor });
   assertEquals(buildNote({ ...rows, views: [from("06", "ours"), from("01", "ours"), from("02", "both"), from("03", "both"), from("04", "client")] }, NOW).visits, 1);
+});
+
+Deno.test("Compare homes cost and use: website lookups, RentCast cost from the 1st, hellos (David 2026-12-28)", () => {
+  const now = new Date("2026-12-28T14:00:00Z"), d = (days: number) => new Date(now.getTime() - days * 864e5).toISOString();
+  const reads = [
+    ...Array.from({ length: 40 }, (_, i) => ({ visitor: "ip:abc", kind: "address", created_at: d(10 + (i % 5)) })), // website, earlier this month
+    ...Array.from({ length: 20 }, () => ({ comparison_id: "c1", visitor: null, kind: "address", created_at: d(2) })), // client links, this week
+    { visitor: "ip:abc", kind: "address", created_at: d(1) }, { visitor: "ip:abc", kind: "address", created_at: d(1) }, // one website home this week
+    { visitor: "ip:abc", kind: "read", created_at: d(1) }, { visitor: "ip:x", kind: "limit_addr_day", created_at: d(3) },
+    { visitor: "ip:abc", kind: "address", created_at: "2026-11-29T12:00:00Z" }, // last month: not counted
+  ];
+  const leads = [{ created_at: d(1), summary: "Said hi on Compare homes (asked to look up 1 Elm St).", profile: { homes_browser: "b" } },
+    { created_at: d(2), summary: "Compared 2 homes on the website: 1 Elm St $400,000", profile: null }, { created_at: d(2), summary: "Used the Rent vs buy calculator.", profile: null }];
+  const c = homesCost({ ...rows, reads, leads }, now)!;
+  assertEquals([c.monthReq, c.monthWebReq, c.weekWebHomes, c.weekWebReads, c.weekHellos, c.weekSent, c.monthLimits], [62, 42, 1, 1, 1, 1, 1]);
+  assertEquals(Math.round(c.monthCost * 100), 240); // 12 over the free 50 at $0.20
+  const t = homesLines(c).join(" ");
+  assert(/1 home looked up by address/.test(t) && /62 of 150 RentCast lookups used \(42 from the website\)/.test(t) && /\$2\.40/.test(t) && /limit 1 time/.test(t), t);
+  assert(renderNote(buildNote({ ...rows, reads, leads }, now)).text.includes("COMPARE HOMES: COST AND USE"));
+  assertEquals(buildNote(rows, NOW).homesCost, null); // old callers without the rows: no section
 });

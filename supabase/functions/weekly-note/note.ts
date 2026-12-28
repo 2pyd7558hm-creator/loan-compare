@@ -7,9 +7,13 @@ export type Question = { comparison_id: string; visitor?: string | null; questio
 export type Homes = { comparison_id: string; homes: { address?: string; pinned?: boolean }[]; visitor?: string | null; sent_at?: string | null; preapprove_at?: string | null; updated_at: string };
 export type Version = { comparison_id: string; version: { price?: number; downs?: unknown[]; matter?: string } | null; updated_at: string };
 export type Ask = { comparison_id: string; kind: string; visitor?: string | null; asked_at: string };
-export type Rows = { clients: Client[]; views: View[]; questions: Question[]; homes: Homes[]; versions: Version[]; asks: Ask[] };
+// Compare homes reads and lookups (draft-reader listing_reads) and website leads, for the cost line (David 2026-12-28)
+export type Read = { comparison_id?: string | null; visitor?: string | null; kind: string; created_at: string };
+export type Lead = { created_at: string; summary?: string | null; profile?: { homes_browser?: string } | null };
+export type Rows = { clients: Client[]; views: View[]; questions: Question[]; homes: Homes[]; versions: Version[]; asks: Ask[]; reads?: Read[]; leads?: Lead[] };
+export type HomesCost = { weekWebHomes: number; weekWebReads: number; weekHellos: number; weekSent: number; monthReq: number; monthWebReq: number; monthCap: number; monthCost: number; monthReads: number; monthLimits: number };
 export type Ready = { id: string; name: string; code: string; score: number; why: string[] };
-export type Note = { from: Date; to: Date; clients: number; visits: number; minutes: number; ready: Ready[]; more: number; tools: { name: string; clients: number; minutes: number }[]; unused: { name: string; links: number }[] };
+export type Note = { from: Date; to: Date; clients: number; visits: number; minutes: number; ready: Ready[]; more: number; tools: { name: string; clients: number; minutes: number }[]; unused: { name: string; links: number }[]; homesCost?: HomesCost | null };
 
 const DAY = 864e5;
 export const TOOLS: Record<string, string> = {
@@ -110,9 +114,39 @@ export function buildNote(r: Rows, to: Date): Note {
   for (const id of new Set(recent.map((v) => v.comparison_id))) for (const k of offered(byId.get(id)!)) links.set(k, (links.get(k) || 0) + 1);
   const unused = [...links].filter(([k, c]) => TOOLS[k] && c >= 3 && !used.has(k)).map(([k, c]) => ({ name: TOOLS[k], links: c })).sort((a, b) => b.links - a.links);
 
-  return { from: new Date(start), to: new Date(end - DAY / 2), // sent early Monday, so the week reads Monday to Sunday
+  return { homesCost: homesCost(r, to), from: new Date(start), to: new Date(end - DAY / 2), // sent early Monday, so the week reads Monday to Sunday
     clients: new Set(week.map((v) => person(byId.get(v.comparison_id)!))).size, visits: week.length, minutes: Math.round(week.reduce((s, v) => s + v.seconds, 0) / 60),
     ready: ready.slice(0, 5), more: Math.max(0, ready.length - 5), tools: tools.slice(0, 5), unused: unused.slice(0, 5) };
+}
+
+/* Compare homes: what the paid parts cost against how the website uses them (David 2026-12-28: "watch RentCast cost against
+   website use"). RentCast: 2 requests per home, the first 50 a month free, then $0.20 each, ceiling 150 (draft-reader
+   RENTCAST_MAX_MONTH), counted from the 1st of the month (UTC, like draft-reader). Screenshot reads: about 2 cents each. */
+export const RENTCAST_FREE = 50, RENTCAST_EACH = 0.2;
+export function homesCost(r: Rows, to: Date, cap = 150): HomesCost | null {
+  if (!r.reads && !r.leads) return null;
+  const end = to.getTime(), start = end - 7 * DAY, m = new Date(to); m.setUTCDate(1); m.setUTCHours(0, 0, 0, 0);
+  const inW = (t: string) => Date.parse(t) >= start && Date.parse(t) < end, inM = (t: string) => Date.parse(t) >= m.getTime() && Date.parse(t) < end;
+  const web = (x: Read) => String(x.visitor || "").startsWith("ip:"), reads = r.reads || [], leads = r.leads || [];
+  const addr = reads.filter((x) => x.kind === "address"), pics = reads.filter((x) => x.kind === "read");
+  const monthReq = addr.filter((x) => inM(x.created_at)).length;
+  const fromHomes = (l: Lead) => !!l.profile?.homes_browser || /^Said hi on Compare homes/.test(l.summary || "");
+  return {
+    weekWebHomes: Math.round(addr.filter((x) => web(x) && inW(x.created_at)).length / 2), weekWebReads: pics.filter((x) => web(x) && inW(x.created_at)).length,
+    weekHellos: leads.filter((l) => inW(l.created_at) && fromHomes(l)).length,
+    weekSent: leads.filter((l) => inW(l.created_at) && !fromHomes(l) && /^(Their question: [^\n]*\n)?Compared \d+ homes? on the website/.test(l.summary || "")).length,
+    monthReq, monthWebReq: addr.filter((x) => web(x) && inM(x.created_at)).length, monthCap: cap,
+    monthCost: Math.max(0, monthReq - RENTCAST_FREE) * RENTCAST_EACH, monthReads: pics.filter((x) => inM(x.created_at)).length,
+    monthLimits: reads.filter((x) => x.kind.startsWith("limit_addr") && inM(x.created_at)).length,
+  };
+}
+export function homesLines(c: HomesCost): string[] {
+  const usd = (v: number) => "$" + (v < 10 ? v.toFixed(2) : Math.round(v).toString());
+  const week = c.weekWebHomes || c.weekWebReads || c.weekHellos || c.weekSent
+    ? `This week on the website: ${n(c.weekWebHomes, "home")} looked up by address, ${n(c.weekWebReads, "screenshot")} read, ${n(c.weekHellos, "person", "people")} said hi to Stephanie${c.weekSent ? `, ${c.weekSent} sent their homes over` : ""}.`
+    : "No one used Compare homes on the website this week.";
+  const month = `This month: ${c.monthReq} of ${c.monthCap} RentCast lookups used (${c.monthWebReq} from the website). RentCast cost so far: ${usd(c.monthCost)}${c.monthReq <= RENTCAST_FREE ? ` (the first ${RENTCAST_FREE} are free)` : ""}. Screenshot reading: about ${usd(c.monthReads * 0.02)}.`;
+  return [week, month, ...(c.monthLimits ? [`Someone hit a lookup limit ${n(c.monthLimits, "time")} this month.`] : [])];
 }
 
 const esc = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -130,6 +164,7 @@ export function renderNote(x: Note): { subject: string; text: string; html: stri
     sum, "",
     ...(x.tools.length ? ["WHAT THEY USED", ...x.tools.map((t) => `${t.name}: ${n(t.clients, "client")}`), ""] : []),
     ...(x.unused.length ? ["NOBODY OPENED, LAST 30 DAYS", ...x.unused.map((t) => `${t.name} (on ${n(t.links, "link")})`), ""] : []),
+    ...(x.homesCost ? ["COMPARE HOMES: COST AND USE", ...homesLines(x.homesCost), ""] : []),
     "Your own visits and test clients are left out."].join("\n");
   const h2 = (s: string) => `<tr><td style="padding:26px 24px 8px;font:500 20px/1.3 Lora,Georgia,serif;color:#1B2A3A">${s}</td></tr>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
@@ -139,7 +174,8 @@ export function renderNote(x: Note): { subject: string; text: string; html: stri
 ${x.ready.length ? h2("Ready for a call") + x.ready.map((r) => `<tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E6DED2"><tr><td style="padding:12px 12px 12px 0"><b>${esc(r.name)}</b><br>${esc(why(r))}</td><td align="right" valign="middle" style="white-space:nowrap"><a href="${fileLink(r.id)}" style="display:inline-block;background:#3CC0C1;color:#1B2A3A;font-weight:700;font-size:15px;text-decoration:none;padding:8px 16px;border-radius:999px">Open</a></td></tr></table></td></tr>`).join("") + (x.more ? `<tr><td style="padding:4px 24px;color:#55606A">And ${x.more} more.</td></tr>` : "") : ""}
 <tr><td style="padding:24px 24px 0;font-size:14px;line-height:1.55;color:#55606A"><div style="border-top:1px solid #E6DED2;padding-top:14px">${sum}</div>
 ${x.tools.length ? `<div style="padding-top:10px"><b style="color:#1B2A3A">What they used:</b> ${x.tools.map((t) => `${esc(t.name)} (${t.clients})`).join(", ")}</div>` : ""}
-${x.unused.length ? `<div style="padding-top:10px"><b style="color:#1B2A3A">Nobody opened in 30 days:</b> ${x.unused.map((t) => esc(t.name)).join(", ")}</div>` : ""}</td></tr>
+${x.unused.length ? `<div style="padding-top:10px"><b style="color:#1B2A3A">Nobody opened in 30 days:</b> ${x.unused.map((t) => esc(t.name)).join(", ")}</div>` : ""}
+${x.homesCost ? `<div style="padding-top:10px"><b style="color:#1B2A3A">Compare homes, cost and use:</b> ${homesLines(x.homesCost).map(esc).join(" ")}</div>` : ""}</td></tr>
 <tr><td style="padding:10px 24px 22px;color:#55606A;font-size:14px">Your own visits and test clients are left out.</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, text, html };
