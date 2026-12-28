@@ -75,7 +75,7 @@ const CARD = { slug: "jenna-ross", name: "Jenna Ross", broker: "Compass", phone:
   await page.screenshot({ path: path.join(OUT, "partner-tool-phone.png"), fullPage: false });
 
   // A plain website calculator never sends a partner
-  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=aff&site=new");
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=aff&site=new&stay=1");
   await page.waitForSelector("#talkBtn", { state: "attached" }); await page.waitForTimeout(800);
   ok(!(await page.$(".pt-bar")), "no agent bar without ?partner");
 

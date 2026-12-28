@@ -20,7 +20,7 @@ const only = process.argv[2]; // phone, computer or links; left out = all
     await page.route("**/cdn.jsdelivr.net/**", (r) => r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
     await page.route("**/rest/v1/**", (r) => r.fulfill({ contentType: "application/json", body: "[]" }));
     await page.route(SITE + "**", (r) => { const f = path.join(ROOT, new URL(r.request().url()).pathname); fs.existsSync(f) ? r.fulfill({ contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
-    await page.goto(SITE + "workspace.html?" + q); await page.waitForSelector(".calc-pane:not([hidden])"); return page;
+    await page.goto(SITE + "workspace.html?" + q + "&stay=1"); await page.waitForSelector(".calc-pane:not([hidden])"); return page;
   };
   const results = (page) => page.evaluate(() => { const s = document.querySelector(".calc-pane:not([hidden])"), T = (e) => e.textContent.replace(/\s+/g, " ").trim(), vis = (e) => e.offsetParent !== null;
     return { h1: T(document.querySelector(".intro h1")), hl: [...s.querySelectorAll(".highlights .hl")].filter(vis).map((h) => ({ k: T(h.querySelector(".k")).replace(/i$/, ""), v: T(h.querySelector(".v")), s: T(h.querySelector(".s")) })),

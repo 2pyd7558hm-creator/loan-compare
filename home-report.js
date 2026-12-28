@@ -89,7 +89,7 @@
     ["cExtra", "cSold"].forEach((id, i, a) => { $(id).className = "card " + ($(a[1 - i]).hidden ? "w6" : "w3"); });
     document.querySelectorAll("#chips button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.a === S.answer)));
     if (S.answer) T("ans", EXAMPLE ? "In your own report, Stephanie would see your answer." : ANSWERS[S.answer]); $("kos").hidden = S.answer !== "move";
-    const q = new URLSearchParams({ tool: "keep", site: "new", value: Math.round(v.value) }); if (hasLoan) { q.set("balance", Math.round(v.owe)); q.set("currate", F.rate); } if (F.st) q.set("state", F.st);
+    const q = new URLSearchParams({ tool: "keep", site: "new", stay: "1", value: Math.round(v.value) }); if (hasLoan) { q.set("balance", Math.round(v.owe)); q.set("currate", F.rate); } if (F.st) q.set("state", F.st);
     $("kos").href = "workspace.html?" + q; $("kos").target = "_blank"; $("kos").rel = "noopener";
     $("often").value = S.often || "monthly"; T("soldBtn", S.sold ? "I still own this home" : "I sold this home");
   }

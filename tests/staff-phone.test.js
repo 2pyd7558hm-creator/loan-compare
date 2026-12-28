@@ -60,7 +60,7 @@ async function quick(browser) {
   ok(!(await seen(page, ".intro")) && await seen(page, "#toolMenu") && !(await seen(page, "#jumpBar")) && await page.evaluate(() => { const r = [...document.querySelectorAll("#highlights .hl")].map((x) => x.getBoundingClientRect()); return r.length === 4 && r[0].top === r[1].top && r[3].bottom < innerHeight; }), "quick calculators: the four answers fit on the first screen");
   await page.click("#toolMenu"); await page.click('#planWays .pw:has-text("Affordability")'); await page.waitForTimeout(300); ok(await page.evaluate(() => document.body.dataset.kind) === "aff", "quick calculators: the menu switches tools");
   await ctx.close();
-  const c2 = await browser.newContext({ viewport: VP }), p2 = await c2.newPage(); await serve(p2); await p2.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=all"); await p2.waitForFunction(() => document.body.classList.contains("public")); await p2.waitForTimeout(700);
+  const c2 = await browser.newContext({ viewport: VP }), p2 = await c2.newPage(); await serve(p2); await p2.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=all&stay=1"); await p2.waitForFunction(() => document.body.classList.contains("public")); await p2.waitForTimeout(700);
   ok(await seen(p2, ".intro") && await seen(p2, "#tabWrap") && !(await seen(p2, "#toolMenu")), "visitors' calculators are unchanged"); await c2.close();
 }
 (async () => {

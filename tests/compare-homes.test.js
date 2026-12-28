@@ -62,7 +62,7 @@ const LISTINGS = [
   });
 
   // A client file like John's: the Purchase fee template, options A (15% down, 1 pt), B (20% down), C (25% down), plus Cost of waiting
-  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=cow");
+  await page.goto("https://compare.thatmortgagecouple.com/workspace.html?tool=cow&stay=1");
   file = await page.evaluate(() => {
     const items = JSON.parse(JSON.stringify(DEFAULT_FEE_TEMPLATES.find((t) => /^purchase/i.test(t.name) || /Xpert Purchase/i.test(t.name)) || DEFAULT_FEE_TEMPLATES[0])).items;
     const cmp = { price: 499999, taxes: 4000, insurance: 2750, hoa: 0, appreciation: 3, cashReturn: 6, horizon: 7, taxPct: 0.8, insPct: 0.55, scAll: null, closing: { template: "Purchase", items },
