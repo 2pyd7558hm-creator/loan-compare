@@ -1,6 +1,6 @@
 /* The staff header for every staff page (David 2026-12-17; sorted by kind 2026-12-21, "Rethink the workspace header flow").
    Left: the daily work (Clients, Lender Finder, Pre-Approvals, Quick calculators).
-   Right: "Website chat ▾" (the website's back office, with a count of new leads) and the round account button
+   Right: "Website ▾" (leads first, then the chat pages under "Chat"; David 2026-12-30), with a count of new leads, and the round account button
    (who's signed in, Sign out). The logo goes home to Clients.
    Each page keeps its own sign-in check; this only draws into <nav id="tmcTabs">.
    CRM: no tab of its own. It lives inside Clients as views (follow-ups, leads, applying, closed) and panels (David 2026-12-21). */
@@ -12,7 +12,7 @@
     { href: "workspace.html?tool=all", label: "Quick calculators", short: "Calculators", title: "Every calculator, without a client", match: (p, q) => p === "workspace.html" && q.get("tool") === "all" },
   ];
   const CHAT = [
-    { href: "leads.html", label: "Website leads", title: "People who asked Stephanie to reach out from the website chat", leads: true },
+    { href: "leads.html", label: "Website leads", title: "People who asked Stephanie to reach out from the website chat or a website calculator", leads: true },
     { href: "ask.html", label: "Customer chat preview", title: "Try the borrower-facing website assistant (nothing saved)" },
     { href: "life-events.html", label: "Life-event answers", title: "What the chat says about divorce, 1031 exchanges, inheriting a home and more" },
     { href: "chat-tests.html", label: "Chat quality tests", title: "Real website chats and made-up test visitors, with scores and weak answers" },
@@ -44,6 +44,8 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
 .tmc-tabs .tt-drop a:hover, .tmc-tabs .tt-drop a:focus-visible, .tmc-tabs .tt-drop a[aria-current="page"], .tmc-tabs .tt-drop button:hover, .tmc-tabs .tt-drop button:focus-visible { background: #E8F7F7 }
 .tmc-tabs .tt-who { padding: 8px 12px 10px; border-bottom: 1px solid #EEE7DC; margin-bottom: 4px; font-size: 13px; color: #55606A; white-space: nowrap }
 .tmc-tabs .tt-who b { display: block; color: #1B2A3A; font-size: 14px }
+.tmc-tabs .tt-grp { display: block; padding: 10px 12px 4px; margin-top: 4px; border-top: 1px solid #EEE7DC; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #1F7F80 }
+.tmc-tabs .tt-grp ~ a { padding-left: 24px }
 .tt-hide-old { display: none !important }
 .tmc-tabs .tt-short, .tmc-tabs .tt-m, .tmc-tabs .tt-dot { display: none }
 .tmc-tabs .tt-signin { color: #1B2A3A !important; background: #3CC0C1; font-weight: 700; font-size: 14.5px; text-decoration: none !important; padding: 6px 14px; border-radius: 999px; white-space: nowrap }
@@ -128,16 +130,19 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
     nav.classList.add("tmc-tabs");
     const chatOn = CHAT.some(isOn);
     const me = signedIn(), email = (me && me.email) || "";
+    // Leads come from the calculators too, so they sit above the chat pages, not among them
+    const row = (t) => `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}><span>${esc(t.label)}</span>${t.leads ? '<span class="tt-badge" data-leads-row hidden></span>' : ""}</a>`;
+    const site = CHAT.filter((t) => t.leads).map(row).join("") + `<span class="tt-grp">Chat</span>` + CHAT.filter((t) => !t.leads).map(row).join("");
     nav.innerHTML =
       `<div class="tt-work">` + TABS.filter((t) => !t.hide).map((t) =>
         `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}>${t.short ? `<span class="tt-long">${esc(t.label)}</span><span class="tt-short">${esc(t.short)}</span>` : esc(t.label)}</a>`).join("") + `</div>` +
       `<div class="tt-right">` + /* phones: the chat pages move into the account menu, so all four tabs fit */
-      `<details class="tt-menu tt-chat${chatOn ? " on" : ""}"><summary title="The website chat: leads, preview, answers and tests"><span class="tt-long">Website chat</span><span class="tt-short">Chat</span> <span class="tt-badge" data-leads hidden></span><span class="tt-caret" aria-hidden="true">▾</span></summary><div class="tt-drop">` +
-      CHAT.map((t) => `<a href="${esc(t.href)}" title="${esc(t.title)}"${isOn(t) ? ' aria-current="page"' : ""}><span>${esc(t.label)}</span>${t.leads ? '<span class="tt-badge" data-leads-row hidden></span>' : ""}</a>`).join("") + `</div></details>` +
+      `<details class="tt-menu tt-chat${chatOn ? " on" : ""}"><summary title="The website: leads, and the chat's preview, answers and tests">Website <span class="tt-badge" data-leads hidden></span><span class="tt-caret" aria-hidden="true">▾</span></summary><div class="tt-drop">` +
+      site + `</div></details>` +
       (!email && page !== "workspace.html" ? `<a class="tt-signin" href="workspace.html?back=${esc(page)}">Sign in</a>` :
       `<details class="tt-menu tt-me"><summary title="${esc(email ? "Signed in as " + email : "Your account")}" aria-label="Your account">${esc(initials(email))}<span class="tt-dot" data-leads-dot hidden></span></summary><div class="tt-drop">` +
       (email ? `<div class="tt-who">Signed in as<b>${esc(email)}</b></div>` : "") +
-      `<div class="tt-m">` + CHAT.map((t) => `<a href="${esc(t.href)}"${isOn(t) ? ' aria-current="page"' : ""}><span>${esc(t.label)}</span>${t.leads ? '<span class="tt-badge" data-leads-row hidden></span>' : ""}</a>`).join("") + `</div>` +
+      `<div class="tt-m">` + site + `</div>` +
       `<a href="workspace.html?settings=1"${page === "workspace.html" && q.has("settings") ? ' aria-current="page"' : ""} title="Fee templates and Quick starts: things you set up once">Settings</a>` +
       `<a href="home-reports.html"${page === "home-reports.html" ? ' aria-current="page"' : ""} title="The monthly home report for past clients (made-up clients for now)">Home reports</a>` +
       `<a href="partners.html"${page === "partners.html" || page === "openhouse.html" ? ' aria-current="page"' : ""} title="Each agent's own page of our tools, and open house sheets">Agent pages</a>` +

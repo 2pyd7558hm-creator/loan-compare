@@ -1,5 +1,5 @@
 // Run: node tests/lead-count.test.js   (free: no AI, no database)
-// The orange "N new" beside "Website chat" in the staff header (David 2026-12-24: "doesn't change once the tests were moved to Archive"):
+// The orange "N new" beside "Website" in the staff header (David 2026-12-24: "doesn't change once the tests were moved to Archive"):
 //   it matches the "New" list on Website leads (not contacted, not archived) and follows along without a reload.
 const { chromium } = require("playwright");
 const { serve, ok, failed } = require("./cards.test.js");
