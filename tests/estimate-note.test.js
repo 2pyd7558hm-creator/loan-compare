@@ -4,8 +4,8 @@
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, ".."), SITE = "https://compare.thatmortgagecouple.com/", SBJS = "/tmp/sbjs/package/dist/umd/supabase.js", OUT = process.env.SHOTS_DIR;
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg" };
-const TOOLS = "aff rvb cow close offers points buydown arm cash heloc debt amort equity keep invest dscr power bah refi reinvest".split(" ");
-const NUMS = { price: 450000, owed: 250000, bal: 300000, loan: 400000, curRate: 7, mRate: 6.5, yrsLeft: 27, mYears: 27, rent: 2600, income: 108000, debts: 400, down: 60000, value: 550000, cash: 60000, curPI: 2000, mBal: 300000, extra: 200, bah: 2700, monthly: 300, costA: 3000, costB: 6000, rateA: 6.75, rateB: 6.5, points: 6000, cost: 6000, downPct: 10 };
+const TOOLS = "aff rvb cow close offers points buydown arm cash heloc debt amort equity keep invest dscr power bah refi reinvest reno".split(" ");
+const NUMS = { price: 450000, owed: 250000, bal: 300000, loan: 400000, curRate: 7, mRate: 6.5, yrsLeft: 27, mYears: 27, rent: 2600, income: 108000, debts: 400, down: 60000, value: 550000, cash: 60000, curPI: 2000, mBal: 300000, extra: 200, bah: 2700, monthly: 300, costA: 3000, costB: 6000, rateA: 6.75, rateB: 6.5, points: 6000, project: 80000, cost: 6000, downPct: 10 };
 let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x).slice(0, 800)); } else console.log("ok  ", m); };
 
 (async () => {

@@ -2255,6 +2255,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section id="bahSec" class="calc-pane" hidden></section>
   <section id="reinvestSec" class="calc-pane" hidden></section>
   <section id="refiSec" class="calc-pane" hidden></section>
+  <section id="renoSec" class="calc-pane" hidden></section>
   <div class="what-if" id="whatIf" role="group" aria-label="What if" hidden></div>
   <div class="next-tool" id="nextTool" hidden></div>
   <section class="see-more" id="seeMore" hidden aria-label="Want to see more?"></section>
@@ -3788,6 +3789,7 @@ render();
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
+<script src="calcs-site5.js?v=20261230a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -6810,10 +6812,10 @@ function numbersFromLink(kind, base) {
    price (home price), down (down payment $), downpct (down payment %), income (yearly, before taxes), debts (monthly payments),
    savings (cash saved), value (current home value), balance (mortgage owed), currate (current mortgage rate), yearsleft,
    payment (current monthly payment), cash (cash to take out), loan (loan amount), rate (new loan rate), term (years),
-   rent (monthly), hoa (monthly), bah (monthly housing allowance), monthly (money freed up each month), state (two letters). */
+   rent (monthly), hoa (monthly), bah (monthly housing allowance), monthly (money freed up each month), project (renovation cost), state (two letters). */
 const LINK_NUMS = { price: [10000, 1e8], down: [0, 1e8], downpct: [0, 100], income: [1000, 1e8], debts: [0, 1e6], savings: [0, 1e8],
   value: [10000, 1e8], balance: [0, 1e8], currate: [0.5, 25], yearsleft: [1, 40], payment: [50, 1e6], cash: [1000, 1e8],
-  loan: [10000, 1e8], rate: [0.5, 25], term: [1, 40], rent: [100, 1e6], hoa: [0, 1e5], bah: [100, 20000], monthly: [1, 1e6] };
+  loan: [10000, 1e8], rate: [0.5, 25], term: [1, 40], rent: [100, 1e6], hoa: [0, 1e5], bah: [100, 20000], monthly: [1, 1e6], project: [1000, 1e7] };
 function plainFromLink(kind, d) {
   const p = new URLSearchParams(location.search), v = {};
   Object.entries(LINK_NUMS).forEach(([k, [lo, hi]]) => {
@@ -6855,6 +6857,7 @@ function plainFromLink(kind, d) {
     case "arm": set("loan", loan); set("fixedRate", v.rate); set("term", v.term); break;
     case "amort": set("loan", loan !== undefined ? loan : v.balance); set("rate", v.rate !== undefined ? v.rate : v.currate); set("term", v.term !== undefined ? v.term : v.yearsleft); break;
     case "heloc": set("value", v.value); set("owed", v.balance); set("curRate", v.currate); set("yrsLeft", v.yearsleft); set("curPI", v.payment); set("cash", v.cash); break;
+    case "reno": set("value", v.value); set("owed", v.balance); set("curRate", v.currate); set("yrsLeft", v.yearsleft); set("project", v.project !== undefined ? v.project : v.cash); break;
     case "debt": set("value", v.value); set("mBal", v.balance); set("mRate", v.currate); set("mYears", v.yearsleft); set("rate", v.rate); set("term", v.term); if (v.income) set("income", v.income / 12); break;
     case "keep": { const pr = v.value !== undefined ? v.value : price; set("price", pr); home(pr); set("owed", v.balance); set("curRate", v.currate); set("yrsLeft", v.yearsleft); set("rent", v.rent); set("hoa", v.hoa); break; }
   }
