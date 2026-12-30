@@ -4430,6 +4430,7 @@ async function staffView(session) {
   loadOptTemplates();
   if (new URLSearchParams(location.search).has("settings")) openSettings();
   else if (new URLSearchParams(location.search).has("clients")) { history.replaceState(null, "", location.pathname); showClientList(); }
+  else if (new URLSearchParams(location.search).has("lead")) { const id = new URLSearchParams(location.search).get("lead"); history.replaceState(null, "", location.pathname); await clientFromLead(id); }
   // "Open" in the weekly note (supabase/functions/weekly-note): straight to that client's file
   else if (new URLSearchParams(location.search).has("open")) { const q = new URLSearchParams(location.search), id = q.get("open"); history.replaceState(null, "", location.pathname); if (/^[0-9a-f-]{36}$/i.test(id)) await openComparison(id, q.get("tab") || undefined); }
 }
@@ -6060,6 +6061,77 @@ async function openComparison(id, tab) {
   if (window.tmcMineStaffNote) tmcMineStaffNote();
   moreStaffNote();
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+/* ---- A website lead becomes a client (David 2026-12-30): leads.html, "Open as a client", sends us here with the lead's id ----
+   Only when staff press it: leads nobody picks stay on the leads page. The file starts from the numbers they gave the chat. Phone, email,
+   life details and the chat itself stay on the leads page, never in the file (its tabs can end up on the client's link).
+   The lead remembers its client (web_leads.profile.loan_client, same as loan-checks.html), so pressing again opens that one. */
+const LEAD_CREDIT = { under_580: "under 580", "580_619": "580 to 619", "620_679": "620 to 679", "680_739": "680 to 739", "740_plus": "740 or higher" };
+function leadDraft(p) {
+  const n = (k) => +p[k] > 0 ? Math.round(+p[k]) : 0, goal = p.goal || "", usd0 = (v) => "$" + v.toLocaleString("en-US");
+  const refi = /^(refi_lower_payment|cash_out|heloc|va_refi)$/.test(goal) || (!goal || /unknown|just_curious/.test(goal)) && !n("price") && !!(n("home_value") || n("current_balance"));
+  const equity = goal === "heloc" || goal === "cash_out", vet = p.veteran === 1 || /^va_/.test(goal), invest = p.occupancy === "investment" || goal === "investment";
+  const price = refi ? n("home_value") || n("price") : n("price"), st = US_STATES.includes(String(p.state || "").toUpperCase()) ? p.state.toUpperCase() : "";
+  const known = price >= 10000, say = [];
+  let d = !refi && known && n("down_payment") && n("down_payment") < price ? Math.round(n("down_payment") / price * 1000) / 10 : null;
+  let opts = "";
+  if (!refi) {
+    if (invest) opts = `conv ${d ?? 25}% down 30 yr vs conv ${d ?? 25}% down 15 yr`;
+    else if (vet) opts = `VA ${d ?? 0}% down vs conv ${Math.max(d ?? 5, 3)}% down`;
+    else if (d >= 20) opts = `conv ${d}% down 30 yr vs conv ${d}% down 15 yr`;
+    else if (d >= 3) opts = `conv ${d}% down vs FHA ${Math.max(d, 3.5)}% down`;
+  }
+  const owed = n("current_balance"), second = n("second_balance"), cash = n("cash_out");
+  const text = [refi ? "refinance" : "", known ? usd0(price) : "", st, /condo/.test(p.property_type || "") ? "condo" : "", opts,
+    refi && owed ? `owes ${usd0(owed)}` : "", refi && second ? `second mortgage ${usd0(second)}` : "", refi && cash ? `cash out ${usd0(cash)}` : ""].filter(Boolean).join(", ");
+  quickDraft(text);
+  const extra = (kind, data) => { const t = addCalc(kind, data, true); t.shared = false; return t; }; // hidden from their link until staff turn it on
+  const only = (t) => { t.shared = true; file.calcs = [t]; file.active = t.id; };
+  if (!refi && n("income_yearly") >= 1000) {
+    const t = extra("aff", { income: n("income_yearly"), ...(p.debts_known || n("monthly_debts") ? { debts: n("monthly_debts") } : {}), ...(n("down_payment") || n("savings") ? { down: n("down_payment") || n("savings") } : {}), ...(vet ? { program: "va" } : {}) });
+    if (!known) { only(t); say.push("They didn't give a home price, so this starts with what they can afford."); }
+    const gap = [!(p.debts_known || n("monthly_debts")) && "monthly debts", !(n("down_payment") || n("savings")) && "cash for a down payment"].filter(Boolean);
+    if (gap.length) say.push(`They didn't give their ${gap.join(" or ")}, so Affordability shows a sample there. Ask, then change it.`);
+  } else if (refi && equity && known) extra("heloc", { value: price, ...(owed ? { owed } : {}), ...(+p.current_rate > 0 ? { curRate: +p.current_rate } : {}), ...(cash ? { cash } : {}) });
+  if (!known && file.calcs[0].kind === "compare") say.push(`They didn't give a ${refi ? "home value" : "home price"}, so ${usd0(state.price)} is only a sample. Change it before you share.`);
+  if (known && refi && !owed) say.push("They didn't say what they owe, so the loan is a guess at 80% of the value.");
+  if (known && !refi && d === null) say.push("They didn't say how much they'd put down, so the down payments are examples.");
+  say.push("The rates are starting estimates. Check them before you share.");
+  return say;
+}
+async function clientFromLead(id) {
+  let name = ""; try { const k = JSON.parse(sessionStorage.getItem("tmcLead") || "{}"); if (k.id === id) name = String(k.name || "").trim().slice(0, 120); sessionStorage.removeItem("tmcLead"); } catch (e) {}
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  const stop = (t) => alert(t);
+  const { data: r, error } = await sb.from("web_leads").select("id, created_at, page_url, profile").eq("id", id).maybeSingle();
+  if (error || !r) return stop("Couldn't open that lead. Please go back to Website leads and try again.");
+  const was = r.profile && r.profile.loan_client;
+  if (was && [...rows, ...archivedRows].some((x) => x.id === was.id)) return openComparison(was.id);
+  if (!name) { location.href = "leads.html"; return; } // an old address with no name: start from the button
+  for (let i = 0; !tplLoaded && i < 20; i++) await new Promise((ok) => setTimeout(ok, 150));
+  const p = r.profile || {};
+  autoBusy = true; // the file is saved once, below; auto-save would make a second one
+  let made;
+  try {
+    const tips = leadDraft(p), bits = [LEAD_CREDIT[p.credit] && "Credit: " + LEAD_CREDIT[p.credit], p.timeline && "Timeline: " + p.timeline, p.area && "Area: " + p.area, p.first_time_buyer === 1 && "First-time buyer", p.veteran === 1 && "Military or veteran", +p.current_rate > 0 && `Current rate: ${+p.current_rate}%`].filter(Boolean);
+    const from = /workspace\.html|tool=/.test(r.page_url || "") ? "a website calculator" : "the website chat";
+    const notes = [`From ${from}, ${new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`, bits.join(". "), ...tips, "Phone, email and what they wrote are on the Website leads page."].filter(Boolean).join("\n");
+    const title = file.calcs.some((c) => c.kind === "compare") ? (autoTitle(), $("cTitle").value.trim()) : "";
+    const ins = await sb.from("comparisons").insert({ client_name: name, title: title || null, notes, data: getState() }).select("id").single();
+    if (ins.error || !ins.data) { newComparison(); return stop("That didn't save, so no client was made. Please go back to Website leads and try again."); }
+    // Claim the lead only if nobody else just did (two people, or two browser tabs, at once): otherwise ours goes and theirs opens
+    let q = sb.from("web_leads").update({ status: "contacted", profile: { ...p, loan_client: { id: ins.data.id } } }).eq("id", id);
+    q = was ? q.eq("profile->loan_client->>id", was.id) : q.is("profile->loan_client", null);
+    const got = await q.select("id");
+    made = ins.data.id;
+    if (!got.error && !got.data.length) {
+      const now = await sb.from("web_leads").select("profile").eq("id", id).maybeSingle(), other = now.data && now.data.profile && now.data.profile.loan_client;
+      if (other && other.id !== made) { await sb.from("comparisons").delete().eq("id", made); made = other.id; }
+    }
+    await loadList(); await openComparison(made);
+    if (got.error) stop("The client is saved, but the lead couldn't be marked. Don't press the button on that lead again.");
+    else say("saveStatus", "From their website lead. See the notes in File details before you share.");
+  } finally { autoBusy = false; }
 }
 async function save(auto) {
   auto = auto === true;

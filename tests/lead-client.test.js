@@ -1,0 +1,94 @@
+// Run: node tests/lead-client.test.js   (free: no AI, no database; uses the pre-installed Playwright)
+// Website lead -> workspace client (David 2026-12-30): one button, only when staff press it. Made-up people only.
+// Needs supabase-js UMD at /tmp/sbjs/package/dist/umd/supabase.js (see tests/compare-homes.test.js).
+const { chromium } = require("playwright"), fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, ".."), SBJS = "/tmp/sbjs/package/dist/umd/supabase.js", OUT = process.env.SHOTS_DIR || "/tmp", SITE = "https://compare.thatmortgagecouple.com/";
+const TYPES = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json" };
+let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x).slice(0, 1500)); } else console.log("ok  ", m); };
+const uuid = (k) => `aaaaaaaa-0000-4000-8000-0000000000${String(k).padStart(2, "0")}`, LEAD = uuid(7);
+const user = { id: uuid(1), email: "staff@example.com", aud: "authenticated", role: "authenticated" };
+(async () => {
+  const browser = await chromium.launch();
+  async function run(profile, files = [], o = {}) {
+    const ctx = await browser.newContext(o.phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
+    const db = { n: 20, posts: [], gone: [], filePatches: [], files: files.map((f) => ({ notes: null, client_email: null, archived: false, shared: false, updated_at: "2026-12-01T12:00:00Z", share_token: uuid(9), data: { v: 2, active: "a", calcs: [{ id: "a", kind: "aff", title: "Affordability", shared: true, data: { income: 1 } }] }, ...f })),
+      lead: { id: LEAD, created_at: "2026-12-30T17:00:00Z", first_name: "Robin", phone: "3035550199", email: "robin@example.com", status: "new", archived_at: null, summary: "SUMMARYWORD", conversation: "CHATWORD", consent_text: "ok", consent_at: "2026-12-30T17:00:00Z", page_url: "https://www.example.com/", profile, ...o.lead } };
+    await ctx.route(SITE + "**", (q) => { const f = path.join(ROOT, new URL(q.request().url()).pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return q.fulfill({ status: 404, body: "" }); q.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }); });
+    await ctx.route("**/cdn.jsdelivr.net/npm/@supabase/**", (q) => q.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(SBJS) }));
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com|pages\.dev/, (q) => q.abort());
+    const J = (q, x, h) => q.fulfill({ status: 200, contentType: "application/json", headers: h, body: JSON.stringify(x) });
+    await ctx.route("**/rest/v1/**", (q) => J(q, [])); await ctx.route("**/functions/v1/**", (q) => J(q, {})); await ctx.route("**/auth/v1/**", (q) => J(q, user)); await ctx.route("**/rest/v1/rpc/is_staff", (q) => J(q, true));
+    await ctx.route("**/rest/v1/web_leads**", (q) => {
+      const u = new URL(q.request().url()), one = /pgrst\.object/.test(q.request().headers().accept || ""), lc = db.lead.profile && db.lead.profile.loan_client;
+      if (q.request().method() === "PATCH") {
+        if (o.beforeClaim) { o.beforeClaim(db); o.beforeClaim = null; }
+        const now = db.lead.profile && db.lead.profile.loan_client, nul = u.searchParams.get("profile->loan_client"), eq = u.searchParams.get("profile->loan_client->>id");
+        if (nul === "is.null" && now || eq && eq !== "eq." + (now || {}).id) return J(q, []);
+        Object.assign(db.lead, JSON.parse(q.request().postData()));
+      }
+      J(q, one ? db.lead : [db.lead], { "content-range": "0-0/1", "access-control-expose-headers": "content-range" });
+    });
+    await ctx.route("**/rest/v1/comparisons**", (q) => {
+      const m = q.request().method(), u = new URL(q.request().url()), id = (u.searchParams.get("id") || "").replace("eq.", ""), one = /pgrst\.object/.test(q.request().headers().accept || ""), row = db.files.find((f) => f.id === id);
+      if (m === "POST") { const b = JSON.parse(q.request().postData()), k = db.n++, n = { id: uuid(k), client_code: "TMC-10" + k, notes: null, client_email: null, shared: false, archived: false, share_token: uuid(9), updated_at: "2026-12-30T19:00:00Z", ...b }; db.posts.push(b); db.files.push(n); return J(q, one ? n : [n]); }
+      if (m === "DELETE") { db.gone.push(id); db.files = db.files.filter((f) => f.id !== id); return J(q, []); }
+      if (m === "PATCH") { const b = JSON.parse(q.request().postData()); db.filePatches.push(b); Object.assign(row, b); return J(q, one ? row : [row]); }
+      return J(q, id ? one ? row : [row] : db.files);
+    });
+    await ctx.addInitScript((user) => localStorage.setItem("sb-qrtyewmkarwtphcoqlko-auth-token", JSON.stringify({ access_token: "x.y.z", refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })), user);
+    const page = await ctx.newPage(); page.setDefaultTimeout(12000);
+    page.on("pageerror", (e) => { fail++; console.log("FAIL page error:", e.message); }); page.on("dialog", (d) => { console.log("     dialog:", d.message()); d.accept(); });
+    const leads = async (p = page) => { await p.goto(SITE + "leads.html"); await p.waitForSelector('#filters [data-f="all"]'); await p.click('[data-f="all"]'); await p.waitForSelector(".lead"); };
+    const opened = async (p = page) => { await p.waitForURL(/workspace\.html/); await p.waitForFunction(() => typeof current !== "undefined" && current && current.id && !autoBusy); return p.evaluate(() => ({ id: current.id, name: $("cName").value, title: $("cTitle").value, notes: $("cNotes").value, st: file.st, kinds: file.calcs.map((c) => [c.kind, c.shared !== false]), active: activeCalc().kind, price: state.price, payoff: state.payoff, tpl: state.closing && state.closing.template, sc: state.scenarios.map((x) => [x.name, x.type, x.downPct, x.term]), aff: (file.calcs.find((c) => c.kind === "aff") || {}).data, heloc: (file.calcs.find((c) => c.kind === "heloc") || {}).data })); };
+    const make = async (name) => { await leads(); await page.click('[data-act="client"]'); await page.fill("[data-name]", name); await page.click('[data-act="newclient"]'); return opened(); };
+    await leads();
+    return { page, ctx, db, leads, opened, make };
+  }
+  const buy = { first_name: "", goal: "buy_first_home", first_time_buyer: 1, veteran: 0, price: 450000, down_payment: 45000, income_yearly: 120000, monthly_debts: 400, savings: 60000, debts_known: true, state: "CO", area: "Aurora", credit: "680_739", timeline: "this spring", situation: "SITUATIONWORD", good_to_know: ["PRIVATEWORD"], occupancy: "primary", property_type: "single_family" };
+
+  // 1. A buyer with numbers
+  let t = await run(buy); await t.page.screenshot({ path: path.join(OUT, "lead-1-button.png") });
+  await t.page.click('[data-act="client"]'); ok(await t.page.inputValue("[data-name]") === "Robin", "their first name is filled in");
+  await t.page.click('[data-act="newclient"]'); ok(/last name/.test(await t.page.innerText(".asc .err")) && !t.db.posts.length, "a first name alone asks for the last name");
+  await t.page.fill("[data-name]", "Robin Sample"); ok(!(await t.page.innerText(".asc .err")), "typing clears the message"); await t.page.screenshot({ path: path.join(OUT, "lead-2-name.png") });
+  await t.page.click('[data-act="newclient"]'); let o = await t.opened();
+  ok(o.name === "Robin Sample" && o.price === 450000 && o.st === "CO" && o.sc.length === 2 && o.sc.every((x) => x[2] === 10) && /^Purchase Options/.test(o.title) && o.tpl, "price, state and down payment are in, with closing costs", o);
+  ok(o.aff && o.aff.income === 120000 && o.aff.debts === 400 && o.aff.down === 45000 && JSON.stringify(o.kinds) === '[["compare",true],["aff",false]]' && o.active === "compare", "affordability is ready, hidden from their link", o);
+  const post = JSON.stringify(t.db.posts), data = JSON.stringify(t.db.posts[0].data);
+  ok(!/3035550199|robin@example|CHATWORD|SUMMARYWORD|PRIVATEWORD|SITUATIONWORD/.test(post) && !/spring|680/.test(data) && !("shared" in t.db.posts[0]), "no contact details, chat or life details copied; link starts off", post);
+  ok(/Credit: 680 to 739/.test(o.notes) && /starting estimates/.test(o.notes), "notes for staff", o.notes); console.log(o.notes);
+  await t.page.waitForTimeout(6500); await t.page.screenshot({ path: path.join(OUT, "lead-3-client.png") });
+  ok(t.db.posts.length === 1 && t.db.files.length === 1 && t.db.lead.status === "contacted" && t.db.lead.profile.loan_client.id === o.id && t.db.lead.profile.price === 450000, "one client, and the lead remembers it");
+  // 2. Again
+  await t.leads(); ok(!(await t.page.$('[data-act="client"]')) && /In the workspace/.test(await t.page.innerText(".lead")), "afterwards the button opens their page"); await t.page.screenshot({ path: path.join(OUT, "lead-4-after.png") });
+  await t.page.click(".actions a.go"); ok((await t.opened()).id === o.id && t.db.posts.length === 1, "same client, no second one");
+  await t.page.goto(SITE + "workspace.html?lead=" + LEAD); ok((await t.opened()).id === o.id && t.db.posts.length === 1, "an old address opens the same client");
+  t.db.files = []; ok((await t.make("Robin Sample")).name === "Robin Sample" && t.db.posts.length === 2, "if that client was deleted, it can be made again"); await t.ctx.close();
+
+  // 3. Someone already here
+  t = await run(buy, [{ id: uuid(5), client_name: "Robin & Lee Sample", client_code: "TMC-1005", title: "Mine" }, { id: uuid(6), client_name: "Other Person", client_code: "TMC-1006" }]);
+  const was = JSON.stringify(t.db.files[0].data); await t.page.click('[data-act="client"]'); await t.page.fill("[data-name]", "Robin Sample");
+  ok((await t.page.$$(".hit")).length === 1 && /Same name · TMC-1005/.test(await t.page.innerText(".hit")), "someone we already have is offered"); await t.page.screenshot({ path: path.join(OUT, "lead-5-known.png") });
+  await t.page.click(".hit"); o = await t.opened(); ok(o.id === uuid(5) && !t.db.posts.length && t.db.lead.profile.loan_client.id === uuid(5) && JSON.stringify(t.db.files[0].data) === was, "their own file opens, unchanged"); await t.ctx.close();
+  t = await run(buy, [{ id: uuid(5), client_name: "Robin Sample", client_code: "TMC-1005" }]); await t.make("Robin Sample"); ok(t.db.posts.length === 1 && !("client_code" in t.db.posts[0]), "a different person with the same name gets their own number"); await t.ctx.close();
+
+  // 4. Two people at the same moment
+  t = await run(buy, [], { beforeClaim: (db) => { db.files.push({ ...db.files[0], id: uuid(50), client_name: "Robin Sample" }); db.lead.profile = { ...db.lead.profile, loan_client: { id: uuid(50) } }; } });
+  o = await t.make("Robin Sample"); ok(o.id === uuid(50) && t.db.files.length === 1 && t.db.gone.length === 1, "both pressed at once: one client", t.db.files.map((f) => f.id)); await t.ctx.close();
+
+  // 5. Other kinds of leads
+  const kind = async (p, o) => { const t = await run(p, [], o), r = await t.make("Robin Sample"); r.posts = t.db.posts; if (o && o.shot) { await t.page.waitForTimeout(600); await t.page.screenshot({ path: path.join(OUT, o.shot) }); } await t.page.waitForTimeout(5500); r.n = t.db.files.length; await t.ctx.close(); return r; };
+  o = await kind({ goal: "buy_home", income_yearly: 90000, monthly_debts: 0, savings: 20000, state: "CO" }, { phone: true, shot: "lead-6-afford-phone.png" });
+  ok(JSON.stringify(o.kinds) === '[["aff",true]]' && o.aff.income === 90000 && o.aff.down === 20000 && o.n === 1 && /monthly debts, so Affordability shows a sample/.test(o.notes) && /estimates/.test(o.notes), "no price but income: starts with affordability", o);
+  o = await kind({ goal: "heloc", home_value: 600000, current_balance: 300000, current_rate: 3.25, cash_out: 50000, state: "CO" });
+  ok(/^Refinance Options/.test(o.title) && o.price === 600000 && o.payoff === 300000 && o.heloc && o.heloc.owed === 300000 && o.heloc.curRate === 3.25 && o.heloc.cash === 50000 && /refi/i.test(o.tpl), "equity: refinance plus HELOC vs cash-out", o);
+  o = await kind({ goal: "refi_lower_payment", home_value: 500000 }); ok(o.price === 500000 && /guess at 80%/.test(o.notes) && /^Refinance/.test(o.title), "refinance without a balance says it's a guess", o);
+  o = await kind({ goal: "va_purchase", veteran: 1, price: 500000, state: "CO" }); ok(o.sc.some((x) => x[1] === "va" && x[2] === 0), "VA buyer gets VA", o);
+  o = await kind({ goal: "buy_home", price: 500000, down_payment: 125000 }); ok(o.sc.length === 2 && o.sc.every((x) => x[2] === 25) && o.sc[1][3] === 15, "25% down: 30 vs 15 years", o);
+  o = await kind({ goal: "buy_home", price: 500000 }); ok(o.sc.length === 3 && /examples/.test(o.notes), "no down payment: common choices, and says so", o);
+  o = await kind({ goal: "investment", price: 400000, occupancy: "investment" }); ok(o.sc.every((x) => x[1] === "conv" && x[2] === 25), "rental: 25% down conventional", o);
+  o = await kind(null, { lead: { page_url: SITE + "workspace.html?tool=rvb" } }); ok(o.kinds.length === 1 && /only a sample/.test(o.notes) && /website calculator/.test(o.notes), "a lead with no numbers says the price is a sample", o);
+  // 6. Loan Estimate requests keep their own page
+  t = await run({ loan_check: { price: 1 } }); ok(!(await t.page.$('[data-act="client"]')) && /Price it/.test(await t.page.innerText(".lead")), "Loan Estimate requests still go through Price it"); await t.ctx.close();
+  await browser.close(); console.log(fail ? `${fail} FAILED` : "all passed"); process.exit(fail ? 1 : 0);
+})();

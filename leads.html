@@ -100,6 +100,12 @@ a { color: var(--brand-deep) }
 .gtk { background: var(--tint); border-radius: 12px; padding: 10px 14px }
 details { font-size: 14px; margin-top: 6px } details summary { cursor: pointer; color: var(--brand-deep); font-weight: 600 }
 .actions { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px }
+/* "Open as a client" (David 2026-12-30) */
+.actions a.go, .actions button.go { background: var(--teal); border: 1.5px solid var(--teal); color: var(--navy); font-weight: 600; border-radius: 999px; padding: 6px 16px; text-decoration: none }
+.asc { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; max-width: 560px } .asc h3 { font-size: 19px; margin: 0 } .asc label { display: block; font-weight: 600; margin-top: 10px }
+.asc input { width: 100%; font: inherit; font-size: 16px; padding: 10px 14px; border: 1.5px solid var(--field); margin-top: 4px; background: #fff; color: var(--navy) }
+.asc .hit { width: 100%; text-align: left; border-radius: 14px; padding: 10px 14px; margin-top: 8px; display: block } .hit b { display: block } .hit span { font-size: 13.5px; font-weight: 400; color: var(--muted) }
+.asc .err { color: var(--err); margin-top: 8px } .asc .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px }
 .empty { text-align: center; color: var(--muted); padding: 30px 16px }
 </style>
 
@@ -119,13 +125,14 @@ details { font-size: 14px; margin-top: 6px } details summary { cursor: pointer; 
   <div class="filters" id="filters" role="group" aria-label="Show"><button type="button" data-f="new" aria-pressed="true">New</button><button type="button" data-f="contacted" aria-pressed="false">Contacted</button><button type="button" data-f="all" aria-pressed="false">All</button><button type="button" data-f="archived" aria-pressed="false">Archived</button></div>
   <div id="list"></div>
 </div>
+<script src="loan-check.js?v=20261222j"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 const sb = supabase.createClient("https://qrtyewmkarwtphcoqlko.supabase.co", "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT");
 const $ = (id) => document.getElementById(id);
 const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const money = (v) => v > 0 ? "$" + Math.round(v).toLocaleString() : "";
-let every = [], askDel = null;
+let every = [], askDel = null, clients = [], asc = null;
 // Programs from the lender directory that may fit this lead's situation (matched privately on the server; never shown to the visitor)
 function matches(m) {
   if (!m || (!m.fits?.length && !m.call?.length)) return m && m.verdict === "none" ? `<p class="meta">Product check: no program matched yet</p>` : "";
@@ -143,6 +150,24 @@ function facts(p) {
     ["Credit", (p.credit || "").replace("unknown", "").replace(/_/g, "-")], ["Payments", (p.payment_history || "").replace("unknown", "").replace(/_/g, " ")], ["Timeline", p.timeline], ["Occupancy", en(p.occupancy)], ["Property", en(p.property_type).replace("2 4", "2-4")], ["Income type", en(p.income_doc).replace("w2", "W-2").replace("rental dscr", "rental / DSCR")], ["Income note", p.income_detail], ["Situation", p.situation], ["Under contract", p.under_contract]]
     .filter((r) => r[1]);
 }
+/* ---- Open as a client (David 2026-12-30): a button, not automatic, so only people we've connected with reach the workspace ----
+   Same idea as loan-checks.html. The name box also looks for someone we already have; workspace.html (clientFromLead) makes the file. */
+const linked = (r) => { const l = r.profile && r.profile.loan_client; return l && clients.some((c) => c.id === l.id) ? l : null; };
+async function loadClients() {
+  const { data, error } = await sb.from("comparisons").select("id, client_name, client_code, client_email, updated_at, archived, arive_status:arive->>statusLabel").order("updated_at", { ascending: false }).limit(1000);
+  if (!error) clients = data; return !error;
+}
+function knownAs(r) {
+  const t = asc.name.trim(), q = t.toLowerCase(); if (q.length < 2) return "";
+  let hits = LoanCheck.sameAs(t, r.email, clients).map((h) => [h.c, h.same ? "Same name" : "Same last name"]);
+  if (!hits.length) hits = clients.filter((c) => `${c.client_name} ${c.client_code || ""}`.toLowerCase().includes(q)).slice(0, 6).map((c) => [c, ""]);
+  return hits.length ? `<p class="note"><b>Already have them?</b> Tap their file to open it. Nothing in it changes.</p>` + hits.map(([c, w]) => `<button type="button" class="hit" data-act="addto" data-id="${escH(r.id)}" data-c="${escH(c.id)}"><b>${escH(c.client_name)}</b><span>${[w, c.client_code, c.archived ? "Archived" : c.arive_status, "saved " + new Date(c.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })].filter(Boolean).map(escH).join(" · ")}</span></button>`).join("") : "";
+}
+function ascBox(r) {
+  return `<div class="asc" data-asc="${escH(r.id)}"><h3>Open as a client</h3><label>Their first and last name<input type="text" data-name maxlength="120" autocomplete="off" value="${escH(asc.name)}"></label>
+    <div class="known">${knownAs(r)}</div><div class="err" role="alert">${escH(asc.err || "")}</div>
+    <div class="btns"><button type="button" class="primary" data-act="newclient" data-id="${escH(r.id)}">Make a new client</button><button type="button" data-act="noclient">Not now</button></div></div>`;
+}
 let show = "new";
 const WIDE = new Set(["Income note", "Situation", "Who"]);
 function draw() {
@@ -154,11 +179,11 @@ function draw() {
   if (!list.length) { $("list").innerHTML = `<div class="panel empty">${rows.length ? (show === "new" ? "No new leads right now. Nice work." : "Nothing here yet.") : "No website leads yet."}</div>`; return; }
   $("list").innerHTML = list.map((r) => {
     const done = r.status === "contacted", tel = r.phone ? escH(r.phone.replace(/[^\d+]/g, "")) : "";
-    const src = r.profile && r.profile.loan_check ? "Loan Estimate check" : /workspace\.html|tool=/.test(r.page_url || "") ? "From a calculator" : "From the website chat";
+    const src = r.profile && r.profile.loan_check ? "Loan Estimate check" : /workspace\.html|tool=/.test(r.page_url || "") ? "From a calculator" : "From the website chat", lk = linked(r);
     const fx = facts(r.profile);
     return `<div class="panel lead${done ? " done" : ""}">
     <div class="lead-top"><div>
-      <h2>${escH(r.first_name || "No name given")}<span class="pill${done ? " done" : ""}">${done ? "Contacted" : "New"}</span><span class="pill src">${src}</span></h2>
+      <h2>${escH(r.first_name || "No name given")}<span class="pill${done ? " done" : ""}">${done ? "Contacted" : "New"}</span><span class="pill src">${src}</span>${lk ? '<span class="pill src">In the workspace</span>' : ""}</h2>
       <div class="meta">${new Date(r.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}${r.best_time ? " · Reach them: " + escH(r.best_time) : ""}</div>
       <div class="contact">${[r.phone ? escH(r.phone) : "", r.email ? escH(r.email) : ""].filter(Boolean).join(" · ")}</div></div>
       <div class="reach">${tel ? `<a class="main" href="tel:${tel}">Call</a><a href="sms:${tel}">Text</a>` : ""}${r.email ? `<a${tel ? "" : ` class="main"`} href="mailto:${escH(r.email)}">Email</a>` : ""}</div>
@@ -170,27 +195,49 @@ function draw() {
     ${r.conversation ? `<details><summary>Chat with the assistant</summary><pre class="chat">${escH(r.conversation)}</pre></details>` : ""}
     <details><summary>Consent on record</summary><p>${escH(r.consent_text)}</p><p>Agreed ${new Date(r.consent_at).toLocaleString()}${r.page_url ? " on " + escH(r.page_url) : ""}</p></details>
     <div class="actions">
-      ${r.profile && r.profile.loan_check ? '<a href="loan-checks.html"><b>Price it</b></a> ' : ""}<button type="button" data-act="toggle" data-id="${r.id}">${done ? "Mark as new" : "Mark contacted"}</button>
+      ${r.profile && r.profile.loan_check ? '<a href="loan-checks.html"><b>Price it</b></a> ' : ""}${lk ? `<a class="go" href="workspace.html?open=${encodeURIComponent(lk.id)}${lk.tab ? "&tab=" + encodeURIComponent(lk.tab) : ""}">Open their client page</a>` : r.profile && r.profile.loan_check || asc && asc.id === r.id ? "" : `<button type="button" class="go" data-act="client" data-id="${r.id}">Open as a client</button>`}<button type="button" data-act="toggle" data-id="${r.id}">${done ? "Mark as new" : "Mark contacted"}</button>
       ${r.profile && r.profile.loan_check ? `<button type="button" data-act="archive" data-id="${r.id}">${r.archived_at ? "Put back" : "Archive"}</button>` : askDel === r.id ? `<span>Delete this lead for good?</span><button type="button" class="danger" data-act="delyes" data-id="${r.id}">Yes, delete</button><button type="button" data-act="delno">Keep it</button>`
         : `<button type="button" class="danger" data-act="del" data-id="${r.id}">Delete</button>`}
-    </div></div>`;
+    </div>${asc && asc.id === r.id ? ascBox(r) : ""}</div>`;
   }).join("");
 }
 $("filters").addEventListener("click", (e) => { const b = e.target.closest("button[data-f]"); if (b) { show = b.dataset.f; draw(); } });
 async function load() {
   const { data, error } = await sb.from("web_leads").select("*").order("created_at", { ascending: false }).limit(1000);
   if (error) { $("list").innerHTML = `<div class="panel">Couldn't load leads: ${escH(error.message)}</div>`; return; }
-  every = data; draw(); if (window.tmcCountLeads) window.tmcCountLeads();
+  await loadClients(); every = data; draw(); if (window.tmcCountLeads) window.tmcCountLeads();
 }
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const id = b.dataset.id, r = every.find((x) => x.id === id);
   if (b.dataset.act === "toggle") { await sb.from("web_leads").update({ status: r.status === "contacted" ? "new" : "contacted" }).eq("id", id); return load(); }
   if (b.dataset.act === "archive") { await sb.from("web_leads").update({ archived_at: r.archived_at ? null : new Date().toISOString() }).eq("id", id); return load(); }
+  if (b.dataset.act === "client") {
+    b.disabled = true; const ok = await loadClients(); // someone may have added them a minute ago
+    asc = { id, name: r.profile && r.profile.role === "realtor" ? "" : r.first_name || "", err: ok ? "" : "Couldn't check for clients we already have. Please reload the page." }; draw();
+    const i = $("list").querySelector("[data-name]"); if (i) i.focus(); return;
+  }
+  if (b.dataset.act === "noclient") { asc = null; return draw(); }
+  if (b.dataset.act === "newclient") {
+    const name = asc.name.trim().replace(/\s+/g, " ");
+    // Arive finds a client by name later, so a first name alone could join the wrong person
+    if (!/\S\s\S/.test(name)) { asc.err = "Please add their last name too, so their Arive loan finds this client later."; draw(); return $("list").querySelector("[data-name]").focus(); }
+    b.disabled = true; sessionStorage.setItem("tmcLead", JSON.stringify({ id, name })); location.href = "workspace.html?lead=" + encodeURIComponent(id); return;
+  }
+  if (b.dataset.act === "addto") {
+    b.disabled = true; const { data, error } = await sb.from("web_leads").update({ status: "contacted", profile: { ...(r.profile || {}), loan_client: { id: b.dataset.c } } }).eq("id", id).select("id");
+    if (error || !data.length) { asc.err = "That didn't save. Please try again."; return draw(); }
+    location.href = "workspace.html?open=" + encodeURIComponent(b.dataset.c); return;
+  }
   if (b.dataset.act === "del") { askDel = id; return draw(); }
   if (b.dataset.act === "delno") { askDel = null; return draw(); }
   if (b.dataset.act === "delyes") { askDel = null; await sb.from("web_leads").delete().eq("id", id); return load(); }
 });
+$("list").addEventListener("input", (e) => {
+  if (!asc || !e.target.matches("[data-name]")) return;
+  asc.name = e.target.value; asc.err = ""; e.target.closest(".asc").querySelector(".err").textContent = ""; e.target.closest(".asc").querySelector(".known").innerHTML = knownAs(every.find((x) => x.id === asc.id));
+});
+$("list").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-name]")) e.target.closest(".asc").querySelector('[data-act="newclient"]').click(); });
 (async () => {
   const { data } = await sb.auth.getSession();
   if (!data.session) { $("needLogin").hidden = false; return; }
