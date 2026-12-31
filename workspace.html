@@ -6114,7 +6114,38 @@ function leadPrice(p, program, cash) {
   const noCash = affSolve({ ...d, program: "pro", down: 0 }).price, v = affSolve({ ...d, down: cash || (program === "pro" || program === "va" ? 0 : noCash * 0.05) }).price;
   return v >= 50000 ? Math.floor(v / 5000) * 5000 : 0;
 }
-function leadDraft(p, words) {
+// The home price or price range in their own words (David 2026-12-31): the chat saves one number, often the top of a range.
+// A line counts when it talks about the price itself, or answers the assistant's question about price; never income, savings, debts or rent.
+const PRICE_WORD = /\bprices?\b|\bpriced\b|\bbudget\b|\bhow much (?:is|are) the (?:homes?|houses?)\b|\b(?:homes?|houses?|condos?|townhomes?|place|property|properties)\b/i;
+const NOT_PRICE = /\bincome\b|\bsalar|\bearn|\bmak(?:e|es|ing)\b|\bsav(?:e|ed|ings?)\b|\bdown\b|\bcash\b|\bow(?:e|es|ed)\b|\bdebts?\b|\bloans?\b|\brent\b|\bpayments?\b|\bper (?:year|month)\b|\ba (?:year|month)\b|\/ ?(?:yr|mo)\b|\bcredit\b|\bscore\b|\bworth\b|\bequity\b|\bbonus/i;
+function priceSaid(t, asked) {
+  const amt = "\\$?\\s*(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)\\s*(k|m|mil|million|thousand)?\\b", clean = (v, u) => parseFloat(v.replace(/,/g, "")) * (/^(k|t)/i.test(u || "") ? 1e3 : /^m/i.test(u || "") ? 1e6 : 1);
+  const good = (v) => v >= 50000 && v <= 2e7;
+  // Each phrase is judged by itself, so "I make $250k, looking at $500k to $700k homes" gives the homes only
+  for (const c of String(t || "").split(/[;\n]|,(?!\d{3})|\.(?!\d)|\b(?:but|with)\b/i)) {
+    if (NOT_PRICE.test(c) || !(asked || PRICE_WORD.test(c))) continue;
+    let m = c.match(new RegExp(amt + "\\s*(?:-|\u2013|\u2014|to|and|or|up to)\\s*" + amt, "i"));
+    if (m) {
+      // "$600-800k" and "600 to 800": the first number borrows the second's unit, and small numbers are thousands
+      let hi = clean(m[3], m[4]), lo = clean(m[1], m[2]);
+      if (!m[4] && hi < 5000 && hi >= 50) hi *= 1000;
+      if (!m[2] && lo < 5000) lo = /^m/i.test(m[4] || "") ? (lo < 20 ? lo * 1e6 : lo * 1e3) : lo * 1e3;
+      if (good(lo) && good(hi) && lo < hi) return { lo, hi };
+    }
+    m = c.match(new RegExp("(\\bunder|\\bbelow|\\bless than|\\bup to|\\bno more than|\\bmax(?:imum)?(?: of)?|\\bover|\\babove|\\bmore than|\\bat least)?\\s*" + amt + "(?!\\s*%)", "i"));
+    if (m) { let v = clean(m[2], m[3]); if (!m[3] && asked && v >= 50 && v < 5000) v *= 1000; if (good(v)) return !m[1] ? { at: v } : /over|above|more than|least/i.test(m[1]) && !/no more/i.test(m[1]) ? { lo: v } : { hi: v }; }
+  }
+  return null;
+}
+function leadPriceSaid(r) {
+  let got = null, ask = "";
+  for (const line of String(r.conversation || "").split("\n")) {
+    if (/^Borrower:/.test(line)) { got = priceSaid(line.slice(9), /\bprices?\b|\bbudget\b|how much (?:is|are) the (?:home|house)/i.test(ask) && !NOT_PRICE.test(ask)) || got; ask = ""; } // the last one they gave wins
+    else { const q = line.match(/[^.?!]*\?/g); if (q) ask = q[q.length - 1]; else if (/^Assistant:/.test(line)) ask = ""; }
+  }
+  return got || priceSaid(((r.summary || "").match(/\b(?:home |purchase )?price(?: range)?\b[^;\n]{0,40}/i) || [""])[0], false);
+}
+function leadDraft(p, words, said) {
   const n = (k) => +p[k] > 0 ? Math.round(+p[k]) : 0, goal = p.goal || "", usd0 = (v) => "$" + v.toLocaleString("en-US");
   const refi = /^(refi_lower_payment|cash_out|heloc|va_refi)$/.test(goal) || (!goal || /unknown|just_curious/.test(goal)) && !n("price") && !!(n("home_value") || n("current_balance"));
   const tags = Array.isArray(p.product_tags) ? p.product_tags.map(String) : [], tag = (...t) => t.some((x) => tags.includes(x));
@@ -6123,7 +6154,16 @@ function leadDraft(p, words) {
   const st = US_STATES.includes(String(p.state || "").toUpperCase()) ? p.state.toUpperCase() : "", say = [];
   newComparison();
   const program = doctor ? "pro" : vet ? "va" : low ? "fha" : "conv", cash = n("down_payment") || n("savings");
-  const given = refi ? n("home_value") || n("price") : n("price"), guess = given >= 10000 || refi || invest ? 0 : leadPrice(p, program, cash);
+  let given = refi ? n("home_value") || n("price") : n("price");
+  // A range: the middle of it, unless the chat later saved an exact price (one that isn't just an end of the range)
+  if (said && !refi) {
+    const { lo, hi, at } = said, was = given, mid = at || (lo && hi ? Math.round((lo + hi) / 2 / 5000) * 5000 : lo || hi);
+    if (was < 10000 || lo && hi && (Math.abs(was - lo) < 1000 || Math.abs(was - hi) < 1000)) {
+      given = mid;
+      say.push(at ? `Price: they told the chat about ${usd0(at)}.` : lo && hi ? `Price: they said ${usd0(lo)} to ${usd0(hi)}, so we used the middle, ${usd0(mid)}.` : `Price: they said ${lo ? "over" : "under"} ${usd0(mid)}, so we used ${usd0(mid)}.`);
+    } else if (!at && (!lo || was >= lo) && (!hi || was <= hi)) say.push(`Price: ${usd0(was)} is what the chat saved. They also said ${lo && hi ? `${usd0(lo)} to ${usd0(hi)}` : (lo ? "over " : "under ") + usd0(mid)}.`);
+  }
+  const guess = given >= 10000 || refi || invest ? 0 : leadPrice(p, program, cash);
   const price = given >= 10000 ? given : guess, known = price >= 10000;
   if (guess) say.push(`Price: they didn't give one, so ${usd0(guess)} is our suggestion from their income (house payment plus debts at about 45% of it${p.debts_known || n("monthly_debts") ? "" : ", assuming $500 a month of debts"}).`);
   const d = !refi && known && n("down_payment") && n("down_payment") < price ? Math.round(n("down_payment") / price * 1000) / 10 : null;
@@ -6177,7 +6217,7 @@ async function clientFromLead(id) {
   try {
     // Read here only to spot a doctor loan request (their own lines, never the assistant's); none of it is saved in the file
     const words = [r.summary, p.situation, p.income_detail, ...String(r.conversation || "").split("\n").filter((x) => /^Borrower:/.test(x))].filter(Boolean).join("\n");
-    const tips = leadDraft(p, words), bits = [LEAD_CREDIT[p.credit] && "Credit: " + LEAD_CREDIT[p.credit], p.timeline && "Timeline: " + p.timeline, p.area && "Area: " + p.area, p.first_time_buyer === 1 && "First-time buyer", p.veteran === 1 && "Military or veteran", +p.current_rate > 0 && `Current rate: ${+p.current_rate}%`].filter(Boolean);
+    const tips = leadDraft(p, words, leadPriceSaid(r)), bits = [LEAD_CREDIT[p.credit] && "Credit: " + LEAD_CREDIT[p.credit], p.timeline && "Timeline: " + p.timeline, p.area && "Area: " + p.area, p.first_time_buyer === 1 && "First-time buyer", p.veteran === 1 && "Military or veteran", +p.current_rate > 0 && `Current rate: ${+p.current_rate}%`].filter(Boolean);
     const from = /workspace\.html|tool=/.test(r.page_url || "") ? "a website calculator" : "the website chat";
     const notes = [`From ${from}, ${new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`, bits.join(". "), GUESS_HEAD + ":", ...tips.map((x) => "- " + x), "Phone, email and what they wrote are on the Website leads page."].filter(Boolean).join("\n");
     const title = file.calcs.some((c) => c.kind === "compare") ? (autoTitle(), $("cTitle").value.trim()) : "";
