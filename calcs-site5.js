@@ -69,14 +69,14 @@ const RENO = {
         ${askSeg("How long will the work take?", "build", d, [[3, "3 mo"], [6, "6 mo"], [9, "9 mo"], [12, "12 mo"]], "With a HELOC you use the money as the bills come in. We spread the draws evenly over this time.")}
         ${numIn("Cushion for surprises", "cushion", d, { suf: "% of project", step: 5, help: "Old wiring, a change of heart on the tile. 10% to 20% is common. With a HELOC, you only pay interest on the cushion if you use it. Our numbers assume you do." })}
       </div>
-      <div class="calc-head"><h2>Keep your loan: A. HELOC or B. fixed-rate second</h2></div>
+      <div class="calc-head"><h2>Keep your loan: ${ABC("A")} HELOC or ${ABC("B")} fixed-rate second</h2></div>
       <div class="panel fields calc-in">
         ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " HELOC rates are variable, so the rate and the payment can go up or down." })}
         ${numIn("Second mortgage rate", "fixRate", d, { suf: "%", step: 0.125, help: "Optional. The other way to borrow and keep your loan: a second mortgage with a rate that doesn't change, also called a home equity loan. Type a rate you've been quoted to see it beside the HELOC, or ask us for one in the chat below." })}
         ${numIn("Origination fee", "orig", d, { suf: "%", step: 0.25, help: "The fee to set up the second loan, as a percent of the amount. Roughly 1.5%; it's often 1% to 2% and can be more. It comes out of the money you borrow." })}
         ${numIn("Other set-up costs", "other", d, { pre: "$", step: 100, help: "Appraisal, title, recording and similar: roughly $1,700, and they can be more or less. They come out of the money you borrow." })}
       </div>
-      <div class="calc-head"><h2>Or replace your loan: C. cash-out refinance</h2></div>
+      <div class="calc-head"><h2>Or replace your loan: ${ABC("C")} cash-out refinance</h2></div>
       <div class="panel fields calc-in">
         ${numIn("New loan rate", "coRate", d, { suf: "%", step: 0.125, help: "This is the rate on a cash-out refinance: one new 30-year loan that pays off your mortgage and gives you the money for the project. You'd have one loan and one payment, with no second loan." })}
         ${numIn("Refinance closing costs", "coCosts", d, { pre: "$", step: 100, help: "Roughly $4,600 for lender fees, appraisal, title and recording. Added to the new loan here." })}

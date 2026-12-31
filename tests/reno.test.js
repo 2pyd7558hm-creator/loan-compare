@@ -91,6 +91,6 @@ const only = process.argv[2]; // phone, computer or links; left out = all
   await page.click(".est-all"); r = await results(page); ok(r.hl.length === 3 && r.chips.length === 3 && r.chips.every((q) => q.length <= 200), "and one tap opens the answer", r.chips);
   console.log("tipping point by years left:", await page.evaluate(() => [29, 25, 15, 8].map((y) => [y, renoFlip({ ...file.calcs[0].data, yrsLeft: y })].join(": ")).join(", ")));
   const link = await page.evaluate(() => calcLink()); await page.context().close(); page = await open(PHONE, link.split("?")[1]); ok((await results(page)).hl[1].v === r.hl[1].v, "a copied link brings the same numbers back", link); await page.context().close();
-  page = await open(PC, "tool=all&site=new"); ok(await page.evaluate(() => file.calcs.some((c) => c.kind === "reno" && c.title === "Renovating?") && !STAFF_KINDS.includes("reno")), "on the all-calculators page, not in the staff menu"); await page.context().close();
+  page = await open(PC, "tool=all&site=new"); ok(await page.evaluate(() => file.calcs.some((c) => c.kind === "reno" && c.title === "Renovating?") && STAFF_KINDS.includes("reno")), "on the all-calculators page, and in the staff menu"); await page.context().close();
   await browser.close(); console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0);
 })();

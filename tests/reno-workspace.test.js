@@ -1,0 +1,41 @@
+// Run: node tests/reno-workspace.test.js   (free: no AI, no database)
+// The renovation calculator on a client's file (David 2026-12-31): staff add it from the calculators menu, it starts from the file's numbers,
+//   it saves, and the client sees it on their link.
+const { chromium } = require("playwright");
+const { fileOf, staff, clientLink, ok, failed, OUT } = require("./cards.test.js");
+const PC = { width: 1440, height: 900 }, PHONE = { width: 390, height: 844 }, P = "#renoSec ";
+const vals = (page) => page.evaluate(() => { const c = file.calcs.find((x) => x.kind === "reno"), d = c.data; return [d.value, d.owed, d.curRate, d.yrsLeft, d.project].join(); });
+const add = async (page) => { await page.click("#addTabBtn"); await page.click('#bubbles input[data-kind="reno"]'); };
+const fine = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && !/NaN|undefined|Infinity/.test(document.querySelector("#renoSec").innerText));
+const refiFile = (extra) => { const f = fileOf(["a"], { price: 600000, payoff: 300000, closing: { template: "Refinance", items: [] } }); if (extra) f.calcs.push(...extra); return f; };
+
+async function onStaff(browser) {
+  const { ctx, page, updates } = await staff(browser, fileOf(["a", "b"]), PC);
+  await add(page); const want = await page.evaluate(() => { const d = file.calcs[0].data, s = d.scenarios[0]; return [d.price, Math.round(d.price * (1 - s.downPct / 100)), s.rate, s.term, ""].join(); });
+  ok(await vals(page) === want, "a purchase file starts from option A's loan", [await vals(page), want]);
+  ok(/Renovation: keep or replace/.test(await page.textContent("#calcTabs")) && /add the project cost/.test(await page.textContent("#bubbles")), "the tab has a short name, and the menu says what to do next");
+  await page.click("#bubbles [data-done]"); await page.fill(P + '[data-k="project"]', "100000"); await page.click(P + ".est-all"); await page.waitForTimeout(500);
+  ok((await page.$$(P + ".hl")).length === 3 && await page.isVisible("#rnHl .rn-time") && await fine(page), "it opens the answer with estimated rates");
+  await page.screenshot({ path: `${OUT}/reno-ws-staff.png`, fullPage: true });
+  await page.waitForTimeout(3000); ok(updates.some((u) => u.data && u.data.calcs.some((c) => c.kind === "reno" && +c.data.project === 100000)), "it saves with the client");
+  await ctx.close();
+}
+async function onRefi(browser) {
+  let s = await staff(browser, refiFile(), PC, "Refinance Options"); await add(s.page);
+  ok(await vals(s.page) === "600000,300000,,,", "a refinance file fills the value and what's owed, and never guesses their rate", await vals(s.page)); await s.ctx.close();
+  s = await staff(browser, refiFile([{ id: "t2", kind: "heloc", title: "HELOC", shared: true, data: { value: 610000, owed: 280000, curRate: 2, yrsLeft: 24, cash: 50000, years: 10 } }]), PC, "Refinance Options"); await add(s.page);
+  ok(await vals(s.page) === "610000,280000,2,24,", "their loan comes from the HELOC tab when it's there", await vals(s.page)); await s.ctx.close();
+}
+async function onLink(browser, vp, w) {
+  const f = fileOf(["a", "b"]); f.calcs.push({ id: "t2", kind: "reno", title: "Renovation: keep or replace", shared: true, data: { value: 600000, owed: 300000, curRate: 2, yrsLeft: 25, project: 100000, build: 6, cushion: 15, helocRate: 9, fixRate: 10, orig: 1.5, other: 1700, coRate: 7, coCosts: 4600, years: 10 } });
+  const { ctx, page } = await clientLink(browser, f, vp);
+  if (w === "phone") { await page.click("#toolMenu"); await page.click('#planWays .pw:has-text("Renovation")'); } else await page.click('#calcTabs [data-t="t2"]');
+  await page.waitForTimeout(800);
+  ok(/Keep your 2% loan/.test(await page.textContent("#rnHl")) && await page.isVisible("#rnHl") && await fine(page), `${w}: the client's link shows it and fits`);
+  await page.screenshot({ path: `${OUT}/reno-ws-link-${w}.png`, fullPage: true }); await ctx.close();
+}
+(async () => {
+  const browser = await chromium.launch();
+  await Promise.all([onStaff(browser), onRefi(browser), onLink(browser, PHONE, "phone"), onLink(browser, PC, "computer")]);
+  await browser.close(); console.log(failed() ? failed() + " failed" : "all passed"); process.exit(failed() ? 1 : 0);
+})().catch((e) => { console.log("FAIL", e.message); process.exit(1); });
