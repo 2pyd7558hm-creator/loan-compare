@@ -275,7 +275,7 @@ const KEEP = {
       <div class="highlights" id="kpNow"></div>
       <div class="results-head"><h2 id="kpH"></h2><div><span class="seg-label">Looking ahead</span>${segIn("years", d, [3, 5, 10, 15], "yrs")}</div></div>
       <div class="highlights" id="kpHl"></div>
-      <div class="table-wrap"><table id="kpTable"></table></div>
+      ${tableMore('<div class="table-wrap"><table id="kpTable"></table></div>', "year by year")}
       <details class="good-know"><summary>Good to know before you decide</summary><ul>
         <li>When you buy your next home, lenders can usually count part of the rent from a signed lease (often 75%) toward qualifying, which offsets the rental's payment.</li>
         <li>Selling within about 3 years of moving out may keep the home-sale tax exclusion ($250,000 of gain, $500,000 for married couples). Renting longer than that can lose it. A tax professional can tell you how it applies to you.</li>

@@ -35,8 +35,8 @@ const COMPACT = {
     ]
   },
   heloc: {
-    answer: "#hcHl", main: ["value", "owed", "curRate", "curPI", "cash", "helocRate", "coRate"], empty: ["value", "owed", "curRate", "cash"], req: ["value", "owed", "curRate", "cash"],
-    ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", curPI: "Optional: with taxes and insurance", cash: "How much you need" },
+    answer: "#hcHl", main: ["value", "owed", "curRate", "yrsLeft", "curPI", "cash", "helocRate", "coRate"], empty: ["value", "owed", "curRate", "yrsLeft", "cash"], req: ["value", "owed", "curRate", "yrsLeft", "cash"],
+    ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", yrsLeft: "Like 25", curPI: "Optional: with taxes and insurance", cash: "How much you need" },
     chips: (d) => [
       ["Which is better for me?", HELOC.ask(d)],
       ["How much could I borrow?", `My home is worth about ${usd.format(+d.value || 0)} and I owe ${usd.format(+d.owed || 0)} at ${pct(+d.curRate || 0)}. How much equity could I borrow?`],
