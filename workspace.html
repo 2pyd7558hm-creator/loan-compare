@@ -3842,7 +3842,7 @@ render();
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231g"></script>
+<script src="calcs-site5.js?v=20261231h"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -4335,12 +4335,20 @@ function ownLoan() {
   else if (s0 && out.owed === undefined && +d.price > 0) Object.assign(out, { owed: Math.round(d.price * (1 - (+s0.downPct || 0) / 100)), curRate: +s0.rate || "" }); // years left stays blank: the loan's length isn't what's left on it (David 2026-12-31)
   return out;
 }
+// Closing costs for the renovation calculator's cash-out refinance, from our refinance fee template (David 2026-12-31): the borrower's
+// fees, without prepaids, escrow or a deed tax. Copied into the file so the client link counts the same; the box fills once there's a rate.
+function refiFees() {
+  const t = defaultTemplate(true, false); if (!t) return {};
+  const fees = normFeeItems(JSON.parse(JSON.stringify(t.items)), t.state).filter((it) => !/^[SL]$/.test(it.by || "B") && !it.prepaid && !(/deed|transfer|stamp|documentary/i.test(it.name) && !(+it.amt)));
+  const sum = (k) => fees.reduce((n, it) => n + (+it[k] || 0), 0), amt = Math.round(sum("amt"));
+  return amt > 0 ? { coTpl: { amt, pct: sum("pct") }, coAuto: true, coCosts: "" } : {};
+}
 function addCalc(kind, extra, silent) {
   syncActive();
   const b = basicsOf(), n = file.calcs.filter((c) => c.kind === kind).length;
   let data;
   if (kind === "compare") { data = JSON.parse(JSON.stringify(BLANK_COMPARE)); data.frefi = frDefault(); if (b.price) data.price = b.price; if (b.taxes) data.taxes = b.taxes; if (b.insurance) data.insurance = b.insurance; }
-  else data = Object.assign(CALCS[kind].blank(b), kind === "reno" ? ownLoan() : {});
+  else data = Object.assign(CALCS[kind].blank(b), kind === "reno" ? { ...ownLoan(), ...refiFees() } : {});
   Object.assign(data, extra || {});
   const t = { id: uid(), kind, title: KIND_LABEL[kind] + (n ? " " + (n + 1) : ""), shared: true, data };
   file.calcs.push(t);

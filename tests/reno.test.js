@@ -57,6 +57,7 @@ const only = process.argv[2]; // phone, computer or links; left out = all
     const co = +(await page.getAttribute('[data-k="coRate"]', "placeholder")).replace("Est. ", ""), h = heloc(6, 10, 8.5), f = payOf(L, 8.5, 120), mp = payOf(300000, 2, 300), cp = payOf(300000 + need + 4600, co, 360);
     const saved = (t) => money(t.match(/costs about (\$[\d,]+) less/)[1]);
     ok(r.hl[0].v === "Keep your 2% loan" && near(saved(r.hl[0].s), compare(2, 25, 8.5, co, 6, 10), 75) && /keeping it costs/.test(r.hl[0].s) && !/same amount/.test(r.hl[0].s) && /You have the equity/.test(r.hl[0].s), `${w}: at 2%, keep it`, [r.hl[0], compare(2, 25, 8.5, co, 6, 10)]);
+    ok(/an estimated \$4,600 in closing costs \(actual costs vary\)/.test(r.hl[2].s), `${w}: says the closing costs are our estimate`, r.hl[2]);
     const flip = +r.hl[0].s.match(/were about ([\d.]+)% or more/)[1]; ok(compare(flip, 25, 8.5, co, 6, 10) < 0 && compare(flip - 0.125, 25, 8.5, co, 6, 10) >= 0, `${w}: replacing starts to win at ${flip}%`);
     const st = await steps(page);
     ok(st.length === 4 && near(money(st[0].a), mp, 1) && st[1].a === `${comma(mp + h.ios[0])} to ${comma(mp + h.ios[5])}/mo` && near(money(st[2].a), mp + h.after, 1) && near(money(st[3].a), mp, 1) && st.every((x) => x.over <= 100.1), `${w}: the payment timeline includes the mortgage`, st);
