@@ -72,12 +72,16 @@ const ceil8 = (v) => Math.ceil(v * 8 - 1e-9) / 8;
 const asofTxt = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 // 40-year estimates live in margins40 (Stephanie's pricing, Dec 14 2026), apart from the chat's list
 const marginOf = (kind) => RATES && ((RATES.margins || {})[kind] || (RATES.margins40 || {})[kind]);
-function rateEst(kind) {
+function rateEst(kind, pt1) {
   const m = marginOf(kind); if (!m) return null;
-  if (m.fixed) return { kind, label: m.label, rate: +m.fixed, fixed: true };
+  if (m.fixed) return pt1 ? null : { kind, label: m.label, rate: +m.fixed, fixed: true };
   const base = +RATES.pmms[m.base]; if (!(base > 0)) return null;
+  // With 1 point (David 2026-12-31): the rate from pricing with 1 point paid by the borrower, where rates.json has one ("pt1" margin)
+  if (pt1) return typeof m.pt1 === "number" && !+m.points ? { kind, label: m.label, rate: ceil8(base + m.pt1), base, add: m.pt1, points: 1, pt1: true, yrs: +m.yrs || (m.base === "y15" ? 15 : 30), asof: RATES.pmms.asof } : null;
   return { kind, label: m.label, rate: ceil8(base + m.add), base, add: m.add, points: +m.points || 0, yrs: +m.yrs || (m.base === "y15" ? 15 : 30), asof: RATES.pmms.asof };
 }
+// The estimate to show: with 1 point when they tapped "Add 1 point" and this loan type has a 1-point price, otherwise no points
+const estFor = (kind, d) => (d && d.estPt && rateEst(kind, true)) || rateEst(kind);
 // Which estimate fits each calculator's rate box
 const EST_KIND = {
   aff: (d) => d.program === "fha" ? "fha" : d.program === "va" ? "va" : d.program === "pro" ? "none" : d.program === "jumbo" ? (+d.term === 15 ? "none" : "jumbo") : +d.term === 15 ? "conv15" : "conv30",
@@ -101,8 +105,12 @@ function estNote(e) {
   if (e.kind === "cashout") return `Estimated cash-out rate ${pct(e.rate)}: our example rate for a ${e.yrs}-year fixed cash-out refinance this week. Assumes excellent credit (${(RATES && RATES.margins.cashout && RATES.margins.cashout.credit) || 780}+), borrowing up to ${(RATES && RATES.margins.cashout && RATES.margins.cashout.ltv) || 80}% of the home's value and a single-family home you live in. Your rate depends on your credit and how much you borrow. Estimate only, not a quote.`;
   // 40-year (David 2026-12-15, Stephanie's pricing): tied to the 30-year average; same rate with the first 10 years interest-only
   if (e.yrs === 40) return `Estimated rate ${pct(e.rate)}: our example rate for a 40-year loan (the same rate with the first 10 years interest-only), based on Freddie Mac's 30-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, adjusted to our 40-year pricing and rounded up to the next 1/8%. 40-year loans run higher than 30-year loans and not every borrower or property qualifies. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
+  if (e.pt1) return `Estimated rate ${pct(e.rate)} with 1 point: based on Freddie Mac's ${e.yrs}-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, adjusted to our pricing for this loan type with 1 point and rounded up to the next 1/8%. The point is 1% of the loan, paid at closing, and is counted in the APR. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
   return `Estimated rate ${pct(e.rate)}: based on Freddie Mac's ${e.yrs}-year average of ${pct(e.base, 2)} for the week of ${asofTxt(e.asof)}, adjusted to our pricing for this loan type and rounded up to the next 1/8%. Assumes ${assumeTxt(e.kind)}. Estimate only, not a quote.`;
 }
+// The 1-point button (beside the rate box, and in affordability's answer where the rate box sits under "Adjust loan details")
+const PT_ON = "See the lower rate with 1 point (1% of the loan) paid at closing", PT_OFF = "Back to the rate with no points";
+const ptBtn = (on) => ` <button type="button" class="est-btn est-pt" data-estpt aria-pressed="${on}" title="${on ? PT_OFF : PT_ON}">${on ? "No points" : "Add 1 point"}</button>`;
 // Adds the Estimate buttons to a calculator's rate boxes. Filling a box sends a regular input event, so the calculator recomputes as if typed.
 function wireEstimates(sec, d, kindOf, only) {
   const keys = [...sec.querySelectorAll(".calc-in input[data-k]:not([data-list])")].map((i) => i.dataset.k).filter((k) => only ? only.includes(k) : /^(rate|helocRate|coRate)$/.test(k));
@@ -114,9 +122,11 @@ function wireEstimates(sec, d, kindOf, only) {
   keys.forEach((k) => {
     const box = sec.querySelector(`input[data-k="${k}"]:not([data-list])`), lab = box.closest("label").querySelector(".lab") || box.closest("label");
     if (!lab.querySelector(".est-btn")) lab.insertAdjacentHTML("beforeend", `<button type="button" class="est-btn" data-est="${k}" hidden>Estimate</button>`);
+    // "Add 1 point" beside the main rate (David 2026-12-31): swaps in the 1-point rate and counts the point in the APR; tap again for no points
+    if (k === "rate" && !lab.querySelector("[data-estpt]")) lab.insertAdjacentHTML("beforeend", ptBtn(false).trim().replace("<button ", "<button hidden "));
   });
   const fill = (k) => {
-    const e = rateEst(kindOf(d, k)), box = sec.querySelector(`input[data-k="${k}"]:not([data-list])`);
+    const e = k === "rate" ? estFor(kindOf(d, k), d) : rateEst(kindOf(d, k)), box = sec.querySelector(`input[data-k="${k}"]:not([data-list])`);
     // No estimate for this choice (a 40-year term): an estimate already in the box is cleared rather than left looking like a fit
     if (!e) { if (box && d.est[k]) { delete d.est[k]; box.value = ""; filling = true; box.dispatchEvent(new Event("input", { bubbles: true })); filling = false; } return; }
     if (!box) return;
@@ -128,13 +138,23 @@ function wireEstimates(sec, d, kindOf, only) {
   };
   const show = () => {
     sec.querySelectorAll("[data-est], [data-est-all], [data-est-why]").forEach((b) => { b.hidden = !RATES || (!!b.dataset.est && !rateEst(kindOf(d, b.dataset.est))); });
+    // The 1-point button shows once the rate box holds our estimate, for loan types with a 1-point price
+    sec.querySelectorAll("[data-estpt]").forEach((pt) => {
+      const on = !!(d.est.rate && d.est.rate.pt1);
+      pt.hidden = !RATES || !d.est.rate || !rateEst(kindOf(d, "rate"), true);
+      pt.setAttribute("aria-pressed", String(on)); pt.textContent = on ? "No points" : "Add 1 point";
+      pt.title = on ? PT_OFF : PT_ON;
+    });
     const off = sec.querySelector("[data-est-off]"); if (off) off.hidden = !!RATES;
   };
   const onClick = (ev) => {
+    const ptBtn = ev.target.closest("[data-estpt]");
+    if (ptBtn) { ev.preventDefault(); ev.stopPropagation(); d.estPt = !(d.est.rate && d.est.rate.pt1); fill("rate"); show(); return; }
     const one = ev.target.closest("[data-est]"), all = ev.target.closest("[data-est-all]");
     if (!one && !all) return;
     ev.preventDefault(); ev.stopPropagation();
     (one ? [one.dataset.est] : keys.filter((k) => !(+d[k] > 0) || d.est[k])).forEach(fill);
+    show();
     // Cost of waiting: today's rate is in but "Rate if you wait" is empty. Fill it 0.5% under today's, as when a rate is typed (2026-12-28)
     if (all && "rateLater" in d && +d.rate > 0 && !(+d.rateLater > 0)) {
       d.laterAuto = true; filling = true;
@@ -142,15 +162,16 @@ function wireEstimates(sec, d, kindOf, only) {
     }
   };
   // Typing a rate yourself replaces the estimate (before the calculator recomputes)...
-  const onType = (ev) => { const k = ev.target.dataset && ev.target.dataset.k; if (!filling && keys.includes(k)) delete d.est[k]; };
+  const onType = (ev) => { const k = ev.target.dataset && ev.target.dataset.k; if (!filling && keys.includes(k)) { delete d.est[k]; if (k === "rate") { d.estPt = false; Promise.resolve().then(show); } } };
   // ...and changing the loan program or term updates it (after the calculator has the new choice)
   const onChoice = (ev) => {
     const k = ev.target.dataset && ev.target.dataset.k; if (filling || !k || keys.includes(k)) return;
-    keys.filter((x) => d.est[x] && kindOf(d, x) !== d.est[x].kind).forEach(fill);
+    keys.filter((x) => d.est[x] && (kindOf(d, x) !== d.est[x].kind || (x === "rate" && !!d.est[x].pt1 !== !!(d.estPt && rateEst(kindOf(d, x), true))))).forEach(fill);
     show();
   };
   sec._est = [["click", onClick, true], ["input", onType, true], ["input", onChoice, false]];
   sec._est.forEach(([t, f, c]) => sec.addEventListener(t, f, c));
+  sec._estShow = show; // the calculator calls this after it sets an estimate itself (affordability's loan type)
   show(); ratesReady.then(show);
 }
 // Lines for the Example only box when a rate came from an estimate: "the X% rate you entered" reads "the estimated X% rate"
@@ -231,8 +252,10 @@ function feeHint(sec, d) {
   const [k, loanOf] = f;
   const asPct = feeAsPct(d, rawFee(d, k));
   sec.querySelectorAll("[data-feeunit]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.feeunit === "pct") === asPct)));
-  setHints(sec, { [k]: asPct ? `About ${usd.format(+d[k] || 0)} on a ${usd.format(Math.max(0, loanOf(d)))} loan`
-    : +d[k] === FEE_EST ? "Not sure? This is our estimate." : `Not sure? <button type="button" class="fee-est" data-feeest>Use our ${usd.format(FEE_EST)} estimate</button>` });
+  // With the 1-point estimate, the point's cost shows here too (it is counted in the APR on top of these fees)
+  const e = d.est && d.est.rate, pt = e && e.pt1 ? `Plus 1 point, about ${usd.format(Math.round(Math.max(0, loanOf(d)) / 100))}, paid at closing. ` : "";
+  setHints(sec, { [k]: pt + (asPct ? `About ${usd.format(+d[k] || 0)} on a ${usd.format(Math.max(0, loanOf(d)))} loan`
+    : +d[k] === FEE_EST ? "Not sure? This is our estimate." : `Not sure? <button type="button" class="fee-est" data-feeest>Use our ${usd.format(FEE_EST)} estimate</button>`) });
 }
 const sgn = (v) => (v < 0 ? "−" : "") + usd.format(Math.abs(v));
 
@@ -540,7 +563,8 @@ const BUYDOWN = {
       // The buydown lowers the payment; the balance still follows the full note rate's schedule
       const yrs = steps.map((s, i) => { const rr = Math.max(0, r - s), p = pmtC(d.loan, rr, d.term); return { y: i + 1, rr, p, save: full - p }; });
       const cost = yrs.reduce((a, x) => a + x.save * 12, 0);
-      const apr = has ? aprFixed(d.loan, r, d.term, +d.fees || 0) : null;
+      const estPts = d.est && d.est.rate && d.est.rate.pt1 ? 1 : 0; // the 1-point estimate's point counts in the APR
+      const apr = has ? aprFixed(d.loan, r, d.term, (+d.fees || 0) + d.loan * estPts / 100) : null;
       sec.querySelector("#bdHl").innerHTML =
         hlBox("Year 1 savings", usd.format(yrs[0].save) + "/mo", `${usd.format(yrs[0].p)} instead of ${usd.format(full)} at ${pct(yrs[0].rr)}`, "good") +
         // Stephanie 2026-12-12: show where the total comes from (each year's monthly savings × 12, added up)
@@ -558,7 +582,7 @@ const BUYDOWN = {
         const pPay = pmtC(d.loan, pr, d.term), pSave = full - pPay, m = d.years * 12;
         let tCum = 0, pCum = 0, cross = null;
         for (let t = 1; t <= d.term * 12; t++) { const yi = Math.ceil(t / 12) - 1; tCum += yrs[yi] ? yrs[yi].save : 0; pCum += pSave; if (cross === null && pCum >= tCum && t > 1) cross = t; if (t === m) var at = { tCum, pCum }; }
-        const pApr = aprFixed(d.loan, pr, d.term, (+d.fees || 0) + cost);
+        const pApr = aprFixed(d.loan, pr, d.term, (+d.fees || 0) + d.loan * estPts / 100 + cost);
         sec.querySelector("#bdPerm").innerHTML =
           hlBox("Permanent payment", usd.format(pPay) + "/mo", `${pct(pr)} for the life of the loan · APR ${aprTxt(pApr)} (with ${usd.format(cost)} in points)`) +
           hlBox("Permanent pulls ahead", cross ? `Month ${cross}` : "Not within the term", cross ? `about ${(cross / 12).toFixed(1)} years in` : "", "good") +
@@ -566,7 +590,7 @@ const BUYDOWN = {
       }
       setExample(sec, estLines(d, [
         has ? `Loan: ${usd.format(d.loan)}, ${d.term}-year fixed at the ${pct(r)} note rate you entered. Full principal and interest ${usd2(full)}/mo; ${steps.map((s, i) => `year ${i + 1}: ${pct(Math.max(0, r - s))}, ${usd2(yrs[i].p)}/mo`).join("; ")}; then ${usd2(full)}/mo for the remaining ${d.term * 12 - steps.length * 12} months.` : "Type your note rate to see the payments.",
-        has ? `Estimated APR ${aprTxt(apr)}, figured at the note rate with ${usd.format(+d.fees || 0)} in lender fees as finance charges. The buydown's ${usd.format(cost)} cost is ${d.payer === "seller" ? "paid by the seller or builder" : "paid by you at closing"}.` : "",
+        has ? `Estimated APR ${aprTxt(apr)}, figured at the note rate with ${usd.format(+d.fees || 0)} in lender fees${estPts ? ` and 1 point (${usd.format(d.loan / 100)})` : ""} as finance charges. The buydown's ${usd.format(cost)} cost is ${d.payer === "seller" ? "paid by the seller or builder" : "paid by you at closing"}.` : "",
         hasPerm ? `Permanent buydown: the ${pct(pr)} rate you entered, bought with points equal to the temporary buydown's cost.` : "",
         "You qualify at the full note rate. Seller and builder contributions are subject to program limits. Payments shown are principal and interest only; taxes and insurance are extra."
       ]));
@@ -603,7 +627,9 @@ const AFF_ORDER = ["fha", "conv", "va", "pro", "jumbo"];
 // Which rates.json estimate each loan type uses (the professional loan prices near conventional; no 15-year jumbo estimate)
 const affKind = (program, term) => program === "fha" ? "fha" : program === "va" ? "va" : +term === 40 && (program === "conv" || program === "jumbo") ? "conv40" : program === "jumbo" && +term !== 15 ? "jumbo" : +term === 15 ? "conv15" : "conv30";
 EST_KIND.aff = (d) => affKind(d.program, d.term);
-affRate = (d, program) => { if (!isNewSite() || !(d.est && d.est.rate)) return undefined; const e = rateEst(affKind(program, d.term)); return e ? e.rate : undefined; };
+affRate = (d, program) => { if (!isNewSite() || !(d.est && d.est.rate)) return undefined; const e = estFor(affKind(program, d.term), d); return e ? e.rate : undefined; };
+// Points in an estimated rate (1 with "Add 1 point" where that loan type has a 1-point price), counted in its APR
+const affPts = (d, program) => { if (!isNewSite() || !(d.est && d.est.rate)) return 0; const e = estFor(affKind(program, d.term), d); return e ? +e.points || 0 : 0; };
 // A yes / no question: the buttons set d[k] to 1 or 0 (wireCalc's [data-seg]); the hidden box lets the compact layout and the
 // "Talk this over with Stephanie" summary find it
 const ynIn = (label, k, d, hint, help) => `<div class="f yn-f"><span class="lab">${label}${help ? infoBtn(label) : ""}</span><input type="hidden" data-k="${k}" value="${esc(d[k])}"><div class="seg yn" data-seg="${k}" role="group" aria-label="${esc(label)}"><button type="button" data-v="1" aria-pressed="${+d[k] === 1}">Yes</button><button type="button" data-v="0" aria-pressed="${+d[k] !== 1}">No</button></div><span class="yn-under">${hint ? `<span class="c-hint">${hint}</span>` : ""}${help ? helpBox(help) : ""}</span></div>`;
@@ -670,18 +696,18 @@ AFF.ask = (d) => {
     const setRate = (e) => { d.est = d.est || {}; d.est.rate = e; d.rate = e.rate; const b = rateBox(); if (b) b.value = e.rate; };
     const miMonthsOf = (x, program, rate) => program === "conv" ? (() => { if (!x.mi) return 0; let t = 0; while (t < d.term * 12 && balAfter(x.loan, rate, d.term, t) > x.price * 0.78) t++; return t; })()
       : program === "fha" ? (x.price > 0 && x.down / x.price >= 0.1 ? 132 : d.term * 12) : 0;
-    const aprOf = (x, program, rate) => aprFixed(x.loan, rate, d.term, (+d.fees || 0) + (x.loan - Math.max(0, x.price - x.down)), x.mi, miMonthsOf(x, program, rate));
+    const aprOf = (x, program, rate) => aprFixed(x.loan, rate, d.term, (+d.fees || 0) + x.loan * affPts(d, program) / 100 + (x.loan - Math.max(0, x.price - x.down)), x.mi, miMonthsOf(x, program, rate));
     const rateOf = (program) => affRate(d, program) ?? +d.rate;
     const compute = () => {
       // A loan type they picked that no longer applies (answered No, or Jumbo out of reach): back to the best fit
       if ((d.program === "va" && +d.mil !== 1) || (d.program === "pro" && +d.pro !== 1) || !affOk(d, d.program)) d.progAuto = true;
       // The rate starts as our estimate (each loan type at its own) until they type one
-      if (!rateIs(d.rate) && RATES) { const e = rateEst(affKind(d.program, d.term)); if (e) setRate(e); }
+      if (!rateIs(d.rate) && RATES) { const e = estFor(affKind(d.program, d.term), d); if (e) setRate(e); }
       affProgram(sec, d);
-      if (d.est && d.est.rate && d.est.rate.kind !== affKind(d.program, d.term)) { const e = rateEst(affKind(d.program, d.term)); if (e) setRate(e); }
+      if (d.est && d.est.rate && (d.est.rate.kind !== affKind(d.program, d.term) || !!d.est.rate.pt1 !== !!(d.estPt && rateEst(affKind(d.program, d.term), true)))) { const e = estFor(affKind(d.program, d.term), d); if (e) setRate(e); }
       const lim = usualDti(d.program), progName = { conv: "conventional", fha: "FHA", va: "VA", jumbo: "jumbo", pro: "professional" }[d.program];
       if (d.dtiAuto && +d.dti !== lim) { d.dti = lim; const box = sec.querySelector('input[data-k="dti"]'); if (box) box.value = lim; }
-      feeHint(sec, d);
+      feeHint(sec, d); if (sec._estShow) sec._estShow();
       const has = rateIs(d.rate); rateGate(sec, has);
       if (!has) { setExample(sec, ["Type a rate to see your price range."]); return; }
       const s0 = affAt(d, d.program), all = {};
@@ -700,6 +726,7 @@ AFF.ask = (d) => {
       };
       const reachOf = {}; Object.keys(all).forEach((k) => { reachOf[k] = reach(k, all[k]); });
       const s = reachOf[d.program] || s0, today = s !== s0;
+      const ptCost = affPts(d, d.program) === 1 ? Math.round(s.loan / 100) : 0; // "Add 1 point": the point is paid at closing
       miLoan.set(d, Math.max(0, s.price - s.down));
       miNone(sec, d.program === "conv" && s.price > 0 && s.down / s.price >= 0.2 - 1e-9 && !s.mi);
       const best = bestProgram(d), name = AFF_NAME[d.program], rate = +d.rate, dp = s.price > 0 ? s.down / s.price : 0;
@@ -738,8 +765,8 @@ AFF.ask = (d) => {
           `The payment and cash to close below are for ${name}. Tap ${AFF_NAME[top]} to see it.`, tip]), "good");
       } else head = hlBox(today ? "You may qualify for up to" : "Homes up to", usd.format(s.price), `<span class="pill aff-fit">${best === d.program ? "Best fit" : "Showing"}: ${name}</span> <span class="aff-fitwhy">${fit}</span>${duo}` + pts([whyOf(d.program, s, s0), tip, other]), "good");
       sec.querySelector("#affHl").innerHTML = head +
-        hlBox("Total monthly payment", usd.format(s.total), `at ${est ? "an estimated " : ""}${pct(rate)} · APR ${aprTxt(aprOf(s, d.program, rate))}`) +
-        hlBox("Estimated cash to close", usd.format(s.down + s.cc + s.pp), "down payment, closing costs, prepaids") +
+        hlBox("Total monthly payment", usd.format(s.total), `at ${est ? "an estimated " : ""}${pct(rate)}${affPts(d, d.program) === 1 ? " with 1 point" : ""} · APR ${aprTxt(aprOf(s, d.program, rate))}${est && rateEst(affKind(d.program, d.term), true) ? ptBtn(affPts(d, d.program) === 1) : ""}`) +
+        hlBox("Estimated cash to close", usd.format(s.down + s.cc + s.pp + ptCost), `down payment, closing costs${ptCost ? ", 1 point" : ""}, prepaids`) +
         hlBox("Loan amount", usd.format(s.loan), (s.price ? pct(dp * 100, 1) + " down" : "") + (up > 0.5 ? `, includes ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront mortgage insurance"}` : ""));
       const rows = (list) => `<div class="rows">${list.map(([k, v, cls]) => `<div class="row ${cls || ""}"><span>${k}</span><span>${v}</span></div>`).join("")}</div>`;
       const miLbl = d.program === "fha" ? "FHA mortgage insurance" : d.program === "conv" ? "Mortgage insurance (PMI)" : "Mortgage insurance";
@@ -752,7 +779,7 @@ AFF.ask = (d) => {
         pro: "Doctor and professional loans usually have no monthly mortgage insurance, even with little or nothing down.",
         jumbo: "Jumbo loans have no monthly mortgage insurance."
       }[d.program]);
-      sec.querySelector("#affCash").innerHTML = rows([["Down payment", usd.format(s.down)], ["Closing costs", usd.format(s.cc)], ["Prepaids &amp; escrows", usd.format(s.pp)], ["Estimated cash to close", usd.format(s.down + s.cc + s.pp), "total"]]);
+      sec.querySelector("#affCash").innerHTML = rows([["Down payment", usd.format(s.down)], ["Closing costs", usd.format(s.cc)], ...(ptCost ? [["1 point (1% of the loan)", usd.format(ptCost)]] : []), ["Prepaids &amp; escrows", usd.format(s.pp)], ["Estimated cash to close", usd.format(s.down + s.cc + s.pp + ptCost), "total"]]);
       // Every loan type, side by side
       const optWhy = (k, x) => ({ fha: `${affMinDown(d, "fha") > 0.05 ? "10%" : "3.5%"} down or more, mortgage insurance included`, conv: x.mi ? "3% down or more, mortgage insurance comes off later" : "No mortgage insurance with 20% down", va: "No down payment, no monthly mortgage insurance", pro: "Up to 100% financing, no monthly mortgage insurance", jumbo: "10% down or more, no mortgage insurance" }[k])
         + (x.by === "limit" ? `. Stops at the ${usd.format(k === "fha" ? fhaL : k === "pro" ? AFF_PROGRAMS.pro.maxLoan : confL)} loan limit` : "")
@@ -763,11 +790,11 @@ AFF.ask = (d) => {
         const x = all[k] && shownOf(k);
         if (!x) return `<tr class="off"><td><b>${AFF_NAME[k]}</b><span class="est">${!affOk(d, k) && !((k === "va" && +d.mil !== 1) || (k === "pro" && +d.pro !== 1)) ? credOff(k) : offWhy[k]}</span></td><td>–</td><td>–</td><td></td></tr>`;
         const r = rateOf(k);
-        return `<tr class="${k === d.program ? "best" : ""}"><td><b>${AFF_NAME[k]}</b>${k === best ? ' <span class="pill">Best fit</span>' : ""}<span class="est">${optWhy(k, x)}</span></td><td><b>${usd.format(x.price)}</b></td><td>${usd.format(x.total)}/mo<span class="est">at ${pct(r)} · APR ${aprTxt(aprOf(x, k, r))}</span></td><td>${k === d.program ? '<span class="aff-on">Showing</span>' : `<button type="button" class="btn aff-pick" data-prog="${k}">Show this</button>`}</td></tr>`;
+        return `<tr class="${k === d.program ? "best" : ""}"><td><b>${AFF_NAME[k]}</b>${k === best ? ' <span class="pill">Best fit</span>' : ""}<span class="est">${optWhy(k, x)}</span></td><td><b>${usd.format(x.price)}</b></td><td>${usd.format(x.total)}/mo<span class="est">at ${pct(r)}${affPts(d, k) === 1 ? " with 1 point" : ""} · APR ${aprTxt(aprOf(x, k, r))}</span></td><td>${k === d.program ? '<span class="aff-on">Showing</span>' : `<button type="button" class="btn aff-pick" data-prog="${k}">Show this</button>`}</td></tr>`;
       }).join("")}</tbody>`;
       setExample(sec, estLines(d, [
         `${name} ${d.term}-year fixed at the ${pct(rate)} rate you entered: ${usd.format(s.loan)} loan on a ${usd.format(s.price)} home with ${usd.format(s.down)} down (${pct(dp * 100, 1)}). Principal and interest ${usd2(s.pi)}/mo for ${d.term * 12} months.`,
-        `Estimated APR ${aprTxt(aprOf(s, d.program, rate))}, counting ${usd.format(+d.fees || 0)} in lender fees${up > 0.5 ? `, the ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront premium"}` : ""}${s.mi ? " and mortgage insurance" : ""} as finance charges.`,
+        `Estimated APR ${aprTxt(aprOf(s, d.program, rate))}, counting ${usd.format(+d.fees || 0)} in lender fees${affPts(d, d.program) ? `, 1 point (${usd.format(s.loan / 100)})` : ""}${up > 0.5 ? `, the ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront premium"}` : ""}${s.mi ? " and mortgage insurance" : ""} as finance charges.`,
         `Total payment includes property taxes at ${pct(+d.taxRate, 2)} and home insurance at ${pct(+d.insRate, 2)} of the price a year${s.mi ? ", mortgage insurance" : ""}${d.hoa ? " and HOA" : ""}. Price range keeps all monthly debts at ${pct(+d.dti, 1)} of income.`,
         +d.credit > 0 ? `Credit range you picked: ${creditTxt(d.credit)}.${d.program === "conv" && s.mi ? " Mortgage insurance is estimated for that range." : ""} The estimated rate assumes excellent credit; your rate depends on your actual score.` : "",
         est ? "Other loan types under \"See other options\" use this week's estimated rate for that loan type, figured the same way." : "Other loan types under \"See other options\" use the rate you entered."

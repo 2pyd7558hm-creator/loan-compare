@@ -36,7 +36,8 @@
       "add": -0.26,
       "credit": 780,
       "down": 0,
-      "points": 0
+      "points": 0,
+      "pt1": -0.75
     },
     "jumbo": {
       "label": "30-year fixed jumbo",
