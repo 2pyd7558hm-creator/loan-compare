@@ -91,11 +91,11 @@ tr:first-child td { background: var(--tint) }
     <label for="addr">Address</label>
     <div class="row"><input id="addr" placeholder="e.g. 16655 Ninebark Way, Parker, CO 80134" style="flex:1;min-width:0"><button type="button" id="lookBtn">Look up</button></div>
     <div class="msg" id="lookMsg">Look up fills price and taxes (uses 2 of our 50 monthly lookups). Or type them below.</div>
-    <div class="g2"><div><label for="price">Price</label><input id="price" inputmode="numeric" placeholder="$"></div>
-      <div><label for="taxes">Taxes per year <small>(blank = 0.80%)</small></label><input id="taxes" inputmode="numeric" placeholder="$"></div></div>
-    <div class="g2"><div><label for="hoa">HOA per month</label><input id="hoa" inputmode="numeric" placeholder="$0"></div>
+    <div class="g2"><div><label for="price">Price</label><input id="price" data-money inputmode="numeric" placeholder="$"></div>
+      <div><label for="taxes">Taxes per year <small>(blank = 0.80%)</small></label><input id="taxes" data-money inputmode="numeric" placeholder="$"></div></div>
+    <div class="g2"><div><label for="hoa">HOA per month</label><input id="hoa" data-money inputmode="numeric" placeholder="$0"></div>
       <div><label for="photoIn">Photo <small>(optional)</small></label><input id="photoIn" type="file" accept="image/*"></div></div>
-    <div class="g3"><div><label for="beds">Beds</label><input id="beds" inputmode="decimal"></div><div><label for="baths">Baths</label><input id="baths" inputmode="decimal"></div><div><label for="sqft">Sq ft</label><input id="sqft" inputmode="numeric"></div></div>
+    <div class="g3"><div><label for="beds">Beds</label><input id="beds" inputmode="decimal"></div><div><label for="baths">Baths</label><input id="baths" inputmode="decimal"></div><div><label for="sqft">Sq ft</label><input id="sqft" data-money inputmode="numeric"></div></div>
     <div id="opts"></div>
     <div class="msg" id="rateMsg"></div>
     <div class="go"><button type="button" class="primary" id="printBtn">Print or save as PDF</button>
@@ -104,6 +104,7 @@ tr:first-child td { background: var(--tint) }
   <div class="paper" id="paper" hidden><div class="sheet" id="sheet"></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="commas.js?v=20261231a"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="openhouse-math.js?v=20261222a"></script>
 <script>

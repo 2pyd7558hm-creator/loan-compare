@@ -101,7 +101,7 @@ document.addEventListener("change", (e) => {
 }, true);
 // A saved or linked calculator with an impossible number: fix the boxes before the first results show
 function guardAll(sec) {
-  sec.querySelectorAll('input[type="number"][data-k]').forEach((t) => {
+  sec.querySelectorAll('input[type="number"][data-k], input.money[data-k]').forEach((t) => {
     if (t.value === "" || !guardRule(t)) return;
     const v = +t.value, g = guardVal(t, v);
     if (g !== v && t._fix != null) t.dispatchEvent(new Event("change", { bubbles: true }));
@@ -145,7 +145,7 @@ function amtShow(sec, k, html, ask) {
 }
 // An amount box: a text box (so $ and % can be typed) with a spot beside it for what we understood
 const amtIn = (label, k, d, o = {}) => numIn(label, k, d, { ...o, after: `<span class="amt-wrap"><span class="hint amt-eq" data-hint="${k}"></span></span>${o.after || ""}` })
-  .replace('type="number"', 'type="text" inputmode="decimal" autocomplete="off"');
+  .replace('type="number"', 'type="text" data-money inputmode="decimal" autocomplete="off"');
 
 /* Small form builders. Inputs carry data-k so one listener can update the calculator's data. */
 function numIn(label, k, d, o = {}) {

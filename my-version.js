@@ -201,7 +201,7 @@
     if (!open || !main()) { ed.innerHTML = ""; return; }
     const o = main().data, ds = downsNow(), price = home ? home.h.price : mine.price || +o.price;
     const dBox = (i, lab) => `<label><span>${lab}</span><div class="affix"><input type="text" inputmode="decimal" autocomplete="off" data-dn="${i}" value="${+ds[Math.max(i, 0)].toFixed(2)}"><span>%</span></div><small data-eq="${i}"></small></label>`;
-    ed.innerHTML = `<label class="mv-p"><span>Home price</span><div class="affix pre"><span>$</span><input type="text" inputmode="numeric" autocomplete="off" data-pr value="${Math.round(price).toLocaleString("en-US")}"></div></label>
+    ed.innerHTML = `<label class="mv-p"><span>Home price</span><div class="affix pre"><span>$</span><input type="text" inputmode="numeric" autocomplete="off" data-money data-pr value="${Math.round(price).toLocaleString("en-US")}"></div></label>
       ${perOpt() ? o.scenarios.map((s, i) => dBox(i, `Down, option ${L[i]}`)).join("") : dBox(-1, "Down payment")}
       <button type="button" class="mv-l" data-mv="over">Start over</button>`;
     eqs();

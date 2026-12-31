@@ -43,7 +43,7 @@ let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m,
       if (!(await tap("[data-est-all]"))) await inp("rate", 6.5); await inp("rate", 6.5); await tap(".c-see");
       const r = await step("results"); ok(r.results, `${w} ${t}: results open`, r);
       if (OUT) await page.screenshot({ path: `${OUT}/${w}-${t}.png`, fullPage: true });
-      await page.evaluate(() => { const i = document.querySelector('.calc-pane:not([hidden]) input[type=number][data-k]'); i.value = +i.value * 1.1; i.dispatchEvent(new Event("input", { bubbles: true })); }); await step("a number changed");
+      await page.evaluate(() => { const i = document.querySelector('.calc-pane:not([hidden]) :is(input[type=number], input.money)[data-k]'); i.value = +i.value * 1.1; i.dispatchEvent(new Event("input", { bubbles: true })); }); await step("a number changed");
       if (t === "debt") { await page.fill('.calc-pane:not([hidden]) [data-k="rate"]', "1e9"); await step("a number that can't work"); await page.fill('.calc-pane:not([hidden]) [data-k="rate"]', "6.5"); }
       await tap(".results-head .seg button"); await step("another time picked");
       await tap(".c-more, .c-simple"); await step("other view"); await tap(".c-see"); await step("other view, results");

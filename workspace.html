@@ -111,7 +111,7 @@
 body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5 }
 h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: -0.015em }
 body { -webkit-font-smoothing: antialiased }
-.num, td, input[type=number] { font-variant-numeric: tabular-nums }
+.num, td, input[type=number], input.money { font-variant-numeric: tabular-nums }
 .wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
 
 /* Brand bar */
@@ -465,7 +465,7 @@ table.fees .fee-split select { padding: 3px 4px }
 table.fees td, table.fees th { padding: 6px 8px; vertical-align: middle }
 table.fees th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; text-align: left }
 table.fees input[type=text], table.fees input[type=number], table.fees select { padding: 5px 7px; font-size: 14px }
-table.fees input[type=number] { width: 96px }
+table.fees input[type=number], table.fees input.money { width: 96px }
 table.fees input.pct { width: 70px }
 table.fees input[type=checkbox] { width: auto }
 table.fees td.num, table.fees th.num { text-align: right; white-space: nowrap }
@@ -794,7 +794,7 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
 table.debts { min-width: 640px }
 table.debts td, table.debts th { padding: 6px 8px; vertical-align: middle }
 table.debts th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; text-align: left }
-table.debts input[type=number] { width: 110px } table.debts input[type=checkbox] { width: auto }
+table.debts input[type=number], table.debts input.money { width: 110px } table.debts input[type=checkbox] { width: auto }
 table.debts .c { text-align: center }
 /* Debts on phones (David 2026-12-20): one card per debt instead of a wide table you had to swipe; add or remove debts here too */
 @media screen and (max-width: 640px) {
@@ -1566,7 +1566,7 @@ body.app .fr-wrap:not(:empty) { display: block }
 .fr-save small { display: block; font-family: inherit; font-size: 13px; font-weight: 400; color: var(--muted); text-align: right }
 .fr-ctl { display: flex; flex-wrap: wrap; gap: 10px 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); font-size: 14px; align-items: end }
 .fr-ctl label { display: grid; gap: 3px; color: var(--muted); font-size: 13px }
-.fr-ctl input[type=number] { width: 110px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit }
+.fr-ctl input[type=number], .fr-ctl input.money { width: 110px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit }
 .fr-ctl .chk { display: flex; align-items: center; gap: 6px; color: inherit; font-size: 14px }
 .fr-ctl .pills { display: flex; gap: 4px }
 .fr-ctl .pills button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 11px; font: inherit; cursor: pointer }
@@ -1746,7 +1746,7 @@ body.homes-pub.embed .intro .th-site { max-width: 340px } body.homes-pub.embed .
 .fr-fees tr.strong td { font-weight: 700 }
 .fr-fees tr.sub td { text-align: left !important; padding-left: 0 !important; padding-top: 10px; font-weight: 600; color: var(--navy, #1B2A3A); border-bottom: 0 }
 .fr-fees td small { color: var(--muted) }
-.fr-fees input[type=number] { width: 96px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; text-align: right }
+.fr-fees input[type=number], .fr-fees input.money { width: 96px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; text-align: right }
 .fr-ctl select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; max-width: 220px }
 .fr-fees p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted) }
 @media print { .fr-fees:not([open]) table, .fr-fees:not([open]) p { display: none } }
@@ -2167,7 +2167,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
       <label class="f">HOA dues / mo<div class="affix pre"><span>$</span><input id="hoa" type="number" min="0" step="10"></div></label>
       <label class="f">Value growth / yr<div class="affix"><input id="appreciation" type="number" min="-10" max="15" step="0.5"><span>%</span></div><span class="tax-hint">For equity, and when PMI can drop</span></label>
       <label class="f">Cash could earn / yr<div class="affix"><input id="cashReturn" type="number" min="0" max="20" step="0.5"><span>%</span></div><span class="tax-hint">On extra cash at closing</span></label>
-      <label class="f" id="scAllBox" hidden>Seller credit · all options<div class="affix"><input id="scAll" type="text" inputmode="decimal" autocomplete="off" placeholder="3% or $8,000"><button type="button" class="sc-x staff-only" id="scX" aria-label="Remove the seller credit">×</button></div><span class="tax-hint" id="scHint"></span></label>
+      <label class="f" id="scAllBox" hidden>Seller credit · all options<div class="affix"><input id="scAll" data-money type="text" inputmode="decimal" autocomplete="off" placeholder="3% or $8,000"><button type="button" class="sc-x staff-only" id="scX" aria-label="Remove the seller credit">×</button></div><span class="tax-hint" id="scHint"></span></label>
       <button type="button" class="btn link sc-add staff-only" id="scAdd">+ Add seller credit</button>
     </div>
   </section>
@@ -3123,7 +3123,7 @@ let frFeesOpen = false;
 function frFees(x, staff, money) {
   const d = x.d, f = state.frefi;
   if (d.none) return `<p class="fr-fine fr-costs">New closing costs: about ${money(x.cost)} for each option.</p>`;
-  const cell = (it) => staff ? `<input type="number" min="0" step="1" data-fr="fee" data-i="${it.i}" value="${it.v}" aria-label="${escAttr(it.name)}">` : money(it.v);
+  const cell = (it) => staff ? `<input type="number" data-money min="0" step="1" data-fr="fee" data-i="${it.i}" value="${it.v}" aria-label="${escAttr(it.name)}">` : money(it.v);
   const line = (it) => `<tr><td>${dykEsc(it.name)}${it.note ? ` <small>${it.note}</small>` : ""}</td><td>${cell(it)}</td></tr>`;
   const sub = (t) => `<tr class="sub"><td colspan="2">${t}</td></tr>`;
   const tot = (t, v) => `<tr class="strong"><td>${t}</td><td>${money(v)}</td></tr>`;
@@ -3809,7 +3809,8 @@ renderCards();
 render();
 </script>
 
-<script src="calcs.js?v=20261227a"></script>
+<script src="commas.js?v=20261231a"></script>
+<script src="calcs.js?v=20261231c"></script>
 <script src="calcs-site.js?v=20261228a"></script>
 <script src="calcs-site2.js?v=20261228a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
@@ -7262,8 +7263,8 @@ onScrollLayout();
 <script src="partner-strip.js?v=20261222b"></script>
 <script src="agent-cobrand.js?v=20261222c"></script>
 <script src="road.js?v=20261222b"></script>
-<script src="my-version.js?v=20261222a"></script>
-<script src="compare-homes.js?v=20261228a"></script>
+<script src="my-version.js?v=20261231c"></script>
+<script src="compare-homes.js?v=20261231c"></script>
 <script src="decide-together.js?v=20261222g"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----

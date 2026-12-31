@@ -86,7 +86,7 @@ details summary { cursor: pointer; font-weight: 600; color: var(--deep); min-hei
 <section class="card w3" id="cYours"><div class="k">Yours today</div><div class="big" id="eq"></div><div class="up" id="chg"></div>
   <div id="split"><div class="parts" aria-hidden="true"><i class="c1" id="p1"></i><i class="c2" id="p2"></i><i class="c3" id="p3"></i></div>
   <div class="lg"><div><i class="c1"></i>You put down<b id="v1"></b></div><div><i class="c2"></i>You've paid off<b id="v2"></b></div><div><i class="c3"></i><span id="l3">Your home grew</span><b id="v3"></b></div></div></div>
-  <details id="balBox"><summary id="balSum">Paid extra? Fix what you owe</summary><label for="bal">Balance on your last statement</label><input type="text" id="bal" inputmode="numeric" autocomplete="off" maxlength="12"><p class="s" id="balMsg" aria-live="polite"></p></details></section>
+  <details id="balBox"><summary id="balSum">Paid extra? Fix what you owe</summary><label for="bal">Balance on your last statement</label><input type="text" id="bal" data-money inputmode="numeric" autocomplete="off" maxlength="12"><p class="s" id="balMsg" aria-live="polite"></p></details></section>
 <section class="card w3"><div class="k">Worth about</div><div class="big" id="val"></div><div class="s" id="rg"></div>
   <div class="ch" id="ch" hidden><svg viewBox="0 0 470 190" role="img"></svg><div class="tip" hidden></div></div>
   <details><summary>Does that look right?</summary><label for="adj">Slide it to where you'd put it</label><input type="range" id="adj" min="-10" max="10" value="0"><p class="s" id="an" aria-live="polite"></p></details></section>
@@ -101,6 +101,7 @@ details summary { cursor: pointer; font-weight: 600; color: var(--deep); min-hei
 <p class="fine w6">Value is a computer estimate from public records and recent sales. It isn't an appraisal and can be off. What you owe assumes regular payments only; your loan servicer has the exact amount. <span id="seen">Stephanie can see what you try here.</span> Not an offer to lend; borrowing depends on approval. Stephanie Cramm NMLS #243972 · David Cramm NMLS #565968 · That Mortgage Couple, powered by Xpert Home Lending NMLS #2179191 · 8375 Willow St Suite 300, Lone Tree, CO 80124 · Equal Housing Lender</p>
 </main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="commas.js?v=20261231a"></script>
 <script src="home-report-math.js"></script>
 <script src="home-report.js"></script>
 </body>

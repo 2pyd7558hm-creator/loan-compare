@@ -373,9 +373,9 @@
   }
   function qHtml(x) {
     const nm = `<b>${esc(shortName(x.h, x.i))}:</b> `;
-    if (x.k === "price") return `<p>${nm}we couldn't find the price. What's the asking price?</p><div class="chm-qin"><span>$</span><input type="number" inputmode="numeric" min="0" step="1000" data-qin="price" aria-label="Asking price"><button type="button" data-qa="price">OK</button></div>`;
-    if (x.k === "taxes") { const est = Math.round(x.h.price * taxPct(x.h) / 100); return `<p>${nm}the listing doesn't show property taxes. Do you know them?</p><div class="chm-chips"><button type="button" data-qa="taxes-est">Use our estimate (${money(est / 12)}/mo)</button><button type="button" data-qa="taxes-type">I'll type it</button></div><div class="chm-qin" hidden data-qbox="taxes"><span>$</span><input type="number" inputmode="numeric" min="0" step="100" data-qin="taxes" aria-label="Property taxes per year"><em>/yr</em><button type="button" data-qa="taxes">OK</button></div>`; }
-    if (x.k === "hoa") return `<p>${nm}the listing doesn't say if there's an HOA. Is there one?</p><div class="chm-chips"><button type="button" data-qa="hoa-no">No HOA</button><button type="button" data-qa="hoa-type">Yes, I'll type it</button><button type="button" data-qa="hoa-unsure">Not sure</button></div><div class="chm-qin" hidden data-qbox="hoa"><span>$</span><input type="number" inputmode="numeric" min="0" step="5" data-qin="hoa" aria-label="HOA dues per month"><em>/mo</em><button type="button" data-qa="hoa">OK</button></div>`;
+    if (x.k === "price") return `<p>${nm}we couldn't find the price. What's the asking price?</p><div class="chm-qin"><span>$</span><input type="number" inputmode="numeric" min="0" step="1000" data-money data-qin="price" aria-label="Asking price"><button type="button" data-qa="price">OK</button></div>`;
+    if (x.k === "taxes") { const est = Math.round(x.h.price * taxPct(x.h) / 100); return `<p>${nm}the listing doesn't show property taxes. Do you know them?</p><div class="chm-chips"><button type="button" data-qa="taxes-est">Use our estimate (${money(est / 12)}/mo)</button><button type="button" data-qa="taxes-type">I'll type it</button></div><div class="chm-qin" hidden data-qbox="taxes"><span>$</span><input type="number" inputmode="numeric" min="0" step="100" data-money data-qin="taxes" aria-label="Property taxes per year"><em>/yr</em><button type="button" data-qa="taxes">OK</button></div>`; }
+    if (x.k === "hoa") return `<p>${nm}the listing doesn't say if there's an HOA. Is there one?</p><div class="chm-chips"><button type="button" data-qa="hoa-no">No HOA</button><button type="button" data-qa="hoa-type">Yes, I'll type it</button><button type="button" data-qa="hoa-unsure">Not sure</button></div><div class="chm-qin" hidden data-qbox="hoa"><span>$</span><input type="number" inputmode="numeric" min="0" step="5" data-money data-qin="hoa" aria-label="HOA dues per month"><em>/mo</em><button type="button" data-qa="hoa">OK</button></div>`;
     return `<p>${nm}the seller is offering ${money(x.h.credit)}. How would you like to use it?</p><div class="chm-chips"><button type="button" data-qa="use-costs">Toward closing costs</button><button type="button" data-qa="use-rate">Lower my payment (rate buydown)</button></div>`;
   }
   function answer(a, box) {
@@ -873,8 +873,8 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
     return `<div class="ah-card"><h3><span class="ah-ic">${IC_PEN}</span>Type it in</h3>
       <p class="ah-s">Know the numbers? Enter them. Leave taxes blank and we'll estimate.</p>
       <div class="ah-grid"><label class="full">Address<input id="chmTA" class="ah-in" type="text" autocomplete="street-address" maxlength="120" placeholder="1190 Willow Ln"></label>
-      <label>Price<input id="chmTP" class="ah-in" type="text" inputmode="numeric" placeholder="$510,000"></label><label>HOA / mo<input id="chmTH" class="ah-in" type="text" inputmode="numeric" placeholder="$0"></label>
-      <label class="full">Property taxes / yr (optional)<input id="chmTT" class="ah-in" type="text" inputmode="numeric" placeholder="We'll estimate"></label></div>
+      <label>Price<input id="chmTP" data-money class="ah-in" type="text" inputmode="numeric" placeholder="$510,000"></label><label>HOA / mo<input id="chmTH" data-money class="ah-in" type="text" inputmode="numeric" placeholder="$0"></label>
+      <label class="full">Property taxes / yr (optional)<input id="chmTT" data-money class="ah-in" type="text" inputmode="numeric" placeholder="We'll estimate"></label></div>
       <button type="button" class="chm-btn navy" data-act="typeadd"${full() ? " disabled" : ""}>Add this home</button></div>`;
   }
   function restHtml() {
@@ -984,7 +984,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   }
   function field(h, k, label, unit) {
     const v = +h[k] || 0;
-    return `<div class="chm-kv"><span>${label}</span><label>$<input type="number" inputmode="numeric" min="0" data-h="${h.id}" data-k="${k}" value="${v || ""}" placeholder="0" aria-label="${esc(label)}">${unit ? `<small>${unit}</small>` : ""}</label></div>`;
+    return `<div class="chm-kv"><span>${label}</span><label>$<input data-money type="number" inputmode="numeric" min="0" data-h="${h.id}" data-k="${k}" value="${v || ""}" placeholder="0" aria-label="${esc(label)}">${unit ? `<small>${unit}</small>` : ""}</label></div>`;
   }
   function drawFound() {
     const qs = questions(), q = qs[0];
