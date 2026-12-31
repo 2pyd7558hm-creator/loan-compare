@@ -1319,6 +1319,10 @@ body:not(.public) :is(#cowSec, #rvbSec) .hl.rvb-hero > .v { font-size: clamp(24p
 .in-sum { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 1.4; color: #55606A } .in-sum b { color: var(--navy); font-weight: 600 } section:not(.in-fold) > .in-bar .in-sum { visibility: hidden; height: 0; overflow: hidden }
 .in-btn { flex: none; margin-left: auto; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--brand-deep, #1f7f80); padding: 8px 4px; cursor: pointer } .in-btn:hover { text-decoration: underline } .in-btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px }
 .in-bar + .calc-head > h2 { display: none }
+/* Client files (calcs-files.js): folded boxes, and nothing but the question while a number is missing */
+@media screen { .in-fold > :is(.am-from, .am-round, .cash-steps) { display: none !important } .in-fold > #debtInvest:not([hidden]) { display: grid !important } }
+.need-must > :is(.results-head, .highlights, .table-wrap, .charts, .chart, .pts-note, .cobrand-row, .tbl-more, .good-know, .example-box, .cash-steps, .am-round, [data-rateask], #debtInvest), .need-rate .tbl-more { display: none !important }
+.tbl-more .table-wrap { margin-top: 12px; box-shadow: none }
 @media screen { .in-fold > .calc-head, .in-fold > .calc-in, .in-fold > .fill-note { display: none !important } }
 @media (max-width: 760px) { .in-btn .wide { display: none } .in-bar { flex-wrap: wrap; padding: 12px 16px } .in-bar .in-sum { order: 3; flex-basis: 100% } section:not(.in-fold) > .in-bar .in-sum { display: none } .in-btn { font-size: 14.5px } body:not(.public) :is(#cowSec, #rvbSec) .hl.rvb-hero { padding: 18px 18px } }
 @media print { .in-bar { display: none } .in-bar + .calc-head > h2 { display: block } .pair-w { margin: 4px 0 } .pair { gap: 8px } .pair .oc { break-inside: avoid; box-shadow: none; border: 1px solid #ccc; border-radius: 10px } .pair .oc-top { min-height: 0; padding: 6px 11px; background: #fff !important; color: #1B2A3A !important; border-bottom: 1px solid #ccc } .pair .oc-b { padding: 8px 11px } .pair .oc-v { font-size: 22px } .pair .oc-why, .pair .oc-d, .pair .oc-k, .pair .oc-r, .pair .oc-r b { font-size: 11.5px } .pair .oc-r { padding: 3px 0 } }
@@ -3850,11 +3854,12 @@ render();
 </script>
 
 <script src="commas.js?v=20261231a"></script>
-<script src="calcs.js?v=20261231c"></script>
-<script src="calcs-site.js?v=20261231a"></script>
+<script src="calcs.js?v=20261231d"></script>
+<script src="calcs-files.js?v=20261231a"></script>
+<script src="calcs-site.js?v=20261231b"></script>
 <script src="calcs-site2.js?v=20261231a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261231d"></script>
+<script src="compact.js?v=20261231e"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
@@ -4372,7 +4377,11 @@ function addCalc(kind, extra, silent) {
   const b = basicsOf(), n = file.calcs.filter((c) => c.kind === kind).length;
   let data;
   if (kind === "compare") { data = JSON.parse(JSON.stringify(BLANK_COMPARE)); data.frefi = frDefault(); if (b.price) data.price = b.price; if (b.taxes) data.taxes = b.taxes; if (b.insurance) data.insurance = b.insurance; }
-  else data = Object.assign(CALCS[kind].blank(b), kind === "reno" ? { ...ownLoan(), ...refiFees() } : {});
+  else {
+    // No sample numbers on a client's file (David 2026-12-31): what the file knows, and blanks for the rest (calcs-files.js)
+    const own = ownLoan(), cmp = file.calcs.find((c) => c.kind === "compare"), fresh = cmp && +cmp.data.price === +BLANK_COMPARE.price && cmp.data.scenarios.length > 0 && cmp.data.scenarios.every((x) => x.sample); // nobody has typed the home or a loan yet
+    data = Object.assign(CALCS[kind].blank(b), kind === "reno" ? { ...own, ...refiFees() } : fresh ? fileStart(kind, { rent: b.rent }, {}) : fileStart(kind, b, own));
+  }
   Object.assign(data, extra || {});
   const t = { id: uid(), kind, title: KIND_LABEL[kind] + (n ? " " + (n + 1) : ""), shared: true, data };
   file.calcs.push(t);

@@ -10,7 +10,7 @@ const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, ".."), SBJS = "/tmp/sbjs/package/dist/umd/supabase.js", OUT = process.env.SHOTS || "/tmp/cards";
 const TYPES = { ".html": "text/html", ".js": "application/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
 let fail = 0;
-const ok = (c, m) => { if (!c) { fail++; console.log("FAIL", m); } else console.log("ok  ", m); };
+const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x).slice(0, 700)); } else console.log("ok  ", m); };
 const S = {
   /* a long name, like real files */ a: { name: "30 Yr Fixed - 0 Points, 10% Down", type: "conv", term: 30, rate: 6.875, points: 0, fees: 1495, downPct: 10, mi: 0.45 },
   b: { name: "30-year, buy down", type: "conv", term: 30, rate: 6.375, points: 1.5, fees: 1495, downPct: 10, mi: 0.45 },
@@ -118,7 +118,7 @@ const checkWhy = (page) => page.evaluate(() => {
     const top = await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect().top + scrollY; return { team: y("#introTeam"), answer: y("#answerH"), tiles: y("#highlights"), next: y("#nextSteps"), calls: [...document.querySelectorAll('a[href="tel:+13039316776"]')].filter((a) => a.offsetParent && a.getBoundingClientRect().top + scrollY < y("#answerH")).length }; });
     ok(vp.width < 700 ? top.tiles < 560 /* 480 + the required sentence at the top */ && top.team > top.tiles && top.team < top.next : top.team < top.answer, `${tag}: ${vp.width < 700 ? "the answer is on the first screen, the team sits above Next steps" : "the team sits beside the name"} (${JSON.stringify(top)})`);
     ok(!/rate quote/.test(await page.innerText(".intro")) && /Estimates, not a rate quote/.test(await page.innerText("footer.disclosure")), `${tag}: "Estimates, not a rate quote" sits in the footer`);
-    await page.evaluate(() => { ["cow", "rvb", "aff", "debt", "amort", "arm", "equity", "invest", "cash"].forEach((k) => addCalc(k, null, true)); drawTabs(); });
+    await page.evaluate(() => { const sampleIn = (c) => { const s = CALCS[c.kind].blank({ price: 450000, rate: 6.875, rent: 2600, loan: 360000, value: 450000 }); Object.keys(s).forEach((x) => { if (c.data[x] === "" || c.data[x] == null) c.data[x] = s[x]; }); if (c.kind === "debt") c.data.debts = s.debts; }; ["cow", "rvb", "aff", "debt", "amort", "arm", "equity", "invest", "cash"].forEach((k) => { addCalc(k, null, true); sampleIn(file.calcs[file.calcs.length - 1]); }); drawTabs(); });
     if (vp.width < 700) {
       await page.click("#toolMenu"); ok(await page.$$eval("#planWays .pw", (b) => b.length === 12 && b.every((x) => x.offsetParent && x.scrollWidth <= x.clientWidth)) && !(await page.$(".pw-more")), "phone: the menu opens with every tool listed");
       await page.setViewportSize({ width: vp.width, height: 560 }); await page.click("#toolMenu"); await page.click("#toolMenu");

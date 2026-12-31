@@ -285,7 +285,7 @@ function wireCalc(sec, data, compute0, changed) {
   sec.classList.add("help-root"); sec._helpOpen = open;
   if (typeof feeProp === "function") feeProp(sec, data); // lender fees typed as a percent still read in dollars
   const compute = () => {
-    compute0(); guardResults(sec); if (typeof feeHint === "function") feeHint(sec, data); lineUpBoxes(sec);
+    compute0(); fileGate(sec, data); fileLine(sec, data); guardResults(sec); if (typeof feeHint === "function") feeHint(sec, data); lineUpBoxes(sec);
     sec.querySelectorAll("button.info").forEach((i) => {
       if (!open.has(i.getAttribute("aria-label"))) return;
       const box = i.closest(".f, .hl, .chart, td, .note-row"), h = box && box.querySelector(".help");
@@ -370,6 +370,7 @@ function wireCalc(sec, data, compute0, changed) {
     const sb = sec.querySelector(`input[data-k="${sk}"]:not([data-list])`); if (sb) { sb.value = data[sk]; sb.classList.remove("guard-bad"); }
     sync(); compute(); changed();
   };
+  fileBar(sec, data); // client files: calcs-files.js
   sync(); guardAll(sec); compute();
   foldCalc(sec, data);
 }
@@ -1087,8 +1088,7 @@ const AMORT = {
       <div class="highlights" id="amHl"></div>
       <div class="charts one"><div class="chart"><h3>Loan balance</h3><p>Without and with extra payments.</p><div id="amChart"></div>
         <div class="legend"><span><i style="background:var(--s3)"></i>Regular payments</span><span><i style="background:var(--s2)"></i>With extra payments</span></div></div></div>
-      <div class="results-head"><h2>Year by year</h2></div>
-      <div class="table-wrap"><table id="amTable"></table></div>`;
+      ${tableMore('<div class="table-wrap"><table id="amTable"></table></div>', "year by year")}`;
     const run = (withExtra) => {
       // Interest-only years: the payment is just the interest; when they end, the balance left is paid off over the rest of the term
       const io = ioYrs(d), r = d.rate / 1200, n = d.term * 12, bal = [d.loan], years = [];
@@ -1276,7 +1276,7 @@ const EQUITY = {
       ${bid ? `<div class="table-wrap"><table id="eqTable"></table></div>` : `
       <div class="charts one"><div class="chart"><h3>Where your equity comes from</h3><p>The bottom line is your down payment. The middle line adds the loan you've paid down. The top line adds the home's value growth, and is your total equity.</p><div id="eqChart"></div>
         <div class="legend"><span><i style="background:var(--s2)"></i>Total equity</span><span><i style="background:var(--s3)"></i>Down payment + loan paid down</span><span><i style="background:var(--s1)"></i>Down payment</span></div></div></div>
-      <div class="table-wrap"><table id="eqTable"></table></div>`}`;
+      ${tableMore('<div class="table-wrap"><table id="eqTable"></table></div>', "year by year")}`}`;
     sec.querySelector("#eqMode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b || b.dataset.m === d.mode) return; d.mode = b.dataset.m; EQUITY.mount(sec, d, changed); changed(); };
     const compute = () => {
       const g = apprOf(d) / 100, dp = (+d.downPct || 0) / 100;
