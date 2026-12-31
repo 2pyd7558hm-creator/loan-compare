@@ -48,7 +48,8 @@ const only = process.argv[2]; // phone, computer or links; left out = all
     if (only && only !== w) continue;
     const page = await open(vp, "tool=reno"); let r = await results(page);
     ok(!r.hl.length && r.h1 === "Renovating? Keep your loan or replace it", `${w}: starts with questions only`, r.h1);
-    ok((await page.$$eval("#renoSec .c-group", (e) => e.map((x) => x.textContent))).length === 3, `${w}: the boxes come in three groups`); await shot(page, `${w}-reno-0-start`);
+    ok((await page.$$eval("#renoSec .c-group", (e) => e.map((x) => x.textContent))).length === 3, `${w}: the boxes come in three groups`);
+    ok((await page.$$eval("#renoSec .c-opt-h", (e) => e.map((x) => x.textContent.slice(0, 6)))).join() === "AHELOC,BFixed,CCash-" && (await page.$$eval('#renoSec .c-opt [data-k]', (e) => e.map((x) => x.dataset.k))).join() === "helocRate,fixRate,coRate", `${w}: the three choices are A, B and C`); await shot(page, `${w}-reno-0-start`);
     await fill(page, { value: 600000, owed: 300000, curRate: 2, yrsLeft: 25, project: 100000 });
     r = await see(page); ok(r.ask && !r.hl.length, `${w}: asks for the rates, or offers an estimate`);
     await page.click(".est-all"); r = await results(page);
@@ -64,6 +65,7 @@ const only = process.argv[2]; // phone, computer or links; left out = all
     ok(!(await page.isVisible("#rnStage")), `${w}: the tables start folded`); await shot(page, `${w}-reno-1-no-fixed-rate`);
     await fill(page, { fixRate: 8.5 }); r = await results(page);
     ok(r.hl.length === 4 && near(money(r.hl[2].v), mp + f, 1) && /APR (8\.[5-9]|9\.)/.test(r.hl[2].s) && /fixed 8\.5% you entered/.test(r.ex), `${w}: fixed-rate second joins in, never as our estimate`, [r.hl[2], mp + f]);
+    ok(r.hl.slice(1).map((h) => h.k[0]).join("") === "ABC" && /cash-out refinance/.test(r.hl[3].k), `${w}: the answers carry the same letters`, r.hl.map((h) => h.k));
     await page.click(".rn-more summary"); await page.waitForTimeout(300); r = await results(page);
     const pay = r.rows.filter((x) => /^\d+ years$/.test(x[0])), mo = r.rows.filter((x) => /^Month/.test(x[0]));
     ok(pay.length === 4 && [5, 10, 15, 20].every((y, i) => { const z = heloc(6, y, 8.5), p = payOf(L, 8.5, y * 12); return near(money(pay[i][1]), z.after, 1) && near(money(pay[i][2]), z.paid - need, 3) && near(money(pay[i][3]), p, 1) && near(money(pay[i][4]), p * y * 12 - need, 3); }), `${w}: pay-off table`, pay);
