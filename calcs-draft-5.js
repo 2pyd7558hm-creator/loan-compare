@@ -35,7 +35,7 @@ const PARENTS = {
       <div class="calc-head"><h2>The home</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Price of the home", "newPrice", d, { pre: "$", step: 5000, help: "A one-unit home, condo or townhome where your parents would live full time." })}
-        ${numIn("Down payment", "downPct", d, { suf: "%", step: 0.5, help: "When it counts as a main home, it can be as little as 5%. See the table below for the other ways." })}
+        ${amtIn("Down payment", "downPct", d, { step: 0.5, help: "When it counts as a main home, it can be as little as 5%. See the table below for the other ways." })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: "The rate on a new 30-year loan. The estimate is for a main home. A second home or rental may have different terms." })}
       </div>
       <div class="calc-head"><h2>Your parents</h2></div>
@@ -47,10 +47,10 @@ const PARENTS = {
       <div class="calc-head"><h2>Costs of owning</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. Prices can fall. Try 0 or a negative number too." })}
-        ${numIn("Cost to sell", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
-        ${numIn("Closing costs to buy", "closing", d, { pre: "$", step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
-        ${numIn("Taxes and insurance", "ti", d, { suf: "% of price a year", step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
-        ${numIn("Upkeep", "upkeep", d, { suf: "% of price a year", step: 0.25, help: "Money for repairs and wear. About 1% a year is a common set-aside." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${amtIn("Closing costs to buy", "closing", d, { step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
+        ${amtIn("Taxes and insurance", "ti", d, { step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
+        ${amtIn("Upkeep", "upkeep", d, { step: 0.25, help: "Money for repairs and wear. About 1% a year is a common set-aside." })}
         ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: "Monthly homeowners association dues. Use 0 if there are none." })}
       </div>
       ${RATE_ASK("what a home for your parents could cost")}
@@ -70,7 +70,7 @@ const PARENTS = {
         <li>Decide early whose name is on the title, and talk it over with your brothers and sisters.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("parents", raw, sec)) => {
       const hl = sec.querySelector("#paHl"), tb = sec.querySelector("#paTable"), has = rateIs(d.rate); rateGate(sec, has);
       if (!has || !(+d.newPrice > 0)) { hl.innerHTML = ""; tb.innerHTML = ""; setExample(sec, []); return; }
       const x = parentsAt(d), rate = +d.rate, price = +d.newPrice, alone = +d.alone, yrs = `${x.years} years`, close = Math.abs(x.diff) < 3000;

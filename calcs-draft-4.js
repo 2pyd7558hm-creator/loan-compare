@@ -5,20 +5,23 @@ const COMMUTE_WEEKS = 48; // weeks of commuting a year
 function commuteAt(d) {
   const days = +d.days || 0, drivers = +d.drivers || 1, down = +d.downPct || 0, rate = +d.rate || 0, ti = +d.ti || 0;
   const trips = days * 2 * COMMUTE_WEEKS * drivers / 12; // one-way trips a month
-  const loanA = Math.max(0, (+d.priceA || 0) * (1 - down / 100)), loanB = Math.max(0, (+d.priceB || 0) * (1 - down / 100));
+  // A percent down is the same share of each price; dollars down are the same dollars on each
+  const usdDown = d._usd && d._usd.downPct, downOn = (p) => usdDown != null ? Math.min(p, usdDown) : p * down / 100;
+  const downA = downOn(+d.priceA || 0), downB = downOn(+d.priceB || 0), loanA = Math.max(0, (+d.priceA || 0) - downA), loanB = Math.max(0, (+d.priceB || 0) - downB);
   const moA = pmtC(loanA, rate, 30) + (+d.priceA || 0) * ti / 1200 + (+d.hoaA || 0);
   const moB = pmtC(loanB, rate, 30) + (+d.priceB || 0) * ti / 1200 + (+d.hoaB || 0);
   const driveA = (+d.milesA || 0) * trips * (+d.perMile || 0), driveB = (+d.milesB || 0) * trips * (+d.perMile || 0) + (+d.tolls || 0);
   const minsA = +d.minsA > 0 ? +d.minsA : (+d.milesA || 0) * 2, minsB = +d.minsB > 0 ? +d.minsB : (+d.milesB || 0) * 2; // blank: 30 mph
   const hoursA = minsA / 60 * days * 2 * COMMUTE_WEEKS * drivers, hoursB = minsB / 60 * days * 2 * COMMUTE_WEEKS * drivers;
   const timeA = (+d.hourly || 0) * hoursA / 12, timeB = (+d.hourly || 0) * hoursB / 12;
-  const totalA = moA + driveA + timeA, totalB = moB + driveB + timeB;
-  const saveHome = moA - moB, moreDrive = driveB - driveA + (timeB - timeA), net = saveHome - moreDrive;
+  const daily = (+d.daily || 0) * days * COMMUTE_WEEKS * drivers / 12; // coffee, a bought lunch: only what the farther home adds
+  const totalA = moA + driveA + timeA, totalB = moB + driveB + daily + timeB;
+  const saveHome = moA - moB, moreDrive = driveB - driveA + daily + (timeB - timeA), net = saveHome - moreDrive;
   const perTripMile = trips * (+d.perMile || 0);
   let evenMiles = perTripMile > 0 ? (+d.milesB || 0) + net / perTripMile : null; // minutes held as they are
   if (evenMiles !== null && evenMiles < 0) evenMiles = null;
   return { trips, loanA, loanB, moA, moB, driveA, driveB, minsA, minsB, hoursA, hoursB, timeA, timeB, totalA, totalB, saveHome, moreDrive, net,
-    cashDiff: ((+d.priceA || 0) - (+d.priceB || 0)) * down / 100, hoursMore: hoursB - hoursA, evenMiles };
+    downA, downB, daily, cashDiff: downA - downB, hoursMore: hoursB - hoursA, evenMiles };
 }
 const commuteMiles = (v) => (Math.round(v * 10) / 10).toLocaleString("en-US") + (Math.round(v * 10) / 10 === 1 ? " mile" : " miles");
 const commuteCount = (v) => Math.round(v).toLocaleString("en-US");
@@ -28,8 +31,8 @@ const COMMUTE = {
   label: "Cheaper home, longer drive?",
   title: () => "Is the cheaper home worth the longer drive?",
   intro: () => "A home farther out can cost less to buy and more to get to. Put both side by side: the house payment, the cost of driving and the hours on the road.",
-  note: `Longer drive: each house payment is a 30-year fixed loan plus estimated property taxes, homeowners insurance and any HOA. Driving counts trips to and from work ${COMMUTE_WEEKS} weeks a year at a cost per mile. Mortgage insurance, income taxes and parking are not included. ${NOT_ADVISOR}`,
-  blank: () => ({ priceA: "", priceB: "", milesA: "", milesB: "", downPct: 10, rate: "", days: 4, drivers: 1, minsA: "", minsB: "", perMile: 0.765, tolls: 0, hourly: "", ti: TI_PCT, hoaA: 0, hoaB: 0 }),
+  note: `Longer drive: each house payment is a 30-year fixed loan plus estimated property taxes, homeowners insurance and any HOA. Driving counts trips to and from work ${COMMUTE_WEEKS} weeks a year at a cost per mile, plus any other commute expenses you add for the farther home. Mortgage insurance, income taxes and parking are not included. ${NOT_ADVISOR}`,
+  blank: () => ({ priceA: "", priceB: "", milesA: "", milesB: "", downPct: 10, rate: "", days: 4, drivers: 1, minsA: "", minsB: "", perMile: 0.765, daily: "", tolls: 0, hourly: "", ti: TI_PCT, hoaA: 0, hoaB: 0 }),
   ask: (d) => askCut(`I'm comparing a ${usd.format(+d.priceA || 0)} home ${+d.milesA || 0} miles from work with a ${usd.format(+d.priceB || 0)} home ${+d.milesB || 0} miles out. What should I weigh?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -39,16 +42,17 @@ const COMMUTE = {
         ${numIn("Farther home price", "priceB", d, { pre: "$", step: 5000, help: "The price of the home with the longer drive." })}
         ${numIn("Closer home to work", "milesA", d, { suf: "miles", step: 1, help: "One way, from the closer home to work. A map app will tell you." })}
         ${numIn("Farther home to work", "milesB", d, { suf: "miles", step: 1, help: "One way, from the farther home to work." })}
-        ${numIn("Down payment", "downPct", d, { suf: "%", step: 1, help: "The share of the price you'd pay up front. We use the same share for both homes." })}
+        ${amtIn("Down payment", "downPct", d, { step: 1, help: "The share of the price you'd pay up front. Type a percent and we use the same share for both homes, or type dollars and we use the same amount." })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: "The rate on a new 30-year loan. Type one you've been quoted, or tap Estimate." })}
       </div>
       <div class="calc-head"><h2>The drive</h2></div>
       <div class="panel fields calc-in">
-        ${askSeg("Days a week you'd drive in", "days", d, [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], `We count ${COMMUTE_WEEKS} weeks a year, to leave room for time off and holidays.`)}
-        ${askSeg("How many people make this drive?", "drivers", d, [[1, "1"], [2, "2"]], "Pick 2 if two of you each drive about this far, in separate cars.")}
+        ${askSeg("Days a week you commute", "days", d, [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"], [7, "7"]], `We count ${COMMUTE_WEEKS} weeks a year, to leave room for time off and holidays.`)}
+        ${askSeg("How many people commute?", "drivers", d, [[1, "1"], [2, "2"]], "Pick 2 if two of you each drive about this far, in separate cars.")}
         ${numIn("Minutes from the closer home", "minsA", d, { suf: "min", step: 1, opt: true, help: "One way. Leave it blank and we assume 30 miles an hour, or 2 minutes a mile." })}
         ${numIn("Minutes from the farther home", "minsB", d, { suf: "min", step: 1, opt: true, help: "One way. Leave it blank and we assume 30 miles an hour, or 2 minutes a mile." })}
-        ${numIn("Cost of driving a mile", "perMile", d, { pre: "$", step: 0.01, help: "We start at 76.5 cents, the IRS business mileage rate for 2027. It covers gas, wear, insurance and loss of value. Your car may cost less or more." })}
+        ${numIn("Cost of driving a mile", "perMile", d, { pre: "$", step: 0.01, help: "We start at 76.5 cents, the IRS business mileage rate for 2027. It's an average for gas, wear, insurance and loss of value, and the IRS uses the same rate for electric cars. If yours costs less or more to run, type your own number." })}
+        ${numIn("Other commute expenses / day (e.g. coffee)", "daily", d, { pre: "$", step: 1, opt: true, help: "Optional, for each person on each commute day. Count only what the longer drive adds: a coffee because you leave earlier, or lunch out because the farther home is too far to go back to. Leave out anything you'd buy from either home." })}
         ${numIn("Tolls from the farther home / mo", "tolls", d, { pre: "$", step: 10, help: "Any extra tolls or fees each month that only the farther home would bring." })}
         ${numIn("What an hour is worth to you", "hourly", d, { pre: "$", step: 5, opt: true, help: "Optional. Put a dollar figure on an hour of your time and we count the extra hours as a cost." })}
       </div>
@@ -68,7 +72,7 @@ const COMMUTE = {
         <li>Try each drive at rush hour before you decide. A map at noon can look very different.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("commute", raw, sec)) => {
       const hl = sec.querySelector("#cmHl"), tb = sec.querySelector("#cmTable"), has = rateIs(d.rate); rateGate(sec, has);
       if (!has || !(+d.priceA > 0) || !(+d.priceB > 0) || [d.milesA, d.milesB].some((v) => v === "")) { hl.innerHTML = ""; tb.innerHTML = ""; setExample(sec, []); return; }
       const x = commuteAt(d), rate = +d.rate, valued = +d.hourly > 0, guessA = !(+d.minsA > 0), guessB = !(+d.minsB > 0);
@@ -83,10 +87,10 @@ const COMMUTE = {
       const days = x.hoursMore / 24, dayTxt = (h) => { const n = Math.round(h / 24); return n >= 1 ? `about ${n} full day${n === 1 ? "" : "s"}` : "less than a full day"; };
       hl.innerHTML =
         hlBox(head, big, sub, "good",
-          `We add each home's monthly house payment to its monthly driving cost${valued ? " and the value of your time" : ""}, then compare. Under $50 a month apart, we call it close.${x.evenMiles !== null ? ` With everything else the same, the two come out even when the farther home is about ${commuteMiles(x.evenMiles)} from work, one way.` : ""}`) +
+          `We add each home's monthly house payment to its monthly driving cost${x.daily > 0 ? ", other commute expenses" : ""}${valued ? " and the value of your time" : ""}, then compare. Under $50 a month apart, we call it close.${x.evenMiles !== null ? ` With everything else the same, the two come out even when the farther home is about ${commuteMiles(x.evenMiles)} from work, one way.` : ""}`) +
         hlBox("Farther home, house payment", `${usd.format(x.moB)}/mo`, `The closer home is ${usd.format(x.moA)}/mo.<br>Closer: ${commutePay(x.loanA, rate)}<br>Farther: ${commutePay(x.loanB, rate)}`, "",
           `Loan payment, estimated property taxes, homeowners insurance and any HOA.${+d.downPct < 20 ? " With less than 20% down there is usually mortgage insurance too, which isn't counted here." : ""} ${x.cashDiff >= 0 ? `The farther home also takes about ${usd.format(x.cashDiff)} less down payment.` : `The farther home also takes about ${usd.format(-x.cashDiff)} more down payment.`}`) +
-        hlBox("Farther home, cost of driving", `${usd.format(x.driveB)}/mo`, `The closer home is ${usd.format(x.driveA)}/mo. That's ${gas >= 0 ? `${usd.format(gas)} more` : `${usd.format(-gas)} less`} from the farther home.${valued ? ` Your time adds another ${sgn(timeGap)} a month to the difference.` : ""}`, "",
+        hlBox("Farther home, cost of driving", `${usd.format(x.driveB)}/mo`, `The closer home is ${usd.format(x.driveA)}/mo. That's ${gas >= 0 ? `${usd.format(gas)} more` : `${usd.format(-gas)} less`} from the farther home.${x.daily > 0 ? ` Other commute expenses add ${usd.format(x.daily)} a month.` : ""}${valued ? ` Your time adds another ${sgn(timeGap)} a month to the difference.` : ""}`, "",
           `Miles each way, times ${commuteCount(x.trips)} one-way trips a month, times $${(+d.perMile || 0).toFixed(3).replace(/0$/, "")} a mile${+d.tolls > 0 ? ", plus tolls for the farther home" : ""}.`) +
         hlBox("Farther home, time on the road", `${commuteCount(x.hoursB)} hours a year`, `The closer home is ${commuteCount(x.hoursA)}. ${Math.abs(x.hoursMore) < 0.5 ? "About the same time." : `That's ${commuteCount(Math.abs(x.hoursMore))} ${x.hoursMore > 0 ? "more" : "fewer"} hours, ${dayTxt(Math.abs(x.hoursMore))}.`}`, "",
           `A full day here means 24 hours.${guessA || guessB ? ` Where you left minutes blank, we assumed 30 miles an hour (${guessA && guessB ? "both homes" : guessA ? "the closer home" : "the farther home"}).` : ""}${days > 0 && x.drivers > 1 ? " Hours are added up for both drivers." : ""}`);
@@ -94,15 +98,16 @@ const COMMUTE = {
       tb.innerHTML = `<thead><tr><th>Each month</th><th>Closer</th><th>Farther</th></tr></thead><tbody>
         ${row("House payment", usd.format(x.moA), usd.format(x.moB))}
         ${row("Driving", usd.format(x.driveA), usd.format(x.driveB))}
+        ${x.daily > 0 ? row("Other commute expenses", "$0", usd.format(x.daily)) : ""}
         ${valued ? row("Your time", usd.format(x.timeA), usd.format(x.timeB)) : ""}
         <tr class="strong"><td>Total</td><td>${usd.format(x.totalA)}</td><td>${usd.format(x.totalB)}</td></tr>
         ${row("Hours a year", commuteCount(x.hoursA), commuteCount(x.hoursB))}
-        ${row("Down payment", usd.format((+d.priceA) * (+d.downPct || 0) / 100), usd.format((+d.priceB) * (+d.downPct || 0) / 100))}</tbody>`;
+        ${row("Down payment", usd.format(x.downA), usd.format(x.downB))}</tbody>`;
       const loanLine = (name, loan) => loan > 0 ? `${name}: ${usd.format(loan)} loan, 30-year fixed at the ${pct(rate)} rate you entered, ${usd2(pmtC(loan, rate, 30))}/mo principal and interest, APR ${aprTxt(aprFixed(loan, rate, 30, LEND_FEES))} counting ${usd.format(LEND_FEES)} in lender fees.` : `${name}: paid in cash, so no loan.`;
       setExample(sec, estLines(d, [
         loanLine("Closer home", x.loanA), loanLine("Farther home", x.loanB),
-        `${pct(+d.downPct || 0, 1)} down. Taxes and insurance estimated at ${pct(+d.ti || 0, 2)} of the price a year, plus HOA as entered.`,
-        `Driving: ${+d.days} day${+d.days === 1 ? "" : "s"} a week, ${COMMUTE_WEEKS} weeks a year, ${+d.drivers === 2 ? "two drivers" : "one driver"}, $${(+d.perMile || 0).toFixed(3).replace(/0$/, "")} a mile.${guessA || guessB ? " Blank minutes assume 30 miles an hour." : ""}`,
+        `${d._usd && d._usd.downPct != null ? usd.format(d._usd.downPct) : pct(+d.downPct || 0, 1)} down on each home. Taxes and insurance estimated at ${pct(+d.ti || 0, 2)} of the price a year, plus HOA as entered.`,
+        `Driving: ${+d.days} day${+d.days === 1 ? "" : "s"} a week, ${COMMUTE_WEEKS} weeks a year, ${+d.drivers === 2 ? "two drivers" : "one driver"}, $${(+d.perMile || 0).toFixed(3).replace(/0$/, "")} a mile${x.daily > 0 ? `, plus ${usd2(+d.daily)} a day each in other commute expenses from the farther home` : ""}.${guessA || guessB ? " Blank minutes assume 30 miles an hour." : ""}`,
         "Left out: mortgage insurance, parking, income taxes, closing costs, price changes and any change in gas prices."
       ]));
     };
@@ -113,10 +118,10 @@ const COMMUTE = {
 
 draftCalc("commute", COMMUTE, {
   answer: "#cmHl",
-  main: ["priceA", "priceB", "milesA", "milesB", "downPct", "rate", "days", "drivers", "minsA", "minsB"],
-  empty: ["priceA", "priceB", "milesA", "milesB", "minsA", "minsB", "hourly"],
+  main: ["priceA", "priceB", "milesA", "milesB", "downPct", "rate", "days", "drivers", "minsA", "minsB", "perMile", "daily"],
+  empty: ["priceA", "priceB", "milesA", "milesB", "minsA", "minsB", "daily", "hourly"],
   req: ["priceA", "priceB", "milesA", "milesB"],
-  ph: { priceA: "Shorter drive", priceB: "Longer drive", milesA: "One way", milesB: "One way", minsA: "Optional", minsB: "Optional", hourly: "Optional" },
+  ph: { priceA: "Shorter drive", priceB: "Longer drive", milesA: "One way", milesB: "One way", minsA: "Optional", minsB: "Optional", daily: "Optional", hourly: "Optional" },
   groups: { priceA: "The two homes", days: "The drive" },
   chips: (d) => [
     ["What should I weigh?", COMMUTE.ask(d)],
@@ -152,7 +157,7 @@ const COLLEGE = {
       <div class="panel fields calc-in">
         ${numIn("Price of the place", "newPrice", d, { pre: "$", step: 5000, help: "A condo, townhome or house near the school that you'd think about buying." })}
         ${numIn("Dorm or rent / mo", "rentMo", d, { pre: "$", step: 50, help: "What your student would pay each month for a dorm or a rental instead." })}
-        ${numIn("Down payment", "downPct", d, { suf: "%", step: 1, help: "The share of the price you'd pay up front. The least allowed depends on how the home will be used and on the loan." })}
+        ${amtIn("Down payment", "downPct", d, { step: 1, help: "The share of the price you'd pay up front. The least allowed depends on how the home will be used and on the loan." })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: "The rate on a new 30-year loan. The estimate is for a home you live in, so your rate may differ for this one." })}
       </div>
       <div class="calc-head"><h2>Roommates and time</h2></div>
@@ -166,10 +171,10 @@ const COLLEGE = {
       <div class="calc-head"><h2>Costs of owning</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. Prices can fall, especially over a few years. Try 0 or a negative number too." })}
-        ${numIn("Cost to sell", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
-        ${numIn("Closing costs to buy", "closing", d, { pre: "$", step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
-        ${numIn("Taxes and insurance", "ti", d, { suf: "% of price a year", step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
-        ${numIn("Upkeep", "upkeep", d, { suf: "% of price a year", step: 0.25, help: "Money for repairs and wear. About 1% a year is a common set-aside." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${amtIn("Closing costs to buy", "closing", d, { step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
+        ${amtIn("Taxes and insurance", "ti", d, { step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
+        ${amtIn("Upkeep", "upkeep", d, { step: 0.25, help: "Money for repairs and wear. About 1% a year is a common set-aside." })}
         ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: "Monthly homeowners association dues. Use 0 if there are none." })}
       </div>
       ${RATE_ASK("how owning and renting compare")}
@@ -185,7 +190,7 @@ const COLLEGE = {
         <li>Financial aid can count property you own. Ask the school's aid office.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("college", raw, sec)) => {
       const hl = sec.querySelector("#clHl"), tb = sec.querySelector("#clTable"), has = rateIs(d.rate); rateGate(sec, has);
       if (!has || !(+d.newPrice > 0) || d.rentMo === "") { hl.innerHTML = ""; tb.innerHTML = ""; setExample(sec, []); return; }
       const x = collegeAt(d), rate = +d.rate, yrs = `${x.years} years`, close = Math.abs(x.diff) < 3000;
@@ -261,18 +266,18 @@ const COBUY = {
       <div class="calc-head"><h2>The home and what you each bring</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Home price", "newPrice", d, { pre: "$", step: 5000, help: "The price of the home you'd buy together." })}
-        ${numIn("Person 1 down payment", "downA", d, { pre: "$", step: 1000, help: "Cash the first person puts toward the down payment. It can be 0." })}
-        ${numIn("Person 2 down payment", "downB", d, { pre: "$", step: 1000, help: "Cash the second person puts toward the down payment. It can be 0." })}
+        ${amtIn("Person 1 down payment", "downA", d, { step: 1000, help: "Cash the first person puts toward the down payment. It can be 0." })}
+        ${amtIn("Person 2 down payment", "downB", d, { step: 1000, help: "Cash the second person puts toward the down payment. It can be 0." })}
         ${numIn("Person 1 pays monthly", "payA", d, { suf: "%", step: 5, help: "Person 1's share of the monthly cost. Person 2 pays the rest. We split closing costs the same way." })}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: "The rate on a new 30-year loan. Type one you've been quoted, or tap Estimate." })}
       </div>
       <div class="calc-head"><h2>Costs and the sale</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Closing costs to buy", "closing", d, { pre: "$", step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
-        ${numIn("Taxes and insurance", "ti", d, { suf: "% of price a year", step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
+        ${amtIn("Closing costs to buy", "closing", d, { step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
+        ${amtIn("Taxes and insurance", "ti", d, { step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
         ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: "Monthly homeowners association dues. Use 0 if there are none." })}
         ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. Try 0 or a negative number too." })}
-        ${numIn("Cost to sell", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
       </div>
       ${RATE_ASK("what each of you would pay")}
       <div class="results-head"><h2>If you sell later</h2><div><span class="seg-label">Sell after</span>${segIn("years", d, [3, 5, 7, 10], "yrs")}</div></div>
@@ -287,7 +292,7 @@ const COBUY = {
         <li>Most lenders look at everyone's income, debts and credit.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("cobuy", raw, sec)) => {
       const hl = sec.querySelector("#cbHl"), tb = sec.querySelector("#cbTable"), has = rateIs(d.rate); rateGate(sec, has);
       if (!has || !(+d.newPrice > 0) || d.downA === "" || d.downB === "") { hl.innerHTML = ""; tb.innerHTML = ""; setExample(sec, []); return; }
       const x = cobuyAt(d), rate = +d.rate, price = +d.newPrice, pA = +d.payA || 0, yrs = `${x.years} years`;

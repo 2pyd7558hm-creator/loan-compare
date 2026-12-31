@@ -47,15 +47,15 @@ const DIVORCE = {
       <div class="panel fields calc-in">
         ${numIn("Other person's share of the equity", "share", d, { suf: "%", step: 5, help: "Equity is the home's value minus what's owed. We start at half. Your agreement may say something different." })}
         ${askSeg("How is the equity figured?", "basis", d, [[0, "Full value"], [1, "After selling costs"]], "Some agreements use the full value. Others take off what it would cost to sell first. Your attorney can tell you which fits yours.")}
-        ${numIn("Commissions and selling costs", "sellPct", d, { suf: "% of value", step: 0.5, help: "Agent commissions, title and other costs of selling. We start at 6%, and commissions are negotiable." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other costs of selling. We start at 6%, and commissions are negotiable." })}
         ${concedeIn(d, " Counted only if you sell, not in the buyout.")}
       </div>
       <div class="calc-head"><h2>Borrowing the buyout</h2></div>
       <div class="panel fields calc-in">
         ${numIn("New loan rate", "coRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " This is for one new 30-year loan that replaces yours." })}
         ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " HELOC rates are variable, so the rate and payment can change." })}
-        ${numIn("Closing costs on a new loan", "coCosts", d, { pre: "$", step: 100, help: "Lender fees, appraisal, title and recording. A rough estimate, added to the new loan." })}
-        ${numIn("Taxes and insurance", "ti", d, { suf: "% of value a year", step: 0.05, help: "Property taxes and homeowners insurance together, as a percent of the home's value each year." })}
+        ${amtIn("Closing costs on a new loan", "coCosts", d, { step: 100, help: "Lender fees, appraisal, title and recording. A rough estimate, added to the new loan." })}
+        ${amtIn("Taxes and insurance", "ti", d, { step: 0.05, help: "Property taxes and homeowners insurance together, as a percent of the home's value each year." })}
       </div>
       ${RATE_ASK("what keeping the home could take", true)}
       <div class="results-head"><h2>Keeping the home</h2></div>
@@ -70,7 +70,7 @@ const DIVORCE = {
         <li>Whether a loan works may depend on your credit, income and the property.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("divorce", raw, sec)) => {
       const hl = sec.querySelector("#dvHl"), tb = sec.querySelector("#dvTable");
       const value = +d.value || 0, owed = +d.owed || 0;
       const has = rateIs(d.coRate) && rateIs(d.helocRate); rateGate(sec, has);
@@ -167,17 +167,17 @@ const BRIDGE = {
       <div class="panel fields calc-in">
         ${numIn("Price of the next home", "newPrice", d, { pre: "$", step: 5000, help: "The price you're looking at." })}
         ${numIn("Savings for the down payment", "cash", d, { pre: "$", step: 5000, opt: true, help: "Optional. Cash you'd put in without borrowing from this home." })}
-        ${numIn("Down payment", "downPct", d, { suf: "%", step: 1, help: "The share of the price you'd pay up front. We start at 20%." })}
+        ${amtIn("Down payment", "downPct", d, { step: 1, help: "The share of the price you'd pay up front. We start at 20%." })}
         ${numIn("New loan rate", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP })}
         ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " This is a line on your current home to cover the down payment. The rate is variable." })}
-        ${numIn("Closing costs on the next home", "closing", d, { pre: "$", step: 100, help: "A rough figure for lender fees, appraisal, title and other costs of buying." })}
+        ${amtIn("Closing costs on the next home", "closing", d, { step: 100, help: "A rough figure for lender fees, appraisal, title and other costs of buying." })}
       </div>
       <div class="calc-head"><h2>The time in between</h2></div>
       <div class="panel fields calc-in">
         ${askSeg("How long might you own both, or rent in between?", "gap", d, [[1, "1 mo"], [2, "2 mo"], [3, "3 mo"], [6, "6 mo"]], "Buying first, it's how long until the old home sells. Selling first, it's how long you'd rent.")}
         ${numIn("Rent if you sell first / mo", "rentMo", d, { pre: "$", step: 50, help: "What a short-term rental might cost each month. Short leases can cost more than usual." })}
         ${numIn("Extra move and storage", "moving", d, { pre: "$", step: 100, help: "Selling first can mean moving twice and storing things in between." })}
-        ${numIn("Commissions and selling costs", "sellPct", d, { suf: "% of value", step: 0.5, help: "Agent commissions plus title and other costs of selling. We start at 6% for all of it. Commissions are negotiable, so type your own number if you know it." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions plus title and other costs of selling. We start at 6% for all of it. Commissions are negotiable, so type your own number if you know it." })}
         ${concedeIn(d)}
         ${numIn("Taxes and insurance", "ti", d, { suf: "% of value a year", step: 0.05, help: "Property taxes and homeowners insurance together, used for both homes." })}
       </div>
@@ -194,7 +194,7 @@ const BRIDGE = {
         <li>A home can take longer to sell than planned, so it helps to look at the 6-month numbers too.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("bridge", raw, sec)) => {
       const hl = sec.querySelector("#brHl"), tb = sec.querySelector("#brTable");
       const value = +d.value || 0, owed = +d.owed || 0, newPrice = +d.newPrice || 0;
       const has = rateIs(d.rate) && rateIs(d.helocRate); rateGate(sec, has);
@@ -300,19 +300,19 @@ const DOWNSIZE = {
       <div class="panel fields calc-in">
         ${numIn("Price of the next home", "newPrice", d, { pre: "$", step: 5000, help: "The price of the kind of place you have in mind." })}
         ${askSeg("How would you pay for it?", "payHow", d, [[1, "Pay cash"], [2, "Take a loan"]], "Paying cash means no house payment. A loan leaves more money in the bank.")}
-        ${onlyLoan(numIn("Down payment", "downPct", d, { suf: "%", step: 5, help: "The share of the price you'd pay up front." }))}
+        ${onlyLoan(amtIn("Down payment", "downPct", d, { step: 5, help: "The share of the price you'd pay up front." }))}
         ${onlyLoan(numIn("New loan rate", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP }))}
         ${numIn("HOA dues at the new home / mo", "hoaNew", d, { pre: "$", step: 25, help: "Condos and townhomes often have monthly dues. Type 0 if there are none." })}
       </div>
       <div class="calc-head"><h2>Costs and your money</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Commissions and selling costs", "sellPct", d, { suf: "% of value", step: 0.5, help: "Agent commissions, title and other costs of selling. Commissions are negotiable." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other costs of selling. Commissions are negotiable." })}
         ${concedeIn(d)}
-        ${numIn("Closing costs to buy", "closing", d, { pre: "$", step: 100, help: "A rough figure for the costs of buying the next home." })}
+        ${amtIn("Closing costs to buy", "closing", d, { step: 100, help: "A rough figure for the costs of buying the next home." })}
         ${numIn("Moving", "moving", d, { pre: "$", step: 250, help: "Movers, and things you might need for the new place." })}
         ${numIn("Taxes and insurance", "ti", d, { suf: "% of value a year", step: 0.05, help: "Property taxes and homeowners insurance together, used for both homes." })}
-        ${numIn("Upkeep on this home", "upNow", d, { suf: "% of value a year", step: 0.25, help: "Repairs and maintenance. About 1% of the value a year is a common rough guess." })}
-        ${numIn("Upkeep on the next home", "upNew", d, { suf: "% of value a year", step: 0.25, help: "A newer or smaller place may need less." })}
+        ${amtIn("Upkeep on this home", "upNow", d, { step: 0.25, help: "Repairs and maintenance. About 1% of the value a year is a common rough guess." })}
+        ${amtIn("Upkeep on the next home", "upNew", d, { step: 0.25, help: "A newer or smaller place may need less." })}
         ${numIn("You'd use each month", "draw", d, { pre: "$", step: 100, opt: true, help: "Optional. How much you'd take from the freed cash each month, to see how long it could last." })}
         ${numIn("What the freed cash earns", "ret", d, { suf: "% a year", step: 0.5, help: "A guess about savings or investments, not a promise." })}
       </div>
@@ -327,7 +327,7 @@ const DOWNSIZE = {
         <li>A smaller home isn't always a cheaper one. Check the taxes, insurance and dues on the actual place.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("downsize", raw, sec)) => {
       const hl = sec.querySelector("#dzHl"), tb = sec.querySelector("#dzTable");
       const value = +d.value || 0, owed = +d.owed || 0, newPrice = +d.newPrice || 0, loanWay = +d.payHow === 2;
       const has = !loanWay || rateIs(d.rate); rateGate(sec, has);
