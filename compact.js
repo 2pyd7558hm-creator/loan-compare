@@ -239,7 +239,7 @@ function compactCalc(sec, kind, d) {
       // Figures that show even before there's a rate ("Your equity", "What this rent supports") get the line too
       sec.querySelectorAll(".highlights.rate-free").forEach((h) => h.insertAdjacentHTML("afterend", `<p class="est-note est-free">${EST_NOTE}</p>`));
     }
-    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><h3>${cfg.chatTitle || "Keep going in our chat"}</h3><div class="c-chips"></div></div>`); // "Change my answers" / second "Adjust loan details" links dropped (plan 2026-12-21): the boxes sit right above
+    ans.insertAdjacentHTML("afterend", `<div class="c-chat"><span class="c-chat-ic"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span><div class="c-chat-t"><h3>${cfg.chatTitle || "Keep going in our chat"}</h3><p>Tap a question for a quick answer.</p></div><div class="c-chips"></div></div>`); // "Change my answers" / second "Adjust loan details" links dropped (plan 2026-12-21): the boxes sit right above
     // Answer first: the rate prompt (if any), the answer's heading, the answer and the chat questions sit right under the questions
     const head = ans.previousElementSibling && ans.previousElementSibling.classList.contains("results-head") ? ans.previousElementSibling : null;
     const ask = sec.querySelector("[data-rateask]");
@@ -252,7 +252,7 @@ function compactCalc(sec, kind, d) {
   const drawChips = () => {
     const el = sec.querySelector(".c-chips"); if (!el) return;
     let list = []; try { list = cfg.chips(d); } catch (e) { list = []; }
-    el.innerHTML = list.map(([t, q], i) => { const l = chatLink(q); return `<a class="c-chip${i ? "" : " solid"}" href="${esc(l.href)}" data-q="${esc(String(q).slice(0, 200))}" target="${l.target}"${l.target === "_blank" ? ' rel="noopener"' : ""}>${esc(t)}</a>`; }).join("");
+    el.innerHTML = list.map(([t, q]) => { const l = chatLink(q); return `<a class="c-chip" href="${esc(l.href)}" data-q="${esc(String(q).slice(0, 200))}" target="${l.target}"${l.target === "_blank" ? ' rel="noopener"' : ""}>${esc(t)}</a>`; }).join("");
   };
   const state = () => {
     const open = compactShown.has(d) && !missing().length;
