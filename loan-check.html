@@ -90,6 +90,7 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
 <div class="pre" id="pre" hidden>Preview. Not public yet, and Send doesn’t send.</div>
 <div id="app"></div>
 <noscript><main><p>This page needs JavaScript. You can call or text Stephanie at (303) 931-6776.</p></main></noscript>
+<script src="commas.js?v=20261231a"></script>
 <script src="loan-check.js?v=20261222j"></script>
 <script>
 (function () {
@@ -172,7 +173,7 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
   V.away = () => `${nav(1)}<main class="scr"><div class="hd"><h1 tabindex="-1">Thanks for checking with us</h1></div>${AWAY()}${FOOT}</main>`;
 
   // Typed by hand, or to fix what we read. Every box can stay empty.
-  const money = (k, l, h) => { const v = S.n && S.n[k]; return `<label class="f">${l}${h ? `<small>${h}</small>` : ""}<input name="${k}" inputmode="decimal" autocomplete="off" maxlength="14" value="${has(v) ? esc(k === "rate" || k === "apr" ? v : v.toLocaleString("en-US", { maximumFractionDigits: 2 })) : ""}"></label>`; };
+  const money = (k, l, h) => { const v = S.n && S.n[k]; return `<label class="f">${l}${h ? `<small>${h}</small>` : ""}<input name="${k}" data-money inputmode="decimal" autocomplete="off" maxlength="14" value="${has(v) ? esc(k === "rate" || k === "apr" ? v : v.toLocaleString("en-US", { maximumFractionDigits: 2 })) : ""}"></label>`; };
   const sel = (k, l, opts) => `<label class="f">${l}<select name="${k}"><option value="">Choose</option>${opts.map(([a, t]) => `<option value="${a}"${String(S.n && S.n[k] || "") === String(a) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
   const states = () => LC.STATES.slice().sort().map((x) => [x, x]);
   V.fix = () => {
@@ -285,7 +286,7 @@ footer { padding: 8px 4px 20px; font-size: 13px; line-height: 1.45; color: var(-
     const hers = hc.parts.filter((p) => p.length > 3), from = hc.real ? hc.parts.filter((p) => p.length < 4) : [], cash = LC.theirCash(n), are = (l) => l.length > 1 || l[0][0] !== "Home insurance" && l[0][0] !== "HOA" ? "are" : "is";
     return `${TAPED(n)}${pay ? `<div class="card">${pay}<p class="small">${facts}${n.rate && !y.apr ? ". If your lender gave you a page 3, your APR is there" : ""}${hers.length ? `<br>${Cap(low(hers))} ${are(hers)} Stephanie’s estimate, not a bill.${hers.some((p) => p[3]) ? ` Your form has ${hers.filter((p) => p[3]).map((p) => `${usd(p[3])} for ${low([p])}`).join(" and ")}.` : ""} ${hers.length > 1 || are(hers) === "are" ? "They’re" : "It’s"} the same whichever lender you pick.` : ""}${from.length ? `<br>${Cap(low(from))} ${are(from)} from your form.` : ""}${out.length === 1 ? `<br>${out[0] === "tax" ? "Property taxes aren’t" : "Home insurance isn’t"} in this payment.` : ""}</p>${cash && cash.more ? `<p class="small"><b>Cash to close:</b> your form says ${usd(cash.said)}. With these numbers, plan on about ${usd(cash.v)}${cash.toYou ? " back to you" : ""}.</p>` : ""}</div>` : facts ? `<div class="card"><p>${facts}</p></div>` : ""}`;
   };
-  const TOOLS = (n) => { const tools = plain(n), x = S.x; return `${tools ? `<div class="card"><h2>Pay less interest</h2><fieldset><legend class="lab" style="padding:0 0 9px">Add a little each month</legend><div class="pick">${[100, 200, 400].map((v) => `<label><input type="radio" name="extra" value="${v}"${v === x ? " checked" : ""}><span>${usd(v)}</span></label>`).join("")}<label><input type="radio" name="extra" value="own"><span>Other</span></label></div></fieldset><label class="f" id="ownBox" hidden>Extra each month $<input id="own" inputmode="decimal" maxlength="7" autocomplete="off"></label><div id="gain" role="status">${saved(n, x)}</div></div>` : ""}
+  const TOOLS = (n) => { const tools = plain(n), x = S.x; return `${tools ? `<div class="card"><h2>Pay less interest</h2><fieldset><legend class="lab" style="padding:0 0 9px">Add a little each month</legend><div class="pick">${[100, 200, 400].map((v) => `<label><input type="radio" name="extra" value="${v}"${v === x ? " checked" : ""}><span>${usd(v)}</span></label>`).join("")}<label><input type="radio" name="extra" value="own"><span>Other</span></label></div></fieldset><label class="f" id="ownBox" hidden>Extra each month $<input id="own" data-money inputmode="decimal" maxlength="7" autocomplete="off"></label><div id="gain" role="status">${saved(n, x)}</div></div>` : ""}
       ${canDrop(n) ? `<div class="card"><h2>Drop the mortgage insurance</h2><p id="drop">${drops(n, x)}</p></div>` : ""}`; };
   V.keep = () => {
     const { numbers: n, answer: a, first_name } = S.r, hi = first_name ? esc(LC.firstNames(first_name)) + ", you’ve" : "You’ve", tools = plain(n), done = S.r.checkin && (S.r.checkin.before || S.r.checkin.rates);
