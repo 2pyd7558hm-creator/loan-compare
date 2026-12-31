@@ -9,33 +9,34 @@
 /* ---------- Help one child now and keep it fair ---------- */
 const GIFTKIDS_FORM = 20000, GIFTKIDS_LIFE = 15480000; // 2027: yearly amount per giver per receiver; lifetime per giver
 
-// The year savings hit zero (null if not within 40 years), and what's left after `years`
+/* The parents' savings and home, year by year (index 0 = today). When savings run out, what they still need comes out of the home's value, so
+   nobody is shown inheriting money the parents had to live on. out = the year savings run out, gone = the year the home's value is used up too. */
 function giftkidsWalk(start, d) {
-  let bal = Math.max(0, start), out = null, left = bal;
-  const spend = +d.spend || 0;
+  const sav = [Math.max(0, start)], home = [Math.max(0, (+d.value || 0) - (+d.owed || 0))], spend = +d.spend || 0;
+  let out = null, gone = null, used = 0;
   for (let y = 1; y <= 40; y++) {
-    bal = Math.max(0, bal * (1 + (+d.growth || 0) / 100) - spend * growBy(d.spendUp, y - 1));
-    if (out === null && spend > 0 && bal <= 0) out = y;
-    if (y === +d.years) left = bal;
+    const after = sav[y - 1] * (1 + (+d.growth || 0) / 100) - spend * growBy(d.spendUp, y - 1);
+    if (after <= 0 && spend > 0 && out === null) out = y;
+    used = used * (1 + (+d.homeUp || 0) / 100) + Math.max(0, -after); sav.push(Math.max(0, after));
+    home.push(Math.max(0, (+d.value || 0) * growBy(d.homeUp, y) - owedAt(+d.owed || 0, +d.curRate || 0, +d.yrsLeft || 0, y * 12) - used));
+    if (out !== null && gone === null && home[y] <= 0) gone = y;
   }
-  return { out, left };
+  return { sav, home, out, gone };
 }
 function giftkidsAt(d) {
   const gift = +d.gift || 0, assets = +d.assets || 0, newPrice = +d.newPrice || 0, own = +d.own || 0, rate = +d.rate || 0;
-  const K = Math.max(2, +d.kids || 2), years = +d.years || 20;
-  const withGift = giftkidsWalk(assets - gift, d), without = giftkidsWalk(assets, d);
-  const estate = withGift.left + (+d.homeEq || 0) * growBy(d.homeUp, years), giftGrown = gift * growBy(d.growth, years);
-  const share = (counted) => {
-    const base = (estate + counted) / K, helped = base - counted;
-    return helped < 0 ? { helped: 0, others: estate / (K - 1), capped: true } : { helped, others: base, capped: false };
-  };
-  const loan0 = Math.max(0, newPrice - own), loan1 = Math.max(0, newPrice - own - gift);
-  const limit = GIFTKIDS_FORM * (+d.givers || 1) * (+d.getters || 1);
+  const K = Math.max(2, +d.kids || 2), Y = +d.years || 20;
+  const withGift = giftkidsWalk(assets - gift, d), without = giftkidsWalk(assets, d), all = giftkidsWalk(assets - gift * K, d);
+  const left = (w) => w.sav[Y] + w.home[Y], estate = left(withGift), estate0 = left(without), estateAll = left(all);
+  // Only the gift's own growth counts for the child helped: they pay the mortgage for the rest of the home
+  const grown = gift * growBy(d.homeUp, Y);
+  // Split what's left so each other child gets `more` than the child helped. If there isn't enough, the others get all of it
+  const split = (more) => { const each = (estate + more) / K, h = each - more, capped = h < 0; return { helped: grown + (capped ? 0 : h), others: capped ? estate / (K - 1) : each, capped }; };
+  const loan0 = Math.max(0, newPrice - own), loan1 = Math.max(0, newPrice - own - gift), limit = GIFTKIDS_FORM * (+d.givers || 1) * (+d.getters || 1);
   return {
-    estate, giftGrown, even: share(0), flat: share(gift), grown: share(giftGrown),
-    savingsNow: Math.max(0, assets - gift), savingsLeft: withGift.left, runOut: withGift.out, noGiftRunOut: without.out,
+    K, Y, withGift, without, all, estate, estate0, grown, share: estate / K, share0: estate0 / K,
+    even: split(0), count: split(gift), more: split(grown), now: { ok: gift * K <= assets, each: grown + estateAll / K },
     loan0, loan1, pay0: pmtC(loan0, rate, 30), pay1: pmtC(loan1, rate, 30),
-    down0: newPrice ? Math.min(100, own / newPrice * 100) : 0, down1: newPrice ? Math.min(100, (own + gift) / newPrice * 100) : 0,
     shortDown: newPrice > 0 && own / newPrice < 0.03, miGone: newPrice > 0 && loan0 / newPrice > 0.8 && loan1 / newPrice <= 0.8,
     limit, overLimit: Math.max(0, gift - limit), enough: gift <= assets
   };
@@ -46,39 +47,55 @@ const giftkidsApr = (loan, rate) => `${pct(rate)} · APR ${loan > LEND_FEES ? ap
 draftCalc("giftkids", {
   label: "Help one child now and keep it fair", rateKeys: ["rate"],
   title: () => "Help one child buy a home now, and keep it fair",
-  intro: () => "See what a gift could do for your child today, whether your savings can spare it, and three ways families even things out later.",
-  note: "Gift and fairness: savings grow at the yearly rate shown, minus what you take out, and never go below zero. What's left later is your savings plus your home equity grown at the rate shown. Income taxes, care costs, debts and estate costs are not included. Growth is an estimate, not a promise. " + NOT_ADVISOR,
-  blank: () => ({ gift: "", assets: "", newPrice: "", homeEq: "", kids: 2, own: "", rate: "", spend: 0, spendUp: 3, growth: 4, homeUp: 3, years: 20, givers: 2, getters: 1 }),
-  ask: (d) => askCut(`I used your gift calculator. We may give one child ${usd.format(+d.gift || 0)} toward a ${usd.format(+d.newPrice || 0)} home. What does the loan need to see for a gift?`),
+  intro: () => "See if your savings can spare a gift, what each child could end up with, and four ways families even things out.",
+  note: "Gift and fairness: savings grow at the yearly rate shown, minus what you take out. If they run out, what you still need comes out of your home's value. What's left later is your savings plus your home's value, less what you still owe on it. The child you help is credited with the gift and its growth in the home, not the whole home. Income taxes, care costs, other debts, selling costs and estate costs are not included. Growth is an estimate, not a promise. " + NOT_ADVISOR,
+  blank: () => ({ gift: "", assets: "", spend: "", age: "", value: "", owed: "", newPrice: "", own: "", rate: "", kids: 2, spendUp: 3, growth: 6, homeUp: 3, curRate: 4, yrsLeft: 20, years: 20, givers: 2, getters: 1 }),
+  ask: (d) => askCut(`I used your gift calculator. We may give one child ${usd.format(+d.gift || 0)}${+d.newPrice > 0 ? ` toward a ${usd.format(+d.newPrice)} home` : " toward a home"}. What does the loan need to see for a gift?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
-      <div class="calc-head"><h2>The gift and the home</h2></div>
+      <div class="calc-head"><h2>The gift and your savings</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Gift you're thinking about", "gift", d, { pre: "$", step: 5000, help: "Money you'd give your child toward a home, with no repayment expected." })}
         ${numIn("Your savings and investments", "assets", d, { pre: "$", step: 10000, help: "What you have saved today, before the gift. Leave out the home you live in." })}
-        ${numIn("Price of your child's home", "newPrice", d, { pre: "$", step: 5000, help: "The price of the home your child hopes to buy. An estimate is fine." })}
-        ${amtIn("Their own down payment money", "own", d, { step: 1000, opt: true, help: "Optional. What your child can put down without your gift." })}
-        ${numIn("Your home's value minus what you owe", "homeEq", d, { pre: "$", step: 10000, opt: true, help: "Optional. Your equity: what your home is worth, less any loans on it." })}
-        ${askSeg("How many children do you have?", "kids", d, [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]], "The number of people who would share what you leave, counting the one you're helping.")}
+        ${numIn("What you take out each year", "spend", d, { pre: "$", step: 1000, opt: true, help: "What you spend from savings in a year, beyond Social Security, pensions and other income. Use 0 if you don't take any out." })}
+        ${numIn("Your age today", "age", d, { step: 1, opt: true, help: "Optional. If there are two of you, use the younger one. We use it to show how old you'd be, instead of only the number of years." })}
       </div>
-      <div class="calc-head"><h2>Your savings over time</h2></div>
+      <div class="calc-head"><h2>Your home</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("What you take out of savings each year", "spend", d, { pre: "$", step: 1000, help: "What you spend from savings in a year, beyond your income. Use 0 if you don't take any out." })}
-        ${numIn("That amount rises each year by", "spendUp", d, { suf: "%", step: 0.5, help: "Prices tend to go up over time. We start at 3%." })}
-        ${numIn("Savings grow each year by", "growth", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. We start at 4%. Try a lower number too." })}
-        ${numIn("Your home's value grows each year by", "homeUp", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. We start at 3%." })}
-        ${askSeg("Who is giving?", "givers", d, [[1, "One of us"], [2, "Two of us"]], "Each giver has their own yearly gift amount for tax forms.")}
-        ${askSeg("Who receives it?", "getters", d, [[1, "Just our child"], [2, "Our child and their partner"]], "Each person who receives a gift has their own yearly amount.")}
+        ${numIn("What your home is worth", "value", d, { pre: "$", step: 10000, opt: true, help: "Optional. Your best estimate of what it would sell for today. It's often a big part of what's left to share." })}
+        ${numIn("What you owe on it", "owed", d, { pre: "$", step: 5000, opt: true, hint: true, help: "From your mortgage statement, plus any home equity loan. Use 0 if it's paid off." })}
+      </div>
+      <div class="calc-head"><h2>Your child's home</h2></div>
+      <div class="panel fields calc-in">
+        ${numIn("Price of your child's home", "newPrice", d, { pre: "$", step: 5000, opt: true, help: "Optional. The price of the home your child hopes to buy, to see what the gift does for their payment." })}
+        ${amtIn("Their own down payment money", "own", d, { step: 1000, opt: true, help: "Optional. What your child can put down without your gift." })}
         ${numIn("Rate on your child's loan", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP })}
       </div>
+      <div class="calc-head"><h2>Assumptions you can change</h2></div>
+      <div class="panel fields calc-in">
+        ${numIn("Savings grow each year by", "growth", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. We start at 6%. Try a lower number too, especially if your money is somewhere safer." })}
+        ${numIn("Home values grow each year by", "homeUp", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. We start at 3%. We use it for your home and for the gift once it's in your child's home." })}
+        ${numIn("What you take out rises each year by", "spendUp", d, { suf: "%", step: 0.5, help: "Prices tend to go up over time. We start at 3%." })}
+        ${numIn("Rate on your own loan", "curRate", d, { suf: "%", step: 0.125, help: "Only matters if you still owe on your home. This is your existing loan, not a rate we're offering." })}
+        ${numIn("Years left on your own loan", "yrsLeft", d, { suf: "years", step: 1, help: "Only matters if you still owe on your home." })}
+        ${askSeg("Who is giving?", "givers", d, [[1, "One of us"], [2, "Two of us"]], "Each giver has their own yearly gift amount for tax forms.")}
+        ${askSeg("Who receives it?", "getters", d, [[1, "Just our child"], [2, "Our child and their partner"]], "Each person who receives a gift has their own yearly amount.")}
+      </div>
       ${RATE_ASK("what the gift could do")}
-      <div class="results-head"><h2>Today</h2><div><span class="seg-label">Looking ahead</span>${segIn("years", d, [5, 10, 20, 30], "yrs")}</div></div>
+      <div class="results-head"><h2>1. Are we still OK?</h2><div><span class="seg-label">Look ahead</span>${segIn("years", d, [5, 10, 20, 30], "yrs")}</div></div>
       <div class="highlights" id="gkHl"></div>
-      <div class="results-head"><h2 id="gkH">Three ways to keep it fair</h2></div>
+      <div class="charts one" id="gkChartBox"><div class="chart"><h3>Your savings over time</h3><p id="gkChartP"></p><div id="gkChart"></div>
+        <div class="legend"><span><i style="background:var(--s1)"></i>With the gift</span><span><i style="background:var(--s4)"></i>Without it</span></div></div></div>
+      <div class="results-head"><h2 id="gkH2">2. What does each child end up with?</h2><div><span class="seg-label">Children</span>${segIn("kids", d, [2, 3, 4, 5, 6], "").replace(/ <\/button>/g, "</button>")}</div></div>
+      <div class="highlights" id="gkKids"></div>
+      <div class="results-head"><h2>3. How could we even it out?</h2></div>
       <div class="table-wrap"><table id="gkTable"></table></div>
       <p class="fine" id="gkFair"></p>
+      <div class="results-head" id="gkTodayH"><h2>What the gift does today</h2></div>
+      <div class="highlights" id="gkToday"></div>
       <details class="good-know"><summary>Good to know</summary><ul>
         <li>If you want the gift counted later, write it into your will or trust. An estate attorney can help.</li>
+        <li>Fair doesn't have to mean equal. Many families talk it over with all of their children first, so nobody is surprised later.</li>
         <li>Giving cash is different from giving a house. A gifted house generally keeps your cost basis, while an inherited one generally resets to its value at the date of death. Ask a tax professional.</li>
         <li>The lender will ask for a gift letter: a signed note saying no repayment is expected.</li>
         <li>Think about future health and care costs before you give. They aren't counted here.</li>
@@ -86,55 +103,86 @@ draftCalc("giftkids", {
       </ul></details>
       ${EX_BOX}`;
     const raw = d, compute = (d = amtsOf("giftkids", raw, sec)) => {
-      const hl = sec.querySelector("#gkHl"), tb = sec.querySelector("#gkTable"), fair = sec.querySelector("#gkFair"), has = rateIs(d.rate);
-      rateGate(sec, has);
-      if (!has || !(+d.gift > 0) || !(+d.newPrice > 0) || d.assets === "") { hl.innerHTML = tb.innerHTML = fair.innerHTML = ""; setExample(sec, []); return; }
-      const x = giftkidsAt(d), gift = +d.gift, price = +d.newPrice, rate = +d.rate, Y = +d.years;
-      sec.querySelector("#gkH").textContent = `Three ways to keep it fair, ${Y} years from now`;
+      const $id = (id) => sec.querySelector("#" + id), hl = $id("gkHl"), tb = $id("gkTable"), fair = $id("gkFair"), kidsBox = $id("gkKids"), today = $id("gkToday"), U = usd.format;
+      rateGate(sec, true); // only the payment card needs a rate, so nothing else waits for one
+      const chat = sec.querySelector(".c-chat"); if (chat && fair.nextElementSibling !== chat) fair.after(chat); // the three questions stay together
+      const eq = (+d.value || 0) - (+d.owed || 0); setHints(sec, { owed: +d.value > 0 ? (eq >= 0 ? `You have about ${U(eq)} in equity.` : "You owe more than it's worth.") : "" });
+      const wipe = (box) => { hl.innerHTML = box || ""; tb.innerHTML = fair.innerHTML = kidsBox.innerHTML = today.innerHTML = ""; [...sec.querySelectorAll(".results-head")].slice(1).concat($id("gkChartBox")).forEach((e) => e.hidden = true); };
+      if (!(+d.gift > 0) || d.assets === "") { wipe(); setExample(sec, []); return; }
+      const x = giftkidsAt(d), { K, Y } = x, gift = +d.gift, price = +d.newPrice || 0, rate = +d.rate, age = +d.age > 0 ? +d.age : 0, hasRate = rateIs(d.rate);
       if (!x.enough) {
-        hl.innerHTML = hlBox("Can you spare it?", "The gift is more than your savings", `You entered ${usd.format(gift)} to give and ${usd.format(+d.assets || 0)} saved. Try a smaller gift to see the rest.`, "good");
-        tb.innerHTML = fair.innerHTML = ""; setExample(sec, ["The gift can't be more than the savings you entered."]); return;
+        wipe(hlBox("Are we still OK?", "The gift is more than your savings", `You entered ${U(gift)} to give and ${U(+d.assets || 0)} saved. Try a smaller gift to see the rest.`, "good"));
+        setExample(sec, ["The gift can't be more than the savings you entered."]); return;
       }
-      const after = x.loan1 > 0 ? `${usd.format(x.pay1)}/mo at ${giftkidsApr(x.loan1, rate)}` : "no loan payment, because the gift and their money cover the price";
-      const before = x.loan0 > 0 ? `${usd.format(x.pay0)}/mo at ${giftkidsApr(x.loan0, rate)}` : "no loan";
-      const miTxt = x.miGone && x.loan1 > 0 ? " It also gets them to 20% down, so mortgage insurance isn't usually needed." : "";
-      const extra = x.down1 >= 100 && gift > price - (+d.own || 0) ? ` The gift is more than they need for this home.` : "";
-      let first;
-      if (x.loan0 <= 0) first = hlBox("For your child today", "They could already pay cash", "Their own money covers the price on these numbers.", "good");
-      else if (x.shortDown) first = hlBox("For your child today", "It could be the down payment", `Without it they may not have enough down, though some loans need little or nothing down. With the gift: ${after}.${miTxt}${extra}`, "good");
-      else first = hlBox("For your child today", `${usd.format(x.pay0 - x.pay1)}/mo lower payment`, `With the gift: ${after}. Without it: ${before}.${miTxt}${extra}`, "good",
-        "Principal and interest on a 30-year fixed loan. Property taxes, homeowners insurance and any mortgage insurance are extra. Whether they can get the loan depends on their credit, income and the property.");
-      let lasts;
-      if (!(+d.spend > 0)) lasts = "To see how long it lasts, add what you take out of savings each year.";
-      else if (x.runOut === null) lasts = "With what you take out, it lasts more than 40 years on these numbers.";
-      else lasts = `With what you take out, it lasts until year ${x.runOut}. Without the gift, ${x.noGiftRunOut === null ? "it lasts more than 40 years" : x.noGiftRunOut === x.runOut ? `also year ${x.noGiftRunOut}` : `until year ${x.noGiftRunOut}`}.`;
+      sec.querySelectorAll(".results-head").forEach((e) => e.hidden = false); $id("gkChartBox").hidden = false;
+
+      // 1. Are we still OK?
+      const yrs = (n) => `${n} year${n === 1 ? "" : "s"}`, lasts = (n) => n === null ? "more than 40 years" : `about ${yrs(n)}`, spends = +d.spend > 0, a = x.withGift, b = x.without, when = age ? `, when you're ${age + Y}` : "";
+      const until = age && a.out ? ` That's until you're about ${age + a.out}${b.out && b.out !== a.out ? ` instead of ${age + b.out}` : ""}.` : "";
+      const after = !a.out ? "" : a.gone ? ` After that, what you need would come out of your home's value, and that would be used up about ${yrs(a.gone)} from now.` : +d.value > 0 ? " After that, what you need would come out of your home's value." : " After that, you'd need another source of money.";
+      hl.innerHTML = (spends
+        ? hlBox("How long your savings last", `${a.out === null ? "More than 40 years" : `About ${yrs(a.out)}`} with the gift`, `Without the gift, ${b.out === a.out ? "it's the same" : `they'd last ${lasts(b.out)}`}.${until}${after}`, "good",
+          `Each year your savings grow ${pct(+d.growth || 0, 2)} and you take out ${U(+d.spend)}, rising ${pct(+d.spendUp || 0, 2)} a year. Health and care costs aren't counted. We look ahead up to 40 years.`)
+        : hlBox("Your savings after the gift", `${U(a.sav[0])} left today`, "Add what you take out each year to see how long it lasts.", "good")) +
+        hlBox("Your savings today", U(a.sav[0]), `${parts([["Before the gift", +d.assets || 0], ["The gift", -gift]])}That's what you'd have left right after the gift.`) +
+        hlBox(`In ${yrs(Y)}${when}`, about(x.estate), `${parts([["Savings", a.sav[Y]], ["Home, less what you owe", a.home[Y]]])}That's what you'd have with the gift. Without it, you'd have about ${about(x.estate0)}.`);
+      const span = Math.max(Y, a.out || 0, b.out || 0) > 28 || !spends ? 40 : 30, monthlyPts = (v) => Array.from({ length: span * 12 + 1 }, (_, m) => { const y = Math.floor(m / 12), f = m % 12 / 12; return f ? v[y] + (v[y + 1] - v[y]) * f : v[y]; });
+      $id("gkChartP").textContent = `Your savings only, not your home. The dotted line is ${yrs(Y)} from now${when}.`;
+      lineChart($id("gkChart"), [{ color: "--s4", values: monthlyPts(b.sav) }, { color: "--s1", values: monthlyPts(a.sav) }], Y * 12, span * 12);
+
+      // 2. What does each child end up with?
+      const one = K === 2, otherT = one ? "Your other child" : `Each of your other ${K - 1} children`, otherS = one ? "your other child" : "each of your other children", none = x.estate < 1, lost = x.share0 - x.share, gained = x.grown + x.share - x.share0;
+      $id("gkH2").textContent = `2. What does each child end up with in ${yrs(Y)}?`;
+      kidsBox.innerHTML =
+        hlBox("The child you help now", about(x.even.helped), parts([["The gift", gift, "today"], [x.grown >= gift ? "Its growth in their home" : "Its loss in their home", x.grown - gift, `${pct(+d.homeUp || 0, 2)} a year`], ["Share of what's left", x.share, `split ${K} ways`]]), "",
+          "We count only the gift and its own growth, not the whole home, because your child pays the mortgage for the rest. It also assumes the gift stays in the home.") +
+        hlBox(otherT, about(x.even.others), `${parts([["The gift", 0], ["Share of what's left", x.share, `split ${K} ways`]])}${none ? "<b>Nothing is left to share by then on these numbers.</b>" : `That's about ${about(x.grown)} less than the child you help.`}`) +
+        hlBox("What the gift changes", lost < 1 ? `No change for ${otherS}` : `${about(lost)} less for ${otherS}`, `Without the gift, each child would get about ${about(x.share0)}. With it, the child you help comes out about ${about(Math.abs(gained))} ${gained >= 0 ? "ahead" : "behind"}.`, "",
+          `The ${U(gift)} would have stayed in your savings, and all ${K} children would have shared what was left of it. So ${otherS} gives up only their own share of it, not all of it.`);
+
+      // 3. How could we even it out?
+      const gap = (h, o) => Math.abs(h - o) < 50 ? "Even" : `${about(Math.abs(h - o))} ${h > o ? "more for the child you help" : `more for ${otherS}`}`;
+      const row = (name, how, h, o) => `<tr><td><b>${name}</b><br><span class="est">${how}</span></td><td>${about(h)}</td><td>${about(o)}</td><td>${gap(h, o)}</td></tr>`;
+      const short = " There isn't enough left to do all of it.";
+      tb.innerHTML = `<thead><tr><th>What you could do</th><th>The child you help</th><th>${otherT}</th><th>The difference</th></tr></thead><tbody>
+        ${row("Leave it as it is", "Split what's left evenly.", x.even.helped, x.even.others)}
+        ${row("Count the gift as part of their share", `${one ? "Your other child gets" : "The others each get"} ${U(gift)} more of what's left, the same as the gift.${x.count.capped ? short : ""}`, x.count.helped, x.count.others)}
+        ${row(`Leave ${one ? "the other child" : "the others"} more`, `${one ? "Your other child gets" : "The others each get"} about ${about(x.grown)} more of what's left, to match the gift and its growth.${x.more.capped ? short : ""}`, x.more.helped, x.more.others)}
+        ${x.now.ok ? row(`Give ${one ? "both" : `all ${K}`} the same now`, `That's ${U(gift * K)} today.${spends ? ` Your savings would last ${lasts(x.all.out)}.` : ""} We assume each gift goes into a home.`, x.now.each, x.now.each)
+          : `<tr><td><b>Give ${one ? "both" : `all ${K}`} the same now</b><br><span class="est">That's ${U(gift * K)} today, more than your savings.</span></td><td>–</td><td>–</td><td>Not possible on these numbers</td></tr>`}</tbody>`;
+      fair.innerHTML = `These totals are ${yrs(Y)} from now, and count the gift, its growth and what's left. None of these is the right answer. Some families want it even, and some help the child who needs it most.`;
+
+      // What the gift does today: these don't change with the years above
+      const withTxt = x.loan1 > 0 ? parts([["With the gift", x.pay1, giftkidsApr(x.loan1, rate)], ["Without it", x.pay0, x.loan0 > 0 ? giftkidsApr(x.loan0, rate) : ""]]) : "", miTxt = x.miGone && x.loan1 > 0 ? "It also gets them to 20% down, so mortgage insurance isn't usually needed." : "";
+      const extra = price > 0 && gift > price - (+d.own || 0) ? " The gift is more than they need for this home." : "";
+      const child = !price ? hlBox("Your child's payment", "Add the home's price", "Type the price and a rate to see what the gift does for your child's payment.")
+        : x.loan0 <= 0 ? hlBox("Your child's payment", "They could already pay cash", "Their own money covers the price on these numbers.")
+        : !hasRate ? hlBox("Your child's payment", "Add a rate", "Type a rate for your child's loan, or tap Estimate beside that box.")
+        : x.shortDown ? hlBox("Your child's home", "It could be the down payment", `Without it they may not have enough down, though some loans need little or nothing down. ${x.loan1 > 0 ? `With the gift, they'd pay ${U(x.pay1)}/mo at ${giftkidsApr(x.loan1, rate)}.` : "With the gift, they wouldn't need a loan."} ${miTxt}${extra}`)
+        : hlBox("Your child's payment", x.loan1 > 0 ? `${U(x.pay0 - x.pay1)}/mo lower` : "No loan needed", `${withTxt || "The gift and their own money cover the price."}${miTxt}${extra}`, "",
+          "Principal and interest on a 30-year fixed loan. Property taxes, homeowners insurance and any mortgage insurance are extra. Whether they can get the loan depends on their credit, income and the property.");
       const life = GIFTKIDS_LIFE * (+d.givers || 1);
-      const form = !x.overLimit ? hlBox("Gift tax form", "Likely none", `Within the ${usd.format(x.limit)} that can be given this way in 2027. Ask a tax professional.`)
-        : x.overLimit > life ? hlBox("Gift tax", "Ask a tax professional", `This is past the lifetime amount of ${usd.format(life)}, so tax may be owed.`)
-        : hlBox("Gift tax form", "Likely a form, not a bill", `The gift is ${usd.format(x.overLimit)} over the ${usd.format(x.limit)} yearly amount for 2027. That usually means filing Form 709. Tax is generally not owed until gifts pass ${usd.format(GIFTKIDS_LIFE)} per giver in a lifetime. Ask a tax professional.`);
-      hl.innerHTML = first + hlBox("Can you spare it?", `${usd.format(x.savingsNow)} left in savings`, `${lasts}`, "", "Savings minus the gift, then grown each year at your rate, minus what you take out. Health and care costs aren't counted. We look ahead up to 40 years.") + form;
-      const row = (name, r) => `<tr><td>${name}</td><td>${usd.format(r.helped)}</td><td>${usd.format(r.others)}</td></tr>`;
-      tb.innerHTML = `<thead><tr><th>Way to split</th><th>The child you help now inherits</th><th>Each other child inherits</th></tr></thead><tbody>
-        ${row("Split what's left evenly", x.even)}${row(`Count the gift as ${usd.format(gift)}`, x.flat)}${row(`Count the gift plus its growth (${usd.format(x.giftGrown)})`, x.grown)}</tbody>`;
-      fair.innerHTML = `In every row, the child you help also had the ${usd.format(gift)} up front. None of these is the right answer. Families choose different ones.` +
-        (x.estate > 0 && (x.flat.capped || x.grown.capped) ? " Where the child you help shows $0, the gift is already more than an equal share. These numbers don't have them paying any back." : "") +
-        (x.estate <= 0 ? " On these numbers there is nothing left to split by then." : ` What's left to split after ${Y} years: about ${about(x.estate)}.`);
+      today.innerHTML = child + (!x.overLimit ? hlBox("Gift tax form", "Likely none", `The gift is within the ${U(x.limit)} that can be given this way in 2027. Ask a tax professional.`)
+        : x.overLimit > life ? hlBox("Gift tax", "Ask a tax professional", `This is past the lifetime amount of ${U(life)}, so tax may be owed.`)
+        : hlBox("Gift tax form", "Likely a form, not a bill", `The gift is ${U(x.overLimit)} over the ${U(x.limit)} yearly amount for 2027. That usually means filing Form 709. Tax is generally not owed until gifts pass ${U(GIFTKIDS_LIFE)} per giver in a lifetime. Ask a tax professional.`));
       setExample(sec, estLines(d, [
-        x.loan1 > 0 || x.loan0 > 0 ? `Your child's loan: 30-year fixed at the ${pct(rate)} rate you entered. Without the gift ${usd.format(x.loan0)}, with it ${usd.format(x.loan1)}. APR counts ${usd.format(LEND_FEES)} in lender fees. Taxes, insurance and mortgage insurance are extra.` : "Their own money covers the price, so there is no loan.",
-        `Savings grow ${pct(+d.growth || 0, 2)} a year; you take out ${usd.format(+d.spend || 0)} the first year, rising ${pct(+d.spendUp || 0, 2)} a year. Home equity of ${usd.format(+d.homeEq || 0)} grows ${pct(+d.homeUp || 0, 2)} a year. Growth is an estimate, not a promise.`,
-        "Selling costs, income and estate taxes, debts, care costs and the cost of settling an estate are not included."
+        price > 0 && hasRate && x.loan0 > 0 ? `Your child's loan: 30-year fixed at the ${pct(rate)} rate you entered. Without the gift ${U(x.loan0)}, with it ${U(x.loan1)}. APR counts ${U(LEND_FEES)} in lender fees. Taxes, insurance and mortgage insurance are extra.` : "Your child's loan isn't shown yet.",
+        `Savings grow ${pct(+d.growth || 0, 2)} a year. You take out ${U(+d.spend || 0)} the first year, rising ${pct(+d.spendUp || 0, 2)} a year. If savings run out, the rest comes out of your home's value.`,
+        `Home values change ${pct(+d.homeUp || 0, 2)} a year. ${+d.value > 0 ? `Your home is worth ${U(+d.value)} today${+d.owed > 0 ? `, and you owe ${U(+d.owed)} at ${pct(+d.curRate || 0)} with ${yrs(+d.yrsLeft || 0)} left` : ""}.` : "Your own home isn't counted."} Growth is an estimate, not a promise.`,
+        "Selling costs, income and estate taxes, other debts, care costs and the cost of settling an estate are not included."
       ]));
     };
     wireCalc(sec, d, compute, changed);
     wireEstimates(sec, d, EST_KIND.giftkids);
   }
 }, {
-  answer: "#gkHl", main: ["gift", "assets", "newPrice", "own", "homeEq", "spend", "kids", "rate"], empty: ["gift", "assets", "newPrice", "homeEq", "own"], req: ["gift", "assets", "newPrice"],
-  ph: { gift: "What you'd give", assets: "Before the gift", newPrice: "An estimate is fine", own: "Optional", homeEq: "Optional" },
+  answer: "#gkHl", main: ["gift", "assets", "spend", "age", "value", "owed", "newPrice", "own", "rate"], empty: ["gift", "assets", "spend", "age", "value", "owed", "newPrice", "own"], req: ["gift", "assets"],
+  ph: { gift: "What you'd give", assets: "Before the gift", spend: "Beyond your income", age: "Optional", value: "Your best estimate", owed: "0 if paid off", newPrice: "Optional", own: "Optional" },
+  groups: { gift: "The gift and your savings", value: "Your home", newPrice: "Your child's home" },
   chips: (d) => [
     ["How does a gift letter work?", `We may give our child ${usd.format(+d.gift || 0)} for a down payment. What does the lender need for a gift letter?`],
     ["Gift or family loan?", "What is the difference for a mortgage between giving our child down payment money and lending it to them?"],
-    ["What could they qualify for?", `Our child is looking at a ${usd.format(+d.newPrice || 0)} home. What would they need to get pre-approved?`]
+    ["What could they qualify for?", +d.newPrice > 0 ? `Our child is looking at a ${usd.format(+d.newPrice)} home. What would they need to get pre-approved?` : "What would our child need to get pre-approved for a home?"]
   ]
 }, () => "conv30");
 

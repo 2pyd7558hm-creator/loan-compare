@@ -83,7 +83,7 @@ const DRAFT_SAMPLES = {
   moveup: { what: "kitchen", back: 60, value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 120000, newPrice: 750000, helocRate: 8.5, rate: 7.375 },
   adu: { value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 165000, rent: 1700, helocRate: 8.5 },
   proceeds: { value: 600000, owed: 300000, owed2: 20000, paid: 380000, improve: 40000 },
-  giftkids: { gift: 100000, assets: 900000, newPrice: 450000, own: 22500, homeEq: 500000, spend: 30000, rate: 7.375 },
+  giftkids: { gift: 100000, assets: 900000, spend: 50000, age: 70, value: 650000, owed: 150000, newPrice: 450000, own: 22500, rate: 7.375 },
   famloan: { amount: 100000, helocRate: 8.5, famRate: 5.5 },
   inherited: { value: 500000, owed: 0, rent: 2600, rate: 7.75 },
   divorce: { value: 600000, owed: 250000, curRate: 3, yrsLeft: 25, coRate: 7.75, helocRate: 8.5 },
