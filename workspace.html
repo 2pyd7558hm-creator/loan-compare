@@ -795,6 +795,7 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
 }
 @media (min-width: 700px) { .highlights.gk-two { grid-template-columns: 1fr 1fr !important } .highlights.gk-two > .hl:first-child { grid-column: 1 / -1 } }
 .gk-two .s a { color: var(--teal-dark, #0d7f80); text-underline-offset: 2px }
+.gk-split { display: block; margin: 2px 0 14px; max-width: 560px } .gk-split[hidden] { display: none } .gk-split input { display: block; width: 100%; height: 32px; margin: 6px 0 0; accent-color: var(--teal-dark, #0d7f80) } .gk-more { margin: 20px 0 10px; font-size: 18px }
 .gk-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 14px; margin-top: 14px } .gk-names label { display: block; min-width: 0 } .gk-names label[hidden] { display: none } .gk-names label > span { display: block; margin-bottom: 4px } .gk-names input { width: 100%; box-sizing: border-box } .gk-names .hint { grid-column: 1 / -1; margin: 0 }
 body.newsite .calc-in div.f.pts-q:has(.gk-names) { grid-column: 1 / -1 }
 .hl .v { text-wrap: balance } .hl .s { text-wrap: pretty } /* no single word left on its own line (David 2026-12-31) */
@@ -3879,7 +3880,7 @@ render();
 (function () {
   var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4, parents: 5 };
   var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
-  if (n) document.write('<script src="calcs-draft-base.js?v=20261231s"><\/script><script src="calcs-draft-' + n + '.js?v=20261231s"><\/script>');
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231t"><\/script><script src="calcs-draft-' + n + '.js?v=20261231t"><\/script>');
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
