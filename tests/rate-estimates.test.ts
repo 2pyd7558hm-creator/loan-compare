@@ -14,8 +14,9 @@ Deno.test("estimates from rates.json", async () => {
     assert(r);
     const by = Object.fromEntries(r!.est.map((e) => [e.kind, e]));
     // David's pricing for the week of Dec 3, 2026 (780 score): these must come out exactly
-    assertEquals(by.conv30.rate, 7.375); assertEquals(by.conv15.rate, 6.75); assertEquals(by.fha.rate, 6.625);
-    assertEquals(by.va.rate, 6.625); assertEquals(by.jumbo.rate, 7.75); assertEquals(by.dscr.rate, 7.875);
+    // VA and FHA reset to David's Dec 31 pricing (VA 6.99, FHA 6.875, no points)
+    assertEquals(by.conv30.rate, 7.375); assertEquals(by.conv15.rate, 6.75); assertEquals(by.fha.rate, 6.875);
+    assertEquals(by.va.rate, 7); assertEquals(by.jumbo.rate, 7.75); assertEquals(by.dscr.rate, 7.875);
     assertEquals(by.heloc.rate, 8.5); assertEquals(by.heloc.apr, 8.5);
     assert(by.fha.apr > by.fha.rate + 0.5, "FHA APR counts mortgage insurance");
     assert(by.dscr.apr > by.dscr.rate + 0.2, "DSCR APR counts 2 points");
