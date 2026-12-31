@@ -154,7 +154,7 @@ const CARDS = [
   // Website HELOC pages, "Have a HELOC offer?" button: chat first, paperwork later (our loan offer page can't read a HELOC offer)
   { id: "heloc-offer", m: [/^i have a heloc offer\. can you look it over\??$/], noCalc: true,
     h: "Yes, we'd be glad to look it over.",
-    d: ["The rate: is it fixed or variable, and is it a starter rate that changes later?", "The costs: setup fees, a yearly fee, or a fee for closing the line early.", "The payment: is it interest only at first, and when does that end?"],
+    d: ["HELOCs don't come with a Loan Estimate, so there's no form to upload. Look for these in your offer or HELOC disclosures.", "The rate: is it fixed or variable, and is it a starter rate that changes later?", "The costs: setup fees, a yearly fee, or a fee for closing the line early.", "The payment: is it interest only at first, and when does that end?"],
     q: "What rate does your offer show? Just type what you know. No paperwork needed." },
   { id: "renovation", m: [/finance repairs with my mortgage/, /renovate in one loan/], go: "buy",
     h: "Yes, you can roll repairs into your mortgage.",
