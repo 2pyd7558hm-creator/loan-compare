@@ -202,7 +202,7 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 .verdict { margin: 0 0 16px; font-size: 16px; line-height: 1.5; max-width: 72ch }
 .hl { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px }
 .hl .k { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600 }
-.hl .v { font-family: var(--font-display); font-size: 20px; font-weight: 600; margin-top: 4px; display: flex; align-items: center; gap: 8px }
+.hl .v { font-family: var(--font-display); font-size: 20px; font-weight: 600; margin-top: 4px; display: flex; align-items: center; gap: 6px }
 .hl .s { font-size: 13px; color: var(--muted) }
 /* Rent vs buy results (David 2026-12-12): colored length-of-stay tiles, equity-first answer with spent / back bars */
 .hl.rvb-hero { grid-column: 1 / -1; padding: 18px 20px; color: #1B2A3A }
@@ -795,6 +795,8 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
 }
 @media (min-width: 700px) { .highlights.gk-two { grid-template-columns: 1fr 1fr !important } .highlights.gk-two > .hl:first-child { grid-column: 1 / -1 } }
 .gk-two .s a { color: var(--teal-dark, #0d7f80); text-underline-offset: 2px }
+.gk-names.gk-ages { grid-template-columns: 1fr 1fr } .gk-ages label:first-child { grid-column: 1 / -1 } .gk-ages .est-btn { margin-left: 0; padding: 2px 7px; font-size: 12px } .gk-ages label > span { white-space: nowrap; letter-spacing: -.01em } @media (min-width: 900px) { .gk-names.gk-ages { grid-template-columns: repeat(5, 1fr) } .gk-ages label:first-child { grid-column: auto } }
+.gk-ages label > span { min-height: 28px; display: flex !important; align-items: center; gap: 6px }
 .gk-split { display: block; margin: 2px 0 14px; max-width: 560px } .gk-split[hidden] { display: none } .gk-split input { display: block; width: 100%; height: 32px; margin: 6px 0 0; accent-color: var(--teal-dark, #0d7f80) } .gk-more { margin: 20px 0 10px; font-size: 18px }
 .gk-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 14px; margin-top: 14px } .gk-names label { display: block; min-width: 0 } .gk-names label[hidden] { display: none } .gk-names label > span { display: block; margin-bottom: 4px } .gk-names input { width: 100%; box-sizing: border-box } .gk-names .hint { grid-column: 1 / -1; margin: 0 }
 body.newsite .calc-in div.f.pts-q:has(.gk-names) { grid-column: 1 / -1 }
@@ -1027,7 +1029,7 @@ body.embed { background: transparent }
 #savedPane #search { width: 100%; margin-bottom: 8px }
 #savedPane .new-client { margin-bottom: 4px }
 #clientHead { margin-bottom: 10px; padding: 12px 16px; display: grid; gap: 6px }
-.ch-top { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+.ch-top { display: flex; justify-content: space-between; align-items: center; gap: 6px }
 .ch-back { background: none; border: 0; padding: 0; color: var(--teal-d); font-weight: 700; font-size: 14px; cursor: pointer }
 .ch-back:hover { text-decoration: underline }
 .ch-saved { font-size: 12.5px; color: var(--muted) } .ch-saved.err { color: var(--bad, #b42318); font-weight: 600 }
@@ -1040,7 +1042,7 @@ input.ch-name:placeholder-shown { border-color: var(--field); background: #fff; 
 .file-det > summary span { font-weight: 400; color: var(--muted); font-size: 13px }
 .file-det[open] > summary { margin-bottom: 10px }
 .leave-box { border: 1px solid #f0c36d; background: #fff8e6; border-radius: 10px; padding: 10px 12px; font-size: 14px; color: #1F2937 }
-.as-sep { justify-self: stretch; text-align: center; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px }
+.as-sep { justify-self: stretch; text-align: center; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px }
 .as-sep::before, .as-sep::after { content: ""; flex: 1; border-top: 1px solid var(--line) }
 .ideas-k { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-d); margin: 4px 0 6px }
 .ideas-row { display: flex; flex-wrap: wrap; gap: 6px }
@@ -3880,7 +3882,7 @@ render();
 (function () {
   var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4, parents: 5 };
   var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
-  if (n) document.write('<script src="calcs-draft-base.js?v=20261231t"><\/script><script src="calcs-draft-' + n + '.js?v=20261231t"><\/script>');
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231u"><\/script><script src="calcs-draft-' + n + '.js?v=20261231u"><\/script>');
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
