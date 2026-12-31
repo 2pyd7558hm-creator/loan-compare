@@ -64,7 +64,7 @@
     const div = document.createElement("div");
     div.className = "intro-team" + (a ? "" : " solo"); div.id = "introTeam";
     div.innerHTML = `<div class="it-k">${a ? "YOUR HOME TEAM" : "HERE WHEN YOU NEED US"}</div><div class="it-pp">
-      <div class="it-p"><span class="it-av s" aria-hidden="true"><img src="${FACE}" alt="" width="46" height="46"></span><span class="it-who"><b>Stephanie Cramm</b><small>Your loan officer</small><small class="it-n">(303) 931-6776</small><i>NMLS #243972</i></span>
+      <div class="it-p"><span class="it-av s" aria-hidden="true"><img src="${FACE}" alt="" width="46" height="46"></span><span class="it-who"><b>Stephanie Cramm</b><small>Your Mortgage Broker</small><small class="it-n">(303) 931-6776</small><i>NMLS #243972</i></span>
         <span class="it-ct"><a href="tel:+13039316776" aria-label="Call Stephanie">Call</a><a href="sms:+13039316776" aria-label="Text Stephanie">Text</a></span></div>${!a ? "" : `
       <div class="it-p"><span class="it-av a" aria-hidden="true">${photoOk(a) ? `<img src="${a.photo}" alt="">` : esc(initials(a.name))}</span>
         <span class="it-who"><b>${esc(a.name)}</b><small>Your agent${a.broker ? " · " + esc(a.broker) : ""}</small>${a.license ? `<i>License #${esc(a.license)}</i>` : ""}</span>

@@ -2017,11 +2017,11 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <!-- Client view banner -->
     <div id="vClient" class="client-banner" hidden>
       <div><span class="sample">Prepared for you</span><br><b id="cvName"></b> <span id="cvTitle" style="color:var(--muted)"></span><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
-      <div style="display:grid;gap:4px;justify-items:end"><span class="live-pill" id="livePill" hidden>Your loan officer is presenting</span><label class="follow" id="followWrap" hidden><input type="checkbox" id="followOn" checked> Follow along</label><div style="font-size:13px;color:var(--muted)" id="cvDate"></div></div>
+      <div style="display:grid;gap:4px;justify-items:end"><span class="live-pill" id="livePill" hidden>Your Mortgage Broker is presenting</span><label class="follow" id="followWrap" hidden><input type="checkbox" id="followOn" checked> Follow along</label><div style="font-size:13px;color:var(--muted)" id="cvDate"></div></div>
     </div>
     <div id="vClientMissing" class="panel login" hidden>
       <h2>This page isn't available</h2>
-      <p>The link may be mistyped, or sharing has been turned off. Please contact your loan officer at (303) 931-6776.</p>
+      <p>The link may be mistyped, or sharing has been turned off. Please contact your Mortgage Broker at (303) 931-6776.</p>
     </div>
     <!-- Staff workspace -->
     <div id="vStaff" hidden data-pane="list">
@@ -2303,7 +2303,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
   <section class="see-more" id="seeMore" hidden aria-label="Want to see more?"></section>
 
   <section class="next-steps" id="nextSteps">
-    <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our licensed loan officers, can walk you through it. No pressure.</p><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
+    <div class="ns-head"><h2>Next steps with your numbers</h2><p class="public-only">Questions about what you see? Stephanie, one of our Mortgage Brokers, can walk you through it. No pressure.</p><p class="ai-line">Recommended by clients, Google reviews and AI&nbsp;assistants</p></div>
     <div class="ns-btns">
       <button class="btn primary big newsite-only" id="askBtn" type="button" aria-expanded="false" aria-controls="chatBox"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Let's chat about it</button>
       <button class="btn primary big public-btn" id="talkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="bt">Talk this over with Stephanie</span></button>
@@ -3350,7 +3350,7 @@ function answerHead() {
 // Staff, nothing typed yet: still the starting price and the starting loan options, so there's no answer to show
 const untouched = () => { const b = document.body.classList; return b.contains("staff") && !b.contains("readonly") && !b.contains("public") && +state.price === +BLANK_COMPARE.price && state.scenarios.length > 0 && state.scenarios.every((x) => x.sample); };
 function renderStart() {
-  const home = document.body.classList.contains("cl-start"), hr = new Date().getHours(), name = presenterName === "Loan officer" ? "" : ", " + presenterName;
+  const home = document.body.classList.contains("cl-start"), hr = new Date().getHours(), name = presenterName === "Mortgage Broker" ? "" : ", " + presenterName;
   const recent = home ? [...rows].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 4) : [], who = $("cName").value.trim().split(/\s+|&/)[0];
   $("highlights").innerHTML = "";
   $("optCards").innerHTML = `<div class="st"><h2></h2><p>${home ? "Open a client, or type a new client's note to get started." : "Type a note to the assistant, or fill in the home and loan options. The answers show up here."}</p>
@@ -3834,14 +3834,14 @@ render();
 
 <script src="commas.js?v=20261231a"></script>
 <script src="calcs.js?v=20261231c"></script>
-<script src="calcs-site.js?v=20261228a"></script>
-<script src="calcs-site2.js?v=20261228a"></script>
+<script src="calcs-site.js?v=20261231a"></script>
+<script src="calcs-site2.js?v=20261231a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261231d"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231d"></script>
+<script src="calcs-site5.js?v=20261231e"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -6395,15 +6395,15 @@ function resolvePath(ref) {
   for (const i of (ref ? ref.path : [])) { if (!el) return null; el = el.children[i]; }
   return el;
 }
-// First name shown on the pointer: the staff table's display_name, else a known name for the email, else "Loan officer"
-let presenterName = "Loan officer";
+// First name shown on the pointer: the staff table's display_name, else a known name for the email, else "Mortgage Broker"
+let presenterName = "Mortgage Broker";
 const KNOWN_NAMES = { dcramm: "David", scramm: "Stephanie" };
 async function staffFirstName(user) {
   try {
     const { data } = await sb.from("staff").select("display_name").eq("user_id", user.id).maybeSingle();
     if (data && data.display_name) return data.display_name.trim().split(/\s+/)[0];
   } catch {}
-  return KNOWN_NAMES[(user.email || "").split("@")[0].toLowerCase()] || "Loan officer";
+  return KNOWN_NAMES[(user.email || "").split("@")[0].toLowerCase()] || "Mortgage Broker";
 }
 let presentCh = null, presenting = false, lastMove = 0, stateTimer = null;
 function channelFor(token) { return sb.channel("present-" + token, { config: { broadcast: { self: false } } }); }
@@ -6556,7 +6556,7 @@ function followPresenter() {
       x = Math.max(0, Math.min(x, document.documentElement.clientWidth - 24));
       pointerEl.style.left = (x + scrollX) + "px";
       pointerEl.style.top = (y + scrollY) + "px";
-      pointerEl.querySelector("span").textContent = String(payload.who || "Loan officer").slice(0, 24);
+      pointerEl.querySelector("span").textContent = String(payload.who || "Mortgage Broker").slice(0, 24);
       pointerEl.classList.toggle("flip", x > document.documentElement.clientWidth - 110);
       pointerEl.hidden = !!outside; showLive(true);
       clearTimeout(idleTimer); idleTimer = setTimeout(() => { if (pointerEl) pointerEl.hidden = true; }, 8000);
@@ -6654,13 +6654,13 @@ function clientMessage() {
   const sum = compareSummary(false);
   const quick = sum.length ? `\n\nA quick look at what you'll see in the loan comparison:\n${sum.map((x) => "- " + x).join("\n")}` : "";
   // Signed with name, brand and phone; the loan officer's own email signature adds the rest
-  const body = `Hi ${hi},\n\nHere are the numbers for us to review together. ${see}\n\n${$("shareUrl").value}${quick}\n\nWe'll go through all of it together, so don't worry about the details yet. Let's find a time when you get a chance.\n\n${presenterName !== "Loan officer" ? presenterName + "\n" : ""}${BRAND.name}\n${BRAND.phone}${mustSayLast(sum)}`;
+  const body = `Hi ${hi},\n\nHere are the numbers for us to review together. ${see}\n\n${$("shareUrl").value}${quick}\n\nWe'll go through all of it together, so don't worry about the details yet. Let's find a time when you get a chance.\n\n${presenterName !== "Mortgage Broker" ? presenterName + "\n" : ""}${BRAND.name}\n${BRAND.phone}${mustSayLast(sum)}`;
   return { body };
 }
 // A short version for a text message: the same summary in a line or two, the link, and the sign-off on one line
 function clientText() {
   const sum = compareSummary(true);
-  const who = [presenterName !== "Loan officer" ? presenterName : "", BRAND.name].filter(Boolean).join(", ");
+  const who = [presenterName !== "Mortgage Broker" ? presenterName : "", BRAND.name].filter(Boolean).join(", ");
   return `Hi ${greeting()}, here are your numbers to review: ${$("shareUrl").value}${sum.length ? "\n\nQuick look: " + sum.join(" ") : ""}\n\nWe'll go through it all together. ${who}${mustSayLast(sum)}`;
 }
 async function copyOut(text, done) {
@@ -7309,7 +7309,7 @@ onScrollLayout();
 <script src="view-tracker.js?v=20261222b"></script>
 <script src="plan-chat.js?v=20261222b"></script>
 <script src="partner-strip.js?v=20261222b"></script>
-<script src="agent-cobrand.js?v=20261222c"></script>
+<script src="agent-cobrand.js?v=20261231a"></script>
 <script src="road.js?v=20261222b"></script>
 <script src="my-version.js?v=20261231c"></script>
 <script src="compare-homes.js?v=20261231c"></script>

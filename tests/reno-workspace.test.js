@@ -14,10 +14,12 @@ async function onStaff(browser) {
   await add(page); const want = await page.evaluate(() => { const d = file.calcs[0].data, s = d.scenarios[0]; return [d.price, Math.round(d.price * (1 - s.downPct / 100)), s.rate, s.term, ""].join(); });
   ok(await vals(page) === want, "a purchase file starts from option A's loan", [await vals(page), want]);
   ok(/Renovation: keep or replace/.test(await page.textContent("#calcTabs")) && /add the project cost/.test(await page.textContent("#bubbles")), "the tab has a short name, and the menu says what to do next");
-  await page.click("#bubbles [data-done]"); await page.fill(P + '[data-k="project"]', "100000"); await page.click(P + ".est-all"); await page.waitForTimeout(500);
-  ok((await page.$$(P + ".hl")).length === 3 && await page.isVisible("#rnHl .rn-time") && await fine(page), "it opens the answer with estimated rates");
+  await page.click("#bubbles [data-done]"); await page.fill(P + '[data-k="project"]', "100000"); await page.waitForTimeout(500);
+  ok((await page.$$(P + ".hl")).length === 3 && await page.isVisible("#rnHl .rn-time") && await fine(page), "it runs with estimated rates when they're skipped");
   await page.screenshot({ path: `${OUT}/reno-ws-staff.png`, fullPage: true });
-  await page.waitForTimeout(3000); ok(updates.some((u) => u.data && u.data.calcs.some((c) => c.kind === "reno" && +c.data.project === 100000)), "it saves with the client");
+  ok(/your client sees the estimate too/.test(await page.textContent("#rnHl")), "and tells staff the client sees the estimate");
+  await page.fill(P + '[data-k="curRate"]', "2"); await page.fill(P + '[data-k="yrsLeft"]', "30"); ok(/Check the years left/.test(await page.textContent("#rnHl")), "30 years left on an old low rate: staff are asked to check it");
+  for (let i = 0; i < 20 && !updates.some((u) => u.data && u.data.calcs.some((c) => +c.data.yrsLeft === 30)); i++) await page.waitForTimeout(500); ok(updates.some((u) => u.data && u.data.calcs.some((c) => c.kind === "reno" && +c.data.project === 100000)), "it saves with the client");
   await ctx.close();
 }
 async function onRefi(browser) {
@@ -26,16 +28,19 @@ async function onRefi(browser) {
   s = await staff(browser, refiFile([{ id: "t2", kind: "heloc", title: "HELOC", shared: true, data: { value: 610000, owed: 280000, curRate: 2, yrsLeft: 24, cash: 50000, years: 10 } }]), PC, "Refinance Options"); await add(s.page);
   ok(await vals(s.page) === "610000,280000,2,24,", "their loan comes from the HELOC tab when it's there", await vals(s.page)); await s.ctx.close();
 }
-async function onLink(browser, vp, w) {
-  const f = fileOf(["a", "b"]); f.calcs.push({ id: "t2", kind: "reno", title: "Renovation: keep or replace", shared: true, data: { value: 600000, owed: 300000, curRate: 2, yrsLeft: 25, project: 100000, build: 6, cushion: 15, helocRate: 9, fixRate: 10, orig: 1.5, other: 1700, coRate: 7, coCosts: 4600, years: 10 } });
+async function onLink(browser, vp, w, skip) {
+  const f = fileOf(["a", "b"]); f.calcs.push({ id: "t2", kind: "reno", title: "Renovation: keep or replace", shared: true, data: { value: 600000, owed: 300000, curRate: 2, yrsLeft: 25, project: 100000, build: 6, cushion: 15, helocRate: skip ? "" : 9, fixRate: skip ? "" : 10, orig: 1.5, other: 1700, coRate: skip ? "" : 7, coCosts: 4600, years: 10 } });
   const { ctx, page } = await clientLink(browser, f, vp);
   if (w === "phone") { await page.click("#toolMenu"); await page.click('#planWays .pw:has-text("Renovation")'); } else await page.click('#calcTabs [data-t="t2"]');
   await page.waitForTimeout(800);
-  ok(/Keep your 2% loan/.test(await page.textContent("#rnHl")) && await page.isVisible("#rnHl") && await fine(page), `${w}: the client's link shows it and fits`);
+  ok(/Keep your 2% loan/.test(await page.textContent("#rnHl")) && await page.isVisible("#rnHl") && await fine(page), `${w}: the client's link shows it and fits${skip ? " with the rates left blank" : ""}`);
+  ok(!(await page.isVisible(P + ".calc-in")) && !(await page.isVisible(P + "[data-rateask]")) && (!skip || /not a quote/.test(await page.textContent("#rnHl"))), `${w}: the boxes are tucked away and nothing asks for a rate`);
+  await page.click(P + ".in-btn"); ok(await page.isVisible(P + '[data-k="helocRate"]'), `${w}: one tap opens them`);
+  if (w === "computer") ok(/Your Mortgage Broker/.test(await page.textContent("body")) && !/loan officer/i.test(await page.evaluate(() => document.body.innerText)), "Stephanie is their Mortgage Broker");
   await page.screenshot({ path: `${OUT}/reno-ws-link-${w}.png`, fullPage: true }); await ctx.close();
 }
 (async () => {
   const browser = await chromium.launch();
-  await Promise.all([onStaff(browser), onRefi(browser), onLink(browser, PHONE, "phone"), onLink(browser, PC, "computer")]);
+  await Promise.all([onStaff(browser), onRefi(browser), onLink(browser, PHONE, "phone"), onLink(browser, PC, "computer"), onLink(browser, PHONE, "phone", true), onLink(browser, PC, "computer", true)]);
   await browser.close(); console.log(failed() ? failed() + " failed" : "all passed"); process.exit(failed() ? 1 : 0);
 })().catch((e) => { console.log("FAIL", e.message); process.exit(1); });

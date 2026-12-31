@@ -3,7 +3,7 @@
    new-site version is workspace.html?tool=aff&site=new.
    They are NOT in BUBBLES, so they don't show in tool=all (the calculator page on the current website) or in the staff workspace yet.
    Advertising rules (Regulation Z) built in: results say "Example only", list the assumptions, show an APR wherever a rate for a
-   new loan appears. The person types their own rate, or taps "Estimate my rate" (Freddie Mac's weekly average + our margin from
+   new loan appears. The person types their own rate, or taps "Calculate with an estimated rate" (Freddie Mac's weekly average + our margin from
    rates.json, labeled "Estimate only, not a quote" with its date and assumptions). Never name lenders or investors here. */
 
 const SITE_PREVIEW = ["keep", "dscr", "heloc", "buydown"];
@@ -46,8 +46,9 @@ function setExample(sec, items) {
   ul.innerHTML = items.filter(Boolean).map((t) => `<li>${t}</li>`).join("");
 }
 // Until the person has a rate, the rate-based results stay hidden and this box asks for one (or offers an estimate)
-const RATE_ASK = (what) => `<div class="rate-ask" data-rateask hidden><b>Type your interest rate above, or let us estimate one, to see ${what}.</b>
-  <button type="button" class="btn primary est-all" data-est-all hidden>Estimate my rate</button>
+// The button runs the numbers, so it says Calculate (David 2026-12-31: "Estimate my rate" read as the wrong next step)
+const RATE_ASK = (what, many) => `<div class="rate-ask" data-rateask hidden><b>Type your interest rate above, or skip it and we'll use an estimate, to see ${what}.</b>
+  <button type="button" class="btn primary est-all" data-est-all hidden>Calculate with ${many ? "estimated rates" : "an estimated rate"}</button>
   <span class="est-why" data-est-why hidden>The estimate uses Freddie Mac's weekly average rate plus a margin, for a borrower with good credit. It's not a quote. For your actual rate, use the "Let's chat about it" button below.</span>
   <span data-est-off>Use a rate you've been quoted, or one you'd like to test. Want today's rate for your situation? Use the "Let's chat about it" button below.</span></div>`;
 function rateGate(sec, ok) {
@@ -435,7 +436,7 @@ const HELOC = {
       </div>
       <div class="results-head rate-free"><h2>Your equity</h2></div>
       <div class="highlights rate-free" id="hcFree"></div>
-      ${RATE_ASK("which option costs less (type both rates)")}
+      ${RATE_ASK("which option costs less (it takes both rates)", true)}
       <div class="results-head"><h2 id="hcH"></h2><div><span class="seg-label">Over</span>${segIn("years", d, [3, 5, 10, 15], "yrs")}</div></div>
       <div class="highlights" id="hcHl"></div>
       <div class="table-wrap"><table id="hcTable" class="wordy"></table></div>
@@ -523,7 +524,7 @@ const BUYDOWN = {
         ${selIn("Buydown", "kind", d, [["10", "1-0 (1% lower in year 1)"], ["21", "2-1 (2% lower year 1, 1% year 2)"], ["321", "3-2-1 (3%, 2%, 1% lower)"]])}
         ${selIn("Who pays for it", "payer", d, [["seller", "Seller or builder"], ["you", "You"]])}
         ${feeIn("fees", d)}
-        ${numIn("Optional: permanent rate", "permRate", d, { suf: "%", step: 0.125, wide: true, help: "If your loan officer quotes a permanently lower rate for paying the same amount as points, type it here to see which saves more and when the permanent rate pulls ahead." })}
+        ${numIn("Optional: permanent rate", "permRate", d, { suf: "%", step: 0.125, wide: true, help: "If your Mortgage Broker quotes a permanently lower rate for paying the same amount as points, type it here to see which saves more and when the permanent rate pulls ahead." })}
       </div>
       ${RATE_ASK("the savings and the APR")}
       <div class="results-head"><h2>Your payments year by year</h2></div>
