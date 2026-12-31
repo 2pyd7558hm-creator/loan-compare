@@ -18,6 +18,7 @@ async function onStaff(browser) {
   ok((await page.$$(P + ".hl")).length === 3 && await page.isVisible("#rnHl .rn-time") && await fine(page), "it runs with estimated rates when they're skipped");
   await page.screenshot({ path: `${OUT}/reno-ws-staff.png`, fullPage: true });
   ok(/your client sees the estimate too/.test(await page.textContent("#rnHl")), "and tells staff the client sees the estimate");
+  await page.fill(P + '[data-k="taxes"]', "3600"); await page.fill(P + '[data-k="insurance"]', "2400"); ok(/with taxes and insurance/.test(await page.textContent("#rnHl")), "staff can add taxes and insurance");
   await page.fill(P + '[data-k="curRate"]', "2"); await page.fill(P + '[data-k="yrsLeft"]', "30"); ok(/Check the years left/.test(await page.textContent("#rnHl")), "30 years left on an old low rate: staff are asked to check it");
   for (let i = 0; i < 20 && !updates.some((u) => u.data && u.data.calcs.some((c) => +c.data.yrsLeft === 30)); i++) await page.waitForTimeout(500); ok(updates.some((u) => u.data && u.data.calcs.some((c) => c.kind === "reno" && +c.data.project === 100000)), "it saves with the client");
   await ctx.close();
@@ -36,6 +37,7 @@ async function onLink(browser, vp, w, skip) {
   ok(/Keep your 2% loan/.test(await page.textContent("#rnHl")) && await page.isVisible("#rnHl") && await fine(page), `${w}: the client's link shows it and fits${skip ? " with the rates left blank" : ""}`);
   ok(!(await page.isVisible(P + ".calc-in")) && !(await page.isVisible(P + "[data-rateask]")) && (!skip || /not a quote/.test(await page.textContent("#rnHl"))), `${w}: the boxes are tucked away and nothing asks for a rate`);
   await page.click(P + ".in-btn"); ok(await page.isVisible(P + '[data-k="helocRate"]'), `${w}: one tap opens them`);
+  const pay = () => page.$eval("#rnHl .rn-time li .rn-a", (e) => +e.textContent.replace(/[^\d]/g, "")), p0 = await pay(); await page.fill(P + '[data-k="taxes"]', "3600"); await page.fill(P + '[data-k="insurance"]', "2400"); ok(Math.abs(await pay() - p0 - 500) <= 1 && await fine(page), `${w}: the client can add their taxes and insurance`);
   if (w === "computer") ok(/Your Mortgage Broker/.test(await page.textContent("body")) && !/loan officer/i.test(await page.evaluate(() => document.body.innerText)), "Stephanie is their Mortgage Broker");
   await page.screenshot({ path: `${OUT}/reno-ws-link-${w}.png`, fullPage: true }); await ctx.close();
 }
