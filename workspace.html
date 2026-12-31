@@ -1849,7 +1849,8 @@ body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 /* Compact layout for the new-website calculators (compact.js) */
 .compact .c-in { margin-bottom: 8px }
 .compact .c-main { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 6px }
-.c-group { grid-column: 1 / -1; margin: 4px 0 -4px; font-size: 16px; font-weight: 700; color: var(--navy) } .c-group:not(:first-child) { margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line) }
+/* Bigger than the box names under it (David 2026-12-31) */
+.c-group { grid-column: 1 / -1; margin: 4px 0 0; font-size: 22px; line-height: 1.25; font-weight: 700; color: var(--navy) } .c-group:not(:first-child) { margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line) }
 /* Renovating: keep or replace (calcs-site5.js): one payment timeline, the mortgage they have + the project */
 .rn-time, .rn-h, .rn-add { grid-column: 1 / -1 } .rn-time { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
 .rn-time h3, .rn-h { margin: 0; font-size: 18px; font-weight: 600; color: var(--navy) } .rn-h { margin-top: 8px }
@@ -1871,7 +1872,7 @@ body.newsite .calc-in label.f.c-opt { grid-row: span 4; background: #F4FAFA; bor
 .c-opt-h { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; align-content: start; font-size: 14.5px; font-weight: 400; line-height: 1.4; color: #55606A } .c-opt-h strong { font-size: 17px; line-height: 1.25; color: var(--navy) } .c-opt-h > span { grid-column: 1 / -1 } .c-opt-h > span b { color: var(--navy) }
 body.newsite .calc-in label.f.c-opt > .help { grid-row: 4 }
 #rnHl > .hl:first-child { grid-column: 1 / -1 } body.app #rnHl > .hl:first-child .v { font-size: clamp(26px, 3vw, 34px); line-height: 1.2 } body.app #rnHl > .hl:first-child .s { font-size: 15px } body.app #renoSec .calc-in + .calc-head { margin-top: 24px }
-#renoSec .c-main { padding-bottom: 18px } #renoSec .c-group:has(+ .c-opt) { font-size: 21px; margin-bottom: 0 }
+#renoSec .c-main { padding-bottom: 18px }
 @media (min-width: 860px) { /* the three choices, and their three answers, fill the row */
   body.newsite #renoSec .c-main.fields { grid-template-columns: repeat(12, minmax(0, 1fr)) } body.newsite #renoSec .c-main > .f { grid-column: span 3 !important } body.newsite #renoSec .c-main > .f.c-opt { grid-column: span 4 !important } body.newsite #renoSec .c-main > div.f { grid-column: span 5 !important }
   #rnHl { grid-template-columns: repeat(6, minmax(0, 1fr)) } #rnHl > .hl:not(:first-child) { grid-column: span 2 } #rnHl:has(.rn-add) > .hl:not(:first-child) { grid-column: span 3 }
