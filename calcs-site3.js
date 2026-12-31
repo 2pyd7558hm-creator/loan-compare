@@ -149,6 +149,7 @@ const CLOSE = {
         hlBox("Down payment", usd.format(down), `${pct(dp, 1)} of ${usd.format(price)}${dp < minDown ? `<br><span class="pill warn">${pName} usually needs at least ${minDown}%</span>` : ""}`) +
         hlBox("Closing costs", usd.format(cc), +d.closing === CLOSE_CC ? "rough estimate: lender, appraisal, title and recording" : "lender, appraisal, title and recording") +
         hlBox("Escrows", usd.format(escrows), d.escAuto ? "1 year of insurance + 3 months of taxes and insurance" : "1 year of insurance + your escrow account");
+      if (price > 0) sec._out = { price: [price], costs: [cc], escrow: [escrows], credit: credit > 0 ? [credit] : null, loan: { conv: [1], fha: [2], jumbo: [3], dscr: [4] }[prog] || null, down: [down, dp], cash: [total] }; // "Send to my agent"
       sec.querySelector("#clRows").innerHTML = rowsHtml([["Down payment", usd.format(down)], ["Closing costs", usd.format(cc)],
         ["Homeowners insurance, first year", usd.format(insYr)], ["Escrow account (taxes and insurance)", usd.format(esc)],
         credit ? ["Seller credit", "−" + usd.format(credit)] : null, ["Estimated cash to close", usd.format(total), "total"],

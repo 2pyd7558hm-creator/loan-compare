@@ -83,8 +83,10 @@ nav.tmc-tabs { display: flex !important; flex-wrap: wrap; align-items: center; g
     const mine = ++asked;
     try {
       const { count, error } = await c.from("web_leads").select("id", { count: "exact", head: true }).is("archived_at", null).or("status.is.null,status.neq.contacted");
+      // Agents a buyer sent results to (sent_results) are on the same page
+      const { count: agents } = await c.from("sent_results").select("id", { count: "exact", head: true }).eq("status", "new");
       if (error || mine !== asked) return; // a later count is on its way
-      const n = count || 0;
+      const n = (count || 0) + (agents || 0);
       b.textContent = n ? n + " new" : ""; b.hidden = !n;
       nav.querySelectorAll("[data-leads-row]").forEach((row) => { row.textContent = n || ""; row.hidden = !n; });
       const dot = nav.querySelector("[data-leads-dot]"); if (dot) { dot.hidden = !n; dot.closest("summary").setAttribute("aria-label", n ? "Your account, " + n + " new website leads" : "Your account"); }
