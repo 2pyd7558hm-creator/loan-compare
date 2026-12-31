@@ -51,8 +51,9 @@ function renoFlip(d) {
   return null;
 }
 
-const RENO_MUST = [["value", "home value"], ["owed", "mortgage balance"], ["curRate", "current mortgage rate"], ["yrsLeft", "years left"], ["project", "project cost"]];
+const RENO_MUST = [["value", "home value"], ["owed", "mortgage balance"], ["curRate", "current mortgage rate"], ["yrsLeft", "years left on the mortgage"], ["project", "project cost"]];
 const renoMiss = (d) => RENO_MUST.filter(([k]) => !(+d[k] > 0)).map((m) => m[1]);
+const MUST = `<div class="rate-ask" data-must hidden></div>`; // what it still needs: above the boxes on client files, so nobody hunts for it
 // The numbers it runs on: a skipped HELOC or new loan rate becomes our estimate. `d` itself isn't changed.
 function renoRates(d) {
   const v = { ...d, est: { ...(d.est || {}) } }, skipped = [];
@@ -71,7 +72,7 @@ const RENO = {
     ["taxes", "insurance"].forEach((k) => { if (d[k] === undefined) d[k] = ""; }); // files made before these boxes
     if (renoMiss(d).length) calcFold.set(d, false); // something it must have is missing: start with the boxes open
     sec.innerHTML = `
-      ${foldBar("Your numbers")}<div class="calc-head"><h2>Your home and your project</h2></div>
+      ${foldBar("Your numbers")}${cardsOn() ? MUST : ""}<div class="calc-head"><h2>Your home and your project</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Home value today", "value", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now, before the work." })}
         ${numIn("Mortgage balance", "owed", d, { pre: "$", step: 1000, help: "What you still owe. Your latest mortgage statement shows it." })}
@@ -95,7 +96,7 @@ const RENO = {
         ${numIn("New loan rate", "coRate", d, { suf: "%", step: 0.125, help: "This is the rate on a cash-out refinance: one new 30-year loan that pays off your mortgage and gives you the money for the project. You'd have one loan and one payment, with no second loan." })}
         ${numIn("Refinance closing costs", "coCosts", d, { pre: "$", step: 100, help: "Roughly $4,600 for lender fees, appraisal, title and recording. Added to the new loan here." })}
       </div>
-      <div class="rate-ask" data-must hidden></div>
+      ${cardsOn() ? "" : MUST}
       ${RATE_ASK("which one costs you less, and the payments", true)}
       <div class="results-head"><h2>Keep it or replace it?</h2><div><span class="seg-label">Pay the project off in</span>${segIn("years", d, [5, 10, 15, 20], "yrs")}</div></div>
       <div class="highlights" id="rnHl"></div>
@@ -114,8 +115,10 @@ const RENO = {
     const compute = () => {
       const { v, skipped } = renoRates(d), miss = renoMiss(d), has = rateIs(v.helocRate) && rateIs(v.coRate), q = (s) => sec.querySelector(s), staff = document.body.matches(".app:not(.readonly)");
       rateGate(sec, has && !miss.length); if (miss.length) q("[data-rateask]").hidden = true;
-      const x = renoAt(v), show = has && !miss.length, must = q("[data-must]"); more.hidden = !show; must.hidden = !miss.length;
-      if (miss.length) must.innerHTML = `<b>To see the results, add the ${miss.join(", ").replace(/, ([^,]*)$/, " and $1")}.</b><span>${skipped.length ? "Everything else can be skipped. If you leave a rate blank, we'll use an estimate." : "Then add the rates."}</span>`;
+      const x = renoAt(v), show = has && !miss.length, must = q("[data-must]"); more.hidden = !show; const was = cardsOn() && !must.hidden; must.hidden = !miss.length && !was;
+      must.style.minHeight = !miss.length && was ? must.offsetHeight + "px" : ""; must.classList.toggle("rn-ready", !miss.length); if (!miss.length && was) must.innerHTML = "<b>That's all it needs. Your results are below.</b>"; // stays put, so the boxes don't jump while someone types
+      RENO_MUST.forEach(([k]) => { const b = q(`input[data-k="${k}"]`), f = b && b.closest(".f"); if (f) f.classList.toggle("need-box", cardsOn() && !(+d[k] > 0)); });
+      if (miss.length) must.innerHTML = `<b>To see the results, add the ${miss.join(", ").replace(/, ([^,]*)$/, " and $1")}.</b><span>${skipped.length ? "Everything else can be skipped. If you leave a rate blank, we'll use an estimate." : "Then add the rates."}${staff ? " If you share it like this, your client is asked for it too." : ""}</span>`;
       ["helocRate", "coRate"].forEach((k) => { const b = q(`input[data-k="${k}"]`), two = q('input[data-k="fixRate"]'); if (two) two.placeholder = "Optional"; ["taxes", "insurance"].forEach((k) => { const t = q(`input[data-k="${k}"]`); if (t) t.placeholder = "Optional"; }); if (b) b.placeholder = !skipped.includes(k) ? "" : show ? `Est. ${v[k]}` : "Optional"; });
       foldLine(sec, [`<b>${usd.format(x.value)}</b> home`, `<b>${usd.format(x.owed)}</b> owed at ${pct(x.cur)}`, `<b>${usd.format(x.project)}</b> project`, x.hr && `HELOC ${pct(x.hr)}${v.est.helocRate ? " estimated" : ""}`, x.cr && `new loan ${pct(x.cr)}${v.est.coRate ? " estimated" : ""}`]);
       const esc = ((+d.taxes || 0) + (+d.insurance || 0)) / 12, tiW = +d.taxes > 0 ? (+d.insurance > 0 ? "taxes and insurance" : "property taxes") : "insurance", ti = esc ? ` + ${usd.format(esc)} ${tiW}` : "";

@@ -1852,6 +1852,7 @@ body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 .rn-time, .rn-h, .rn-add { grid-column: 1 / -1 } .rn-time { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
 .rn-time h3, .rn-h { margin: 0; font-size: 18px; font-weight: 600; color: var(--navy) } .rn-h { margin-top: 8px }
 .rn-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font-size: 14px; color: #55606A } .rn-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
+.need-box .affix { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(60,192,193,.28) } .rn-ready > span { display: none }
 .rn-time .t { background: #A9B4BE } .rn-time .m { background: var(--navy) } .rn-time .n { background: var(--teal) } .rn-time .u { background: repeating-linear-gradient(120deg, var(--teal) 0 3px, #d5f1f1 3px 7px) }
 .rn-time ol { list-style: none; margin: 14px 0 0; padding: 0 } .rn-time li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line) }
 .rn-t { font-size: 15px; font-weight: 600; color: var(--navy) } .rn-a { font-size: 18px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; text-align: right } .rn-bar, .rn-s { grid-column: 1 / -1 } .rn-s { font-size: 14px; color: #55606A }
@@ -3841,7 +3842,7 @@ render();
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231f"></script>
+<script src="calcs-site5.js?v=20261231g"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -4331,7 +4332,7 @@ function ownLoan() {
   typed("debt", { owed: "mBal", curRate: "mRate", yrsLeft: "mYears" });
   if (d && +d.price > 0) out.value ??= +d.price;
   if (refi) { if (d && +d.payoff > 0) out.owed ??= Math.round(+d.payoff); }
-  else if (s0 && out.owed === undefined && +d.price > 0) Object.assign(out, { owed: Math.round(d.price * (1 - (+s0.downPct || 0) / 100)), curRate: +s0.rate || "", yrsLeft: +s0.term || 30 });
+  else if (s0 && out.owed === undefined && +d.price > 0) Object.assign(out, { owed: Math.round(d.price * (1 - (+s0.downPct || 0) / 100)), curRate: +s0.rate || "" }); // years left stays blank: the loan's length isn't what's left on it (David 2026-12-31)
   return out;
 }
 function addCalc(kind, extra, silent) {
@@ -4382,7 +4383,7 @@ $("bubbles").addEventListener("change", (e) => {
   }
   const box = e.target.closest("input[data-kind]"); if (!box) return;
   const k = box.dataset.kind;
-  if (box.checked) { addCalc(k); amUndo = null; amMsg = `Added ${KIND_LABEL[k]}.` + (k === "reno" ? " We filled in what the file has. Check their loan, then add the project cost." : ""); drawBubbles(); return; }
+  if (box.checked) { addCalc(k); amUndo = null; amMsg = `Added ${KIND_LABEL[k]}.` + (k === "reno" ? " We filled in what the file has. Check their loan, then add the years left and the project cost." : ""); drawBubbles(); return; }
   syncActive();
   if (file.calcs.every((c) => c.kind === k)) { amMsg = "Keep at least one calculator. Check another one first, then uncheck this one."; drawBubbles(); return; }
   amUndo = { calcs: file.calcs.slice(), active: file.active };

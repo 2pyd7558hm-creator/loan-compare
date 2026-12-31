@@ -11,10 +11,10 @@ const refiFile = (extra) => { const f = fileOf(["a"], { price: 600000, payoff: 3
 
 async function onStaff(browser) {
   const { ctx, page, updates } = await staff(browser, fileOf(["a", "b"]), PC);
-  await add(page); const want = await page.evaluate(() => { const d = file.calcs[0].data, s = d.scenarios[0]; return [d.price, Math.round(d.price * (1 - s.downPct / 100)), s.rate, s.term, ""].join(); });
-  ok(await vals(page) === want, "a purchase file starts from option A's loan", [await vals(page), want]);
-  ok(/Renovation: keep or replace/.test(await page.textContent("#calcTabs")) && /add the project cost/.test(await page.textContent("#bubbles")), "the tab has a short name, and the menu says what to do next");
-  await page.click("#bubbles [data-done]"); await page.fill(P + '[data-k="project"]', "100000"); await page.waitForTimeout(500);
+  await add(page); const want = await page.evaluate(() => { const d = file.calcs[0].data, s = d.scenarios[0]; return [d.price, Math.round(d.price * (1 - s.downPct / 100)), s.rate, "", ""].join(); });
+  ok(await vals(page) === want, "a purchase file starts from option A's loan, with years left blank", [await vals(page), want]);
+  ok(/Renovation: keep or replace/.test(await page.textContent("#calcTabs")) && /add the years left and the project cost/.test(await page.textContent("#bubbles")), "the tab has a short name, and the menu says what to do next");
+  await page.click("#bubbles [data-done]"); ok(/add the years left on the mortgage and project cost/.test(await page.innerText(P + "[data-must]")), "it says what it still needs"); await page.fill(P + '[data-k="yrsLeft"]', "25"); await page.fill(P + '[data-k="project"]', "100000"); await page.waitForTimeout(500);
   ok((await page.$$(P + ".hl")).length === 3 && await page.isVisible("#rnHl .rn-time") && await fine(page), "it runs with estimated rates when they're skipped");
   await page.screenshot({ path: `${OUT}/reno-ws-staff.png`, fullPage: true });
   ok(/your client sees the estimate too/.test(await page.textContent("#rnHl")), "and tells staff the client sees the estimate");
@@ -41,8 +41,17 @@ async function onLink(browser, vp, w, skip) {
   if (w === "computer") ok(/Your Mortgage Broker/.test(await page.textContent("body")) && !/loan officer/i.test(await page.evaluate(() => document.body.innerText)), "Stephanie is their Mortgage Broker");
   await page.screenshot({ path: `${OUT}/reno-ws-link-${w}.png`, fullPage: true }); await ctx.close();
 }
+async function onUntouched(browser, vp, w) { // shared before anyone typed the years left: the client sees it's needed and types it
+  const f = fileOf(["a", "b"]); f.calcs.push({ id: "t2", kind: "reno", title: "Renovation: keep or replace", shared: true, data: { value: 600000, owed: 300000, curRate: 2, yrsLeft: "", project: 100000, build: 6, cushion: 15, helocRate: "", fixRate: "", orig: 1.5, other: 1700, coRate: "", coCosts: 4600, years: 10 } });
+  const { ctx, page } = await clientLink(browser, f, vp);
+  if (w === "phone") { await page.click("#toolMenu"); await page.click('#planWays .pw:has-text("Renovation")'); } else await page.click('#calcTabs [data-t="t2"]');
+  await page.waitForTimeout(900); const box = P + '[data-k="yrsLeft"]', y = () => page.$eval(box, (e) => Math.round(e.getBoundingClientRect().top + scrollY));
+  ok(/add the years left on the mortgage\./.test(await page.innerText(P + "[data-must]")) && await page.isVisible(box) && await page.$eval(box, (e) => !!e.closest(".need-box")) && !(await page.$(P + ".hl")), `${w}: a link sent without the years left asks the client for it, with the boxes open`);
+  await page.screenshot({ path: `${OUT}/reno-ws-untouched-${w}.png` }); const y0 = await y(); await page.fill(box, "25"); await page.waitForTimeout(200);
+  ok(/results are below/.test(await page.innerText(P + "[data-must]")) && (await page.$$(P + ".hl")).length === 3 && Math.abs(await y() - y0) < 40 && await fine(page), `${w}: typing it runs the numbers`, [y0, await y()]); await ctx.close();
+}
 (async () => {
   const browser = await chromium.launch();
-  await Promise.all([onStaff(browser), onRefi(browser), onLink(browser, PHONE, "phone"), onLink(browser, PC, "computer"), onLink(browser, PHONE, "phone", true), onLink(browser, PC, "computer", true)]);
+  await Promise.all([onStaff(browser), onRefi(browser), onLink(browser, PHONE, "phone"), onLink(browser, PC, "computer"), onLink(browser, PHONE, "phone", true), onLink(browser, PC, "computer", true), onUntouched(browser, PHONE, "phone"), onUntouched(browser, PC, "computer")]);
   await browser.close(); console.log(failed() ? failed() + " failed" : "all passed"); process.exit(failed() ? 1 : 0);
 })().catch((e) => { console.log("FAIL", e.message); process.exit(1); });
