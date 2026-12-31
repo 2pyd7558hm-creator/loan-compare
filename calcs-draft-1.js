@@ -22,13 +22,14 @@ function moveupAt(d) {
   const fix = done({ mo: pay0 + pay2 + tiMo(value2), paid: paid0 + paidIn(line, hr, payYrs, m) + tiMo(value2) * m,
     end: value2 * g * keepPct - owed0 - owedAt(line, hr, payYrs, m), line, pay2, value2, fits: owed + line <= value * HELOC_MAX / 100 });
 
-  const cash = start - (+d.closing || 0) - (+d.moving || 0), loan = Math.max(0, newPrice - cash), extra = Math.max(0, cash - newPrice);
+  // Seller concessions come out of today's sale, so only moving pays them
+  const give = value * concedePct(d) / 100, cash = start - give - (+d.closing || 0) - (+d.moving || 0), loan = Math.max(0, newPrice - cash), extra = Math.max(0, cash - newPrice);
   const pay = pmtC(loan, rate, 30);
   const move = done({ mo: pay + tiMo(newPrice), paid: paidIn(loan, rate, 30, m) + tiMo(newPrice) * m,
     end: newPrice * g * keepPct - owedAt(loan, rate, 30, m) + extra, loan, pay, cash, extra, ltv: newPrice > 0 ? loan / newPrice * 100 : 0 });
 
   const enjoy = fix.cost - stay.cost;
-  return { start, stay, fix, move, enjoy, enjoyMo: enjoy / m };
+  return { start, give, stay, fix, move, enjoy, enjoyMo: enjoy / m };
 }
 
 draftCalc("moveup", {
@@ -36,7 +37,7 @@ draftCalc("moveup", {
   title: () => "Remodel, move, or stay put?",
   intro: () => "Thinking about more space or a fresh kitchen? See what staying, remodeling or moving could cost you each month and over the years you'd live there.",
   note: "Remodel, move or stay: true cost = everything paid over the years shown, plus what you'd walk away with if you sold today, minus what you'd walk away with if you sold at the end. Property taxes and insurance are a percent of today's value and stay flat. Home value growth and what a project adds to the value are guesses, not a promise. Repairs, utilities, mortgage insurance, income taxes and what cash could earn elsewhere are left out. " + NOT_ADVISOR,
-  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", project: "", newPrice: "", back: 50, helocRate: "", rate: "", payYrs: 20, sellPct: 6, closing: 4800, moving: 5000, appr: 3, ti: TI_PCT, years: 10 }),
+  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", project: "", newPrice: "", back: 50, helocRate: "", rate: "", payYrs: 20, sellPct: 6, concede: "", closing: 4800, moving: 5000, appr: 3, ti: TI_PCT, years: 10 }),
   ask: (d) => askCut(`I used your remodel or move calculator. My home is worth about ${moveupU(d.value)}, a project would cost ${moveupU(d.project)}, and a move would be to a ${moveupU(d.newPrice)} home. Can we talk it through?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -58,7 +59,8 @@ draftCalc("moveup", {
       <div class="panel fields calc-in">
         ${numIn("Project cost added to home value", "back", d, { suf: "%", step: 5, help: "Small updates can return most of their cost. Big additions often return less than half. Your agent can tell you what buyers nearby pay for." })}
         ${askSeg("Years to pay off the remodel", "payYrs", d, [[10, "10"], [15, "15"], [20, "20"]], "How fast you'd pay back the home equity line. Fewer years means a higher payment and less interest.")}
-        ${numIn("Cost to sell", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${numIn("Commissions and selling costs", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${concedeIn(d, " Counted only on selling your home today, if you move.")}
         ${numIn("Costs to buy", "closing", d, { pre: "$", step: 100, help: "Rough closing costs on the next home: lender fees, appraisal, title and recording." })}
         ${numIn("Moving costs", "moving", d, { pre: "$", step: 500, help: "Movers, truck, new locks and the small things that add up." })}
         ${numIn("Home value growth", "appr", d, { suf: "% / yr", step: 0.25, min: -10, help: "A guess, not a promise. Home values can also fall. Try 0 or a negative number." })}
@@ -98,7 +100,7 @@ draftCalc("moveup", {
         hlBox("Remodel or move?", head, `true cost over ${Y} years, comparing the remodel with the move.${warn}`, "good",
           `For each path we add up every payment over ${Y} years, add what you'd walk away with if you sold today, and take away what you'd walk away with if you sold then. It's close when the two are within $5,000 or 3%.`) +
         hlBox("If you remodel", `${U(fix.mo)}/mo`, `${vsToday(fix.mo)}, with taxes and insurance<br>Includes ${U(fix.pay2)}/mo on a ${U(fix.line)} line for ${d.payYrs} years<br>${moveupHelocApr(d.helocRate)}${fix.fits ? "" : `<br><b>Today's value may not support borrowing that much.</b> Home equity lines can go up to ${HELOC_MAX}% of the value, counting both loans.`}`) +
-        hlBox("If you move", `${U(move.mo)}/mo`, `${vsToday(move.mo)}, with taxes and insurance<br>${moveLoan}${shortCash ? `<br><b>You may need more cash to move.</b> ${move.cash < 0 ? `Selling now would leave you about ${about(-move.cash)} short after costs.` : `Selling now would leave about ${about(move.cash)} after costs.`}` : ""}`) +
+        hlBox("If you move", `${U(move.mo)}/mo`, `${vsToday(move.mo)}, with taxes and insurance<br>${moveLoan}${shortCash ? `<br><b>You may need more cash to move.</b> ${move.cash < 0 ? `Selling now would leave you about ${about(-move.cash)} short after costs.` : `Selling now would leave about ${about(move.cash)} after costs.`}` : ""}<br>Selling now takes off ${sellCostTxt(d, +d.value)}.`) +
         hlBox("What the project costs you to enjoy", x.enjoy > 0 ? `${U(x.enjoyMo)}/mo` : "Nothing extra",
           x.enjoy > 0 ? `about ${about(x.enjoy)} over ${Y} years, compared with staying as you are` : `on these numbers it leaves you about ${about(-x.enjoy)} ahead of staying as you are`, "",
           "This is what doesn't come back when you sell, plus the interest, the set-up costs and the extra taxes and insurance.");
@@ -109,7 +111,7 @@ draftCalc("moveup", {
         +d.owed > 0 ? `Your current loan: ${U(d.owed)} at ${pct(+d.curRate)} with ${+d.yrsLeft} years left, ${usd2(pmtC(+d.owed, +d.curRate, +d.yrsLeft))}/mo principal and interest.` : "No mortgage on your home today.",
         `Remodel: a ${U(fix.line)} home equity line at the ${pct(+d.helocRate)} variable rate you entered, paid off over ${d.payYrs} years, ${usd2(fix.pay2)}/mo. The line covers the ${U(d.project)} project and roughly ${U(fix.line - d.project)} in set-up costs. The rate is held the same here, though it can change.`,
         move.loan > 0 ? `Move: a ${U(move.loan)} 30-year fixed loan at the ${pct(+d.rate)} rate you entered, ${usd2(move.pay)}/mo principal and interest. APR ${aprTxt(aprFixed(move.loan, +d.rate, 30, LEND_FEES))}, counting ${U(LEND_FEES)} in lender fees.` : "Move: the sale covers the new home, so there's no new loan.",
-        `Home values grow ${pct(+d.appr || 0, 2)} a year, and the project adds ${pct(+d.back || 0, 1)} of its cost to today's value. Selling costs are ${pct(+d.sellPct || 0, 1)}. Costs to buy ${U(d.closing)} and moving ${U(d.moving)}.`,
+        `Home values grow ${pct(+d.appr || 0, 2)} a year, and the project adds ${pct(+d.back || 0, 1)} of its cost to today's value. Selling costs are ${pct(+d.sellPct || 0, 2)}, including agent commissions${x.give > 0 ? `, plus ${pct(concedePct(d), 2)} seller concessions on today's sale if you move` : ""}. Costs to buy ${U(d.closing)} and moving ${U(d.moving)}.`,
         `Property taxes and insurance are ${pct(+d.ti || 0, 2)} of value a year, held flat. Repairs, utilities, mortgage insurance and income taxes are left out.`
       ]));
     };

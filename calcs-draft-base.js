@@ -57,3 +57,11 @@ const DRAFT_SAMPLES = {
     see.click(); setTimeout(() => scrollTo(0, 0), 600);
   });
 })();
+
+// Seller concessions stop at 6% (David 2026-12-31). What a buyer may take depends on their loan. For a home they'll live in, by down payment:
+// under 10% down 3%, 10% to under 25% 6%, 25% or more 9% (Fannie Mae B3-4.1-02, Freddie Mac 5501.6(b)); FHA 6% (HUD Handbook 4000.1).
+const CONCEDE_MAX = 6;
+const concedePct = (d) => Math.min(CONCEDE_MAX, Math.max(0, +d.concede || 0));
+const concedeIn = (d, more = "") => numIn("Seller concessions", "concede", d, { suf: "% of value", step: 0.5, opt: true, help: `Optional, up to ${CONCEDE_MAX}%. Money you agree to give your buyer from the sale, such as help with their closing costs or a lower rate. It's on top of the selling costs above. The buyer's loan sets the limit. With less than 10% down, many conventional loans stop at 3%.${more}` });
+// "6% selling costs", plus the concessions and what they come to when there are any
+const sellCostTxt = (d, value) => `${pct(+d.sellPct || 0, 2)} selling costs${concedePct(d) > 0 ? ` and ${pct(concedePct(d), 2)} seller concessions (${usd.format(value * concedePct(d) / 100)})` : ""}`;
