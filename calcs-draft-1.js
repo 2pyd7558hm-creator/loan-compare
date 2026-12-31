@@ -57,11 +57,11 @@ draftCalc("moveup", {
       </div>
       <div class="calc-head"><h2>Assumptions you can change</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Project cost added to home value", "back", d, { suf: "%", step: 5, help: "Small updates can return most of their cost. Big additions often return less than half. Your agent can tell you what buyers nearby pay for." })}
+        ${amtIn("Project cost added to home value", "back", d, { step: 5, help: "Small updates can return most of their cost. Big additions often return less than half. Your agent can tell you what buyers nearby pay for." })}
         ${askSeg("Years to pay off the remodel", "payYrs", d, [[10, "10"], [15, "15"], [20, "20"]], "How fast you'd pay back the home equity line. Fewer years means a higher payment and less interest.")}
-        ${numIn("Commissions and selling costs", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
         ${concedeIn(d, " Counted only on selling your home today, if you move.")}
-        ${numIn("Costs to buy", "closing", d, { pre: "$", step: 100, help: "Rough closing costs on the next home: lender fees, appraisal, title and recording." })}
+        ${amtIn("Costs to buy", "closing", d, { step: 100, help: "Rough closing costs on the next home: lender fees, appraisal, title and recording." })}
         ${numIn("Moving costs", "moving", d, { pre: "$", step: 500, help: "Movers, truck, new locks and the small things that add up." })}
         ${numIn("Home value growth", "appr", d, { suf: "% / yr", step: 0.25, min: -10, help: "A guess, not a promise. Home values can also fall. Try 0 or a negative number." })}
         ${numIn("Taxes and insurance", "ti", d, { suf: "% of value / yr", step: 0.05, help: "A year of property taxes and homeowners insurance as a percent of the home's value." })}
@@ -77,7 +77,7 @@ draftCalc("moveup", {
         <li>A home equity line has a variable rate, so the payment can change. Many lenders require a first draw.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("moveup", raw, sec)) => {
       const hl = sec.querySelector("#muHl"), tb = sec.querySelector("#muTable"), ok = rateIs(d.helocRate) && rateIs(d.rate);
       rateGate(sec, ok);
       sec.querySelector("#muH").textContent = `Over ${d.years} years`;
@@ -172,12 +172,12 @@ draftCalc("adu", {
       </div>
       <div class="calc-head"><h2>Assumptions you can change</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Rental expenses", "opex", d, { suf: "% of rent", step: 1, help: "Repairs, empty months, added utilities and management, as a share of the rent." }).replace('<label class="f"', `<label class="f" data-show="use=1"${+d.use === 1 ? "" : " hidden"}`)}
-        ${numIn("Cost added to home value", "back", d, { suf: "%", step: 5, help: "How much of the building cost a buyer might pay you back for. It varies a lot, so ask an agent." })}
+        ${amtIn("Rental expenses", "opex", d, { step: 1, help: "Repairs, empty months, added utilities and management, as a share of the rent." }).replace('<label class="f"', `<label class="f" data-show="use=1"${+d.use === 1 ? "" : " hidden"}`)}
+        ${amtIn("Cost added to home value", "back", d, { step: 5, help: "How much of the building cost a buyer might pay you back for. It varies a lot, so ask an agent." })}
         ${askSeg("Years to pay it off", "payYrs", d, [[10, "10"], [15, "15"], [20, "20"]], "How fast you'd pay back the home equity line. Fewer years means a higher payment and less interest.")}
-        ${numIn("Cost to sell", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
         ${numIn("Home value growth", "appr", d, { suf: "% / yr", step: 0.25, min: -10, help: "A guess, not a promise. Home values can also fall." })}
-        ${numIn("Taxes and insurance on the addition", "ti", d, { suf: "% of value / yr", step: 0.05, help: "A year of extra property taxes and insurance, as a percent of the value the unit adds." })}
+        ${amtIn("Taxes and insurance on the addition", "ti", d, { step: 0.05, help: "A year of extra property taxes and insurance, as a percent of the value the unit adds." })}
       </div>
       ${RATE_ASK("the monthly cost and when it could pay for itself", false)}
       <div class="results-head"><h2>Does it pay for itself?</h2><div><span class="seg-label">Looking ahead</span>${segIn("years", d, [5, 10, 15, 20], "yrs")}</div></div>
@@ -192,7 +192,7 @@ draftCalc("adu", {
         <li>A home equity line has a variable rate, so the payment can change. Many lenders require a first draw.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("adu", raw, sec)) => {
       const hl = sec.querySelector("#adHl"), tb = sec.querySelector("#adTable"), ok = rateIs(d.helocRate);
       rateGate(sec, ok);
       const clear = (why) => { tb.innerHTML = ""; hl.innerHTML = why ? hlBox("One more thing", "Check a box", why, "good") : ""; setExample(sec, ["Fill in your numbers to see what's behind the results."]); };
@@ -268,9 +268,9 @@ draftCalc("proceeds", {
       </div>
       <div class="calc-head"><h2>Costs to sell</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Agent commissions", "agentPct", d, { suf: "% of price", step: 0.25, help: "What you'd pay the agents. Commissions are negotiable." })}
-        ${numIn("Other selling costs", "otherPct", d, { suf: "% of price", step: 0.25, help: "Title, recording, transfer fees and other closing costs." })}
-        ${numIn("Credit to the buyer", "credit", d, { pre: "$", step: 500, help: "Money you agree to put toward the buyer's costs, if any." })}
+        ${amtIn("Agent commissions", "agentPct", d, { step: 0.25, help: "What you'd pay the agents. Commissions are negotiable." })}
+        ${amtIn("Other selling costs", "otherPct", d, { step: 0.25, help: "Title, recording, transfer fees and other closing costs." })}
+        ${amtIn("Credit to the buyer", "credit", d, { step: 500, help: "Money you agree to put toward the buyer's costs, if any." })}
         ${numIn("Repairs and staging", "fix", d, { pre: "$", step: 500, help: "What you'd spend to get the home ready to sell." })}
       </div>
       <div class="calc-head"><h2>A rough tax check</h2></div>
@@ -290,7 +290,7 @@ draftCalc("proceeds", {
         <li>In Colorado, property taxes are paid the year after, so expect to give the buyer a tax credit at closing.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("proceeds", raw, sec)) => {
       const hl = sec.querySelector("#prHl"), tb = sec.querySelector("#prTable"), U = moveupU;
       const clear = (why) => { tb.innerHTML = ""; hl.innerHTML = why ? hlBox("One more thing", "Check a box", why, "good") : ""; setExample(sec, ["Fill in your numbers to see what's behind the results."]); };
       if (d.value === "" || d.owed === "") return clear("");

@@ -57,7 +57,7 @@ draftCalc("giftkids", {
         ${numIn("Gift you're thinking about", "gift", d, { pre: "$", step: 5000, help: "Money you'd give your child toward a home, with no repayment expected." })}
         ${numIn("Your savings and investments", "assets", d, { pre: "$", step: 10000, help: "What you have saved today, before the gift. Leave out the home you live in." })}
         ${numIn("Price of your child's home", "newPrice", d, { pre: "$", step: 5000, help: "The price of the home your child hopes to buy. A guess is fine." })}
-        ${numIn("Their own down payment money", "own", d, { pre: "$", step: 1000, opt: true, help: "Optional. What your child can put down without your gift." })}
+        ${amtIn("Their own down payment money", "own", d, { step: 1000, opt: true, help: "Optional. What your child can put down without your gift." })}
         ${numIn("Your home's value minus what you owe", "homeEq", d, { pre: "$", step: 10000, opt: true, help: "Optional. Your equity: what your home is worth, less any loans on it." })}
         ${askSeg("How many children do you have?", "kids", d, [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]], "The number of people who would share what you leave, counting the one you're helping.")}
       </div>
@@ -85,7 +85,7 @@ draftCalc("giftkids", {
         <li>Helping with a loan instead of a gift works differently. See the family loan calculator.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("giftkids", raw, sec)) => {
       const hl = sec.querySelector("#gkHl"), tb = sec.querySelector("#gkTable"), fair = sec.querySelector("#gkFair"), has = rateIs(d.rate);
       rateGate(sec, has);
       if (!has || !(+d.gift > 0) || !(+d.newPrice > 0) || d.assets === "") { hl.innerHTML = tb.innerHTML = fair.innerHTML = ""; setExample(sec, []); return; }
@@ -297,11 +297,11 @@ draftCalc("inherited", {
       </div>
       <div class="calc-head"><h2>Costs and guesses</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Commissions and selling costs", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
         ${concedeIn(d, " Counted only on a sale now.")}
-        ${numIn("Closing costs on a new loan", "coCosts", d, { pre: "$", step: 100, help: "A rough figure for a buyout loan, added to the loan." })}
-        ${numIn("Rental expenses", "opex", d, { suf: "% of rent", step: 1, help: "Empty months, repairs and a manager. We start at 25% of rent." })}
-        ${numIn("Taxes and insurance / yr", "ti", d, { suf: "% of value", step: 0.05, help: "Property taxes and homeowners insurance together. They can change after a home changes hands." })}
+        ${amtIn("Closing costs on a new loan", "coCosts", d, { step: 100, help: "A rough figure for a buyout loan, added to the loan." })}
+        ${amtIn("Rental expenses", "opex", d, { step: 1, help: "Empty months, repairs and a manager. We start at 25% of rent." })}
+        ${amtIn("Taxes and insurance / yr", "ti", d, { step: 0.05, help: "Property taxes and homeowners insurance together. They can change after a home changes hands." })}
         ${numIn("Home value grows each year by", "appr", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. We start at 3%." })}
         ${numIn("Sale cash could earn each year", "ret", d, { suf: "%", step: 0.5, min: -10, help: "What the money could earn if you sell and set it aside. Never guaranteed." })}
       </div>
@@ -319,7 +319,7 @@ draftCalc("inherited", {
         <li>Any new loan depends on your credit, income and the property.</li>
       </ul></details>
       ${EX_BOX}`;
-    const compute = () => {
+    const raw = d, compute = (d = amtsOf("inherited", raw, sec)) => {
       const hl = sec.querySelector("#ihHl"), tb = sec.querySelector("#ihTable");
       const value = +d.value || 0, owed = +d.owed || 0, owners = +d.owners || 1, rate = +d.rate || 0;
       // The old loan's boxes only matter when something is still owed

@@ -20,11 +20,60 @@ const NOT_ADVISOR = "We're mortgage professionals, not financial, tax or legal a
 // More room in the % boxes that can pass 30 (a small project can come back at more than 100% of its cost)
 Object.assign(GUARD_MAX_PCT, { back: 300, share: 100, opex: 100, payA: 100, bracket: 50 });
 
+/* Boxes that take dollars or a percent (David 2026-12-31: "Do the cells do $ and % automatically and allow for both, as we want on each calc?").
+   The same boxes as Down payment on the live calculators (amtIn, amtRead and amtShow in calcs.js): a typed $ or % always wins, otherwise a small
+   number is a percent. The math keeps the unit it always used (`as`), so amtsOf hands each calculator plain numbers in that unit.
+   Boxes that cover two homes at once (taxes on both, for one) stay a percent, since one dollar amount can't fit both. */
+const amtOf = (as, small, of, base, o = {}) => ({ as, small, of, base, ...o });
+const nVal = (d) => +d.value || 0, nNew = (d) => +d.newPrice || 0;
+const buyoutBase = (d) => (+d.owed || 0) + Math.max(0, nVal(d) - (+d.owed || 0)) * (d.owners !== undefined ? 1 - 1 / Math.max(1, +d.owners || 1) : (+d.share || 0) / 100);
+const A_SELL = (base) => amtOf("pct", 20, "the price", base, { max: 20 }), A_GIVE = amtOf("pct", 20, "the value", nVal, { max: 6, over: (b) => `We count up to 6%, or ${usd.format(b * 0.06)}.` });
+const A_DOWN = amtOf("pct", 100, "the price", nNew, { max: 100 }), A_CASH = amtOf("usd", 100, "the price", nNew, { max: 100 }), A_CLOSE = amtOf("usd", 10, "the price", nNew, { max: 10 });
+const A_YR = (base, of = "the price") => amtOf("pct", 10, of, base, { max: 10, per: " a year" }), A_OPEX = amtOf("pct", 100, "the rent", (d) => +d.rent || 0, { max: 100, per: " a month" });
+const A_BACK = amtOf("pct", 300, "the cost", (d) => +d.project || 0, { max: 300 }), A_LOAN = amtOf("usd", 10, "the loan", buyoutBase, { max: 10 });
+const AMTS = {
+  moveup: { sellPct: A_SELL(nVal), concede: A_GIVE, back: A_BACK, closing: A_CLOSE },
+  adu: { back: A_BACK, sellPct: A_SELL(nVal), opex: A_OPEX, ti: A_YR((d) => (+d.project || 0) * (+d.back || 0) / 100, "the added value") },
+  proceeds: { agentPct: A_SELL(nVal), otherPct: A_SELL(nVal), credit: amtOf("usd", 10, "the price", nVal, { max: 10 }) },
+  giftkids: { own: A_CASH },
+  inherited: { sellPct: A_SELL(nVal), concede: A_GIVE, ti: A_YR(nVal, "the value"), opex: A_OPEX, coCosts: A_LOAN },
+  divorce: { sellPct: A_SELL(nVal), concede: A_GIVE, ti: A_YR(nVal, "the value"), coCosts: A_LOAN },
+  bridge: { sellPct: A_SELL(nVal), concede: A_GIVE, downPct: A_DOWN, closing: A_CLOSE },
+  downsize: { sellPct: A_SELL(nVal), concede: A_GIVE, downPct: A_DOWN, closing: A_CLOSE, upNow: A_YR(nVal, "the value"), upNew: A_YR(nNew) },
+  commute: { downPct: amtOf("pct", 100, "the closer home's price", (d) => +d.priceA || 0, { max: 100, also: (d, r) => +d.priceB > 0 ? r.unit === "pct" ? ` closer, ${usd.format(+d.priceB * r.num / 100)} farther` : `, ${pct(r.num / +d.priceB * 100, 2)} of the farther` : "" }) },
+  college: { downPct: A_DOWN, sellPct: A_SELL(nNew), closing: A_CLOSE, ti: A_YR(nNew), upkeep: A_YR(nNew) },
+  parents: { downPct: A_DOWN, sellPct: A_SELL(nNew), closing: A_CLOSE, ti: A_YR(nNew), upkeep: A_YR(nNew) },
+  cobuy: { downA: A_CASH, downB: A_CASH, closing: A_CLOSE, ti: A_YR(nNew), sellPct: A_SELL(nNew) }
+};
+const amtTxt = (r) => r.unit === "pct" ? `${+r.num.toFixed(3)}%` : usd.format(r.num);
+// A copy of d with every amount box as a plain number in the unit the math uses. With `sec`, also shows what we understood beside each box
+function amtsOf(kind, d, sec) {
+  const n = { ...d };
+  Object.entries(AMTS[kind] || {}).forEach(([k, a]) => {
+    if (!(k in d)) return;
+    const base = a.base(n), r = amtRead(d[k], base, a.small);
+    n[k] = r.blank ? "" : r[a.as];
+    if (!r.blank && r.unit === "usd") (n._usd = n._usd || {})[k] = r.num;
+    if (!sec) return;
+    const box = sec.querySelector(`input[data-k="${k}"]`), show = () => { if (box && !amtRead(d[k], base, a.small).blank) box.value = amtTxt(amtRead(d[k], base, a.small)); };
+    if (box && document.activeElement !== box) show(); // "6" reads as 6% and "12000" as $12,000 once they leave the box
+    if (box) box.onblur = show;
+    amtShow(sec, k, r.blank || !(base > 0) || !r.num ? "" : r.unit === "pct" ? `= ${usd.format(r.usd)}${a.per || ""}${a.also ? a.also(n, r) : ""}` : `= ${pct(r.pct, 2)} of ${a.of}${a.per && a.per !== " a month" ? a.per : ""}${a.also ? a.also(n, r) : ""}`,
+      !r.blank && base > 0 && r.pct > a.max + 0.001 ? (a.over ? a.over(base) : `That's ${pct(r.pct, 1)} of ${a.of}. Please check this number.`) : "");
+  });
+  return n;
+}
+
 // Registers one draft: the calculator, its website layout (compact.js) and its estimated rates
 function draftCalc(kind, m, layout, est) {
   SITE_PREVIEW.push(kind); SITE_LABEL[kind] = m.label;
   if (est) EST_KIND[kind] = est;
   m.rateKeys = m.rateKeys || []; m.tag = m.tag || m.label;
+  if (AMTS[kind]) { // the chat questions read the same dollars and percents as the results
+    const ask = m.ask, chips = layout.chips;
+    if (ask) m.ask = (d) => ask(amtsOf(kind, d));
+    if (chips) layout.chips = (d) => chips(amtsOf(kind, d));
+  }
   CALCS[kind] = m; COMPACT[kind] = layout;
 }
 window.DRAFT_TAG = "Draft for David and Stephanie · not a rate quote"; // the small line above the title (workspace.html)
@@ -62,6 +111,6 @@ const DRAFT_SAMPLES = {
 // under 10% down 3%, 10% to under 25% 6%, 25% or more 9% (Fannie Mae B3-4.1-02, Freddie Mac 5501.6(b)); FHA 6% (HUD Handbook 4000.1).
 const CONCEDE_MAX = 6;
 const concedePct = (d) => Math.min(CONCEDE_MAX, Math.max(0, +d.concede || 0));
-const concedeIn = (d, more = "") => numIn("Seller concessions", "concede", d, { suf: "% of value", step: 0.5, opt: true, help: `Optional, up to ${CONCEDE_MAX}%. Money you agree to give your buyer from the sale, such as help with their closing costs or a lower rate. It's on top of the selling costs above. The buyer's loan sets the limit. With less than 10% down, many conventional loans stop at 3%.${more}` });
+const concedeIn = (d, more = "") => amtIn("Seller concessions", "concede", d, { step: 0.5, opt: true, help: `Optional, up to ${CONCEDE_MAX}%. Money you agree to give your buyer from the sale, such as help with their closing costs or a lower rate. It's on top of the selling costs above. The buyer's loan sets the limit. With less than 10% down, many conventional loans stop at 3%.${more}` });
 // "6% selling costs", plus the concessions and what they come to when there are any
 const sellCostTxt = (d, value) => `${pct(+d.sellPct || 0, 2)} selling costs${concedePct(d) > 0 ? ` and ${pct(concedePct(d), 2)} seller concessions (${usd.format(value * concedePct(d) / 100)})` : ""}`;
