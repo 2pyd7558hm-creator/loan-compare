@@ -201,7 +201,7 @@ draftCalc("famloan", {
       <div class="results-head"><h2>At different rates</h2></div>
       <div class="table-wrap"><table id="flTable"></table></div>
       <details class="good-know"><summary>Good to know</summary><ul>
-        <li><b>A loan can't be called a gift.</b> If the money is for a down payment, a gift letter says no repayment is expected. So the lender has to know about a family loan, and its payment counts when they qualify. Many loans don't accept borrowed money for the down payment unless it's secured, such as by the home, and that has its own rules. Ask us before you sign anything.</li>
+        <li><b>A loan can't be called a gift.</b> If the money is for a down payment, a gift letter says no repayment is expected. So the lender has to know about a family loan, and its payment counts when they qualify. Many loans don't accept borrowed money for the down payment unless it's secured, such as by the home. FHA allows a family loan like that, with its own rules. Ask us before you sign anything.</li>
         <li><b>Your home backs the HELOC.</b> If they stop paying you, you still owe the money, and your home is at risk if you can't pay it.</li>
         <li>Your HELOC rate is variable. Theirs stays fixed, unless your note says otherwise.</li>
         <li>Put it in a written note and have an attorney look at it.</li>
