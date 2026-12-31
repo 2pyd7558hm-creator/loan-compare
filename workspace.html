@@ -1818,6 +1818,7 @@ body.newsite .calc-pane .table-wrap > table td:first-child { white-space: normal
   body.newsite .calc-pane table.stack td::before { content: attr(data-label); text-align: left; color: var(--muted); font-weight: 400 }
   body.newsite .calc-pane table.stack td:first-child { display: block; text-align: left; padding-bottom: 4px; color: var(--fg); font-weight: 600 }
   body.newsite .calc-pane table.stack td:first-child::before { content: attr(data-label) " "; color: inherit; font-weight: inherit }
+  body.newsite .calc-pane #gkTable.stack td:first-child::before { content: none } body.newsite .calc-pane #gkTable.stack td:first-child .est { font-weight: 400 }
   body.newsite .calc-pane table.stack td:first-child:empty, body.newsite .calc-pane table.stack td[data-label=""]:not(:first-child):empty { display: none }
   body.newsite .calc-pane table.stack tr.group { background: var(--soft); padding: 6px 14px }
   body.newsite .calc-pane table.stack tr.group td { background: none; padding: 0 }
@@ -3873,7 +3874,7 @@ render();
 (function () {
   var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4, parents: 5 };
   var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
-  if (n) document.write('<script src="calcs-draft-base.js?v=20261231l"><\/script><script src="calcs-draft-' + n + '.js?v=20261231l"><\/script>');
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231m"><\/script><script src="calcs-draft-' + n + '.js?v=20261231m"><\/script>');
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
