@@ -7,6 +7,10 @@ const moveupHelocApr = (r) => `HELOC ${pct(+r)} variable · APR ${pct(+r)}`;
 const moveupFixedApr = (loan, rate) => `${pct(+rate)} fixed · APR ${aprTxt(aprFixed(loan, +rate, 30, LEND_FEES))}`;
 
 /* ---------- Remodel, move, or stay put? ---------- */
+/* What a project tends to add to the home's value, as a percent of its cost. Rounded examples we start with, and people can change them.
+   Guided by the National Association of REALTORS / NARI 2025 Remodeling Impact Report (April 2025; agents' value estimate against remodelers' cost
+   estimate). The report can't be reprinted, so keep these to a few rounded examples. Look for a newer edition each spring. */
+const MU_KINDS = { other: ["Something else, or a mix", 50], kitchen: ["Kitchen", 60], bath: ["Bathroom", 50], basement: ["Finished basement", 70], room: ["Added room or suite", 55] };
 function moveupAt(d) {
   const value = +d.value || 0, owed = +d.owed || 0, cur = +d.curRate || 0, left = +d.yrsLeft > 0 ? +d.yrsLeft : 1;
   const project = +d.project || 0, newPrice = +d.newPrice || 0, hr = +d.helocRate || 0, rate = +d.rate || 0, payYrs = +d.payYrs || 20;
@@ -28,8 +32,19 @@ function moveupAt(d) {
   const move = done({ mo: pay + tiMo(newPrice), paid: paidIn(loan, rate, 30, m) + tiMo(newPrice) * m,
     end: newPrice * g * keepPct - owedAt(loan, rate, 30, m) + extra, loan, pay, cash, extra, ltv: newPrice > 0 ? loan / newPrice * 100 : 0 });
 
-  const enjoy = fix.cost - stay.cost;
-  return { start, give, stay, fix, move, enjoy, enjoyMo: enjoy / m };
+  // What the project really costs, in pieces: the bill, less what it brings back at the sale, plus interest, set-up costs and extra taxes and insurance
+  const real = fix.cost - stay.cost, added = value2 - value, got = added * g * keepPct;
+  const interest = paidIn(line, hr, payYrs, m) + owedAt(line, hr, payYrs, m) - line, setup = line - project, moreTi = tiMo(added) * m;
+  return { start, give, stay, fix, move, real, realMo: real / m, parts: { project, added, got, interest, setup, moreTi } };
+}
+
+// The card for what the project really costs: the bill, what comes back, and what's added on the way
+function muReal(x, d) {
+  const U = moveupU, p = x.parts, Y = +d.years, R = Math.round, total = R(x.real), rows = [["The remodel", R(p.project)], ["You'd get back when you sell", -R(p.got)], ["Interest", R(p.interest)], ["Set-up costs", R(p.setup)]];
+  rows.push(["Extra taxes and insurance", total - rows.reduce((a, r) => a + r[1], 0)]); // so the lines always add up to the total
+  return hlBox("What the project really costs", total > 0 ? U(total) : `${U(-total)} ahead`,
+    `${total > 0 ? `over ${Y} years, or about ${U(x.realMo)}/mo` : `over ${Y} years. On these numbers it brings back more than it costs`}<span class="mu-parts">${rows.map(([k, v]) => `<span><span>${k}</span><b>${v < 0 ? "−" : ""}${U(Math.abs(v))}</b></span>`).join("")}</span>This is the cost after counting what you'd get back when you sell.`, "",
+    `The project adds about ${U(p.added)} to your home's value today. ${+d.appr > 0 ? `That part grows along with your home, so after ${Y} years and selling costs you'd get back about ${U(p.got)}. The longer you stay, the more your home's growth can help offset what you spent.` : `After ${Y} years and selling costs, you'd get back about ${U(p.got)}.`} We only count growth on the part the project added, because the rest of your home could grow without it.`);
 }
 
 draftCalc("moveup", {
@@ -37,7 +52,7 @@ draftCalc("moveup", {
   title: () => "Remodel, move, or stay put?",
   intro: () => "Thinking about more space or a fresh kitchen? See what staying, remodeling or moving could cost you each month and over the years you'd live there.",
   note: "Remodel, move or stay: true cost = everything paid over the years shown, plus what you'd walk away with if you sold today, minus what you'd walk away with if you sold at the end. Property taxes and insurance are a percent of today's value and stay flat. Home value growth and what a project adds to the value are guesses, not a promise. Repairs, utilities, mortgage insurance, income taxes and what cash could earn elsewhere are left out. " + NOT_ADVISOR,
-  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", project: "", newPrice: "", back: 50, helocRate: "", rate: "", payYrs: 20, sellPct: 6, concede: "", closing: 4800, moving: 5000, appr: 3, ti: TI_PCT, years: 10 }),
+  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", project: "", what: "other", newPrice: "", back: 50, helocRate: "", rate: "", payYrs: 20, sellPct: 6, concede: "", closing: 4800, moving: 5000, appr: 3, ti: TI_PCT, years: 10 }),
   ask: (d) => askCut(`I used your remodel or move calculator. My home is worth about ${moveupU(d.value)}, a project would cost ${moveupU(d.project)}, and a move would be to a ${moveupU(d.newPrice)} home. Can we talk it through?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -51,13 +66,14 @@ draftCalc("moveup", {
       <div class="calc-head"><h2>The two choices</h2></div>
       <div class="panel fields calc-in">
         ${numIn("Cost of the remodel", "project", d, { pre: "$", step: 1000, help: "A contractor's bid is best. Add a cushion for surprises." })}
+        ${selIn("What are you remodeling?", "what", d, Object.entries(MU_KINDS).map(([k, v]) => [k, v[0]]))}
+        ${amtIn("Cost you'd get back", "back", d, { step: 5, help: "What the project could add to your home's value, as a percent of what it costs or in dollars. We start with a rounded example for each kind of project, guided by a 2025 national survey of agents and remodelers (National Association of REALTORS®). Your home and your area can be very different, so change it if you know better, or ask your agent." })}
         ${numIn("Price of the home you'd move to", "newPrice", d, { pre: "$", step: 5000, help: "What a home with the space you want sells for now." })}
         ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: "The rate on a home equity line to pay for the remodel. It can change over time." })}
         ${numIn("Rate on a new home loan", "rate", d, { suf: "%", step: 0.125, help: "A 30-year fixed rate for the home you'd move to. " + RATE_HELP })}
       </div>
       <div class="calc-head"><h2>Assumptions you can change</h2></div>
       <div class="panel fields calc-in">
-        ${amtIn("Project cost added to home value", "back", d, { step: 5, help: "Small updates can return most of their cost. Big additions often return less than half. Your agent can tell you what buyers nearby pay for." })}
         ${askSeg("Years to pay off the remodel", "payYrs", d, [[10, "10"], [15, "15"], [20, "20"]], "How fast you'd pay back the home equity line. Fewer years means a higher payment and less interest.")}
         ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
         ${concedeIn(d, " Counted only on selling your home today, if you move.")}
@@ -72,11 +88,16 @@ draftCalc("moveup", {
       <div class="table-wrap"><table id="muTable"></table></div>
       <details class="good-know"><summary>Good to know</summary><ul>
         <li>Some things can't be remodeled, like your commute, your schools or the size of your lot.</li>
-        <li>Big additions tend to return a smaller share of their cost than small updates.</li>
+        <li>Most remodels don't bring back everything they cost when you sell. What you get back depends on the project, your area and how long you stay.</li>
         <li>Get two or three bids, and keep a cushion for surprises.</li>
         <li>A home equity line has a variable rate, so the payment can change. Many lenders require a first draw.</li>
       </ul></details>
       ${EX_BOX}`;
+    // Picking a project fills in its usual share. Their own number stays until they pick another project
+    sec.addEventListener("input", (e) => {
+      if (e.target.dataset.k !== "what") return;
+      const box = sec.querySelector('input[data-k="back"]'); box.value = `${(MU_KINDS[e.target.value] || MU_KINDS.other)[1]}%`; box.dispatchEvent(new Event("input", { bubbles: true }));
+    }, true);
     const raw = d, compute = (d = amtsOf("moveup", raw, sec)) => {
       const hl = sec.querySelector("#muHl"), tb = sec.querySelector("#muTable"), ok = rateIs(d.helocRate) && rateIs(d.rate);
       rateGate(sec, ok);
@@ -101,9 +122,7 @@ draftCalc("moveup", {
           `For each path we add up every payment over ${Y} years, add what you'd walk away with if you sold today, and take away what you'd walk away with if you sold then. It's close when the two are within $5,000 or 3%.`) +
         hlBox("If you remodel", `${U(fix.mo)}/mo`, `${vsToday(fix.mo)}, with taxes and insurance<br>Includes ${U(fix.pay2)}/mo on a ${U(fix.line)} line for ${d.payYrs} years<br>${moveupHelocApr(d.helocRate)}${fix.fits ? "" : `<br><b>Today's value may not support borrowing that much.</b> Home equity lines can go up to ${HELOC_MAX}% of the value, counting both loans.`}`) +
         hlBox("If you move", `${U(move.mo)}/mo`, `${vsToday(move.mo)}, with taxes and insurance<br>${moveLoan}${shortCash ? `<br><b>You may need more cash to move.</b> ${move.cash < 0 ? `Selling now would leave you about ${about(-move.cash)} short after costs.` : `Selling now would leave about ${about(move.cash)} after costs.`}` : ""}<br>Selling now takes off ${sellCostTxt(d, +d.value)}.`) +
-        hlBox("What the project costs you to enjoy", x.enjoy > 0 ? `${U(x.enjoyMo)}/mo` : "Nothing extra",
-          x.enjoy > 0 ? `about ${about(x.enjoy)} over ${Y} years, compared with staying as you are` : `on these numbers it leaves you about ${about(-x.enjoy)} ahead of staying as you are`, "",
-          "This is what doesn't come back when you sell, plus the interest, the set-up costs and the extra taxes and insurance.");
+        muReal(x, d);
       const row = (name, o, note) => `<tr><td>${name}</td><td>${U(o.mo)}${note ? `<br><span class="est">${note}</span>` : ""}</td><td>${U(o.paid)}</td><td>${sgn(Math.round(o.end))}</td><td>${moveupCost(o.cost)}</td></tr>`;
       tb.innerHTML = `<thead><tr><th>Path</th><th>Monthly cost</th><th>Paid over ${Y} years</th><th>You'd have if you sold then</th><th>True cost</th></tr></thead><tbody>
         ${row("Stay", stay, "")}${row("Remodel", fix, moveupHelocApr(d.helocRate))}${row("Move", move, move.loan > 0 ? moveupFixedApr(move.loan, d.rate) : "no new loan")}</tbody>`;
@@ -119,7 +138,7 @@ draftCalc("moveup", {
     wireEstimates(sec, d, EST_KIND.moveup);
   }
 }, {
-  answer: "#muHl", main: ["value", "owed", "curRate", "yrsLeft", "project", "newPrice", "helocRate", "rate"],
+  answer: "#muHl", main: ["value", "owed", "curRate", "yrsLeft", "project", "what", "back", "newPrice", "helocRate", "rate"],
   empty: ["value", "owed", "curRate", "yrsLeft", "project", "newPrice"], req: ["value", "owed", "curRate", "yrsLeft", "project", "newPrice"],
   ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", yrsLeft: "Years", project: "A bid or a guess", newPrice: "A price nearby" },
   groups: { value: "Your home today", project: "The two choices" },
@@ -147,12 +166,13 @@ function aduAt(d) {
   return { ...x, even, fits: (+d.owed || 0) + x.line <= (+d.value || 0) * HELOC_MAX / 100 };
 }
 
+// Value added: 50% of the cost to start (Denver-area estimates found Dec 31, 2026 run about 25% to 80%, none from a real study)
 draftCalc("adu", {
   label: "Add a place for Mom, or to rent out?", rateKeys: ["helocRate"],
   title: () => "Add a place for Mom, or to rent out?",
   intro: () => "An in-law unit, a basement apartment or a backyard cottage can bring in rent or give someone you love a place to live. See what it could cost each month and when it might pay for itself.",
   note: "In-law or rental unit: paid for with a home equity line. Where you'd be = rent or savings coming in, minus loan payments and added taxes and insurance, plus what the unit adds to a later sale, minus what's still owed. Rent, savings and the HELOC rate are held flat. Home value growth and added value are guesses, not a promise. Income taxes, permit surprises and time with no renter beyond the expense percent are left out. " + NOT_ADVISOR,
-  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", project: "", use: 1, rent: "", opex: 25, back: 45, helocRate: "", payYrs: 20, sellPct: 6, appr: 3, ti: TI_PCT, years: 10 }),
+  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", project: "", use: 1, rent: "", opex: 25, back: 50, helocRate: "", payYrs: 20, sellPct: 6, appr: 3, ti: TI_PCT, years: 10 }),
   ask: (d) => askCut(`I used your added unit calculator. It would cost about ${moveupU(d.project)} and ${+d.use === 1 ? "rent for" : "save us"} ${moveupU(d.rent)}/mo. How could I pay for it?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -173,7 +193,7 @@ draftCalc("adu", {
       <div class="calc-head"><h2>Assumptions you can change</h2></div>
       <div class="panel fields calc-in">
         ${amtIn("Rental expenses", "opex", d, { step: 1, help: "Repairs, empty months, added utilities and management, as a share of the rent." }).replace('<label class="f"', `<label class="f" data-show="use=1"${+d.use === 1 ? "" : " hidden"}`)}
-        ${amtIn("Cost added to home value", "back", d, { step: 5, help: "How much of the building cost a buyer might pay you back for. It varies a lot, so ask an agent." })}
+        ${amtIn("Cost added to home value", "back", d, { step: 5, help: "How much the unit might add to your home's value, as a percent of what it costs or in dollars. We start at half. Estimates we found for the Denver area run from about 25% to 80%, so it's a rough guess. Ask an agent or appraiser what homes with a unit have sold for nearby." })}
         ${askSeg("Years to pay it off", "payYrs", d, [[10, "10"], [15, "15"], [20, "20"]], "How fast you'd pay back the home equity line. Fewer years means a higher payment and less interest.")}
         ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
         ${numIn("Home value growth", "appr", d, { suf: "% / yr", step: 0.25, min: -10, help: "A guess, not a promise. Home values can also fall." })}
