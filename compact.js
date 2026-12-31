@@ -221,6 +221,7 @@ function compactCalc(sec, kind, d) {
       const l = lab.querySelector(".lab"); if (l) l.insertAdjacentHTML("beforeend", infoBtn(l.textContent.trim()));
       lab.insertAdjacentHTML("beforeend", helpBox(cfg.info[k]));
     }
+    if (!full && cfg.groups && cfg.groups[k]) main.insertAdjacentHTML("beforeend", `<h3 class="c-group">${cfg.groups[k]}</h3>`); // a small heading over a set of boxes
     if (!full) main.appendChild(lab);
   });
   // Panels left empty (and their headings) are hidden
