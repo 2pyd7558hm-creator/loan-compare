@@ -7,11 +7,22 @@ const moveupHelocApr = (r) => `HELOC ${pct(+r)} variable · APR ${pct(+r)}`;
 const moveupFixedApr = (loan, rate) => `${pct(+rate)} fixed · APR ${aprTxt(aprFixed(loan, +rate, 30, LEND_FEES))}`;
 
 /* ---------- Remodel, move, or stay put? ---------- */
-/* What a project tends to add to the home's value, as a percent of its cost. Rounded examples we start with, and people can change them.
-   Guided by the National Association of REALTORS / NARI 2025 Remodeling Impact Report (April 2025; agents' value estimate against remodelers' cost
-   estimate). The report can't be reprinted, so keep these to a few rounded examples. Look for a newer edition each spring. */
-const MU_KINDS = { other: ["Something else, or a mix", 50], kitchen: ["Kitchen", 60], bath: ["Bathroom", 50], basement: ["Finished basement", 70], room: ["Added room or suite", 55] };
+/* What a project tends to add to the home's value, as a percent of its cost: OUR rounded starting points, and people can change them. Never show a
+   source's own figures: both are copyrighted. Read against two national surveys (checked 2026-12-31), leaning to the lower one: the National Association
+   of REALTORS / NARI Remodeling Impact Reports (April 2025; outdoor features 2023) and Zonda's Cost vs. Value 2025. They roughly agree on windows, basement
+   and an added bathroom. They differ a lot on patio and added room or suite. Flooring rests on the REALTORS survey alone. Look for new editions each year. */
+const MU_KINDS = { kitchen: ["Kitchen", 60], bath: ["Bathroom", 50], addbath: ["Added bathroom", 50], basement: ["Finished basement", 70], room: ["Added room or suite", 45], floor: ["Flooring", 80], windows: ["Windows", 70], roof: ["Roof", 60],
+  siding: ["Siding", 80], doors: ["Front or garage door", 90], deck: ["Deck", 80], patio: ["Patio", 50], hvac: ["Heating and cooling", 65], yard: ["Landscaping", 80], other: ["Something else", 50] };
+const MU_KEYS = Object.keys(MU_KINDS), muPicked = (d) => MU_KEYS.filter((k) => d["p_" + k] === true);
+MU_KEYS.forEach((k) => { AMTS.moveup["b_" + k] = { ...A_BACK, base: (d) => +d["c_" + k] || 0 }; });
+// With two or more projects picked, the cost is their total and the share is weighted by what each one costs. With one or none, the two plain boxes are used
+function muMix(d) {
+  const picks = muPicked(d); if (picks.length < 2) return d;
+  const cost = (k) => +d["c_" + k] || 0, project = picks.reduce((a, k) => a + cost(k), 0);
+  return { ...d, project: project || "", back: project ? picks.reduce((a, k) => a + cost(k) * (+d["b_" + k] || 0), 0) / project : 0 };
+}
 function moveupAt(d) {
+  d = muMix(d);
   const value = +d.value || 0, owed = +d.owed || 0, cur = +d.curRate || 0, left = +d.yrsLeft > 0 ? +d.yrsLeft : 1;
   const project = +d.project || 0, newPrice = +d.newPrice || 0, hr = +d.helocRate || 0, rate = +d.rate || 0, payYrs = +d.payYrs || 20;
   const Y = +d.years || 10, m = Y * 12, g = growBy(d.appr, Y), keepPct = 1 - (+d.sellPct || 0) / 100;
@@ -40,7 +51,7 @@ function moveupAt(d) {
 
 // The card for what the project really costs: the bill, what comes back, and what's added on the way
 function muReal(x, d) {
-  const U = moveupU, p = x.parts, Y = +d.years, R = Math.round, total = R(x.real), rows = [["The remodel", R(p.project)], ["You'd get back when you sell", -R(p.got)], ["Interest", R(p.interest)], ["Set-up costs", R(p.setup)]];
+  const U = moveupU, p = x.parts, Y = +d.years, R = Math.round, total = R(x.real), picks = muPicked(d), many = picks.length > 1, rows = [["The remodel", R(p.project), many ? picks.filter((k) => +d["c_" + k] > 0).map((k) => `${MU_KINDS[k][0].toLowerCase()} ${U(d["c_" + k])}`).join(", ") : ""], ["You'd get back when you sell", -R(p.got), many ? `about ${pct(d.back, 0)} of the cost overall, less selling costs` : ""], ["Interest", R(p.interest)], ["Set-up costs", R(p.setup)]];
   rows.push(["Extra taxes and insurance", total - rows.reduce((a, r) => a + r[1], 0)]); // so the lines always add up to the total
   return hlBox("What the project really costs", total > 0 ? U(total) : `${U(-total)} ahead`,
     `${total > 0 ? `That's over ${Y} years, or about ${U(x.realMo)}/mo.` : `On these numbers, it brings back more than it costs over ${Y} years.`}${parts(rows)}The total takes off what you'd get back when you sell.`, "",
@@ -52,8 +63,8 @@ draftCalc("moveup", {
   title: () => "Remodel, move, or stay put?",
   intro: () => "Thinking about more space or a fresh kitchen? See what staying, remodeling or moving could cost you each month and over the years you'd live there.",
   note: "Remodel, move or stay: true cost = everything paid over the years shown, plus what you'd walk away with if you sold today, minus what you'd walk away with if you sold at the end. Property taxes and insurance are a percent of today's value and stay flat. Home value growth and what a project adds to the value are estimates, not a promise. Repairs, utilities, mortgage insurance, income taxes and what cash could earn elsewhere are left out. " + NOT_ADVISOR,
-  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", project: "", what: "other", newPrice: "", back: 50, helocRate: "", rate: "", payYrs: 20, sellPct: 6, concede: "", closing: 4800, moving: 5000, appr: 3, ti: TI_PCT, years: 10 }),
-  ask: (d) => askCut(`I used your remodel or move calculator. My home is worth about ${moveupU(d.value)}, a project would cost ${moveupU(d.project)}, and a move would be to a ${moveupU(d.newPrice)} home. Can we talk it through?`),
+  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", project: "", ...Object.fromEntries(MU_KEYS.flatMap((k) => [["p_" + k, false], ["c_" + k, ""], ["b_" + k, MU_KINDS[k][1]]])), newPrice: "", back: 50, helocRate: "", rate: "", payYrs: 20, sellPct: 6, concede: "", closing: 4800, moving: 5000, appr: 3, ti: TI_PCT, years: 10 }),
+  ask: (d0, d = muMix(d0)) => askCut(`I used your remodel or move calculator. My home is worth about ${moveupU(d.value)}, a project would cost ${moveupU(d.project)}, and a move would be to a ${moveupU(d.newPrice)} home. Can we talk it through?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Your home today</h2></div>
@@ -65,9 +76,13 @@ draftCalc("moveup", {
       </div>
       <div class="calc-head"><h2>The two choices</h2></div>
       <div class="panel fields calc-in">
+        <div class="f wide pts-q mu-what"><span class="lab">What are you remodeling?${infoBtn("What are you remodeling?")}</span><input type="hidden" id="muPicks">
+          <div class="mu-picks">${MU_KEYS.map((k) => `<label><input type="checkbox" data-k="p_${k}"${d["p_" + k] ? " checked" : ""}> ${MU_KINDS[k][0]}</label>`).join("")}</div>
+          ${MU_KEYS.map((k) => `<div class="mu-row" data-mu="${k}" hidden>${numIn(`${MU_KINDS[k][0]} cost`, "c_" + k, d, { pre: "$", step: 1000 })}${amtIn("Cost you'd get back", "b_" + k, d, { step: 5 })}</div>`).join("")}
+          <p class="hint" id="muSum"></p>
+          ${helpBox("Check everything you're planning. With two or more, each one gets its own cost and its own share you'd get back. The shares are our rounded estimates, based on national surveys of agents and remodelers. Your home and your area can be very different, so change any of them.")}</div>
         ${numIn("Cost of the remodel", "project", d, { pre: "$", step: 1000, help: "A contractor's bid is best. Add a cushion for surprises." })}
-        ${selIn("What are you remodeling?", "what", d, Object.entries(MU_KINDS).map(([k, v]) => [k, v[0]]))}
-        ${amtIn("Cost you'd get back", "back", d, { step: 5, help: "What the project could add to your home's value, as a percent of what it costs or in dollars. We start with a rounded example for each kind of project, guided by a 2025 national survey of agents and remodelers (National Association of REALTORS®). Your home and your area can be very different, so change it if you know better, or ask your agent." })}
+        ${amtIn("Cost you'd get back", "back", d, { step: 5, help: "What the project could add to your home's value, as a percent of what it costs or in dollars. We start with our own rounded estimate for each kind of project, based on national surveys of agents and remodelers. Your home and your area can be very different, so change it if you know better, or ask your agent." })}
         ${numIn("Price of the home you'd move to", "newPrice", d, { pre: "$", step: 5000, help: "What a home with the space you want sells for now." })}
         ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: "The rate on a home equity line to pay for the remodel. It can change over time." })}
         ${numIn("Rate on a new home loan", "rate", d, { suf: "%", step: 0.125, help: "A 30-year fixed rate for the home you'd move to. " + RATE_HELP })}
@@ -93,12 +108,25 @@ draftCalc("moveup", {
         <li>A home equity line has a variable rate, so the payment can change. Many lenders require a first draw.</li>
       </ul></details>
       ${EX_BOX}`;
-    // Picking a project fills in its usual share. Their own number stays until they pick another project
+    // One project keeps the two plain boxes and fills in its usual share. A second one gives every project its own boxes, and the first keeps what was typed
+    const setBox = (k, v) => { d[k] = v; const el = sec.querySelector(`input[data-k="${k}"]`); if (el) el.value = v; };
     sec.addEventListener("input", (e) => {
-      if (e.target.dataset.k !== "what") return;
-      const box = sec.querySelector('input[data-k="back"]'); box.value = `${(MU_KINDS[e.target.value] || MU_KINDS.other)[1]}%`; box.dispatchEvent(new Event("input", { bubbles: true }));
+      const k = (e.target.dataset.k || "").slice(2); if (e.target.type !== "checkbox" || !MU_KINDS[k]) return;
+      const was = muPicked(d), now = e.target.checked ? [...was, k] : was.filter((x) => x !== k);
+      if (now.length === 1 && was.length < 2) setBox("back", `${MU_KINDS[now[0]][1]}%`);
+      if (was.length === 1 && now.length === 2) { setBox("c_" + was[0], d.project); setBox("b_" + was[0], d.back); }
+      if (was.length === 2 && now.length === 1) { setBox("project", d["c_" + now[0]]); setBox("back", d["b_" + now[0]]); }
     }, true);
-    const raw = d, compute = (d = amtsOf("moveup", raw, sec)) => {
+    const showPicks = (n) => {
+      const picks = muPicked(n), many = picks.length > 1;
+      sec.querySelectorAll("[data-mu]").forEach((el) => { el.hidden = !many || !picks.includes(el.dataset.mu); });
+      ["project", "back"].forEach((k) => { sec.querySelector(`input[data-k="${k}"]`).closest(".f").hidden = many; });
+      sec.querySelector("#muPicks").value = picks.map((k) => MU_KINDS[k][0]).join(", ") || "not picked";
+      if (many) { const v = n.project || ""; d.project = v; sec.querySelector('input[data-k="project"]').value = v; }
+      sec.querySelector("#muSum").textContent = many ? (n.project ? `That's ${moveupU(n.project)} in all. It could add about ${pct(n.back, 0)} of that to your home's value.` : "Type what each one would cost.") : "";
+    };
+    const raw = d, compute = (d = muMix(amtsOf("moveup", raw, sec))) => {
+      showPicks(d);
       const hl = sec.querySelector("#muHl"), tb = sec.querySelector("#muTable"), ok = rateIs(d.helocRate) && rateIs(d.rate);
       rateGate(sec, ok);
       sec.querySelector("#muH").textContent = `Over ${d.years} years`;
@@ -130,7 +158,7 @@ draftCalc("moveup", {
         +d.owed > 0 ? `Your current loan: ${U(d.owed)} at ${pct(+d.curRate)} with ${+d.yrsLeft} years left, ${usd2(pmtC(+d.owed, +d.curRate, +d.yrsLeft))}/mo principal and interest.` : "No mortgage on your home today.",
         `Remodel: a ${U(fix.line)} home equity line at the ${pct(+d.helocRate)} variable rate you entered, paid off over ${d.payYrs} years, ${usd2(fix.pay2)}/mo. The line covers the ${U(d.project)} project and roughly ${U(fix.line - d.project)} in set-up costs. The rate is held the same here, though it can change.`,
         move.loan > 0 ? `Move: a ${U(move.loan)} 30-year fixed loan at the ${pct(+d.rate)} rate you entered, ${usd2(move.pay)}/mo principal and interest. APR ${aprTxt(aprFixed(move.loan, +d.rate, 30, LEND_FEES))}, counting ${U(LEND_FEES)} in lender fees.` : "Move: the sale covers the new home, so there's no new loan.",
-        `Home values grow ${pct(+d.appr || 0, 2)} a year, and the project adds ${pct(+d.back || 0, 1)} of its cost, which we hold flat. Selling costs are ${pct(+d.sellPct || 0, 2)}, including agent commissions${x.give > 0 ? `, plus ${pct(concedePct(d), 2)} seller concessions on today's sale if you move` : ""}. Costs to buy ${U(d.closing)} and moving ${U(d.moving)}.`,
+        `Home values grow ${pct(+d.appr || 0, 2)} a year, and the remodel adds ${pct(+d.back || 0, 1)} of its cost, which we hold flat. Selling costs are ${pct(+d.sellPct || 0, 2)}, including agent commissions${x.give > 0 ? `, plus ${pct(concedePct(d), 2)} seller concessions on today's sale if you move` : ""}. Costs to buy ${U(d.closing)} and moving ${U(d.moving)}.`,
         `Property taxes and insurance are ${pct(+d.ti || 0, 2)} of value a year, held flat. Repairs, utilities, mortgage insurance and income taxes are left out.`
       ]));
     };
@@ -138,11 +166,11 @@ draftCalc("moveup", {
     wireEstimates(sec, d, EST_KIND.moveup);
   }
 }, {
-  answer: "#muHl", main: ["value", "owed", "curRate", "yrsLeft", "project", "what", "back", "newPrice", "helocRate", "rate"],
+  answer: "#muHl", main: ["value", "owed", "curRate", "yrsLeft", "p_kitchen", "project", "back", "newPrice", "helocRate", "rate"],
   empty: ["value", "owed", "curRate", "yrsLeft", "project", "newPrice"], req: ["value", "owed", "curRate", "yrsLeft", "project", "newPrice"],
   ph: { value: "Your best estimate", owed: "From your statement", curRate: "From your statement", yrsLeft: "Years", project: "A bid or an estimate", newPrice: "A price nearby" },
-  groups: { value: "Your home today", project: "The two choices" },
-  chips: (d) => [
+  groups: { value: "Your home today", p_kitchen: "The two choices" },
+  chips: (d0, d = muMix(d0)) => [
     ["Which fits me better?", CALCS.moveup.ask(d)],
     ["Can I borrow for this?", `My home is worth about ${moveupU(d.value)} and I owe ${moveupU(d.owed)}. Could I borrow ${moveupU(d.project)} to remodel?`],
     ["Buy before I sell?", "If I move, can I buy the next home before I sell the one I have?"]

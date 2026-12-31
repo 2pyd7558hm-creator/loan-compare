@@ -797,6 +797,9 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
 .gk-two .s a { color: var(--teal-dark, #0d7f80); text-underline-offset: 2px }
 .gk-names.gk-ages { grid-template-columns: 1fr 1fr } .gk-ages label:first-child { grid-column: 1 / -1 } .gk-ages .est-btn { margin-left: 0; padding: 2px 7px; font-size: 12px } .gk-ages label > span { white-space: nowrap; letter-spacing: -.01em } @media (min-width: 900px) { .gk-names.gk-ages { grid-template-columns: repeat(5, 1fr) } .gk-ages label:first-child { grid-column: auto } }
 .gk-ages label > span { min-height: 28px; display: flex !important; align-items: center; gap: 6px }
+.mu-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 14px; margin-top: 6px } .mu-picks label { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: 15px; font-weight: 500; color: var(--fg); cursor: pointer } .mu-picks input { width: 19px; height: 19px; margin: 0; flex: none; accent-color: var(--teal-dark, #0d7f80) }
+.mu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; max-width: 560px; margin-top: 12px } .mu-row[hidden] { display: none } #muSum { margin: 10px 0 0 } #muSum:empty { display: none }
+body.newsite .calc-in div.f.pts-q.mu-what { grid-column: 1 / -1 }
 .gk-split { display: block; margin: 2px 0 14px; max-width: 560px } .gk-split[hidden] { display: none } .gk-split input { display: block; width: 100%; height: 32px; margin: 6px 0 0; accent-color: var(--teal-dark, #0d7f80) } .gk-more { margin: 20px 0 10px; font-size: 18px }
 .gk-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 14px; margin-top: 14px } .gk-names label { display: block; min-width: 0 } .gk-names label[hidden] { display: none } .gk-names label > span { display: block; margin-bottom: 4px } .gk-names input { width: 100%; box-sizing: border-box } .gk-names .hint { grid-column: 1 / -1; margin: 0 }
 body.newsite .calc-in div.f.pts-q:has(.gk-names) { grid-column: 1 / -1 }
@@ -3882,7 +3885,7 @@ render();
 (function () {
   var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4, parents: 5 };
   var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
-  if (n) document.write('<script src="calcs-draft-base.js?v=20261231u"><\/script><script src="calcs-draft-' + n + '.js?v=20261231u"><\/script>');
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231v"><\/script><script src="calcs-draft-' + n + '.js?v=20261231v"><\/script>');
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -7009,7 +7012,7 @@ function numbersFromLink(kind, base) {
       const v = got[k];
       if (typeof v === "number" && isFinite(v)) base[k] = v;
       else if (typeof v === "boolean") base[k] = v;
-      else if (typeof v === "string" && /^[\w .-]{0,12}$/.test(v)) base[k] = v;
+      else if (typeof v === "string" && /^[$\w .,%-]{0,16}$/.test(v)) base[k] = v;
       else if (v === null && /Pct$/.test(k)) base[k] = null;
       // The debts being rolled in: a short list, each field checked (it was dropped before, so a copied link lost them)
       else if (k === "debts" && Array.isArray(base[k]) && Array.isArray(v)) base[k] = v.slice(0, 15).filter((x) => x && typeof x === "object").map((x) => {
