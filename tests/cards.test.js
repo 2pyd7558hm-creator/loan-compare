@@ -165,7 +165,7 @@ const checkWhy = (page) => page.evaluate(() => {
     await page.keyboard.press("Escape"); ok(!(await vis("#search")), "Escape closes the list");
     await page.click("#waMore"); ok(await vis("#waLenders") && await vis("#waPre") && await vis("#waPrint") && await vis("#waCompare"), "For Jane: lenders, pre-approval, print, compare"); await page.screenshot({ path: `${OUT}/bar-menu.png` });
     await page.click("#waFile"); ok(await vis("#cName") && await vis("#backBtn") && await vis("#fileDet") && !(await vis("#waLenders")), "File & notes opens the client's file");
-    await page.click("#fileDet > summary"); ok(await vis("#cNotes") && await vis("#delBtn") && await vis("#archBtn"), "notes, archive and delete are there"); await page.screenshot({ path: `${OUT}/bar-file.png` });
+    await page.click("#notesBox > summary"); await page.click("#fileDet > summary"); ok(await vis("#cNotes") && await vis("#delBtn") && await vis("#archBtn"), "notes, archive and delete are there"); await page.screenshot({ path: `${OUT}/bar-file.png` });
     await page.mouse.click(200, 900); ok(!(await vis("#cName")), "clicking away closes the file");
     // A fourth option from under the cards (David 2026-12-21)
     ok(/Add option D/.test(await page.textContent("#ocMore")) && await vis('[data-more="add"]'), "+ Add option D sits under the cards"); await page.locator("#ocMore").scrollIntoViewIfNeeded(); await page.screenshot({ path: `${OUT}/add-d.png` });

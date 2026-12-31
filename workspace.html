@@ -1044,6 +1044,13 @@ input.ch-name:placeholder-shown { border-color: var(--field); background: #fff; 
 .file-det > summary { cursor: pointer; font-weight: 700; color: var(--navy) }
 .file-det > summary span { font-weight: 400; color: var(--muted); font-size: 13px }
 .file-det[open] > summary { margin-bottom: 10px }
+/* Staff notes (client-notes.js) */
+.notes-box .cn-hint { margin: 0 0 8px; font-size: 13px; color: var(--muted) }
+.notes-box textarea { width: 100%; font: inherit; font-size: 16px; line-height: 1.4; padding: 9px 11px; border: 1px solid var(--field); border-radius: 10px; background: #fff; resize: vertical }
+.cn-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; font-size: 13.5px } .cn-acts .btn.link { padding: 4px 0; font-size: 13.5px } .cn-acts .cn-del { color: var(--bad, #b42318) }
+.cn-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px } .cn-list li { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px }
+.cn-by { font-size: 12.5px; color: var(--muted); margin-bottom: 3px } .cn-by b { color: var(--navy) } .cn-txt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45 }
+.cn-file { display: block; margin-top: 14px; font-size: 13px; color: var(--muted) } .cn-file textarea { margin-top: 4px; min-height: 64px }
 .leave-box { border: 1px solid #f0c36d; background: #fff8e6; border-radius: 10px; padding: 10px 12px; font-size: 14px; color: #1F2937 }
 .as-sep { justify-self: stretch; text-align: center; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px }
 .as-sep::before, .as-sep::after { content: ""; flex: 1; border-top: 1px solid var(--line) }
@@ -1092,7 +1099,7 @@ body:not(.embed) .intro p { font-size: 16px }
 /* A client is open (The Cards, step 2, David 2026-12-21): the calculator gets the whole width. One white bar holds the client,
    their tabs and the actions; the client list and the file open from it, and the assistant waits in a slim bar at the bottom. */
 .who-id { display: contents; font: inherit; text-align: left }
-.wa-menu { display: contents } #waMore, #waFile, .wa-pt, .as-hide, .as-show { display: none }
+.wa-menu { display: contents } #waMore, #waFile, #waNotes, .wa-pt, .as-hide, .as-show { display: none }
 @media screen and (min-width: 1100px) {
   body.app.staff.cl-view > .wrap, body.app.staff.cl-view .brandbar .wrap { max-width: 1320px }
   body.app.staff.cl-view:not(.locked) main { grid-template-columns: minmax(0, 1fr) }
@@ -1123,7 +1130,7 @@ body:not(.embed) .intro p { font-size: 16px }
   body.staff.cl-view .wa-menu { display: none; position: absolute; top: calc(100% + 12px); right: 0; min-width: 270px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 48px -16px rgba(27,42,58,.4); z-index: 41 }
   body.staff.cl-view #waMore[aria-expanded=true] + .wa-menu { display: grid }
   body.staff.cl-view .wa-menu .who-chip { display: block; width: 100%; border: 0; border-radius: 10px; padding: 11px 12px; font-size: 15px; text-align: left } body.staff.cl-view .wa-menu .who-chip:hover { background: var(--tint) }
-  body.staff.cl-view .wa-menu #waFile { display: block } body.staff.cl-view .wa-menu .who-chip svg { display: none } body.staff.cl-view .wa-pt { display: inline }
+  body.staff.cl-view .wa-menu :is(#waFile, #waNotes) { display: block } body.staff.cl-view .wa-menu .who-chip svg { display: none } body.staff.cl-view .wa-pt { display: inline }
   body.staff.cl-view .who-acts .tb-status { max-width: 130px }
   body.staff.cl-view .share-pop { right: 12px; top: 86px }
   body.staff.cl-view #jumpBar, body.staff.cl-view #bubbles, body.staff.cl-view #sharePop { grid-column: 1 / -1 }
@@ -1174,7 +1181,7 @@ body:not(.embed) .intro p { font-size: 16px }
   body.staff.cl-view .who-acts { flex: none; flex-wrap: nowrap; position: relative; gap: 6px } body.staff.cl-view .who-acts .tb-status:not(.err) { display: none } body.staff.cl-view .who-acts .tb-actions { order: 0; margin: 0 }
   body.staff.cl-view .who-m .wm-a, body.staff.cl-view #waMore > span { display: none } body.staff.cl-view #waMore { display: flex; align-items: center; justify-content: center; order: 1; line-height: 1; width: 42px; height: 42px; padding: 0; border: 0; font-size: 0; background: none } #waMore::before { content: "•••"; font-size: 14px; letter-spacing: 1px; color: var(--navy) } #waMore[aria-expanded=true] { background: var(--tint) !important }
   body.staff.cl-view .wa-menu { display: none; position: absolute; top: calc(100% + 10px); right: 0; min-width: min(290px, calc(100vw - 40px)); padding: 8px; background: #fff; border-radius: 16px; box-shadow: 0 24px 48px -16px rgba(27,42,58,.45), 0 0 0 1px rgba(27,42,58,.07); z-index: 41 }
-  body.staff.cl-view #waMore[aria-expanded=true] + .wa-menu { display: grid } body.staff.cl-view .wa-menu :is(#waFile, #waLenders, #waPre, #waPrint), body.staff.cl-view .wa-menu .who-chip { display: block; width: 100%; border: 0; border-radius: 10px; padding: 13px 12px; font-size: 16px; text-align: left; white-space: normal } body.staff.cl-view .wa-menu .who-chip svg { display: none } body.staff.cl-view .wa-pt { display: inline }
+  body.staff.cl-view #waMore[aria-expanded=true] + .wa-menu { display: grid } body.staff.cl-view .wa-menu :is(#waFile, #waNotes, #waLenders, #waPre, #waPrint), body.staff.cl-view .wa-menu .who-chip { display: block; width: 100%; border: 0; border-radius: 10px; padding: 13px 12px; font-size: 16px; text-align: left; white-space: normal } body.staff.cl-view .wa-menu .who-chip svg { display: none } body.staff.cl-view .wa-pt { display: inline }
   body:not(.public) #hubSec.stuck .who-bar { display: none !important }
   /* the sheet */
   body.staff.cl-view #vStaff #clientHead, body.staff.cl-view:not(.cl-start):not([data-pop=list]) #vStaff #savedPane { display: none }
@@ -2089,13 +2096,19 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
         <div class="arch-box" id="dupBox" hidden></div>
         <div class="cf-links" id="cfLinks" hidden></div>
         <div class="leave-box" id="leaveBox" hidden><span id="leaveTxt"></span><div class="as-btns"><button class="btn primary" id="leaveStay" type="button">Stay here</button><button class="btn" id="leaveGo" type="button">Leave without saving</button></div></div>
-        <details class="file-det" id="fileDet"><summary>File details <span>title, private notes, buyer's agent, archive, delete</span></summary>
+        <details class="file-det notes-box" id="notesBox"><summary>Notes <span id="cnCount"></span></summary>
+          <p class="cn-hint">Only David and Stephanie see these. Never on the client's link.</p>
+          <textarea id="cnNew" rows="2" maxlength="5000" aria-label="Add a note"></textarea>
+          <div class="cn-acts"><button type="button" class="btn primary" id="cnAdd" disabled>Add note</button><span class="status" id="cnStatus" aria-live="polite"></span></div>
+          <ul class="cn-list" id="cnList"></ul>
+          <label class="f wide cn-file">Private notes on the numbers<textarea id="cNotes"></textarea></label>
+        </details>
+        <details class="file-det" id="fileDet"><summary>File details <span>title, buyer's agent, archive, delete</span></summary>
         <div id="clientPane">
           <div class="client-fields">
             <div class="f wide arive-box" id="ariveBox" hidden></div>
             <div class="f code-row" id="codeRow" hidden>Client code<div><b id="cCode"></b> <button class="btn" type="button" id="codeCopy">Copy</button></div></div>
             <label class="f wide">Title (client sees this)<input id="cTitle" type="text" placeholder="e.g. Purchase Options: 30 Yr Fixed, 15 Yr Fixed"></label>
-            <label class="f wide">Private notes (client never sees these)<textarea id="cNotes"></textarea></label>
           </div>
           <div class="actions">
             <button class="btn primary" id="saveBtn" type="button">Save</button>
@@ -2104,7 +2117,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
             <span class="status" id="saveStatus"></span>
           </div>
           <div id="delConfirm" class="actions" hidden>
-            <span style="font-size:14px">Delete this client and all their tabs for good? The client link stops working.</span>
+            <span style="font-size:14px">Delete this client, all their tabs and notes for good? The client link stops working.</span>
             <button class="btn danger" id="delYes" type="button">Yes, delete</button>
             <button class="btn" id="delNo" type="button">Keep it</button>
           </div>
@@ -2162,7 +2175,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <div class="set-grid" id="setGrid"></div>
   </section>
   <section id="hubSec" class="hub" hidden>
-    <div class="who-bar staff-only" id="whoBar"><button type="button" class="who-id" id="whoBtn" aria-expanded="false" title="Your clients: switch, search or start a new one"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span></button><div class="who-acts" id="whoActs"><button type="button" class="who-chip" id="waMore" aria-expanded="false" aria-controls="waMenu">For <span class="wa-n">this client</span> <span aria-hidden="true">▾</span></button><div class="wa-menu" id="waMenu"><button type="button" class="who-chip" id="waFile" title="Name, client views, private notes, buyer's agent, archive, delete">File &amp; notes</button><button type="button" class="who-chip" id="waCompare" title="Go to the loan comparison">Compare loans</button><button type="button" class="who-chip" id="waLenders" title="Open the Lender Finder (new tab) already filled in with this client's numbers">Lenders for <span class="wa-n">this client</span></button><button type="button" class="who-chip" id="waPre" title="Open Pre-Approvals (new tab) with this client picked">Pre-approval for <span class="wa-n">this client</span></button><button type="button" class="who-chip icon" id="waPrint" title="Print or save as PDF" aria-label="Print or save as PDF"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="wa-pt">Print or save as PDF</span></button></div></div></div>
+    <div class="who-bar staff-only" id="whoBar"><button type="button" class="who-id" id="whoBtn" aria-expanded="false" title="Your clients: switch, search or start a new one"><span class="who-k" id="whoK">New client</span><b id="whoName">Not saved yet</b><span class="who-m" id="whoMeta"></span></button><div class="who-acts" id="whoActs"><button type="button" class="who-chip" id="waMore" aria-expanded="false" aria-controls="waMenu">For <span class="wa-n">this client</span> <span aria-hidden="true">▾</span></button><div class="wa-menu" id="waMenu"><button type="button" class="who-chip" id="waFile" title="Name, notes, client views, buyer's agent, archive, delete">Client file</button><button type="button" class="who-chip" id="waNotes" title="Your own notes on this client. Only the two of you see them.">Notes for <span class="wa-n">this client</span><span id="waNoteN"></span></button><button type="button" class="who-chip" id="waCompare" title="Go to the loan comparison">Compare loans</button><button type="button" class="who-chip" id="waLenders" title="Open the Lender Finder (new tab) already filled in with this client's numbers">Lenders for <span class="wa-n">this client</span></button><button type="button" class="who-chip" id="waPre" title="Open Pre-Approvals (new tab) with this client picked">Pre-approval for <span class="wa-n">this client</span></button><button type="button" class="who-chip icon" id="waPrint" title="Print or save as PDF" aria-label="Print or save as PDF"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="wa-pt">Print or save as PDF</span></button></div></div></div>
     <div class="tabbar">
       <div class="tabwrap" id="tabWrap"><button type="button" class="tab-arr l" data-arr="-1" aria-label="Earlier tabs" tabindex="-1">‹</button><div class="seg-tabs" id="calcTabs" role="tablist" aria-label="Calculators"></div><button type="button" class="tab-arr r" data-arr="1" aria-label="More tabs" tabindex="-1">›</button></div>
       <span class="tab-count" id="tabCount" hidden></span>
@@ -6015,6 +6028,7 @@ function fillClient(r) {
   if (r) { $("shareOn").checked = r.shared; $("shareUrl").value = location.origin + location.pathname + "?c=" + r.share_token; $("shareRow").hidden = !r.shared; $("presentRow").hidden = !r.shared; }
   if (!r || !r.shared) stopPresenting();
   if (window.tmcShowVisits) tmcShowVisits(r);
+  if (window.tmcNotesFill) tmcNotesFill(r); // staff notes (client-notes.js)
   if (window.tmcAgentFill) tmcAgentFill(r); // buyer's agent (agent-cobrand.js)
   if (window.tmcRoadFill) tmcRoadFill(r); // road to keys (road.js)
   say("saveStatus", "");
@@ -6079,6 +6093,7 @@ async function flushSave() {
   const b = document.body.classList;
   if (!b.contains("staff") || b.contains("readonly") || typeof file === "undefined" || !file || !$("cName").value.trim()) return true;
   for (let i = 0; autoBusy && i < 50; i++) await new Promise((r) => setTimeout(r, 200));
+  if (window.tmcNotesFlush && !(await tmcNotesFlush())) { say("saveStatus", "Your last note isn't saved yet.", true); return false; }
   if (autoLast && autoSnap() === autoLast) return true;
   autoBusy = true; try { return (await save(true)) !== false; } finally { autoBusy = false; }
 }
@@ -7329,7 +7344,8 @@ $("assist").addEventListener("focusin", () => document.body.classList.add("as-on
 document.addEventListener("pointerdown", (e) => { if (e.target.closest && !e.target.closest("#assist")) document.body.classList.remove("as-on"); });
 $("whoBtn").addEventListener("click", () => { const open = document.body.dataset.pop === "list"; popOpen(open ? "" : "list"); if (!open && wideBar.matches) $("search").focus({ preventScroll: true }); });
 $("waMore").addEventListener("click", () => { const open = $("waMore").getAttribute("aria-expanded") === "true"; popOpen(""); $("waMore").setAttribute("aria-expanded", String(!open)); });
-$("waMenu").addEventListener("click", (e) => { if (e.target.closest("button") && !e.target.closest("#waFile")) $("waMore").setAttribute("aria-expanded", "false"); });
+$("waMenu").addEventListener("click", (e) => { if (e.target.closest("button") && !e.target.closest("#waFile, #waNotes")) $("waMore").setAttribute("aria-expanded", "false"); });
+$("waNotes").addEventListener("click", () => { popOpen("file"); if (window.tmcNotesOpen) tmcNotesOpen(); });
 $("waFile").addEventListener("click", () => { popOpen("file"); if (!current) $("cName").focus({ preventScroll: true }); });
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest) return;
@@ -7389,6 +7405,7 @@ addEventListener("resize", onScrollLayout);
 new MutationObserver(onScrollLayout).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 onScrollLayout();
 </script>
+<script src="client-notes.js?v=20261231a"></script>
 <script src="view-tracker.js?v=20261222b"></script>
 <script src="plan-chat.js?v=20261222b"></script>
 <script src="partner-strip.js?v=20261222b"></script>

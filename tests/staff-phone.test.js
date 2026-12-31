@@ -22,7 +22,7 @@ async function client(browser) {
   await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); await page.click("#waMore");
   for (const id of ["waFile", "waLenders", "waPre", "waPrint"]) ok(await seen(page, "#" + id), `••• menu has ${id}`);
   await page.click("#waFile"); ok(await seen(page, "#cName") && await seen(page, "#fileDet") && await seen(page, "#backBtn"), "File & notes opens as a sheet");
-  await page.click("#fileDet summary"); for (const q of ["#cNotes", "#archBtn", "#delBtn"]) ok(await page.isVisible(q), `file sheet has ${q}`);
+  await page.click("#fileDet summary"); await page.click("#notesBox > summary"); for (const q of ["#cnNew", "#cNotes", "#archBtn", "#delBtn"]) ok(await page.isVisible(q), `file sheet has ${q}`);
   await page.click("#clientHead .pop-x"); ok(!(await seen(page, "#clientHead")), "the sheet closes");
   await page.click("#whoBtn"); ok(await page.$$eval("#list [data-id]", (b) => b.filter((x) => x.offsetParent || x.getClientRects().length).length) === 2, "the name opens the client list"); await page.click("#savedPane .pop-x");
   await page.click("#quickIn"); ok(await seen(page, "#lenderBtn") && await seen(page, "#quickBtn") && await seen(page, "#aiNote"), "the note box opens up with Ask Lenders and the privacy note");
