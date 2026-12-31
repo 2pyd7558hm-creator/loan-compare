@@ -92,13 +92,13 @@ const RENO = {
     sec.innerHTML = `
       ${foldBar("Your numbers")}${cardsOn() ? MUST : ""}<div class="calc-head"><h2>Your home and your project</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Home value today", "value", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now, before the work." })}
+        ${numIn("Home value today", "value", d, { pre: "$", step: 5000, help: "Your best estimate of what it would sell for now, before the work." })}
         ${numIn("Mortgage balance", "owed", d, { pre: "$", step: 1000, help: "What you still owe. Your latest mortgage statement shows it." })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "The rate on the loan you have now (it's on your statement). This is your existing loan, not a rate we're offering." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1, help: "A 30-year loan from 2021 has about 25 years left." })}
         ${numIn("Property taxes / yr", "taxes", d, { pre: "$", step: 100, help: "Optional. Add it to see your full monthly payment. Your mortgage statement or your county's website shows it. It's the same whichever way you borrow, but it can go up after a big renovation." })}
         ${numIn("Homeowners insurance / yr", "insurance", d, { pre: "$", step: 100, help: "Optional. Add it to see your full monthly payment. Your policy or your mortgage statement shows it. It's the same whichever way you borrow. Tell your insurance agent about the work, because the cost can change." })}
-        ${numIn("Project cost", "project", d, { pre: "$", step: 5000, help: "Your contractor's bid, or your best guess for now. We add a cushion for surprises on top." })}
+        ${numIn("Project cost", "project", d, { pre: "$", step: 5000, help: "Your contractor's bid, or your best estimate for now. We add a cushion for surprises on top." })}
         ${askSeg("How long will the work take?", "build", d, [[3, "3 mo"], [6, "6 mo"], [9, "9 mo"], [12, "12 mo"]], "With a HELOC you use the money as the bills come in. We spread the draws evenly over this time.")}
         ${numIn("Cushion for surprises", "cushion", d, { suf: "% of project", step: 5, help: "Old wiring, a change of heart on the tile. 10% to 20% is common. With a HELOC, you only pay interest on the cushion if you use it. Our numbers assume you do." })}
       </div>
@@ -214,7 +214,7 @@ CALCS.reno = RENO;
 
 COMPACT.reno = {
   answer: "#rnHl", main: ["value", "owed", "curRate", "yrsLeft", "taxes", "insurance", "project", "build", "helocRate", "fixRate", "coRate"], empty: ["value", "owed", "curRate", "yrsLeft", "project"], req: ["value", "owed", "curRate", "yrsLeft", "project"],
-  ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", yrsLeft: "Like 25", project: "A bid or your best guess", fixRate: "Optional", taxes: "Optional", insurance: "Optional" },
+  ph: { value: "Your best estimate", owed: "From your statement", curRate: "From your statement", yrsLeft: "Like 25", project: "A bid or your best estimate", fixRate: "Optional", taxes: "Optional", insurance: "Optional" },
   groups: { value: "Your home and loan", project: "Your project", helocRate: "Three ways to borrow for it. Skip any rate you don't know." },
   opts: {
     helocRate: ["A", "HELOC", "<b>Keep your loan</b> and add a credit line. Use the money as you need it."],

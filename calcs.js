@@ -216,30 +216,87 @@ document.addEventListener("keydown", (e) => {
   if (inside) inside.parentElement.querySelector("button.info")?.focus({ preventScroll: true });
 });
 
-/* Dollars or percent, read from the number (David 2026-12-20): "% of price" boxes (closing costs, prepaids) take a big
-   number (over 20) as dollars and turn it into the percent of the price; the PMI box takes over 5 as dollars a month and 5 or
-   less in the $ / mo box as a percent. While typing the math already follows; leaving the box puts it in the right form. */
+/* Dollars or percent, read from the number (David 2026-12-20; every cost box since 2026-12-31: "allow for both, as we want on
+   each calc"). A percent box takes a number over `small` as dollars and turns it into the percent; a dollar box takes a number up to
+   `small` as a percent and turns it into dollars. What is saved never changes its meaning: a percent box still saves a percent.
+   The PMI box takes over 5 as dollars a month and 5 or less in the $ / mo box as a percent. While typing the math already follows;
+   leaving the box puts it in the right form. Text boxes made with amtIn read both by themselves and don't come through here. */
 const PRICE_PCT = { cc: 1, pp: 1, closingPct: 1, sellPct: 1 };
 const PCT_AS_USD = 20, MI_PCT_MAX = 5;
 const priceFor = (sec, d) => +d.price > 0 ? +d.price : (sec.id === "affSec" && typeof affSolve === "function" ? (() => { try { return affSolve(d).price || 0; } catch (e) { return 0; } })() : 0);
-const round2 = (v) => Math.round(v * 100) / 100;
+// What each amount is a share of. No answer (undefined) means this calculator has nothing to measure it against
+const UNIT_OF = {
+  price: (sec, d) => "price" in d || sec.id === "affSec" ? priceFor(sec, d) : "bah" in d && typeof bahAt === "function" && +d.rate > 0 ? bahAt(d).price : "value" in d ? +d.value || 0 : undefined,
+  sale: (sec, d) => "bah" in d && typeof bahAt === "function" && +d.rate > 0 ? bahAt(d).value : UNIT_OF.price(sec, d),
+  asking: (sec, d) => "asking" in d ? +d.asking || 0 : undefined,
+  rent: (sec, d) => "rent" in d ? +d.rent || 0 : undefined,
+  project: (sec, d) => "project" in d ? +d.project || 0 : undefined,
+  loan: (sec, d) => "price" in d && "downPct" in d ? (+d.price || 0) * (1 - (+d.downPct || 0) / 100) : undefined,
+  cash: (sec, d) => "cash" in d ? +d.cash || 0 : undefined,
+  second: (sec, d) => "project" in d && typeof renoAt === "function" ? renoAt(d).line : undefined,
+  newLoan: (sec, d) => "cash" in d ? (+d.owed || 0) + (+d.cash || 0) : "project" in d ? (+d.owed || 0) + (+d.project || 0) * (1 + (+d.cushion || 0) / 100) : undefined,
+};
+const uRule = (of, small, max, word, per = "") => ({ of, small, max, word, per });
+const PCT_BOX = {
+  cc: uRule("price", PCT_AS_USD, 100, "price"), pp: uRule("price", PCT_AS_USD, 100, "price"), closingPct: uRule("price", PCT_AS_USD, 100, "price"), sellPct: uRule("price", PCT_AS_USD, 100, "price"),
+  downPct: uRule("price", 100, 100, "price"), sell: uRule("sale", 20, 100, "sale price"),
+  maint: uRule("price", 10, 30, "home's value", " a year"), taxRate: uRule("price", 10, 30, "price", " a year"), insRate: uRule("price", 10, 30, "price", " a year"),
+  tax: uRule("price", 10, 30, "price", " a year"), ins: uRule("price", 10, 30, "price", " a year"),
+  vacancy: uRule("rent", 30, 100, "rent", " a month"), mgmt: uRule("rent", 30, 100, "rent", " a month"), repairs: uRule("rent", 30, 100, "rent", " a month"), capex: uRule("rent", 30, 100, "rent", " a month"),
+  cushion: uRule("project", 100, 100, "project"), points: uRule("loan", 10, 20, "loan"), helocOrig: uRule("cash", 10, 20, "line"), orig: uRule("second", 10, 20, "loan"),
+};
+const USD_BOX = {
+  taxes: uRule("price", 5, 0, "home's price", " a year"), insurance: uRule("price", 5, 0, "home's price", " a year"),
+  closing: uRule("price", 10, 0, "price"), cashClose: uRule("price", 10, 0, "price"), sellerCredit: uRule("price", 10, 0, "price"), deposit: uRule("price", 10, 0, "price"),
+  over: uRule("asking", 20, 0, "asking price"), coOther: uRule("newLoan", 10, 0, "new loan"), coCosts: uRule("newLoan", 10, 0, "new loan"),
+};
+const UNIT_ASK = { price: "home price", sale: "numbers above", asking: "asking price", rent: "rent", project: "project cost", loan: "price", cash: "cash you need", second: "project cost", newLoan: "loan amounts" };
+const round3 = (v) => Math.round(v * 1000) / 1000;
+// The rule for box t: read from the sign the box shows, so the same key can be a percent in one calculator and dollars in another
+function unitRule(t, k) {
+  if (t.dataset.list) return null;
+  const af = t.closest(".affix"), sp = af && af.querySelector("span"), sign = sp ? sp.textContent.trim() : "";
+  return sign.startsWith("%") ? (k in PCT_BOX ? { ...PCT_BOX[k], pct: true } : null) : sign === "$" && af.classList.contains("pre") && k in USD_BOX ? { ...USD_BOX[k], pct: false } : null;
+}
+// Dollars typed in this percent box: read here, so the "did you mean 3.5%?" guard leaves the number alone
+function readsUsd(sec, d, t, k, val) { const r = unitRule(t, k); return !!r && r.pct && val > r.small && UNIT_OF[r.of](sec, d) !== undefined; }
 // While typing: the value the calculator should use for box t
 function unitLive(sec, d, t, k, val) {
-  t._asUsd = null;
-  if (k in PRICE_PCT && val > PCT_AS_USD) { const p = priceFor(sec, d); if (p > 0) { t._asUsd = val; t._unitNote = true; guardNote(t, `Reading ${usd.format(val)} as dollars: ${round2(val / p * 100)}% of the price.`); return round2(val / p * 100); } }
+  t._asUsd = null; t._asShare = null;
+  const u = unitRule(t, k);
+  if (u && u.pct && val > u.small) {
+    let base = UNIT_OF[u.of](sec, d);
+    if (base === 0) { t._asUsd = val; t._noBase = true; t._unitNote = true; guardNote(t, `Fill in the ${UNIT_ASK[u.of]} first, then this box can read ${usd.format(val)} as dollars.`); return 0; }
+    if (base > 0) {
+      // Where the price itself is worked out from this box, settle on the percent and the price together
+      let p = 0; const was = d[k]; for (let i = 0; i < 25 && base > 0; i++) { p = val / base * 100; d[k] = Math.min(p, u.max); base = UNIT_OF[u.of](sec, d); } d[k] = was;
+      t._asUsd = val; t._noBase = false; t._unitNote = true;
+      if (!(p <= u.max)) { t._over = u.max; guardNote(t, `${usd.format(val)} is more than ${u.max === 100 ? "the whole" : `${u.max}% of the`} ${u.word}. Please check this number. We're using ${u.max}% for now.`); return u.max; }
+      t._over = null; p = round3(p); guardNote(t, `Reading ${usd.format(val)}${u.per} as dollars: ${p}% of the ${u.word}.`); return p;
+    }
+  }
+  if (u && !u.pct && val > 0 && val <= u.small) {
+    const base = UNIT_OF[u.of](sec, d);
+    if (base > 0) { const v = Math.round(base * val / 100); t._asShare = val; t._unitNote = true; guardNote(t, `Reading ${val}% of the ${u.word}: ${usd.format(v)}${u.per}.`); return v; }
+  }
   if (k === "mi" || k === "miUsd") {
     const loan = miLoan.get(d) || 0;
     if (k === "mi" && val > MI_PCT_MAX && loan > 0) { t._asUsd = val; return round2(val * 1200 / loan * 1000) / 1000; }
     if (k === "miUsd" && val > 0 && val <= MI_PCT_MAX && loan > 0) { t._asPct = val; d.mi = val; return round2(loan * val / 1200); }
     t._asPct = null;
   }
-  if (t._unitNote && t._asUsd == null) { t._unitNote = false; guardNote(t, ""); }
+  if (t._unitNote && t._asUsd == null && t._asShare == null) { t._unitNote = false; guardNote(t, ""); }
   return val;
 }
 // Leaving the box: move a dollar amount typed as a percent (or the other way) into the right box. True if anything moved.
 function unitSettle(sec, d, t) {
   const k = t.dataset.k;
-  if (k in PRICE_PCT && t._asUsd != null) { const was = t._asUsd; t._asUsd = null; t.value = d[k]; guardNote(t, `We changed ${usd.format(was)} to ${d[k]}% of the price. Change it back if that's not right.`); return true; }
+  if (k !== "mi" && k !== "miUsd" && t._asUsd != null) {
+    const was = t._asUsd, u = unitRule(t, k); t._asUsd = null;
+    if (t._noBase) { t._noBase = false; t.value = ""; guardNote(t, `Fill in the ${UNIT_ASK[u.of]} first, then type ${usd.format(was)} here again.`); return true; }
+    t.value = d[k]; if (t._over == null) guardNote(t, `We changed ${usd.format(was)}${u.per} to ${d[k]}% of the ${u.word}. Change it back if that's not right.`); return true;
+  }
+  if (t._asShare != null) { const was = t._asShare, u = unitRule(t, k); t._asShare = null; t.value = d[k]; guardNote(t, `We changed ${was}% to ${usd.format(d[k])}${u.per}. Change it back if that's not right.`); return true; }
   if (k === "mi" && t._asUsd != null) { d.miUsd = t._asUsd; t._asUsd = null; t.value = d.mi; d.miUnit = "usd"; const b = sec.querySelector('input[data-k="miUsd"]'); if (b) b.value = d.miUsd; return true; }
   if (k === "miUsd" && t._asPct != null) { d.mi = t._asPct; t._asPct = null; t.value = d.miUsd; d.miUnit = "pct"; const b = sec.querySelector('input[data-k="mi"]'); if (b) b.value = d.mi; return true; }
   return false;
@@ -306,7 +363,7 @@ function wireCalc(sec, data, compute0, changed) {
   sec.oninput = (e) => {
     const t = e.target, k = t.dataset.k; if (!k) return;
     let val = t.type === "checkbox" ? t.checked : t.tagName === "SELECT" || t.type === "text" ? t.value : (t.value === "" ? 0 : +t.value);
-    if (t.type === "number" && t.value !== "") val = guardVal(t, val);
+    if (t.type === "number" && t.value !== "") { if (readsUsd(sec, data, t, k, +val || 0)) { t._fix = null; t.classList.remove("guard-bad"); } else val = guardVal(t, val); }
     if (t.dataset.row !== undefined) { data[t.dataset.list][+t.dataset.row][k] = val; compute(); changed(); return; }
     // Taxes and insurance start as a share of the price and keep following it until someone types their own amount
     if (k === "taxes") data.taxPct = null;

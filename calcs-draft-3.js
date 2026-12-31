@@ -37,7 +37,7 @@ const DIVORCE = {
     sec.innerHTML = `
       <div class="calc-head"><h2>The home today</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Home value", "value", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now. An agent's opinion or an appraisal can firm it up." })}
+        ${numIn("Home value", "value", d, { pre: "$", step: 5000, help: "Your best estimate of what it would sell for now. An agent's opinion or an appraisal can firm it up." })}
         ${numIn("Loan balance", "owed", d, { pre: "$", step: 1000, help: "Everything still owed against the home. Your latest mortgage statement shows it. Type 0 if it's paid off." })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "This is your existing loan, not a rate we're offering. It's on your statement." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1, help: "How many years until the loan you have now is paid off." })}
@@ -88,19 +88,19 @@ const DIVORCE = {
         const why = share <= 0 ? "At a 0% share there's nothing to pay the other person." : x.eq < 0 ? `On these numbers, what's owed is about ${about(-x.eq)} more than the home would bring, so there's no equity to split.` : "On these numbers there's no equity to split.";
         answer = hlBox("Keeping it, with nothing to buy out", `About ${monthly(x.today)}`, `${why} That's what you pay today. Taking the other person off the loan still takes the lender's approval.${incomeLine}`, "good");
       } else if (best) {
-        answer = hlBox("Keeping it would take", `About ${monthly(best.mo)}`, `${best.way === "A" ? "With one new loan" : "Keeping your loan and adding a HELOC, paid off over 20 years"}. ${todayLine}${incomeLine}`, "good", wayHelp);
+        answer = hlBox("Keeping it would take", `About ${monthly(best.mo)}`, `${best.way === "A" ? "That's with one new loan" : "That's keeping your loan and adding a HELOC, paid off over 20 years"}. ${todayLine}${incomeLine}`, "good", wayHelp);
       } else {
         answer = hlBox("On these numbers", "The buyout may be more than the home can back", `Some other paths: a different split, part of the buyout paid from savings or other things you're dividing, or selling. ${todayLine}`, "good", wayHelp);
       }
       const buyHelp = `${usd.format(value)} value${+d.basis ? ` minus ${pct(+d.sellPct || 0, 1)} selling costs` : ""} minus ${usd.format(owed)} owed, times ${pct(share, 1)}. If that comes out below zero, we show $0.`;
       hl.innerHTML = answer +
-        hlBox("Buyout to the other person", usd.format(buyout), `${pct(share, 1)} of ${x.eq < 0 ? "no" : usd.format(x.eq) + " in"} equity`, "", buyHelp) +
-        hlBox("One new loan", monthly(A.mo), `${usd.format(A.loan)} loan, ${usd.format(A.pay)} principal and interest at ${pct(coR)}, APR ${coApr}, plus taxes and insurance.${A.fits ? "" : ` <span class="pill warn">That's ${pct(Math.round(A.ltv), 1)} of the value. A cash-out usually stops at ${CO_MAX}%.</span>`}`) +
+        hlBox("Buyout to the other person", usd.format(buyout), `That's ${pct(share, 1)} of ${x.eq < 0 ? "no" : usd.format(x.eq) + " in"} equity.`, "", buyHelp) +
+        hlBox("One new loan", monthly(A.mo), `${parts([[`Payment on a ${usd.format(A.loan)} loan`, A.pay, `${pct(coR)} fixed · APR ${coApr}`], ["Taxes and insurance", A.mo - A.pay]])}${A.fits ? "" : ` <span class="pill warn">That's ${pct(Math.round(A.ltv), 1)} of the value. A cash-out usually stops at ${CO_MAX}%.</span>`}`) +
         (B.line > 0
-          ? hlBox(owed > 0 ? "Keep your loan, add a HELOC" : "Borrow with a HELOC", monthly(B.mo), `interest only on a ${usd.format(B.line)} line, ${pct(hR)} variable · APR ${pct(hR)}. Paying it off over 20 years: ${monthly(B.mo20)}. Includes ${owed > 0 ? "your loan, " : ""}taxes and insurance. Many lenders require a first draw.${B.fits ? "" : ` <span class="pill warn">That's ${pct(Math.round(B.cltv), 1)} of the value. A HELOC usually stops at ${HELOC_MAX}%.</span>`}`)
+          ? hlBox(owed > 0 ? "Keep your loan, add a HELOC" : "Borrow with a HELOC", monthly(B.mo), `That pays interest only on a ${usd.format(B.line)} line, ${pct(hR)} variable · APR ${pct(hR)}. Paying it off over 20 years: ${monthly(B.mo20)}. It includes ${owed > 0 ? "your loan, " : ""}taxes and insurance. Many lenders require a first draw.${B.fits ? "" : ` <span class="pill warn">That's ${pct(Math.round(B.cltv), 1)} of the value. A HELOC usually stops at ${HELOC_MAX}%.</span>`}`)
           : hlBox("Keep your loan", monthly(x.today), "nothing to borrow for a buyout. The other person may still be on the loan.")) +
         (C.net >= 0
-          ? hlBox("If you sell instead", `${usd.format(C.you)} to you`, `${usd.format(C.them)} to the other person, after the loan, ${sellCostTxt(d, value)}`)
+          ? hlBox("If you sell instead", `${usd.format(C.you)} to you`, `The other person gets ${usd.format(C.them)}. Both are after paying off the loan and ${sellCostTxt(d, value)}.`)
           : hlBox("If you sell instead", `${usd.format(-C.net)} short`, `The sale may not cover the loan and selling costs. Split the same way, that's about ${usd.format(-C.you)} from you and ${usd.format(-C.them)} from the other person. Your attorney can tell you how a shortfall is handled.`));
       const row = (name, mo, owe, them, best_) => `<tr${best_ ? ' class="strong"' : ""}><td>${name}</td><td>${mo}</td><td>${owe}</td><td>${them}</td></tr>`;
       tb.innerHTML = `<thead><tr><th></th><th>A month</th><th>You'd owe</th><th>Other person gets</th></tr></thead><tbody>
@@ -121,7 +121,7 @@ const DIVORCE = {
 };
 draftCalc("divorce", DIVORCE, {
   answer: "#dvHl", main: ["value", "owed", "curRate", "yrsLeft", "coRate", "helocRate", "income"], empty: ["value", "owed", "curRate", "yrsLeft"], req: ["value", "owed", "curRate", "yrsLeft"],
-  ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", yrsLeft: "Years", income: "Optional" },
+  ph: { value: "Your best estimate", owed: "From your statement", curRate: "From your statement", yrsLeft: "Years", income: "Optional" },
   groups: { value: "The home today", coRate: "Borrowing the buyout" },
   chips: (d) => [
     ["Can I keep it?", DIVORCE.ask(d)],
@@ -152,13 +152,13 @@ const BRIDGE = {
   title: () => "Buy the next home before you sell this one?",
   intro: () => "Buying first means owning two homes for a while. Selling first can mean renting and moving twice. See what each could cost.",
   note: `Buy first or sell first: buying first counts both homes' payments, taxes and insurance, plus interest only on a HELOC, for the months you own both, adds the HELOC set-up costs, and takes off the loan principal you'd pay down. Selling first counts rent and one extra move. Price and rate changes while you wait, utilities, upkeep, HOA dues and mortgage insurance are not included. Selling costs, including agent commissions, any seller concessions, and closing costs on the new home are paid either way, so they aren't in that comparison. Selling costs and concessions do come out of what's left after the sale. ${NOT_ADVISOR}`,
-  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", newPrice: "", cash: "", gap: 3, downPct: 20, helocRate: "", rate: "", rentMo: 2500, moving: 3000, closing: 4800, sellPct: 6, concede: "", ti: TI_PCT }),
+  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", newPrice: "", cash: "", gap: 3, downPct: 20, helocRate: "", rate: "", rentMo: 3000, moving: 3000, closing: 4800, sellPct: 6, concede: "", ti: TI_PCT }),
   ask: (d) => askCut(`My home is worth about ${usd.format(+d.value || 0)} and I owe ${usd.format(+d.owed || 0)}. Can I buy a ${usd.format(+d.newPrice || 0)} home before I sell this one?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>Your home now</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Current value", "value", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now. An agent's opinion is a good start." })}
+        ${numIn("Current value", "value", d, { pre: "$", step: 5000, help: "Your best estimate of what it would sell for now. An agent's opinion is a good start." })}
         ${numIn("Loan balance", "owed", d, { pre: "$", step: 1000, help: "Everything still owed against this home. Type 0 if it's paid off." })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "This is your existing loan, not a rate we're offering. It's on your statement." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1, help: "How many years until the loan you have now is paid off." })}
@@ -175,7 +175,7 @@ const BRIDGE = {
       <div class="calc-head"><h2>The time in between</h2></div>
       <div class="panel fields calc-in">
         ${askSeg("How long might you own both, or rent in between?", "gap", d, [[1, "1 mo"], [2, "2 mo"], [3, "3 mo"], [6, "6 mo"]], "Buying first, it's how long until the old home sells. Selling first, it's how long you'd rent.")}
-        ${numIn("Rent if you sell first / mo", "rentMo", d, { pre: "$", step: 50, help: "What a short-term rental might cost each month. Short leases can cost more than usual." })}
+        ${numIn("Rent if you sell first / mo", "rentMo", d, { pre: "$", step: 50, help: "What a short rental between homes might cost. We start at $3,000, a rounded estimate for a furnished two-bedroom in the Denver area in 2026. Three bedrooms run closer to $3,800. Change it to fit your family." })}
         ${numIn("Extra move and storage", "moving", d, { pre: "$", step: 100, help: "Selling first can mean moving twice and storing things in between." })}
         ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions plus title and other costs of selling. We start at 6% for all of it. Commissions are negotiable, so type your own number if you know it." })}
         ${concedeIn(d)}
@@ -210,17 +210,17 @@ const BRIDGE = {
       const sellTxt = `${pct(+d.sellPct || 0, 2)} selling costs, including agent commissions (${usd.format(x.sellCost)})${x.give > 0 ? `, ${pct(x.givePct, 2)} seller concessions (${usd.format(x.give)})${+d.concede > CONCEDE_MAX ? ", the most we count" : ""}` : ""}`, sellFix = ` <button type="button" class="br-sell">${x.give > 0 ? "Change selling costs or concessions" : "Change selling costs or add concessions"}</button>`;
       hl.innerHTML =
         hlBox(`Over ${mos}`, close ? "It's close" : `Buying first costs about ${about(Math.abs(x.diff))} ${x.diff > 0 ? "more" : "less"}`,
-          `${close ? `The two are within about ${about(Math.abs(x.diff))} of each other. ` : ""}Buying first about ${about(x.first.cost)}, selling first about ${about(x.sellFirst.cost)}.${fitLine}`, "good",
-          `Buying first: both homes' costs for ${mos}, plus HELOC set-up, minus the loan principal you'd pay down. Each extra month costs about ${usd.format(each)}. Selling first: rent for ${mos} plus one extra move.`) +
+          `${close ? `The two are within about ${about(Math.abs(x.diff))} of each other. ` : ""}Buying first would cost about ${about(x.first.cost)} to carry both homes for ${mos}. Selling first would cost about ${about(x.sellFirst.cost)} for a short-term rental and moving.${fitLine}`, "good",
+          `Buying first: both homes' payments, taxes and insurance for ${mos}, plus the HELOC's interest and set-up, minus the loan principal you'd pay down. Each extra month costs about ${usd.format(each)}. Selling first: rent for ${mos} plus one extra move.`) +
         hlBox("A month while you own both", monthly(x.first.monthly),
-          `This home ${usd.format(x.oldPay + x.oldTi)}. Next home ${usd.format(x.newPay + x.newTi)}${x.loan > 0 ? ` (${pct(rate)}, APR ${apr})` : ""}.${x.line ? ` HELOC ${usd.format(x.io)} interest only, ${pct(hR)} variable · APR ${pct(hR)}.` : ""}`) +
+          `${parts([["This home", x.oldPay + x.oldTi], ["Next home", x.newPay + x.newTi, x.loan > 0 ? `${pct(rate)} fixed · APR ${apr}` : ""], x.line ? ["HELOC, interest only", x.io, `${pct(hR)} variable · APR ${pct(hR)}`] : null])}Both homes include taxes and insurance.`) +
         (x.line
-          ? hlBox("Borrowed from this home", usd.format(x.line), `${x.fits ? '<span class="pill" style="margin-left:0">This might work</span>' : '<span class="pill warn" style="margin-left:0">This might not work</span>'}<br>${roomTxt} Set it up before you list, since many lenders won't open a HELOC on a home that's for sale. Many also require a first draw.`)
+          ? hlBox("Borrowed from this home", usd.format(x.line), `${x.fits ? '<span class="pill" style="margin-left:0">This might work</span>' : '<span class="pill warn" style="margin-left:0">This might not work</span>'}<br>${roomTxt} Set it up before you list, since many lenders won't open a HELOC on a home that's for sale.`)
           : hlBox("Borrowed from this home", "$0", "Your savings cover the down payment and closing costs.")) +
         (x.cashAfter >= 0
-          ? hlBox("Left after this home sells", usd.format(x.cashAfter), `${owed > 0 || x.line ? `After ${sellTxt}, and paying off ${owed > 0 ? "your current loan" : ""}${owed > 0 && x.line ? " and " : ""}${x.line ? "the HELOC" : ""}` : `After ${sellTxt}`}.${sellFix}`)
+          ? hlBox("Left after this home sells", usd.format(x.cashAfter), `${owed > 0 || x.line ? `That's after ${sellTxt}, and paying off ${owed > 0 ? "your current loan" : ""}${owed > 0 && x.line ? " and " : ""}${x.line ? "the HELOC" : ""}` : `That's after ${sellTxt}`}.${sellFix}`)
           : hlBox("Short when this home sells", usd.format(-x.cashAfter), `The sale may not cover ${sellTxt}${owed > 0 ? ", plus your current loan" : ""}${x.line ? `${owed > 0 ? " and" : ", plus"} the HELOC` : ""}. You'd need to bring this much.${sellFix}`)) +
-        hlBox("Sell first instead", about(x.sellFirst.cost), `${mos} of rent at ${usd.format(+d.rentMo || 0)}, plus ${usd.format(+d.moving || 0)} to move and store. Selling costs${x.give > 0 ? " and concessions" : ""} aren't in this number because you pay them either way. ${x.cashFirst >= 0 ? `The sale would leave about ${usd.format(x.cashFirst)}` : `The sale would come up about ${usd.format(-x.cashFirst)} short`} after ${sellTxt}${owed > 0 ? " and your current loan" : ""}, before the next down payment.${sellFix}`);
+        hlBox("Sell first instead", about(x.sellFirst.cost), `${parts([["Short-term rental", (+d.rentMo || 0) * gap, `${mos} at ${usd.format(+d.rentMo || 0)}`], ["Moving and storage", +d.moving || 0]])}Selling costs${x.give > 0 ? " and concessions" : ""} aren't in this number because you pay them either way. ${x.cashFirst >= 0 ? `The sale would leave about ${usd.format(x.cashFirst)}` : `The sale would come up about ${usd.format(-x.cashFirst)} short`} after ${sellTxt}${owed > 0 ? " and your current loan" : ""}, before the next down payment.<button type="button" class="br-sell" data-to="rentMo">Change the rent</button>${sellFix}`);
       const row = (name, a, b, cls = "") => `<tr${cls}><td>${name}</td><td>${a}</td><td>${b}</td></tr>`;
       tb.innerHTML = `<thead><tr><th>Over ${mos}</th><th>Buy first</th><th>Sell first</th></tr></thead><tbody>
         ${row("Both homes' payments", usd.format(x.first.monthly * gap), "–")}
@@ -238,20 +238,14 @@ const BRIDGE = {
         `Taxes and insurance ${pct(+d.ti || 0, 2)} of value a year on each home. ${mos} in between. Price and rate changes, utilities, HOA dues${(+d.downPct || 0) < 20 ? " and mortgage insurance (likely with under 20% down)" : " and upkeep"} are left out.`
       ]));
     };
-    // The "Change selling costs" link on a card opens every box and lands on that one
-    sec.querySelector("#brHl").addEventListener("click", (e) => {
-      if (!e.target.closest(".br-sell")) return;
-      sec.querySelector(".c-more")?.click();
-      const box = sec.querySelector('input[data-k="sellPct"]'); if (!box) return;
-      setTimeout(() => { showSpot(box.closest("label") || box); box.focus({ preventScroll: true }); box.select(); }, 80);
-    });
+    moreLink(sec);
     wireCalc(sec, d, compute, changed);
     wireEstimates(sec, d, EST_KIND.bridge);
   }
 };
 draftCalc("bridge", BRIDGE, {
   answer: "#brHl", main: ["value", "owed", "curRate", "yrsLeft", "newPrice", "cash", "gap", "helocRate", "rate"], empty: ["value", "owed", "curRate", "yrsLeft", "newPrice"], req: ["value", "owed", "curRate", "yrsLeft", "newPrice"],
-  ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", yrsLeft: "Years", newPrice: "A price you're looking at", cash: "Optional" },
+  ph: { value: "Your best estimate", owed: "From your statement", curRate: "From your statement", yrsLeft: "Years", newPrice: "A price you're looking at", cash: "Optional" },
   groups: { value: "Your home now", newPrice: "The next home" },
   chips: (d) => [
     ["Can I buy before I sell?", BRIDGE.ask(d)],
@@ -290,7 +284,7 @@ const DOWNSIZE = {
     sec.innerHTML = `
       <div class="calc-head"><h2>Your home now</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Current value", "value", d, { pre: "$", step: 5000, help: "Your best guess of what it would sell for now. An agent's opinion is a good start." })}
+        ${numIn("Current value", "value", d, { pre: "$", step: 5000, help: "Your best estimate of what it would sell for now. An agent's opinion is a good start." })}
         ${numIn("Loan balance", "owed", d, { pre: "$", step: 1000, help: "Everything still owed against this home. Type 0 if it's paid off." })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "This is your existing loan, not a rate we're offering. Only needed if you still owe." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1, help: "Only needed if you still owe." })}
@@ -314,7 +308,7 @@ const DOWNSIZE = {
         ${amtIn("Upkeep on this home", "upNow", d, { step: 0.25, help: "Repairs and maintenance. About 1% of the value a year is a common rough guess." })}
         ${amtIn("Upkeep on the next home", "upNew", d, { step: 0.25, help: "A newer or smaller place may need less." })}
         ${numIn("You'd use each month", "draw", d, { pre: "$", step: 100, opt: true, help: "Optional. How much you'd take from the freed cash each month, to see how long it could last." })}
-        ${numIn("What the freed cash earns", "ret", d, { suf: "% a year", step: 0.5, help: "A guess about savings or investments, not a promise." })}
+        ${numIn("What the freed cash earns", "ret", d, { suf: "% a year", step: 0.5, help: "An estimate about savings or investments, not a promise." })}
       </div>
       ${RATE_ASK("what the next home could cost each month")}
       <div class="results-head"><h2>What it could free up</h2></div>
@@ -344,18 +338,18 @@ const DOWNSIZE = {
       if (x.gain !== null) {
         const g = x.gain;
         taxBox = hlBox("Tax check on the sale", g <= 0 ? "No gain showing" : g <= 250000 ? "Looks under $250,000" : g <= 500000 ? "Over $250,000" : `About ${about(g - 500000)} over $500,000`,
-          g <= 0 ? "The sale after costs comes to no more than you paid." : g <= 250000 ? `A gain of about ${about(g)}. Ask a tax professional.` : g <= 500000 ? `A gain of about ${about(g)}. It may be covered if married filing jointly ($500,000). Otherwise part may be taxable. Ask a tax professional.` : `A gain of about ${about(g)}. Part may be taxable. Ask a tax professional.`, "",
+          g <= 0 ? "The sale after costs comes to no more than you paid." : g <= 250000 ? `You'd have a gain of about ${about(g)}. Ask a tax professional.` : g <= 500000 ? `You'd have a gain of about ${about(g)}. It may be covered if married filing jointly ($500,000). Otherwise part may be taxable. Ask a tax professional.` : `You'd have a gain of about ${about(g)}. Part may be taxable. Ask a tax professional.`, "",
           "Sale price minus selling costs, any seller concessions and what you paid. Improvements you've made could lower it. The limits apply to a home owned and lived in 2 of the last 5 years.");
       }
       const lastBox = x.free <= 0 ? hlBox("How long it lasts", "No cash left over", "On these numbers there's no freed cash to draw from.")
         : !(draw > 0) ? hlBox("How long it lasts", "Add a monthly amount", "Type what you'd use each month to see how long the money could last.")
         : x.last === null ? hlBox("How long it lasts", "Over 100 years", `Using ${usd.format(draw)} a month, if the rest earns ${pct(ret, 1)} a year. Not a promise.`)
-        : hlBox("How long it lasts", `About ${downsizeSpan(x.last)}`, `using ${usd.format(draw)} a month, with the rest earning ${pct(ret, 1)} a year. Not a promise.`);
+        : hlBox("How long it lasts", `About ${downsizeSpan(x.last)}`, `That's using ${usd.format(draw)} a month, with the rest earning ${pct(ret, 1)} a year. It's an estimate, not a promise.`);
       hl.innerHTML =
-        hlBox("Downsizing could leave you with", answer, x.free >= 0 ? "after selling, buying and moving" : "The sale may not cover the next home and the costs of getting there.", "good",
+        hlBox("Downsizing could leave you with", answer, x.free >= 0 ? "That's after selling, buying and moving." : "The sale may not cover the next home and the costs of getting there.", "good",
           `Sale price minus selling costs, any seller concessions and your loan, then minus closing costs, moving and ${loanWay ? "the down payment" : "the price of the next home"}. Monthly costs include taxes, insurance and upkeep.`) +
-        hlBox(x.free >= 0 ? "Cash freed up" : "Cash still needed", usd.format(Math.abs(x.free)), `${x.net >= 0 ? `${usd.format(x.net)} from the sale, after ${sellCostTxt(d, value)}${owed > 0 ? " and your loan" : ""}` : `the sale is ${usd.format(-x.net)} short of the loan and costs`}. Then ${usd.format(x.put)} into the next home, ${usd.format(+d.closing || 0)} in closing costs and ${usd.format(+d.moving || 0)} to move.`) +
-        hlBox("Each month", `${usd.format(x.nowMo)} → ${usd.format(x.newMo)}`, x.loan > 0 ? `now → next home. Includes a ${usd.format(x.newPay)} payment at ${pct(rate)}, APR ${apr}.` : "now → next home, with no house payment on the next one") +
+        hlBox(x.free >= 0 ? "Cash freed up" : "Cash still needed", usd.format(Math.abs(x.free)), `${parts([["From the sale", x.net, `after ${sellCostTxt(d, value)}${owed > 0 ? " and your loan" : ""}`], ["Into the next home", -x.put], ["Closing costs", -(+d.closing || 0)], ["Moving", -(+d.moving || 0)]])}`) +
+        hlBox("Each month", `${usd.format(x.nowMo)} → ${usd.format(x.newMo)}`, x.loan > 0 ? `That's this home now, then the next one. It includes a ${usd.format(x.newPay)} payment at ${pct(rate)}, APR ${apr}.` : "That's this home now, then the next one, which has no house payment.") +
         lastBox + taxBox;
       const row = (name, a, b, cls = "") => `<tr${cls}><td>${name}</td><td>${a}</td><td>${b}</td></tr>`, ti = +d.ti || 0;
       tb.innerHTML = `<thead><tr><th>A month</th><th>Now</th><th>Next home</th></tr></thead><tbody>
@@ -368,7 +362,7 @@ const DOWNSIZE = {
         `This home sells for ${usd.format(value)} with ${sellCostTxt(d, value)}; ${usd.format(owed)} owed${owed > 0 ? ` at your ${pct(+d.curRate || 0)} rate, ${+d.yrsLeft} years left` : ""}.`,
         x.loan > 0 ? `Next home ${usd.format(newPrice)}, ${usd.format(x.put)} down. A ${usd.format(x.loan)} 30-year fixed loan at the ${pct(rate)} rate you entered, ${usd2(x.newPay)}/mo principal and interest, APR ${apr}, counting about ${usd.format(LEND_FEES)} in lender fees.` : `Next home ${usd.format(newPrice)}, paid in cash.`,
         `${usd.format(+d.closing || 0)} closing costs and ${usd.format(+d.moving || 0)} moving. Taxes and insurance ${pct(ti, 2)} of value a year; upkeep ${pct(+d.upNow || 0, 2)} now and ${pct(+d.upNew || 0, 2)} after.`,
-        "Utilities, mortgage insurance, income taxes and any HOA dues you pay now are left out. Growth on savings is a guess, not a promise."
+        "Utilities, mortgage insurance, income taxes and any HOA dues you pay now are left out. Growth on savings is an estimate, not a promise."
       ]));
     };
     wireCalc(sec, d, compute, changed);
@@ -377,7 +371,7 @@ const DOWNSIZE = {
 };
 draftCalc("downsize", DOWNSIZE, {
   answer: "#dzHl", main: ["value", "owed", "curRate", "yrsLeft", "newPrice", "payHow", "downPct", "rate", "hoaNew", "draw", "paid"], empty: ["value", "owed", "newPrice"], req: ["value", "owed", "newPrice"],
-  ph: { value: "Your best guess", owed: "0 if paid off", curRate: "If you still owe", yrsLeft: "If you still owe", newPrice: "A price you have in mind", draw: "Optional", paid: "Optional" },
+  ph: { value: "Your best estimate", owed: "0 if paid off", curRate: "If you still owe", yrsLeft: "If you still owe", newPrice: "A price you have in mind", draw: "Optional", paid: "Optional" },
   groups: { value: "Your home now", newPrice: "The next home", draw: "Optional" },
   chips: (d) => [
     ["Should I look at downsizing?", DOWNSIZE.ask(d)],
@@ -419,7 +413,7 @@ const LUMP = {
   label: "A lump of money: pay down or keep it?",
   title: () => "You came into some money. Pay down the house, or keep it?",
   intro: () => "Compare three choices: pay the loan down, pay it down and lower your payment, or keep the money invested.",
-  note: `Pay down or keep it: all three choices spend the same amount each month, the payment you make today. Whatever the loan doesn't take gets invested. Each result is what you'd have invested minus what you'd still owe. Investment returns are a guess, not a promise, and investments can lose value. Income taxes, investment fees and inflation are not included. ${NOT_ADVISOR}`,
+  note: `Pay down or keep it: all three choices spend the same amount each month, the payment you make today. Whatever the loan doesn't take gets invested. Each result is what you'd have invested minus what you'd still owe. Investment returns are an estimate, not a promise, and investments can lose value. Income taxes, investment fees and inflation are not included. ${NOT_ADVISOR}`,
   blank: () => ({ amount: "", owed: "", curRate: "", yrsLeft: "", ret: 5, fee: 250, years: 10 }),
   ask: (d) => askCut(`I have ${usd.format(+d.amount || 0)} and owe ${usd.format(+d.owed || 0)} on my home at ${pct(+d.curRate || 0)}. Should I look at paying it down, recasting, or keeping the money?`),
   mount(sec, d, changed) {
@@ -430,7 +424,7 @@ const LUMP = {
         ${numIn("Loan balance", "owed", d, { pre: "$", step: 1000, help: "What you still owe. Your latest mortgage statement shows it." })}
         ${numIn("Your current mortgage rate", "curRate", d, { suf: "%", step: 0.125, help: "This is your existing loan, not a rate we're offering. It's on your statement." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, min: 1, help: "How many years until the loan is paid off." })}
-        ${numIn("If you invested it, it might earn", "ret", d, { suf: "% a year", step: 0.5, help: "A guess, not a promise. Try a lower number too." })}
+        ${numIn("If you invested it, it might earn", "ret", d, { suf: "% a year", step: 0.5, help: "An estimate, not a promise. Try a lower number too." })}
         ${numIn("Fee to lower the payment", "fee", d, { pre: "$", step: 50, help: "Re-figuring your payment after a big principal payment is called a recast. Many servicers charge a few hundred dollars." })}
       </div>
       <div class="results-head"><h2 id="lpH">How they compare</h2><div><span class="seg-label">Looking ahead</span>${segIn("years", d, [5, 10, 15, 20], "yrs")}</div></div>
@@ -458,21 +452,21 @@ const LUMP = {
       h.textContent = `After ${years} years`;
       const win = x.diff > 0;
       const head = x.close ? "It's close" : `${win ? "Paying it down" : "Keeping it"} comes out about ${about(Math.abs(x.diff))} ahead`;
-      const sure = `Paying down is a sure ${pct(cur)}. Investing at ${pct(ret, 2)} is a guess. It would have to earn more than ${pct(cur)} to come out ahead.`;
+      const sure = `Paying down is a sure ${pct(cur)}. Investing at ${pct(ret, 2)} is an estimate. It would have to earn more than ${pct(cur)} to come out ahead.`;
       const paid = x.left <= 0;
       hl.innerHTML =
         hlBox(`After ${years} years`, head, sure + (x.spare > 0 ? ` You have ${usd.format(x.spare)} more than you owe, and that part is invested.` : ""), "good",
           `All three choices spend ${usd2(x.P)} a month, your payment today. What the loan doesn't take is invested. We compare what you'd have invested minus what you'd still owe.`) +
-        hlBox("Pay it down", paid ? "Paid off now" : x.soonerMonths > 0 ? `Done ${lumpSpan(x.soonerMonths)} sooner` : "A little less interest", `${paid ? "No more house payment." : `Same ${usd.format(x.P)} payment. Paid off in ${lumpSpan(x.nA)}.`} About ${about(x.intSaved)} less interest over the life of the loan.`) +
-        hlBox("Lower my payment", paid ? "No payment" : `${usd.format(x.PB)}/mo`, paid ? "The loan would be paid off, so there's nothing to recast." : `instead of ${usd.format(x.P)}, about ${usd.format(x.P - x.PB)} less. Principal and interest.${x.feeShort && fee > 0 ? ` The ${usd.format(fee)} fee would come from other money and isn't counted here.` : ""} Not every loan can do this.`) +
-        hlBox("Keep it", `About ${about(amount * Math.pow(1 + ret / 1200, years * 12))}`, `what ${usd.format(amount)} could grow to in ${years} years at ${pct(ret, 2)} a year. Not a promise. ${x.C.bal > 0 ? `You'd still owe about ${about(x.C.bal)}.` : "The loan would be paid off on its regular schedule by then."}`);
+        hlBox("Pay it down", paid ? "Paid off now" : x.soonerMonths > 0 ? `Done ${lumpSpan(x.soonerMonths)} sooner` : "A little less interest", `${paid ? "No more house payment." : `You'd keep the same ${usd.format(x.P)} payment and be done in ${lumpSpan(x.nA)}.`} You'd pay about ${about(x.intSaved)} less interest over the life of the loan.`) +
+        hlBox("Lower my payment", paid ? "No payment" : `${usd.format(x.PB)}/mo`, paid ? "The loan would be paid off, so there's nothing to recast." : `That's about ${usd.format(x.P - x.PB)} less than today's ${usd.format(x.P)}, for principal and interest.${x.feeShort && fee > 0 ? ` The ${usd.format(fee)} fee would come from other money and isn't counted here.` : ""} Not every loan can do this.`) +
+        hlBox("Keep it", `About ${about(amount * Math.pow(1 + ret / 1200, years * 12))}`, `That's what ${usd.format(amount)} could grow to in ${years} years at ${pct(ret, 2)} a year. It's an estimate, not a promise. ${x.C.bal > 0 ? `You'd still owe about ${about(x.C.bal)}.` : "The loan would be paid off on its regular schedule by then."}`);
       const yrs = [...new Set([1, 3, 5, 10, 15, 20, years])].sort((p, q) => p - q);
       tb.innerHTML = `<thead><tr><th>After</th><th>Pay it down</th><th>Lower payment</th><th>Keep it</th></tr></thead><tbody>
         ${yrs.map((y) => { const v = x.at(y); return `<tr${y === years ? ' class="strong"' : ""}><td>${y} year${y === 1 ? "" : "s"}</td><td>${sgn(Math.round(v.A))}</td><td>${sgn(Math.round(v.B))}</td><td>${sgn(Math.round(v.C))}</td></tr>`; }).join("")}</tbody>`;
       setExample(sec, [
         `Your loan: ${usd.format(owed)} at your ${pct(cur)} rate, ${+d.yrsLeft} years left, ${usd2(x.P)}/mo principal and interest. Amount: ${usd.format(amount)}.`,
         paid ? `Paying it down pays off the loan and invests the other ${usd.format(x.spare)}.` : `Lowering the payment: ${usd.format(x.left)} re-figured over the same years at the same rate, ${usd2(x.PB)}/mo, with a ${usd.format(fee)} fee${x.feeShort ? " paid from other money and not counted" : ""}.`,
-        `Invested money earns ${pct(ret, 2)} a year, added monthly. That's a guess, not a promise, and investments can lose value.`,
+        `Invested money earns ${pct(ret, 2)} a year, added monthly. That's an estimate, not a promise, and investments can lose value.`,
         "Property taxes, insurance, mortgage insurance, income taxes and any prepayment rules on your loan are left out."
       ]);
     };

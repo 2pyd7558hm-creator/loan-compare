@@ -55,12 +55,12 @@ siteVersion("bah", {
         ${selIn("VA funding fee", "fee", d, [[2.15, "First VA loan · 2.15%"], [3.3, "Used VA before · 3.3%"], [0, "Exempt · none"]], "A one-time VA fee, added to the loan here. With less than 5% down it's 2.15% the first time you use a VA loan and 3.3% after that. You don't pay it if you receive VA compensation for a service-connected disability, are on active duty with a Purple Heart, or in a few other cases.")}
         ${numIn("Interest rate", "rate", d, { suf: "%", step: 0.125, help: "x" })}
         ${termIn(d, [[30, "30 years"], [20, "20 years"], [15, "15 years"]])}
-        ${askSeg("How long until you might move?", "yrs", d, [[2, "2 yrs"], [3, "3 yrs"], [5, "5 yrs"], [7, "7 yrs"], [10, "10 yrs"]], "Your best guess at your next set of orders. A short stay leaves less time to build equity and earn back the cost of selling.")}
+        ${askSeg("How long until you might move?", "yrs", d, [[2, "2 yrs"], [3, "3 yrs"], [5, "5 yrs"], [7, "7 yrs"], [10, "10 yrs"]], "Your best estimate at your next set of orders. A short stay leaves less time to build equity and earn back the cost of selling.")}
         ${numIn("Property taxes", "tax", d, { suf: "% / yr", step: 0.05, help: "A year of property taxes as a percent of the price. It varies a lot by county and state." })}
         ${numIn("Homeowners insurance", "ins", d, { suf: "% / yr", step: 0.05, help: "A year of homeowners insurance as a percent of the price." })}
         ${numIn("HOA per month", "hoa", d, { pre: "$", step: 25, help: "Monthly homeowners association dues, if the home has them." })}
         ${numIn("Closing costs", "closing", d, { pre: "$", step: 100, help: "Lender fees, appraisal, title and recording. $4,800 is a rough estimate. The seller can agree to pay some or all of it." })}
-        ${numIn("Home value growth", "appr", d, { suf: "% / yr", step: 0.25, min: -10, help: "A guess. Home values can also fall: try 0% or a negative number to see what that does." })}
+        ${numIn("Home value growth", "appr", d, { suf: "% / yr", step: 0.25, min: -10, help: "An estimate. Home values can also fall: try 0% or a negative number to see what that does." })}
         ${numIn("Cost to sell", "sell", d, { suf: "% of price", step: 0.5, help: "Agents, title and other costs when you sell. 6% is a common estimate." })}
       </div>
       <div class="results-head"><h2>What your allowance could cover</h2></div>
@@ -247,7 +247,7 @@ siteVersion("reinvest", {
         ${numIn("One-time amount", "lump", d, { pre: "$", step: 500, help: "Optional: cash you keep by bringing less to closing, for example." })}
         ${askSeg("How long would you keep it up?", "yrs", d, [[5, "5 yrs"], [10, "10 yrs"], [15, "15 yrs"], [20, "20 yrs"], [30, "30 yrs"]], "Time does most of the work: growth earns its own growth.")}
         ${numIn("Savings account earns", "save", d, { suf: "% / yr", step: 0.25, help: "We start at 2%. Your bank's rate may be higher or lower." })}
-        ${numIn("Investments earn", "ret", d, { suf: "% / yr", step: 0.25, min: -10, help: "A guess, and never guaranteed. We start at 6%. Investments go up and down, so try a lower number too, even a negative one." })}
+        ${numIn("Investments earn", "ret", d, { suf: "% / yr", step: 0.25, min: -10, help: "An estimate, and never guaranteed. We start at 6%. Investments go up and down, so try a lower number too, even a negative one." })}
       </div>
       <div class="results-head"><h2>What it could grow to</h2></div>
       <div class="highlights" id="riHl"></div>

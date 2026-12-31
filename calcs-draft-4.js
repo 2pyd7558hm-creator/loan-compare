@@ -82,7 +82,7 @@ const COMMUTE = {
       const driveTxt = `${Math.abs(x.moreDrive) < 0.5 ? "the drive costs the same" : x.moreDrive > 0 ? `its drive costs ${monthly(x.moreDrive)} more` : `its drive costs ${monthly(-x.moreDrive)} less`}${valued ? ", counting your time" : ""}`;
       if (close) { head = "Home and drive together"; big = "It's close"; sub = `${houseTxt} and ${driveTxt}.`; }
       else if (x.net > 0) { head = x.saveHome > 0 ? "The farther home still saves about" : "The farther home comes out ahead by about"; big = monthly(x.net); sub = `a month. ${houseTxt} and ${driveTxt}.`; }
-      else if (x.saveHome > 0) { head = "The drive eats up the savings"; big = `${monthly(-x.net)} more`; sub = `to live farther out. ${houseTxt}, but ${driveTxt}.`; }
+      else if (x.saveHome > 0) { head = "The drive eats up the savings"; big = `${monthly(-x.net)} more`; sub = `Living farther out costs more each month. ${houseTxt}, but ${driveTxt}.`; }
       else { head = "The farther home costs more"; big = `${monthly(-x.net)} more`; sub = `a month. ${houseTxt} and ${driveTxt}.`; }
       const days = x.hoursMore / 24, dayTxt = (h) => { const n = Math.round(h / 24); return n >= 1 ? `about ${n} full day${n === 1 ? "" : "s"}` : "less than a full day"; };
       hl.innerHTML =
@@ -148,7 +148,7 @@ const COLLEGE = {
   label: "Buy a place while they're in college",
   title: () => "Buy a place for your college kid, or pay rent?",
   intro: () => "Rent for a few school years is money you don't get back. Owning has costs too, and you have to sell or keep the place afterward. See both side by side.",
-  note: `College place: compares rent for the school months with buying on a 30-year fixed loan, counting the down payment, closing costs, every monthly cost, roommate rent and what you'd get back from a sale at the end. Home value growth is a guess, not a promise. Income taxes, mortgage insurance and what your cash could have earned elsewhere are not included. ${NOT_ADVISOR}`,
+  note: `College place: compares rent for the school months with buying on a 30-year fixed loan, counting the down payment, closing costs, every monthly cost, roommate rent and what you'd get back from a sale at the end. Home value growth is an estimate, not a promise. Income taxes, mortgage insurance and what your cash could have earned elsewhere are not included. ${NOT_ADVISOR}`,
   blank: () => ({ newPrice: "", rentMo: "", downPct: 20, rate: "", mates: 1, mateRent: "", rentMos: 10, years: 4, appr: 3, sellPct: 6, closing: 4800, ti: TI_PCT, hoa: 0, upkeep: 1, vacMos: 2 }),
   ask: (d) => askCut(`We're thinking about buying a ${usd.format(+d.newPrice || 0)} place for our student instead of paying ${usd.format(+d.rentMo || 0)}/mo in rent. How would the loan work?`),
   mount(sec, d, changed) {
@@ -170,7 +170,7 @@ const COLLEGE = {
       </div>
       <div class="calc-head"><h2>Costs of owning</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. Prices can fall, especially over a few years. Try 0 or a negative number too." })}
+        ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. Prices can fall, especially over a few years. Try 0 or a negative number too." })}
         ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
         ${amtIn("Closing costs to buy", "closing", d, { step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
         ${amtIn("Taxes and insurance", "ti", d, { step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
@@ -199,14 +199,14 @@ const COLLEGE = {
       const g = x.evenAppr, gTxt = g === null ? "" : `${pct(Math.abs(Math.round(g * 10) / 10), 1)} a year`;
       hl.innerHTML =
         hlBox(close ? `Over ${yrs}` : x.diff > 0 ? `Owning costs less over ${yrs}` : `Renting costs less over ${yrs}`, close ? "It's close" : `About ${about(Math.abs(x.diff))} less`,
-          `Owning ${costWords(x.ownCost)}. Renting costs about ${about(x.rentCost)}. This assumes the home's value changes ${pct(+d.appr || 0, 1)} a year, which is a guess.`, "good",
+          `Owning ${costWords(x.ownCost)}. Renting costs about ${about(x.rentCost)}. This assumes the home's value changes ${pct(+d.appr || 0, 1)} a year, which is an estimate.`, "good",
           `Owning: the cash to buy, plus ${x.m} months of costs after roommate rent, minus what you'd get back from a sale. Renting: ${usd.format(+d.rentMo || 0)} times ${+d.rentMos} months times ${x.years} years. Under $3,000 apart, we call it close.`) +
         hlBox(x.out >= 0 ? "Your cost each month" : "Left over each month", monthly(Math.abs(x.out)),
-          `${x.out >= 0 ? "after roommate rent" : "roommate rent covers the costs"}. Rent would be ${monthly(+d.rentMo || 0)} for ${+d.rentMos} months a year.<br>${x.loan > 0 ? `Loan payment ${usd.format(x.pay)} at ${pct(rate)}, APR ${apr}` : "No loan needed"}`, "",
+          `${x.out >= 0 ? "That's after roommate rent" : "Roommate rent covers the costs"}. Rent would be ${monthly(+d.rentMo || 0)} for ${+d.rentMos} months a year.<br>${x.loan > 0 ? `Loan payment ${usd.format(x.pay)} at ${pct(rate)}, APR ${apr}` : "No loan needed"}`, "",
           `Owning costs ${monthly(x.mo)}: loan payment, taxes, insurance, upkeep and any HOA. Roommate rent averages ${monthly(x.mateIn)} over the year.${+d.mates > 0 && !(+d.mateRent > 0) ? " Add the rent each roommate would pay to count it." : ""}${+d.downPct < 20 && x.loan > 0 ? " With less than 20% down there is usually mortgage insurance too, which isn't counted." : ""}`) +
-        hlBox("Cash to buy", usd.format(x.cashIn), `${usd.format(x.down)} down and ${usd.format(+d.closing || 0)} in closing costs`) +
+        hlBox("Cash to buy", usd.format(x.cashIn), `That's ${usd.format(x.down)} down and ${usd.format(+d.closing || 0)} in closing costs.`) +
         hlBox(x.back >= 0 ? `You'd walk away with, after ${yrs}` : `You'd need to bring, after ${yrs}`, about(Math.abs(x.back)),
-          `Sale price about ${about(x.value)}, less selling costs and ${about(x.owed)} still owed.`) +
+          `That's a sale price of about ${about(x.value)}, less selling costs and ${about(x.owed)} still owed.`) +
         hlBox("Growth needed to break even", g === null ? "Outside our range" : Math.abs(g) < 0.05 ? "No change" : g > 0 ? `Up ${gTxt}` : `Down ${gTxt}`,
           g === null ? (x.diff > 0 ? "Owning comes out ahead even if the value fell 20% a year." : "Renting comes out ahead even if the value rose 20% a year.") : g < -0.05 ? "Owning and renting come out even if the value falls this much." : "Owning and renting come out even at this change in value.");
       const ys = [2, 3, 4, 5, 6];
@@ -216,7 +216,7 @@ const COLLEGE = {
         x.loan > 0 ? `${usd.format(x.loan)} loan on a ${usd.format(+d.newPrice)} place (${pct(+d.downPct || 0, 1)} down), 30-year fixed at the ${pct(rate)} rate you entered, ${usd2(x.pay)}/mo principal and interest. APR ${apr}, counting ${usd.format(LEND_FEES)} in lender fees.` : `The ${usd.format(+d.newPrice)} place is paid in cash, so there is no loan.`,
         `Owning: ${usd.format(x.cashIn)} to buy, taxes and insurance ${pct(+d.ti || 0, 2)} and upkeep ${pct(+d.upkeep || 0, 2)} of the price a year, HOA ${monthly(+d.hoa || 0)}. These are held flat.`,
         `Roommates: ${+d.mates} at ${monthly(+d.mateRent || 0)} each, with ${+d.vacMos} months a year empty. Rent for your student: ${monthly(+d.rentMo || 0)} for ${+d.rentMos} months a year, held flat.`,
-        `Sold after ${yrs}, with value changing ${pct(+d.appr || 0, 1)} a year (a guess, not a promise) and ${pct(+d.sellPct || 0, 1)} selling costs.`,
+        `Sold after ${yrs}, with value changing ${pct(+d.appr || 0, 1)} a year (an estimate, not a promise) and ${pct(+d.sellPct || 0, 1)} selling costs.`,
         "Left out: mortgage insurance, property management, income taxes and what your cash could have earned elsewhere."
       ]));
     };
@@ -258,7 +258,7 @@ const COBUY = {
   label: "Buying together: who puts in what?",
   title: () => "Buying together: who puts in what?",
   intro: () => "Two people, different down payments, maybe different shares of the monthly cost. See what each of you puts in, and three ways you could split the money when you sell.",
-  note: `Buying together: a 30-year fixed loan plus estimated property taxes, homeowners insurance and any HOA, then a sale after the years you pick. Home value growth is a guess, not a promise. Mortgage insurance, upkeep and income taxes are not included. This is not a legal agreement. ${NOT_ADVISOR}`,
+  note: `Buying together: a 30-year fixed loan plus estimated property taxes, homeowners insurance and any HOA, then a sale after the years you pick. Home value growth is an estimate, not a promise. Mortgage insurance, upkeep and income taxes are not included. This is not a legal agreement. ${NOT_ADVISOR}`,
   blank: () => ({ newPrice: "", downA: "", downB: "", rate: "", payA: 50, closing: 4800, ti: TI_PCT, hoa: 0, appr: 3, sellPct: 6, years: 5 }),
   ask: (d) => askCut(`Two of us want to buy a ${usd.format(+d.newPrice || 0)} home with ${usd.format(+d.downA || 0)} and ${usd.format(+d.downB || 0)} down. How does buying together work?`),
   mount(sec, d, changed) {
@@ -276,7 +276,7 @@ const COBUY = {
         ${amtIn("Closing costs to buy", "closing", d, { step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
         ${amtIn("Taxes and insurance", "ti", d, { step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
         ${numIn("HOA / mo", "hoa", d, { pre: "$", step: 10, help: "Monthly homeowners association dues. Use 0 if there are none." })}
-        ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. Try 0 or a negative number too." })}
+        ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. Try 0 or a negative number too." })}
         ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
       </div>
       ${RATE_ASK("what each of you would pay")}
@@ -309,10 +309,10 @@ const COBUY = {
       hl.innerHTML =
         hlBox(x.net >= 0 ? `If you sell after ${yrs}` : `If you sell after ${yrs}, you'd be short`, x.net >= 0 ? `About ${about(x.net)} to split` : `About ${about(-x.net)}`,
           `${x.net >= 0 ? "" : "That's money you'd have to bring to closing. "}${range}`, "good",
-          `Sale price about ${about(x.value)} if the value changes ${pct(+d.appr || 0, 1)} a year (a guess, not a promise), less ${pct(+d.sellPct || 0, 1)} selling costs and ${about(x.owed)} still owed on the loan.`) +
-        hlBox("Person 1 each month", monthly(x.moA), `${pct(pA, 1)} of ${monthly(x.mo)}. Up front: ${usd.format(x.upA)}.<br>${loanTxt}`, "",
+          `That's a sale price of about ${about(x.value)} if the value changes ${pct(+d.appr || 0, 1)} a year (an estimate, not a promise), less ${pct(+d.sellPct || 0, 1)} selling costs and ${about(x.owed)} still owed on the loan.`) +
+        hlBox("Person 1 each month", monthly(x.moA), `That's ${pct(pA, 1)} of ${monthly(x.mo)}, plus ${usd.format(x.upA)} up front.<br>${loanTxt}`, "",
           `Up front is the down payment plus this person's share of closing costs. The monthly cost is the loan payment, estimated taxes and insurance, and any HOA.`) +
-        hlBox("Person 2 each month", monthly(x.moB), `${pct(100 - pA, 1)} of ${monthly(x.mo)}. Up front: ${usd.format(x.upB)}.<br>${loanTxt}`, "",
+        hlBox("Person 2 each month", monthly(x.moB), `That's ${pct(100 - pA, 1)} of ${monthly(x.mo)}, plus ${usd.format(x.upB)} up front.<br>${loanTxt}`, "",
           `Over ${yrs}, Person 1 puts in about ${about(x.inA)} in all and Person 2 about ${about(x.inB)}.`);
       const cell = (v) => x.net >= 0 ? sgn(v) : v < 0 ? `bring ${usd.format(-v)}` : usd.format(v);
       tb.innerHTML = `<thead><tr><th>Ways to split</th><th>Person 1</th><th>Person 2</th></tr></thead><tbody>
@@ -323,7 +323,7 @@ const COBUY = {
       setExample(sec, estLines(d, [
         x.loan > 0 ? `${usd.format(x.loan)} loan on a ${usd.format(price)} home with ${usd.format(x.down)} down, 30-year fixed at the ${pct(rate)} rate you entered, ${usd2(x.pay)}/mo principal and interest. APR ${apr}, counting ${usd.format(LEND_FEES)} in lender fees.` : `The ${usd.format(price)} home is paid in cash, so there is no loan.`,
         `Taxes and insurance ${pct(+d.ti || 0, 2)} of the price a year and HOA ${monthly(+d.hoa || 0)}, held flat. Closing costs ${usd.format(+d.closing || 0)}, split like the monthly cost.`,
-        `Sold after ${yrs}, with value changing ${pct(+d.appr || 0, 1)} a year (a guess, not a promise) and ${pct(+d.sellPct || 0, 1)} selling costs.`,
+        `Sold after ${yrs}, with value changing ${pct(+d.appr || 0, 1)} a year (an estimate, not a promise) and ${pct(+d.sellPct || 0, 1)} selling costs.`,
         "Left out: mortgage insurance, upkeep, repairs, income taxes and any legal costs."
       ]));
     };
