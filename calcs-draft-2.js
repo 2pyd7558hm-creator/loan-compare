@@ -47,7 +47,7 @@ draftCalc("giftkids", {
   label: "Help one child now and keep it fair", rateKeys: ["rate"],
   title: () => "Help one child buy a home now, and keep it fair",
   intro: () => "See what a gift could do for your child today, whether your savings can spare it, and three ways families even things out later.",
-  note: "Gift and fairness: savings grow at the yearly rate shown, minus what you take out, and never go below zero. What's left later is your savings plus your home equity grown at the rate shown. Income taxes, care costs, debts and estate costs are not included. Growth is a guess, not a promise. " + NOT_ADVISOR,
+  note: "Gift and fairness: savings grow at the yearly rate shown, minus what you take out, and never go below zero. What's left later is your savings plus your home equity grown at the rate shown. Income taxes, care costs, debts and estate costs are not included. Growth is an estimate, not a promise. " + NOT_ADVISOR,
   blank: () => ({ gift: "", assets: "", newPrice: "", homeEq: "", kids: 2, own: "", rate: "", spend: 0, spendUp: 3, growth: 4, homeUp: 3, years: 20, givers: 2, getters: 1 }),
   ask: (d) => askCut(`I used your gift calculator. We may give one child ${usd.format(+d.gift || 0)} toward a ${usd.format(+d.newPrice || 0)} home. What does the loan need to see for a gift?`),
   mount(sec, d, changed) {
@@ -56,7 +56,7 @@ draftCalc("giftkids", {
       <div class="panel fields calc-in">
         ${numIn("Gift you're thinking about", "gift", d, { pre: "$", step: 5000, help: "Money you'd give your child toward a home, with no repayment expected." })}
         ${numIn("Your savings and investments", "assets", d, { pre: "$", step: 10000, help: "What you have saved today, before the gift. Leave out the home you live in." })}
-        ${numIn("Price of your child's home", "newPrice", d, { pre: "$", step: 5000, help: "The price of the home your child hopes to buy. A guess is fine." })}
+        ${numIn("Price of your child's home", "newPrice", d, { pre: "$", step: 5000, help: "The price of the home your child hopes to buy. An estimate is fine." })}
         ${amtIn("Their own down payment money", "own", d, { step: 1000, opt: true, help: "Optional. What your child can put down without your gift." })}
         ${numIn("Your home's value minus what you owe", "homeEq", d, { pre: "$", step: 10000, opt: true, help: "Optional. Your equity: what your home is worth, less any loans on it." })}
         ${askSeg("How many children do you have?", "kids", d, [[2, "2"], [3, "3"], [4, "4"], [5, "5"], [6, "6"]], "The number of people who would share what you leave, counting the one you're helping.")}
@@ -65,8 +65,8 @@ draftCalc("giftkids", {
       <div class="panel fields calc-in">
         ${numIn("What you take out of savings each year", "spend", d, { pre: "$", step: 1000, help: "What you spend from savings in a year, beyond your income. Use 0 if you don't take any out." })}
         ${numIn("That amount rises each year by", "spendUp", d, { suf: "%", step: 0.5, help: "Prices tend to go up over time. We start at 3%." })}
-        ${numIn("Savings grow each year by", "growth", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. We start at 4%. Try a lower number too." })}
-        ${numIn("Your home's value grows each year by", "homeUp", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. We start at 3%." })}
+        ${numIn("Savings grow each year by", "growth", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. We start at 4%. Try a lower number too." })}
+        ${numIn("Your home's value grows each year by", "homeUp", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. We start at 3%." })}
         ${askSeg("Who is giving?", "givers", d, [[1, "One of us"], [2, "Two of us"]], "Each giver has their own yearly gift amount for tax forms.")}
         ${askSeg("Who receives it?", "getters", d, [[1, "Just our child"], [2, "Our child and their partner"]], "Each person who receives a gift has their own yearly amount.")}
         ${numIn("Rate on your child's loan", "rate", d, { suf: "%", step: 0.125, help: RATE_HELP })}
@@ -111,7 +111,7 @@ draftCalc("giftkids", {
       const life = GIFTKIDS_LIFE * (+d.givers || 1);
       const form = !x.overLimit ? hlBox("Gift tax form", "Likely none", `Within the ${usd.format(x.limit)} that can be given this way in 2027. Ask a tax professional.`)
         : x.overLimit > life ? hlBox("Gift tax", "Ask a tax professional", `This is past the lifetime amount of ${usd.format(life)}, so tax may be owed.`)
-        : hlBox("Gift tax form", "Likely a form, not a bill", `${usd.format(x.overLimit)} over the ${usd.format(x.limit)} yearly amount for 2027. That usually means filing Form 709. Tax is generally not owed until gifts pass ${usd.format(GIFTKIDS_LIFE)} per giver in a lifetime. Ask a tax professional.`);
+        : hlBox("Gift tax form", "Likely a form, not a bill", `The gift is ${usd.format(x.overLimit)} over the ${usd.format(x.limit)} yearly amount for 2027. That usually means filing Form 709. Tax is generally not owed until gifts pass ${usd.format(GIFTKIDS_LIFE)} per giver in a lifetime. Ask a tax professional.`);
       hl.innerHTML = first + hlBox("Can you spare it?", `${usd.format(x.savingsNow)} left in savings`, `${lasts}`, "", "Savings minus the gift, then grown each year at your rate, minus what you take out. Health and care costs aren't counted. We look ahead up to 40 years.") + form;
       const row = (name, r) => `<tr><td>${name}</td><td>${usd.format(r.helped)}</td><td>${usd.format(r.others)}</td></tr>`;
       tb.innerHTML = `<thead><tr><th>Way to split</th><th>The child you help now inherits</th><th>Each other child inherits</th></tr></thead><tbody>
@@ -121,7 +121,7 @@ draftCalc("giftkids", {
         (x.estate <= 0 ? " On these numbers there is nothing left to split by then." : ` What's left to split after ${Y} years: about ${about(x.estate)}.`);
       setExample(sec, estLines(d, [
         x.loan1 > 0 || x.loan0 > 0 ? `Your child's loan: 30-year fixed at the ${pct(rate)} rate you entered. Without the gift ${usd.format(x.loan0)}, with it ${usd.format(x.loan1)}. APR counts ${usd.format(LEND_FEES)} in lender fees. Taxes, insurance and mortgage insurance are extra.` : "Their own money covers the price, so there is no loan.",
-        `Savings grow ${pct(+d.growth || 0, 2)} a year; you take out ${usd.format(+d.spend || 0)} the first year, rising ${pct(+d.spendUp || 0, 2)} a year. Home equity of ${usd.format(+d.homeEq || 0)} grows ${pct(+d.homeUp || 0, 2)} a year. Growth is a guess, not a promise.`,
+        `Savings grow ${pct(+d.growth || 0, 2)} a year; you take out ${usd.format(+d.spend || 0)} the first year, rising ${pct(+d.spendUp || 0, 2)} a year. Home equity of ${usd.format(+d.homeEq || 0)} grows ${pct(+d.homeUp || 0, 2)} a year. Growth is an estimate, not a promise.`,
         "Selling costs, income and estate taxes, debts, care costs and the cost of settling an estate are not included."
       ]));
     };
@@ -130,7 +130,7 @@ draftCalc("giftkids", {
   }
 }, {
   answer: "#gkHl", main: ["gift", "assets", "newPrice", "own", "homeEq", "spend", "kids", "rate"], empty: ["gift", "assets", "newPrice", "homeEq", "own"], req: ["gift", "assets", "newPrice"],
-  ph: { gift: "What you'd give", assets: "Before the gift", newPrice: "A guess is fine", own: "Optional", homeEq: "Optional" },
+  ph: { gift: "What you'd give", assets: "Before the gift", newPrice: "An estimate is fine", own: "Optional", homeEq: "Optional" },
   chips: (d) => [
     ["How does a gift letter work?", `We may give our child ${usd.format(+d.gift || 0)} for a down payment. What does the lender need for a gift letter?`],
     ["Gift or family loan?", "What is the difference for a mortgage between giving our child down payment money and lending it to them?"],
@@ -185,7 +185,7 @@ draftCalc("famloan", {
       <div class="panel fields calc-in">
         ${numIn("Amount you'd lend", "amount", d, { pre: "$", step: 5000, help: "What you'd borrow on your home equity line and pass along." })}
         ${askSeg("Paid back over how many years?", "years", d, [3, 5, 9, 10, 15, 20, 30].map((v) => [v, v + ""]), "How long they'd have to pay you back, with equal monthly payments.")}
-        ${numIn("Your HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: "The rate on your home equity line. It's variable, so it can change. A guess or an estimate is fine." })}
+        ${numIn("Your HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: "The rate on your home equity line. It's variable, so it can change. An estimate or an estimate is fine." })}
         ${numIn("What you'd charge", "famRate", d, { suf: "%", step: 0.125, opt: true, help: "The yearly rate your family member would pay you. Leave it blank to use your HELOC rate." })}
       </div>
       <div class="calc-head"><h2>Taxes, costs and what-ifs</h2></div>
@@ -225,9 +225,9 @@ draftCalc("famloan", {
       hl.innerHTML =
         hlBox("To break even", x.even === null ? "More than 25%" : `Charge about ${pct(x.even, 2)}`, say + (x.even > h && +d.bracket > 0 && !+d.deduct ? ` It's more than your ${pct(h, 3)} HELOC rate because the interest they pay you is usually taxed.` : ""), "good",
           "Break-even is the rate where their payments pay off your HELOC, interest, set-up costs and the tax on what you collect, with nothing left over. Your HELOC rate is held flat.") +
-        hlBox("Their payment to you", `${usd.format(x.P)}/mo`, `for ${years} years at ${rt}. Your HELOC: ${pct(h, 3)} variable · APR ${pct(h, 3)}`) +
-        hlBox("IRS minimum for a loan this long", pct(x.min, 2), `For loans made January 2027. It changes monthly. ${irs}`) +
-        hlBox(`If your HELOC goes up ${rise} point${rise === 1 ? "" : "s"}`, up, `at ${pct(h + rise, 3)} the whole time, with them still paying ${rt}`);
+        hlBox("Their payment to you", `${usd.format(x.P)}/mo`, `They'd pay that for ${years} years at ${rt}. Your HELOC: ${pct(h, 3)} variable · APR ${pct(h, 3)}`) +
+        hlBox("IRS minimum for a loan this long", pct(x.min, 2), `That's for loans made in January 2027. It changes monthly. ${irs}`) +
+        hlBox(`If your HELOC goes up ${rise} point${rise === 1 ? "" : "s"}`, up, `That's at ${pct(h + rise, 3)} the whole time, with them still paying ${rt}.`);
       const row = (name, r, cls = "") => r ? `<tr${cls}><td>${name}</td><td>${pct(r.rate, 2)}</td><td>${usd.format(r.P)}/mo</td><td>${famloanEndTxt(r.end)}</td></tr>` : "";
       tb.innerHTML = `<thead><tr><th></th><th>Rate</th><th>Their payment</th><th>Where you end up</th></tr></thead><tbody>
         ${row("IRS minimum", x.atMin)}${row("Matching your HELOC rate", x.atHeloc)}${row("Break-even", x.atEven)}${row("Your rate", { rate: x.rate, P: x.P, end: x.end }, ' class="strong"')}</tbody>`;
@@ -280,14 +280,14 @@ draftCalc("inherited", {
   label: "We inherited a house", rateKeys: ["rate"],
   title: () => "We inherited a house. Keep it, rent it, sell it, or buy the others out?",
   intro: () => "This can be a lot to sort through, especially while you're grieving. There's no rush to decide here. These numbers lay the choices side by side.",
-  note: "Inherited house: selling takes off the selling costs and any loan, then splits what's left evenly. A buyout is a new 30-year loan for the old balance, the others' shares of value minus what's owed, and closing costs. Rent is kept flat. Income taxes, probate and repairs beyond the rental percent are not included. Home growth and returns are guesses, not a promise. " + NOT_ADVISOR,
+  note: "Inherited house: selling takes off the selling costs and any loan, then splits what's left evenly. A buyout is a new 30-year loan for the old balance, the others' shares of value minus what's owed, and closing costs. Rent is kept flat. Income taxes, probate and repairs beyond the rental percent are not included. Home growth and returns are estimates, not a promise. " + NOT_ADVISOR,
   blank: () => ({ value: "", owed: 0, owners: 2, rent: "", curRate: "", yrsLeft: "", rate: "", sellPct: 6, concede: "", coCosts: COST_CO, opex: 25, ti: TI_PCT, appr: 3, ret: 5, years: 10 }),
   ask: (d) => askCut(`We inherited a home worth about ${usd.format(+d.value || 0)}${+d.owed > 0 ? ` with ${usd.format(+d.owed)} still owed` : ""}. What would it take for one of us to keep it with a new loan?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
       <div class="calc-head"><h2>The house</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("What it's worth today", "value", d, { pre: "$", step: 5000, help: "A best guess is fine. An appraisal or an agent's opinion can tell you more." })}
+        ${numIn("What it's worth today", "value", d, { pre: "$", step: 5000, help: "A best estimate is fine. An appraisal or an agent's opinion can tell you more." })}
         ${numIn("Still owed on it", "owed", d, { pre: "$", step: 1000, help: "Any mortgage or home equity line left on the house. Use 0 if it's paid off." })}
         ${numIn("Rate on that loan", "curRate", d, { suf: "%", step: 0.125, help: "This is your existing loan, not a rate we're offering. The statement shows it." })}
         ${numIn("Years left on it", "yrsLeft", d, { suf: "years", step: 1, help: "How many years of payments are left. The servicer or statement can tell you." })}
@@ -302,7 +302,7 @@ draftCalc("inherited", {
         ${amtIn("Closing costs on a new loan", "coCosts", d, { step: 100, help: "A rough figure for a buyout loan, added to the loan." })}
         ${amtIn("Rental expenses", "opex", d, { step: 1, help: "Empty months, repairs and a manager. We start at 25% of rent." })}
         ${amtIn("Taxes and insurance / yr", "ti", d, { step: 0.05, help: "Property taxes and homeowners insurance together. They can change after a home changes hands." })}
-        ${numIn("Home value grows each year by", "appr", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. We start at 3%." })}
+        ${numIn("Home value grows each year by", "appr", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. We start at 3%." })}
         ${numIn("Sale cash could earn each year", "ret", d, { suf: "%", step: 0.5, min: -10, help: "What the money could earn if you sell and set it aside. Never guaranteed." })}
       </div>
       ${RATE_ASK("what keeping it could cost")}
@@ -330,21 +330,21 @@ draftCalc("inherited", {
       const x = inheritedAt(d), Y = +d.years, mine = owners > 1 ? "your share" : "you";
       const assumed = x.assumedPay ? ` We don't know the old loan's payment, so we figured it at ${pct(rate)} over 30 years. Add its rate and years left for a closer number.` : "";
       const answer = x.sellShare >= 0
-        ? hlBox("Sell it", `Selling gives you about ${about(x.sellShare)} now`, `${owners > 1 ? `Your share, split ${owners} ways, after` : "After"} ${sellCostTxt(d, value)}${owed > 0 ? ", and paying off the loan" : ""}. Before any taxes or estate costs.`, "good")
+        ? hlBox("Sell it", `Selling gives you about ${about(x.sellShare)} now`, `${owners > 1 ? `That's your share, split ${owners} ways, after` : "That's after"} ${sellCostTxt(d, value)}${owed > 0 ? ", and paying off the loan" : ""}. Taxes and estate costs aren't counted.`, "good")
         : hlBox("Sell it", `Selling would come up about ${about(-x.sellShare)} short`, `The loan and selling costs add up to more than the home would bring${owners > 1 ? ". This is your share of the gap" : ""}. An attorney can tell you who would owe it.`, "good");
       let keep;
       if (x.buy) {
         const b = x.buy;
         const big = b.ltv > 100 ? " The loan would be more than the home is worth, so it would need cash in." : b.ltv > 80 ? " A loan this size may need mortgage insurance or some cash in. Mortgage insurance isn't counted here." : "";
         keep = hlBox(owners === 2 ? "Buy the other person out" : "Buy the others out", `${usd.format(b.mo)}/mo`,
-          `${usd.format(b.pay)} loan payment at ${pct(rate)} · APR ${b.loan > +d.coCosts ? aprTxt(aprFixed(b.loan, rate, 30, +d.coCosts || 0)) : "–"}, plus taxes and insurance. ${b.each > 0 ? `${owners === 2 ? "The other person gets" : "Each of the others gets"} about ${about(b.each)}.` : "There is no equity to pay out on these numbers."}${big}`, "",
+          `That's a ${usd.format(b.pay)} loan payment at ${pct(rate)} · APR ${b.loan > +d.coCosts ? aprTxt(aprFixed(b.loan, rate, 30, +d.coCosts || 0)) : "–"}, plus taxes and insurance. ${b.each > 0 ? `${owners === 2 ? "The other person gets" : "Each of the others gets"} about ${about(b.each)}.` : "There is no equity to pay out on these numbers."}${big}`, "",
           `A new 30-year loan of ${usd.format(b.loan)}: ${usd.format(owed)} still owed, ${usd.format(b.others)} for the others and ${usd.format(+d.coCosts || 0)} in closing costs. Their shares use the full value with no selling costs taken off. Your family may agree on something else.`);
       } else keep = hlBox("Live in it", `${usd.format(x.live.mo)}/mo`, `${owed > 0 ? "The current loan payment plus taxes and insurance." : "Taxes and insurance. No loan payment."} Upkeep and utilities are extra.${assumed}`);
       const rentBox = x.rent ? hlBox("Rent it out", `${inheritedMo(x.rent.share)}`,
-        `${x.rent.share < 0 ? `It costs ${owners > 1 ? "each of you" : "you"} money each month.` : `${owners > 1 ? "Your share" : "Yours"} each month, before income taxes.`} After ${Y} years: ${sgn(x.rent.end)} for ${mine}, compared with ${sgn(x.sellEnd)} from selling now.${assumed}`, "",
+        `${x.rent.share < 0 ? `It costs ${owners > 1 ? "each of you" : "you"} money each month.` : `That's ${owners > 1 ? "your share" : "yours"} each month, before income taxes.`} After ${Y} years it comes to ${sgn(x.rent.end)} for ${mine}, compared with ${sgn(x.sellEnd)} from selling now.${assumed}`, "",
         `Rent less ${pct(+d.opex || 0, 0)} for expenses, less taxes, insurance and any loan payment. After ${Y} years adds up that cash and what you'd keep from selling then. Rent is kept flat.`) : "";
       hl.innerHTML = answer + keep + rentBox +
-        hlBox(`Sell and save it, ${Y} years`, sgn(x.sellEnd), x.sellShare > 0 ? `if your ${about(x.sellShare)} earned ${pct(+d.ret || 0, 2)} a year. Not guaranteed.` : "There would be no sale cash to set aside.");
+        hlBox(`Sell and save it, ${Y} years`, sgn(x.sellEnd), x.sellShare > 0 ? `That's if your ${about(x.sellShare)} earned ${pct(+d.ret || 0, 2)} a year. It's not guaranteed.` : "There would be no sale cash to set aside.");
       const row = (name, mo, now, later) => `<tr><td>${name}</td><td>${mo}</td><td>${now}</td><td>${later}</td></tr>`;
       tb.innerHTML = `<thead><tr><th></th><th>Each month</th><th>Cash today</th><th>After ${Y} years</th></tr></thead><tbody>
         ${row("Sell now", "Nothing", `${sgn(x.sellShare)} to ${mine}`, `${sgn(x.sellEnd)} saved`)}
@@ -363,7 +363,7 @@ draftCalc("inherited", {
   }
 }, {
   answer: "#ihHl", main: ["value", "owed", "curRate", "yrsLeft", "owners", "rent", "rate"], empty: ["value", "rent", "curRate", "yrsLeft"], req: ["value"],
-  ph: { value: "Your best guess", rent: "Optional", curRate: "From the statement", yrsLeft: "Years" },
+  ph: { value: "Your best estimate", rent: "Optional", curRate: "From the statement", yrsLeft: "Years" },
   chips: (d) => [
     ["How does a buyout loan work?", `We inherited a home worth about ${usd.format(+d.value || 0)}. How does a loan to buy out the other heirs work?`],
     ["When can we borrow on it?", "We inherited a house. What has to happen with the title or estate before we can get a loan on it?"],

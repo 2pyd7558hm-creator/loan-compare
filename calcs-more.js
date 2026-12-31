@@ -118,7 +118,7 @@ const REINVEST = {
       <div class="panel fields calc-in">
         ${numIn("Saved each month", "monthly", d, { pre: "$", step: 25, help: "For example, how much lower one loan's payment is than another's." })}
         ${numIn("One-time amount (optional)", "lump", d, { pre: "$", step: 500, help: "For example, cash you keep by choosing a loan with less due at closing." })}
-        ${numIn("Yearly return", "ret", d, { suf: "% / yr", step: 0.25, min: -10, help: "A guess. We start at 6%. A savings account pays less; long-term stock returns have averaged more, with ups and downs." })}
+        ${numIn("Yearly return", "ret", d, { suf: "% / yr", step: 0.25, min: -10, help: "An estimate. We start at 6%. A savings account pays less; long-term stock returns have averaged more, with ups and downs." })}
         <div class="f"><span class="lab">Highlight</span>${segIn("yrs", d, [5, 10, 15, 20, 30], "yrs")}<input type="hidden" data-k="yrs"></div>
       </div>
       <div class="highlights" id="riHl"></div>

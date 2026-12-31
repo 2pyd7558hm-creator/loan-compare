@@ -80,7 +80,7 @@ window.DRAFT_TAG = "Draft for David and Stephanie · not a rate quote"; // the s
 
 // Made-up numbers for the "filled in" links on drafts.html (&sample=1), typed into the boxes the way a person would
 const DRAFT_SAMPLES = {
-  moveup: { value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 120000, newPrice: 750000, helocRate: 8.5, rate: 7.375 },
+  moveup: { what: "kitchen", back: 60, value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 120000, newPrice: 750000, helocRate: 8.5, rate: 7.375 },
   adu: { value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 165000, rent: 1700, helocRate: 8.5 },
   proceeds: { value: 600000, owed: 300000, owed2: 20000, paid: 380000, improve: 40000 },
   giftkids: { gift: 100000, assets: 900000, newPrice: 450000, own: 22500, homeEq: 500000, spend: 30000, rate: 7.375 },
@@ -113,4 +113,15 @@ const CONCEDE_MAX = 6;
 const concedePct = (d) => Math.min(CONCEDE_MAX, Math.max(0, +d.concede || 0));
 const concedeIn = (d, more = "") => amtIn("Seller concessions", "concede", d, { step: 0.5, opt: true, help: `Optional, up to ${CONCEDE_MAX}%. Money you agree to give your buyer from the sale, such as help with their closing costs or a lower rate. It's on top of the selling costs above. The buyer's loan sets the limit. With less than 10% down, many conventional loans stop at 3%.${more}` });
 // "6% selling costs", plus the concessions and what they come to when there are any
+// Amounts on a results card, one line each: name on the left, amount on the right, a rate and its APR in small text under the name
+const parts = (rows) => `<span class="mu-parts">${rows.filter(Boolean).map(([k, v, small]) => `<span><span>${k}${small ? `<small>${small}</small>` : ""}</span><b>${v < 0 ? "−" : ""}${usd.format(Math.abs(Math.round(v)))}</b></span>`).join("")}</span>`;
+// A "Change…" link on a results card (class br-sell, data-to = the box) opens every box and lands on that one
+function moreLink(sec) {
+  sec.querySelector(".highlights").addEventListener("click", (e) => {
+    const b = e.target.closest(".br-sell"); if (!b) return;
+    sec.querySelector(".c-more")?.click();
+    const box = sec.querySelector(`input[data-k="${b.dataset.to || "sellPct"}"]`); if (!box) return;
+    setTimeout(() => { showSpot(box.closest("label") || box); box.focus({ preventScroll: true }); box.select(); }, 80);
+  });
+}
 const sellCostTxt = (d, value) => `${pct(+d.sellPct || 0, 2)} selling costs${concedePct(d) > 0 ? ` and ${pct(concedePct(d), 2)} seller concessions (${usd.format(value * concedePct(d) / 100)})` : ""}`;

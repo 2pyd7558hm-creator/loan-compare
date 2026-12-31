@@ -796,6 +796,7 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
 .mu-parts { display: block; margin: 8px 0; border-top: 1px solid var(--line, #d5dfe3); }
 .mu-parts > span { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line, #d5dfe3); }
 .mu-parts b { white-space: nowrap; }
+.mu-parts small { display: block; font-size: .86em; color: var(--muted, #55606a); }
 .br-sell { display: block; margin-top: 4px; padding: 4px 0; border: 0; background: none; font: inherit; color: var(--teal-dark, #0d7f80); text-decoration: underline; cursor: pointer; text-align: left }
 @media print { .br-sell { display: none } }
 .charts.one { grid-template-columns: minmax(0, 760px) }
@@ -3857,22 +3858,22 @@ render();
 </script>
 
 <script src="commas.js?v=20261231a"></script>
-<script src="calcs.js?v=20261231d"></script>
+<script src="calcs.js?v=20261231e"></script>
 <script src="calcs-files.js?v=20261231a"></script>
-<script src="calcs-site.js?v=20261231b"></script>
+<script src="calcs-site.js?v=20261231c"></script>
 <script src="calcs-site2.js?v=20261231a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
 <script src="compact.js?v=20261231e"></script>
-<script src="calcs-points.js?v=20261210a"></script>
-<script src="calcs-more.js?v=20261216a"></script>
-<script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231i"></script>
+<script src="calcs-points.js?v=20261231a"></script>
+<script src="calcs-more.js?v=20261231a"></script>
+<script src="calcs-site4.js?v=20261231a"></script>
+<script src="calcs-site5.js?v=20261231j"></script>
 <script>
 /* Draft calculators (calcs-draft-*.js, listed on drafts.html): only loaded when the address asks for one by name, never on client links or tool=all */
 (function () {
   var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4, parents: 5 };
   var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
-  if (n) document.write('<script src="calcs-draft-base.js?v=20261231j"><\/script><script src="calcs-draft-' + n + '.js?v=20261231j"><\/script>');
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231l"><\/script><script src="calcs-draft-' + n + '.js?v=20261231l"><\/script>');
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -7359,7 +7360,7 @@ onScrollLayout();
 <script src="road.js?v=20261222b"></script>
 <script src="my-version.js?v=20261231c"></script>
 <script src="compare-homes.js?v=20261231c"></script>
-<script src="decide-together.js?v=20261222g"></script>
+<script src="decide-together.js?v=20261231a"></script>
 <script>
 /* ---- Calculator header art: the house draws itself in one line as the page opens ----
    Uses the hosted "Night" mountain art (same file as the background) with the website's own draw-on timing.

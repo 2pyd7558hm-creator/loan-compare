@@ -27,7 +27,7 @@ const PARENTS = {
   label: "Buy a home for your parents",
   title: () => "Buy a home for your parents?",
   intro: () => "The home you buy for your parents may count as a main home if they live there, even if you live somewhere else. See what it could take.",
-  note: `Home for your parents: a 30-year fixed loan plus estimated property taxes, homeowners insurance, upkeep, any HOA and estimated mortgage insurance under 20% down. The comparison counts the cash to buy, every monthly cost and what you'd get back from a sale. Home value growth is a guess, not a promise. Income taxes, care costs and what your cash could have earned elsewhere are not included. How a loan treats the home depends on the loan, your parents' situation and the property. ${NOT_ADVISOR}`,
+  note: `Home for your parents: a 30-year fixed loan plus estimated property taxes, homeowners insurance, upkeep, any HOA and estimated mortgage insurance under 20% down. The comparison counts the cash to buy, every monthly cost and what you'd get back from a sale. Home value growth is an estimate, not a promise. Income taxes, care costs and what your cash could have earned elsewhere are not included. How a loan treats the home depends on the loan, your parents' situation and the property. ${NOT_ADVISOR}`,
   blank: () => ({ newPrice: "", downPct: 5, rate: "", alone: 1, nowRent: "", theyPay: "", years: 7, appr: 3, sellPct: 6, closing: 4800, ti: TI_PCT, upkeep: 1, hoa: 0 }),
   ask: (d) => askCut(`I'd like to buy a ${usd.format(+d.newPrice || 0)} home for my parents to live in. Could it count as a main home, and how much down would I need?`),
   mount(sec, d, changed) {
@@ -46,7 +46,7 @@ const PARENTS = {
       </div>
       <div class="calc-head"><h2>Costs of owning</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "A guess, not a promise. Prices can fall. Try 0 or a negative number too." })}
+        ${numIn("Home value growth / yr", "appr", d, { suf: "%", step: 0.5, min: -10, help: "An estimate, not a promise. Prices can fall. Try 0 or a negative number too." })}
         ${amtIn("Commissions and selling costs", "sellPct", d, { step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
         ${amtIn("Closing costs to buy", "closing", d, { step: 100, help: "Lender fees, appraisal, title and recording. This is a rough estimate." })}
         ${amtIn("Taxes and insurance", "ti", d, { step: 0.05, help: "Property taxes plus homeowners insurance, as a share of the price each year. It's an estimate." })}
@@ -77,12 +77,12 @@ const PARENTS = {
       const loanTxt = x.loan > 0 ? `Loan payment ${usd.format(x.pay)} at ${pct(rate)}${x.apr ? `, APR ${aprTxt(x.apr)}` : ""}` : "No loan needed";
       const low = x.loan > 0 && +d.downPct < PAR_MIN.main, big = x.loan > CLL_BASE;
       hl.innerHTML =
-        hlBox(x.out >= 0 ? "Your cost each month" : "Left over each month", monthly(Math.abs(x.out)), `${x.help > 0 ? `after the ${monthly(x.help)} your parents would pay` : "for the whole home"}.<br>${loanTxt}`, "good",
+        hlBox(x.out >= 0 ? "Your cost each month" : "Left over each month", monthly(Math.abs(x.out)), `${x.help > 0 ? `That's after the ${monthly(x.help)} your parents would pay` : "That's for the whole home"}.<br>${loanTxt}`, "good",
           `The home costs ${monthly(x.mo)}: loan payment, taxes, insurance, upkeep${+d.hoa > 0 ? ", HOA" : ""}${x.mi > 0 ? ` and about ${monthly(x.mi)} of mortgage insurance. That insurance is an estimate for good credit and usually comes off later` : ""}.`) +
         hlBox("Could it count as a main home?", alone === 1 ? "It may" : alone === 2 ? "It may, on some loans" : "Let's find out",
           alone === 1 ? "When a parent can't work or can't qualify alone, some loans treat the home as if you lived there." : alone === 2 ? "Some loans only ask that your parents live there. Others also need them to be unable to qualify alone. Your parents might also buy it themselves, or with you on the loan." : "Some loans only ask that your parents live there. Others look at whether they could qualify alone. We can look at that with you.") +
-        hlBox("Cash to buy", usd.format(x.cashIn), `${usd.format(x.down)} down and ${usd.format(+d.closing || 0)} in closing costs${low ? `<br><b>${pct(PAR_MIN.main, 1)} down is a more usual starting point</b> when you're buying for them.` : ""}${big ? "<br>This loan is above the standard limit in most counties, so the down payment may differ." : ""}`) +
-        hlBox(x.back >= 0 ? `Yours if you sold after ${yrs}` : `You'd need to bring after ${yrs}`, about(Math.abs(x.back)), `Sale price about ${about(x.value)}, less selling costs and ${about(x.owed)} still owed. Growth is a guess.`) +
+        hlBox("Cash to buy", usd.format(x.cashIn), `That's ${usd.format(x.down)} down and ${usd.format(+d.closing || 0)} in closing costs.${low ? `<br><b>${pct(PAR_MIN.main, 1)} down is a more usual starting point</b> when you're buying for them.` : ""}${big ? "<br>This loan is above the standard limit in most counties, so the down payment may differ." : ""}`) +
+        hlBox(x.back >= 0 ? `Yours if you sold after ${yrs}` : `You'd need to bring after ${yrs}`, about(Math.abs(x.back)), `That's a sale price of about ${about(x.value)}, less selling costs and ${about(x.owed)} still owed. Growth is an estimate.`) +
         (x.nowCost > 0 ? hlBox(`Compared with their rent, ${yrs}`, close ? "It's close" : `${about(Math.abs(x.diff))} ${x.diff > 0 ? "less" : "more"} to own`,
           `Owning ${x.ownCost >= 0 ? `costs about ${about(x.ownCost)}` : `leaves you about ${about(-x.ownCost)} ahead`}. Rent costs about ${about(x.nowCost)}.`, "",
           `Owning: the cash to buy, plus ${x.m} months of costs, minus what you'd get back from a sale. This is for the whole family, so what your parents pay you isn't counted as savings. Rent is held flat. Under $3,000 apart, we call it close.`) : "");
@@ -96,7 +96,7 @@ const PARENTS = {
         x.loan > 0 ? `${usd.format(x.loan)} loan on a ${usd.format(price)} home (${pct(+d.downPct || 0, 1)} down), 30-year fixed at the ${pct(rate)} rate you entered, ${usd2(x.pay)}/mo principal and interest.${x.apr ? ` APR ${aprTxt(x.apr)}, counting ${usd.format(LEND_FEES)} in lender fees${x.mi > 0 ? " and mortgage insurance" : ""}.` : ""}` : `The ${usd.format(price)} home is paid in cash, so there is no loan.`,
         x.mi > 0 ? `Mortgage insurance: ${pct(x.miPct, 2)} of the loan a year, ${usd2(x.mi)}/mo for ${x.miMonths} months. It's an estimate for good credit.` : "No mortgage insurance is counted.",
         `Taxes and insurance ${pct(+d.ti || 0, 2)} and upkeep ${pct(+d.upkeep || 0, 2)} of the price a year, HOA ${monthly(+d.hoa || 0)}. These are held flat.`,
-        `Sold after ${yrs}, with value changing ${pct(+d.appr || 0, 1)} a year (a guess, not a promise) and ${pct(+d.sellPct || 0, 1)} selling costs.`,
+        `Sold after ${yrs}, with value changing ${pct(+d.appr || 0, 1)} a year (an estimate, not a promise) and ${pct(+d.sellPct || 0, 1)} selling costs.`,
         "Smallest down payments are for a one-unit home and a qualified buyer. FHA at 3.5% down needs a 580 score or higher, and has its own mortgage insurance.",
         "Left out: income taxes, care costs and what your cash could have earned elsewhere."
       ]));
