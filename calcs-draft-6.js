@@ -116,7 +116,7 @@ const VADEBT = {
           <div id="vdReady"><label class="vd-tick"><input type="checkbox" id="vdShow"> Include my total debts and payments</label>
           <textarea id="vdMsg" rows="16" readonly aria-label="Message for your real estate agent"></textarea>
           <div class="actions"><button type="button" class="btn primary" id="vdCopy">Copy the message</button><a class="btn" id="vdMail" href="#">Email it</a><span id="vdOk" role="status"></span></div>
-          <p class="hint">Send this message, not the link to this page. The link has your debts and income in it.</p></div></div></details>
+          <p class="hint">Or use "Send to my agent" under your results. It makes a page your agent can read, and you pick what's on it.</p></div></div></details>
         <details class="good-know"><summary>Good to know</summary><ul>
           <li>Passing these checks doesn't mean you're approved. A lender also looks at your credit, your job and the money you have left to live on.</li>
           <li>The 4% also has to cover anything extra the seller gives you, such as your VA funding fee, prepaid insurance or a temporary rate buydown. Your normal closing costs don't count toward it.</li>
@@ -170,6 +170,8 @@ const VADEBT = {
       $q("#vdSeller").innerHTML = `${parts([["Sale price", p.P], ["Selling costs", -p.costs, `${pct(+d.sellPct || 0, 2)} of the price`], p.W > 0 && ["Buyer's debts", -p.W], p.cc > 0 && ["Buyer's closing costs", -p.cc], p.sellerFee > 0 && ["Buyer's VA funding fee", -p.sellerFee], ["The seller keeps", p.net]])}<p>A plain ${U(ask)} offer would leave the seller ${U(ask - now.costs)}. This is before their own mortgage and other costs, which are the same either way.</p>`;
       // The agent's message, once the offer itself works
       const can = !bad && !none; $q("#vdReady").hidden = !can; $q("#vdWait").textContent = can ? "It has the offer and what the seller pays. It leaves out your list of debts and your income." : none ? "Switch on at least one debt and we'll write it for you." : "We'll write it once the offer is within the 4% limit and the appraisal.";
+      if (can) sec._out = { offer: [p.P, ask], credit: [p.W], cc: p.cc > 0 ? [p.cc] : null, fee: p.sellerFee > 0 ? [p.sellerFee] : null, appr: [Math.max(p.P, Math.ceil(p.used / (VA_CAP / 100) / 100) * 100)], net: [p.net, +d.sellPct || 0, ask, ask - now.costs], loan: [1],
+        debts: [p.W + p.leftBal], dpay: [p.gone + p.kept], income: +d.income > 0 ? [+d.income] : null, pay: has && x.apr ? [p.house, p.pi, rate, x.apr, p.loan, p.down / p.P * 100, est || (d.est && d.est.rate) ? 1 : 0] : null }; // "Send to my agent"
       const L = ["Hi, I'd like to talk about an offer using my VA loan, with the seller paying off some of my debts at closing.", "", `Asking price: ${U(ask)}`, `Offer price: ${U(p.P)}`, `Seller pays toward my debts: ${U(p.W)}`, p.cc > 0 && `Seller pays toward my closing costs: ${U(p.cc)}`, p.sellerFee > 0 && `Seller pays my VA funding fee: about ${U(p.sellerFee)}`,
         $q("#vdShow").checked && `My debts: ${U(p.W + p.leftBal)} in all, ${U(p.gone + p.kept)} a month`, "",
         `What the seller keeps: about ${U(p.net)} after ${pct(+d.sellPct || 0, 2)} selling costs. A plain ${U(ask)} offer would leave about ${U(ask - now.costs)}.`, `Appraisal: the home needs to appraise for at least ${U(Math.max(p.P, Math.ceil(p.used / (VA_CAP / 100) / 100) * 100))}.`,

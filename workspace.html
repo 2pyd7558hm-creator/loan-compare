@@ -1521,6 +1521,16 @@ body:not(.embed) .intro .top-print { background: transparent; border-color: var(
 body:not(.embed) .intro .top-print:hover { background: rgba(60,192,193,.18) }
 @media (max-width: 560px) { .top-print { float: none; margin: 0 0 12px } }
 @media print { .top-print { display: none !important } }
+/* Send to my agent / my child (send-results.js) */
+#sendBtn[hidden], #sendOther[hidden] { display: none !important } #sendOther { justify-self: start; min-height: 44px; padding-inline: 0; font-size: 15px }
+#sendBox h3 { font-size: 21px } #sendBox h3:focus { outline: none } #sLines, #sPast, #sGo { display: grid; gap: 12px } #sLines:empty, #sPast:empty, #sGo:empty, #sTs:empty { display: none }
+.s-card { background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px } #sendBox .s-k { font-size: 14px; font-weight: 700; color: var(--brand-deep) } #sendBox .s-off .s-k { color: #6b4a12 }
+.s-line { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 16px; font-weight: 400; color: var(--ink, #1B2A3A) } .s-k + .s-line { border-top: 0 } label.s-line { cursor: pointer }
+.s-line input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--brand-deep) } .s-line span { flex: 1; min-width: 0 } .s-line b { text-align: right; max-width: 48% } .s-line small { display: block; font-size: 14px; color: var(--muted) } .s-line:has(input:disabled) { opacity: .55 }
+#sendBox .s-never { padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px } #sendBox .s-warn { padding: 12px 14px; border-radius: 14px; background: #fff4dd; color: #4d3608; font-size: 15px }
+.s-see summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; color: var(--brand-deep) } .s-see .sp { max-width: 460px; margin: 4px auto 8px; border-radius: 22px; border: 1px solid var(--line) }
+.s-made { display: grid; gap: 12px; background: #E6F7F7; border-radius: 16px; padding: 14px 16px } #sendBox .s-made p { color: #1B2A3A; font-size: 16px } .s-made a.btn { text-decoration: none } #sendBox #sWho [hidden], #sWho[hidden], #sNote[hidden], #sTs[hidden] { display: none } #sClose { justify-self: start }
+@media (max-width: 600px) { #sWho label:last-child { grid-column: 1 / -1 } .s-made .btn { flex: 1 1 40%; justify-content: center } .s-line .btn { padding-inline: 12px } }
 /* Share & present box (opens under the toolbar) */
 body:not(.embed) #hubSec { isolation: isolate }
 .share-btn { display: inline-flex; align-items: center; gap: 7px; background: var(--navy); border-color: var(--navy); color: #fff }
@@ -2344,14 +2354,18 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <div class="ns-btns">
       <button class="btn primary big newsite-only" id="askBtn" type="button" aria-expanded="false" aria-controls="chatBox"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Let's chat about it</button>
       <button class="btn primary big public-btn" id="talkBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="bt">Talk this over with Stephanie</span></button>
-      <button class="btn outline big public-btn" id="linkBtn" type="button" title="Copy a link to my numbers"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="bt">Copy a link to my numbers</span></button>
+      <button class="btn outline big public-btn" id="sendBtn" type="button" hidden aria-expanded="false" aria-controls="sendBox"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="bt">Send to my agent</span></button>
+      <button class="btn outline big public-btn" id="linkBtn" type="button" title="Save a link for myself"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="bt">Save a link for myself</span></button>
       <button class="btn outline big" id="printBtn" type="button" title="Print or save as PDF"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="bt">Print or save as PDF</span></button>
     </div>
+    <button class="btn link public-btn" id="sendOther" type="button" hidden aria-expanded="false" aria-controls="sendBox">Send to someone else</button>
     <span class="status" id="linkStatus"></span><input type="text" id="linkOut" readonly hidden aria-label="Link to your numbers">
     <div class="talk chat-box" id="chatBox" hidden>
       <div class="cb-head"><h3>Let's chat about it</h3><button class="btn" type="button" id="chatClose">Close chat</button></div>
       <iframe id="chatFrame" title="Chat with That Mortgage Couple"></iframe>
     </div>
+    <!-- Send to my agent / my child: filled in by send-results.js -->
+    <section class="talk" id="sendBox" hidden aria-labelledby="sHead"></section>
     <form class="talk" id="talk" hidden novalidate>
       <h3>Talk this over with Stephanie</h3>
       <p>Leave a phone number or email and Stephanie will reach out. Your numbers from <b id="tCalc"></b> come with your request, so you won't have to explain them again.</p>
@@ -2380,7 +2394,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
     <p class="ehl"><svg viewBox="0 0 64 64" width="34" height="34" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg><span>EQUAL HOUSING<br>LENDER</span></p>
     <p id="brandFoot"></p>
     <p class="links"><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
-    <p class="public-only"><strong>Your privacy.</strong> Nothing you type into these calculators is saved or sent to us unless you send the "Talk this over with Stephanie" form. Then we save the contact details you enter and the numbers on that calculator, so Stephanie can help. Otherwise your numbers stay in your browser and are gone when you close the page. You can also call or text us at (303) 931-6776. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+    <p class="public-only"><strong>Your privacy.</strong> Nothing you type into these calculators is saved or sent to us unless you send the "Talk this over with Stephanie" form or make a page to send to someone. With the form, we save the contact details you enter and the numbers on that calculator, so Stephanie can help. With a page you send, we save your first name and only the lines you leave on. If it's for your agent, we also save the name and contact you give us for them, and Stephanie gets a note. The page works for 60 days or until you turn it off, and then we erase the numbers. Otherwise your numbers stay in your browser and are gone when you close the page. You can also call or text us at (303) 931-6776. See our <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
   </footer>
   </div>
 </main>
@@ -3870,12 +3884,13 @@ render();
 </script>
 
 <script src="commas.js?v=20261231a"></script>
-<script src="calcs.js?v=20261231e"></script>
+<script src="calcs.js?v=20261231s"></script>
 <script src="calcs-files.js?v=20261231a"></script>
-<script src="calcs-site.js?v=20261231c"></script>
+<script src="calcs-site.js?v=20261231s"></script>
 <script src="calcs-site2.js?v=20261231a"></script>
-<script src="calcs-site3.js?v=20261209z"></script>
+<script src="calcs-site3.js?v=20261231s"></script>
 <script src="compact.js?v=20261231e"></script>
+<link rel="stylesheet" href="sent.css?v=20261231a">
 <script src="calcs-points.js?v=20261231a"></script>
 <script src="calcs-more.js?v=20261231a"></script>
 <script src="calcs-site4.js?v=20261231a"></script>
@@ -3885,7 +3900,7 @@ render();
 (function () {
   var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4, parents: 5, vadebt: 6 };
   var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
-  if (n) document.write('<script src="calcs-draft-base.js?v=20261231x"><\/script><script src="calcs-draft-' + n + '.js?v=20261231x"><\/script>');
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231z"><\/script><script src="calcs-draft-' + n + '.js?v=20261231z"><\/script>');
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -4014,7 +4029,7 @@ function showCalc() {
   const c = activeCalc();
   // Opening a different calculator tab or client file draws the house again
   if (c !== lastShownCalc) { if (lastShownCalc && window.replayHouse) window.replayHouse(); lastShownCalc = c; }
-  document.body.dataset.kind = c.kind;
+  document.body.dataset.kind = c.kind; if (window.tmcSendKind) tmcSendKind();
   Object.keys(CALCS).forEach((k) => { $(k + "Sec").hidden = c.kind !== k; });
   if (c.kind === "compare") { setCompare(c.data); fillMissingFees(); }
   else CALCS[c.kind].mount($(c.kind + "Sec"), c.data, calcChanged);
@@ -6739,9 +6754,9 @@ $("copyBtn").addEventListener("click", async () => {
 // Print the open calculator (the print window also offers "Save as PDF"). Inside the website's frame this prints just the calculator.
 $("printBtn").addEventListener("click", () => window.print());
 $("topPrint").addEventListener("click", () => window.print());
-// Copy a link to my numbers (public calculators): the numbers ride in the link itself (&n=...). Nothing is stored or sent to us.
+// Save a link for myself (public calculators): the numbers ride in the link itself (&n=...). Nothing is stored or sent to us.
 $("linkBtn").addEventListener("click", async () => {
-  const link = calcLink(), ok = "Link copied. Paste it into an email or text to yourself, or bookmark it. Your numbers are in the link; we don't keep them.";
+  const link = calcLink(), ok = "Link copied. Keep it for yourself: it holds every number you typed, private ones too. Paste it into an email or text to yourself, or bookmark it. We don't keep your numbers.";
   try { await navigator.clipboard.writeText(link); say("linkStatus", ok); $("linkOut").hidden = true; return; } catch (e) {}
   const out = $("linkOut"); out.value = link; out.hidden = false; out.focus(); out.select();
   let copied = false; try { copied = document.execCommand("copy"); } catch (e) {}
@@ -6958,12 +6973,18 @@ $("talkBtn").addEventListener("click", () => {
   $("tCalc").textContent = sm.title; $("tPreview").textContent = sm.text + "\n\nLink to these numbers: " + calcLink();
   f.hidden = false; talkReady();
   if (was && !talkSent) {
-    if (!talkVerified && !window.turnstile) { const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=tmcTalkTs&render=explicit"; sc.async = true; document.head.appendChild(sc); }
+    if (!talkVerified) tmcTurnstile(() => { if (talkTsWidget === null && !talkVerified) tmcTalkTs(); });
     setTimeout(() => $("tName").focus({ preventScroll: true }), 250);
   }
   // Show the form (David 2026-12-11: inside the website it opened below, out of sight, so it looked like nothing happened)
   setTimeout(() => tmcScrollTo(f), 30);
 });
+// Cloudflare's "I'm human" check: loaded once, shared by this form and the send box (send-results.js)
+function tmcTurnstile(ready) {
+  if (window.turnstile) return ready();
+  if (!document.getElementById("tsScript")) { const sc = document.createElement("script"); sc.id = "tsScript"; sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; sc.async = true; document.head.appendChild(sc); }
+  let n = 0; const wait = setInterval(() => { if (window.turnstile) { clearInterval(wait); ready(); } else if (++n > 150) clearInterval(wait); }, 200);
+}
 window.tmcTalkTs = () => { talkTsWidget = window.turnstile.render("#tTs", { sitekey: TS_KEY, appearance: "interaction-only", action: "calculator",
   callback: (t) => { talkTs = t; }, "expired-callback": () => { talkTs = ""; }, "error-callback": () => { talkTs = ""; } }); };
 $("tClose").addEventListener("click", () => { $("talk").hidden = true; });
@@ -7371,6 +7392,8 @@ onScrollLayout();
 <script src="view-tracker.js?v=20261222b"></script>
 <script src="plan-chat.js?v=20261222b"></script>
 <script src="partner-strip.js?v=20261222b"></script>
+<script src="sent-lines.js?v=20261231a"></script>
+<script src="send-results.js?v=20261231a"></script>
 <script src="agent-cobrand.js?v=20261231a"></script>
 <script src="road.js?v=20261222b"></script>
 <script src="my-version.js?v=20261231c"></script>
@@ -7413,6 +7436,6 @@ onScrollLayout();
 })();
 </script>
 
-<script src="staff-nav.js?v=20261231a"></script>
+<script src="staff-nav.js?v=20261231s"></script>
 </body>
 </html>

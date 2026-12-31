@@ -230,6 +230,9 @@ draftCalc("giftkids", {
       today.innerHTML = child + (!x.overLimit ? hlBox("Gift tax form", "Likely none", `The gift is within the ${U(x.limit)} that can be given this way in 2027. Ask a tax professional.`)
         : x.overLimit > life ? hlBox("Gift tax", "Ask a tax professional", `This is past the lifetime amount of ${U(life)}, so tax may be owed.`)
         : hlBox("Gift tax form", "Likely just a form", `The gift is ${U(x.overLimit)} over the ${U(x.limit)} yearly amount for 2027. That usually means filing Form 709. Tax is generally not owed until gifts pass ${U(GIFTKIDS_LIFE)} per giver in a lifetime. Ask a tax professional.`));
+      // "Send to my child": plain numbers only, never names or ages
+      { const est = d.est && d.est.rate ? 1 : 0, own = +d.own || 0, loan = (L, p, dn) => price > 0 && hasRate && L > LEND_FEES ? [p, rate, aprFixed(L, rate, 30, LEND_FEES), L, dn / price * 100, est] : null;
+        sec._out = { gift: [gift], price: price > 0 ? [price] : null, with: loan(x.loan1, x.pay1, own + gift), without: x.shortDown ? null : loan(x.loan0, x.pay0, own), savings: [+d.assets || 0], home: +d.value > 0 ? [+d.value] : null, ends: [x.pick.helped, solo ? 0 : x.pick.others, Y, K] }; }
       setExample(sec, estLines(d, [
         price > 0 && hasRate && x.loan0 > 0 ? `Your child's loan: 30-year fixed at the ${pct(rate)} rate you entered. Without the gift ${U(x.loan0)}, with it ${U(x.loan1)}. APR counts ${U(LEND_FEES)} in lender fees. Taxes, insurance and mortgage insurance are extra.` : "Your child's loan isn't shown yet.",
         `Savings grow ${pct(+d.growth || 0, 2)} a year. You take out ${U(+d.spend || 0)} the first year, rising ${pct(+d.spendUp || 0, 2)} a year. If savings run out, the rest comes out of your home's value.`,

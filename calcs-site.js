@@ -548,6 +548,7 @@ const BUYDOWN = {
           `Each year of the buydown, your payment is lower than the full payment of ${usd.format(full)}/mo. ${yrs.map((x) => `Year ${x.y}: ${usd.format(x.save)}/mo less × 12 months = ${usd.format(x.save * 12)}`).join(". ")}. Added up, that's ${usd.format(cost)}. The buydown costs the same amount, because that money is set aside at closing to cover the lower payments.`) +
         hlBox("Who pays the cost", d.payer === "seller" ? "Seller or builder" : "You, at closing", d.payer === "seller" ? "you keep the savings without paying for them" : "you get the money back as lower payments") +
         hlBox("Full payment from year " + (steps.length + 1), usd.format(full) + "/mo", `${pct(r)} note rate · APR ${aprTxt(apr)}`);
+      if (has && +d.loan > 0) sec._out = { cost: [cost, d.payer === "seller" ? 1 : 2], kind: [steps.length], pays: apr ? [yrs[0].p, yrs[1] ? yrs[1].p : 0, yrs[2] ? yrs[2].p : 0, full, r, apr, +d.loan, +d.term, d.est && d.est.rate ? 1 : 0] : null, loan: [+d.loan] }; // "Send to my agent"
       sec.querySelector("#bdTable").innerHTML = `<thead><tr><th>Year</th><th>Rate you pay</th><th>Principal &amp; interest</th><th>Savings / mo</th><th>Savings / yr</th></tr></thead><tbody>
         ${yrs.map((x) => `<tr><td>${x.y}</td><td>${pct(x.rr)}</td><td>${usd.format(x.p)}</td><td>${usd.format(x.save)}</td><td>${usd.format(x.save * 12)}</td></tr>`).join("")}
         <tr class="strong"><td>${steps.length + 1}+</td><td>${pct(r)}</td><td>${usd.format(full)}</td><td>–</td><td>–</td></tr></tbody>`;
@@ -741,6 +742,9 @@ AFF.ask = (d) => {
         hlBox("Total monthly payment", usd.format(s.total), `at ${est ? "an estimated " : ""}${pct(rate)} · APR ${aprTxt(aprOf(s, d.program, rate))}`) +
         hlBox("Estimated cash to close", usd.format(s.down + s.cc + s.pp), "down payment, closing costs, prepaids") +
         hlBox("Loan amount", usd.format(s.loan), (s.price ? pct(dp * 100, 1) + " down" : "") + (up > 0.5 ? `, includes ${usd.format(up)} ${d.program === "va" ? "VA funding fee" : "FHA upfront mortgage insurance"}` : ""));
+      // What "Send to my agent" can offer: the price in the big print, with that loan type's own payment. VA and professional loans aren't named
+      { const k = top || d.program, t = top ? shownOf(top) : s, r = top ? rateOf(top) : rate, code = { conv: 1, fha: 2, jumbo: 3 }[k] || 0, yrs = +d.term || 30, apr = aprOf(t, k, r);
+        if (t.price > 0) sec._out = { price: [t.price], loan: code ? [code, yrs] : null, pay: apr ? [t.total, t.pi, r, apr, t.loan, t.down, yrs, code, est ? 1 : 0] : null, income: [+d.income || 0], debts: [+d.debts || 0], down: [t.down], cash: [t.down + t.cc + t.pp] }; }
       const rows = (list) => `<div class="rows">${list.map(([k, v, cls]) => `<div class="row ${cls || ""}"><span>${k}</span><span>${v}</span></div>`).join("")}</div>`;
       const miLbl = d.program === "fha" ? "FHA mortgage insurance" : d.program === "conv" ? "Mortgage insurance (PMI)" : "Mortgage insurance";
       const miVal = d.program === "va" ? "None (VA)" : d.program === "jumbo" ? "None (jumbo)" : d.program === "pro" ? "Usually none" : s.mi ? usd.format(s.mi) : "None";

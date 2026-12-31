@@ -226,6 +226,8 @@ if (!Deno.env.get("DRAFT_READER_TEST")) Deno.serve(async (req) => {
   if (body && body.mode === "mine") return mineTurn(origin, body, reply);
   // Two people deciding together on a client link (decide-together.js)
   if (body && body.mode === "together") return togetherTurn(origin, body, reply);
+  // Calculator results someone chose to send to their agent or family (send-results.js, sent.html)
+  if (body && body.mode === "sent") return sentTurn(req, origin, body, reply);
 
   // Everything else: signed-in staff only
   const auth = req.headers.get("Authorization") || "";
@@ -2863,6 +2865,123 @@ async function mineTurn(origin: string | null, body: any, reply: (b: unknown, st
   const { error } = await admin.from("client_versions").upsert({ comparison_id: cmp.id, version: cleanVersion(body.version), updated_at: new Date().toISOString() }, { onConflict: "comparison_id" });
   if (error) return reply({ error: "not_set_up" }, 503);
   return reply({ ok: true });
+}
+/* ---------- "Send to my agent" / "Send to my child" on the public calculators (David 2026-12-31, 042_sent_results.sql) ----------
+   The sender picks the lines; only those are saved, as plain numbers. No words are accepted except first names and the agent's contact, and
+   only the calculators, lines and number counts below (the same list as sent-lines.js; the labels here are for Stephanie's email).
+   We never text or email the agent: the link goes out from the sender's own phone or email. Off: SEND_RESULTS_ON=false. */
+export const SENT_KEYS: Record<string, { title: string; lines: Record<string, [number, string, string]> }> = {
+  vadebt: { title: "a VA offer", lines: { offer: [2, "Offer price", "$"], credit: [1, "Seller pays toward debts", "$"], cc: [1, "Seller pays toward closing costs", "$"], fee: [1, "Seller pays the VA funding fee", "$"],
+    appr: [1, "Home needs to appraise for", "$"], net: [4, "Seller keeps about", "$"], loan: [1, "Loan type", "VA"], debts: [1, "Total debts", "$"], dpay: [1, "Monthly debt payments", "$"], income: [1, "Income a year", "$"], pay: [7, "House payment a month", "$"] } },
+  giftkids: { title: "a gift idea", lines: { gift: [1, "The gift", "$"], price: [1, "Home price", "$"], with: [6, "Payment with the gift", "$"], without: [6, "Payment without it", "$"], savings: [1, "Savings", "$"], home: [1, "Home value", "$"], ends: [4, "What each child could end up with", "$"] } },
+  aff: { title: "a price range", lines: { price: [1, "Homes up to", "$"], loan: [2, "Loan type", "loan"], pay: [9, "Monthly payment", "$"], income: [1, "Income a year", "$"], debts: [1, "Monthly debt payments", "$"], down: [1, "Down payment", "$"], cash: [1, "Cash to close", "$"] } },
+  close: { title: "closing costs", lines: { price: [1, "Home price", "$"], costs: [1, "Closing costs", "$"], escrow: [1, "Insurance and escrow account", "$"], credit: [1, "Seller credit", "$"], loan: [1, "Loan type", "loan"], down: [2, "Down payment", "$"], cash: [1, "Total cash to close", "$"] } },
+  buydown: { title: "a rate buydown", lines: { cost: [2, "What the buydown costs", "$"], kind: [1, "Type of buydown", "buydown"], pays: [9, "Payment in year 1", "$"], loan: [1, "Loan amount", "$"] } },
+};
+const SENT_LOANS = ["To be decided", "Conventional", "FHA", "Jumbo", "DSCR (rental)"];
+// deno-lint-ignore no-explicit-any
+export function cleanSent(kind: string, x: any): Record<string, number[]> | null {
+  const def = Object.hasOwn(SENT_KEYS, kind) ? SENT_KEYS[kind] : null; if (!def || !x || typeof x !== "object") return null;
+  const out: Record<string, number[]> = {};
+  for (const [k, [n]] of Object.entries(def.lines)) {
+    const a = Object.hasOwn(x, k) ? x[k] : null;
+    if (Array.isArray(a) && a.length === n && a.every((v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e9)) out[k] = a.map((v) => Math.round(v * 1000) / 1000);
+  }
+  return Object.keys(out).length ? out : null;
+}
+export function sentLines(kind: string, L: Record<string, number[]>): string[] {
+  return Object.entries(SENT_KEYS[kind].lines).filter(([k]) => L[k]).map(([k, [, label, how]]) => `${label}: ${how === "$" ? "$" + Math.round(L[k][0]).toLocaleString("en-US") : how === "loan" ? SENT_LOANS[L[k][0]] || SENT_LOANS[0] : how === "buydown" ? ["", "1-0", "2-1", "3-2-1"][L[k][0]] || "" : how}`);
+}
+// deno-lint-ignore no-explicit-any
+export function sentEmail(r: any, what: "made" | "opened" | "page") {
+  const who = r.first_name || "A buyer", agent = r.agent_name || "their agent", contact = [r.agent_phone, r.agent_email].filter(Boolean).join(", ");
+  const subject = what === "made" ? `${who} is sending ${SENT_KEYS[r.kind].title} to agent ${agent}` : what === "opened" ? `Agent ${agent} may have opened ${who}'s numbers` : `Agent ${agent} asked for their own calculator page`;
+  const lines = [what === "made" ? `${who} made a page with ${SENT_KEYS[r.kind].title} for their agent, ${agent}. It goes out from ${who}'s own texts or email.` : what === "opened" ? `The page ${who} made for ${agent} was just opened for the first time. A good time to say hello.` : `${agent} read the page ${who} sent and asked for a free calculator page with their name and photo. Set it up here: https://compare.thatmortgagecouple.com/partners.html`, "",
+    `Agent: ${agent}${contact ? ", " + contact : ""}`, `From: ${who} (they didn't leave us their contact details)`, "", `What ${who} shared:`, ...(r.lines && Object.keys(r.lines).length ? sentLines(r.kind, r.lines) : ["(no longer shared)"]), ""];
+  if (what === "made") lines.push("Anything they kept private isn't here either.", `${who} gave us this contact, not ${agent}. A personal hello is fine. Please don't add them to a mailing list or automatic texts.`, "");
+  lines.push("All agents: https://compare.thatmortgagecouple.com/leads.html");
+  return { subject, text: lines.join("\n") };
+}
+// deno-lint-ignore no-explicit-any
+async function notifySent(r: any, what: "made" | "opened" | "page") {
+  const pass = Deno.env.get("GMAIL_APP_PASSWORD"); if (!pass) return;
+  const from = Deno.env.get("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com", to = Deno.env.get("LEAD_EMAIL_TO") || "scramm@xperthomelending.com";
+  const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
+  const tx = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: from, pass: pass.replace(/\s+/g, "") } });
+  await tx.sendMail({ from: `That Mortgage Couple website <${from}>`, to, ...sentEmail(r, what) });
+}
+// deno-lint-ignore no-explicit-any
+export async function sentTurn(req: Request, origin: string | null, body: any, reply: (b: unknown, status?: number) => Response) {
+  if (!origin || !PUBLIC_ORIGINS.includes(origin)) return reply({ error: "origin" }, 403);
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const mail = (r: unknown, what: "made" | "opened" | "page") => notifySent(r, what).catch((e) => console.error("sent email failed", String(e).slice(0, 200)));
+  if (body.action !== "create") {
+    const token = String(body.token || ""); if (!UUID.test(token)) return reply({ error: "gone" }, 404);
+    // Turning it off erases the numbers right away. It works even when the feature is switched off
+    if (body.action === "stop") {
+      const key = String(body.stop || ""); if (!UUID.test(key)) return reply({ error: "gone" }, 404);
+      const { data, error } = await admin.from("sent_results").update({ stopped_at: new Date().toISOString(), lines: {} }).eq("token", token).eq("stop_key", key).select("id, audience");
+      if (error) return reply({ error: "not_set_up" }, 503);
+      if (data?.length && data[0].audience !== "agent") await admin.from("sent_results").delete().eq("id", data[0].id);
+      return reply({ ok: true });
+    }
+    const { data: r, error } = await admin.from("sent_results").select("*").eq("token", token).is("stopped_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (error) return reply({ error: "not_set_up" }, 503);
+    if (!r) return reply({ error: "gone" }, 404);
+    if (body.action === "page") { // the agent asks for their own page; only the first tap sends a note
+      if (r.audience !== "agent") return reply({ error: "bad" }, 400);
+      const { data: first } = await admin.from("sent_results").update({ page_asked_at: new Date().toISOString(), status: "new" }).eq("id", r.id).is("page_asked_at", null).select("id");
+      if (first?.length) await mail(r, "page");
+      return reply({ ok: true });
+    }
+    if (body.action !== "open") return reply({ error: "bad" }, 400);
+    if (body.own !== true && !r.first_opened_at) {
+      const { data: first } = await admin.from("sent_results").update({ first_opened_at: new Date().toISOString() }).eq("id", r.id).is("first_opened_at", null).select("id");
+      if (first?.length && r.audience === "agent") await mail(r, "opened");
+    }
+    return reply({ kind: r.kind, lines: r.lines, from: r.first_name, at: r.created_at, aud: r.audience, asked: !!r.page_asked_at });
+  }
+  if (Deno.env.get("SEND_RESULTS_ON") === "false") return reply({ error: "off" }, 503);
+  const session = String(body.session || ""), kind = String(body.kind || ""), aud = String(body.audience || "");
+  if (!/^[0-9a-f-]{36}$/i.test(session)) return reply({ error: "bad_session" }, 400);
+  const lines = cleanSent(kind, body.lines); if (!lines || !["agent", "child", "other"].includes(aud)) return reply({ error: "bad" }, 400);
+  // deno-lint-ignore no-explicit-any
+  const row: any = { kind, audience: aud, lines, first_name: tgName(body.first_name), session_id: session };
+  if (!row.first_name) return reply({ error: "first_name" }, 400);
+  if (aud === "agent") {
+    const digits = String(body.agent_phone || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""), email = String(body.agent_email || "").trim().toLowerCase().slice(0, 120);
+    row.agent_name = String(body.agent_name || "").replace(/[^\p{L}\p{M}'’. -]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (row.agent_name.length < 2) return reply({ error: "agent_name" }, 400);
+    if (digits && digits.length !== 10) return reply({ error: "bad_phone" }, 400);
+    if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(email)) return reply({ error: "bad_email" }, 400);
+    if (!digits && !email) return reply({ error: "contact" }, 400);
+    row.agent_phone = digits ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : null; row.agent_email = email || null;
+  }
+  const xff = (req.headers.get("x-forwarded-for") || "").split(",").map((x) => x.trim()).filter(Boolean);
+  row.ip_hash = await sha((req.headers.get("cf-connecting-ip") || xff[xff.length - 1] || "unknown") + "|" + (Deno.env.get("IP_SALT") || "tmc-website-chat"));
+  const tsSecret = Deno.env.get("TURNSTILE_SECRET_KEY");
+  if (tsSecret) {
+    const { data: seen } = await admin.from("ask_sessions").select("id").eq("id", session).maybeSingle();
+    if (!seen) {
+      const tok = String(body.turnstile || ""); if (!tok) return reply({ error: "human_check" }, 403);
+      const fd = new FormData(); fd.append("secret", tsSecret); fd.append("response", tok);
+      // deno-lint-ignore no-explicit-any
+      const v: any = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: fd }).then((r) => r.json()).catch(() => ({}));
+      if (!v.success) return reply({ error: "human_check" }, 403);
+      await admin.from("ask_sessions").insert({ id: session, ip_hash: row.ip_hash });
+    }
+  }
+  const { data: gate, error: gateErr } = await admin.rpc("ask_gate", { p_kind: "sent", p_ip: row.ip_hash, p_session: session, p_session_max: 10, p_ip_max: 20, p_day_max: envInt("SEND_MAX_PER_DAY", 100), p_month_max: envInt("SEND_MAX_PER_MONTH", 1000) });
+  if (gateErr) return reply({ error: "limits_unavailable" }, 503);
+  if (gate !== "ok") return reply({ error: "limit", which: gate }, 429);
+  // Past 60 days: family pages go, agent pages keep the contact but lose the numbers
+  const now = new Date().toISOString();
+  await admin.from("sent_results").delete().neq("audience", "agent").lt("expires_at", now);
+  await admin.from("sent_results").update({ lines: {} }).eq("audience", "agent").lt("expires_at", now).neq("lines", "{}");
+  const { data: made, error } = await admin.from("sent_results").insert(row).select("*").single();
+  if (error || !made) return reply({ error: "save_failed" }, 500);
+  if (aud === "agent") await mail(made, "made");
+  return reply({ ok: true, token: made.token, stop: made.stop_key, until: made.expires_at });
 }
 /* ---------- "Decide together" on client links (David 2026-12-22, decide-together.js, 034_couple_decisions.sql) ----------
    Two people answer apart, then see where they agree. Each phone holds its own key; the other person's answers leave here

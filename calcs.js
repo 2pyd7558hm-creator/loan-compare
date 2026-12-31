@@ -342,6 +342,7 @@ function wireCalc(sec, data, compute0, changed) {
   sec.classList.add("help-root"); sec._helpOpen = open;
   if (typeof feeProp === "function") feeProp(sec, data); // lender fees typed as a percent still read in dollars
   const compute = () => {
+    sec._out = null; // the results as plain numbers, for "Send to my agent" (sent-lines.js); set by calculators that can be sent
     compute0(); fileGate(sec, data); fileLine(sec, data); guardResults(sec); if (typeof feeHint === "function") feeHint(sec, data); lineUpBoxes(sec);
     sec.querySelectorAll("button.info").forEach((i) => {
       if (!open.has(i.getAttribute("aria-label"))) return;

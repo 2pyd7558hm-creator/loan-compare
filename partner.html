@@ -99,7 +99,7 @@ a { color: var(--deep) }
   const person = (who, role, extra, phone, face) => `<div class="p"><div class="av">${face ? `<img src="${esc(face)}" alt="">` : esc(initials(who))}</div>
     <div class="who"><b>${esc(who)}</b><small>${esc(role)}</small>${extra ? `<i>${esc(extra)}</i>` : ""}</div>
     <div class="ct">${phone ? `<a href="tel:+1${phone}">Call</a><a href="sms:+1${phone}">Text</a>` : ""}</div></div>`;
-  const foot = (a) => `<div class="fine">Estimates only, not a loan offer or a commitment to lend. Nothing you type in the tools is saved or sent unless you ask Stephanie to reach out.
+  const foot = (a) => `<div class="fine">Estimates only, not a loan offer or a commitment to lend. Nothing you type in the tools is saved or sent unless you ask Stephanie to reach out or send someone a page of results.
     ${a ? esc(a.name) + (a.broker ? " (" + esc(a.broker) + ")" : "") + " is a real estate agent and is not part of Xpert Home Lending. " : ""}That Mortgage Couple, powered by Xpert Home Lending, Inc. · Company NMLS #2179191 · David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972 · 8375 Willow St Suite 300, Lone Tree, CO 80124 ·
     <a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>
     <div class="ehl"><svg viewBox="0 0 64 64" width="28" height="28" role="img" aria-label="Equal Housing Lender"><path d="M32 4 2 26h8v32h44V26h8L32 4z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="19" y="30" width="26" height="6" fill="currentColor"/><rect x="19" y="42" width="26" height="6" fill="currentColor"/></svg>EQUAL HOUSING LENDER</div></div>`;

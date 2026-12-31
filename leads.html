@@ -118,7 +118,7 @@ details { font-size: 14px; margin-top: 6px } details summary { cursor: pointer; 
 <div class="wrap">
   <div class="top">
     <div><h1>Website <em>leads</em></h1>
-      <p class="note">People who asked Stephanie to reach out from the website chat or a website calculator. Each one ticked the consent box; the exact wording and time are kept with the lead.</p></div>
+      <p class="note">People who asked Stephanie to reach out from the website chat or a website calculator. Each one ticked the consent box; the exact wording and time are kept with the lead. Agents a buyer sent results to are here too, tagged Agent.</p></div>
     <a href="workspace.html">Back to workspace</a>
   </div>
   <div class="panel" id="needLogin" hidden><p>Please <a href="workspace.html?back=leads.html"><b>sign in</b></a>. You'll come right back to this page.</p></div>
@@ -126,6 +126,7 @@ details { font-size: 14px; margin-top: 6px } details summary { cursor: pointer; 
   <div id="list"></div>
 </div>
 <script src="loan-check.js?v=20261222j"></script>
+<script src="sent-lines.js?v=20261231a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 const sb = supabase.createClient("https://qrtyewmkarwtphcoqlko.supabase.co", "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT");
@@ -168,6 +169,21 @@ function ascBox(r) {
     <div class="known">${knownAs(r)}</div><div class="err" role="alert">${escH(asc.err || "")}</div>
     <div class="btns"><button type="button" class="primary" data-act="newclient" data-id="${escH(r.id)}">Make a new client</button><button type="button" data-act="noclient">Not now</button></div></div>`;
 }
+/* Agents a buyer sent calculator results to (David 2026-12-31, table sent_results). The buyer gave us the contact, not the agent, so there's
+   no consent on record: a personal hello only. Shows just the lines the buyer shared; erased once they stop sharing or after 60 days. */
+function agentCard(r) {
+  const done = r.status === "contacted", tel = r.agent_phone ? "+1" + r.agent_phone.replace(/\D/g, "") : "", me = escH(r.first_name || "A buyer"), when = (t) => new Date(t).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+  const m = TmcSent.SENT[r.kind], rows = TmcSent.rowsOf(r.kind, r.lines), off = r.stopped_at || Date.parse(r.expires_at) < Date.now();
+  return `<div class="panel lead${done ? " done" : ""}"><div class="lead-top"><div>
+      <h2>${escH(r.agent_name)}<span class="pill${done ? " done" : ""}">${done ? "Contacted" : "New"}</span><span class="pill src">Agent</span>${r.page_asked_at ? '<span class="pill src">Wants a page</span>' : ""}</h2>
+      <div class="meta">${when(r.created_at)} · ${me} sent them results</div><div class="contact">${[r.agent_phone, r.agent_email].filter(Boolean).map(escH).join(" · ")}</div></div>
+      <div class="reach">${tel ? `<a class="main" href="tel:${tel}">Call</a><a href="sms:${tel}">Text</a>` : ""}${r.agent_email ? `<a${tel ? "" : ' class="main"'} href="mailto:${escH(r.agent_email)}">Email</a>` : ""}</div></div>
+    <p class="sum">${m ? escH(m.title) + ". " : ""}${off ? "No longer shared, so the numbers are gone." : r.first_opened_at ? "Opened " + when(r.first_opened_at) + "." : "Not opened yet."}${r.page_asked_at ? " They asked for their own calculator page." : ""}</p>
+    ${rows.length && !off ? `<div class="facts">${rows.map((x) => `<div><span>${escH(x.label)}</span>${escH(x.value)}</div>`).join("")}</div>` : ""}
+    <p class="note">${me} gave us this contact. A personal hello is fine. Please don't add them to a mailing list or automatic texts.</p>
+    <div class="actions">${r.page_asked_at ? '<a href="partners.html"><b>Set up their page</b></a> ' : ""}<button type="button" data-act="toggle" data-id="${r.id}">${done ? "Mark as new" : "Mark contacted"}</button>
+      ${askDel === r.id ? `<span>Delete this agent for good?</span><button type="button" class="danger" data-act="delyes" data-id="${r.id}">Yes, delete</button><button type="button" data-act="delno">Keep it</button>` : `<button type="button" class="danger" data-act="del" data-id="${r.id}">Delete</button>`}</div></div>`;
+}
 let show = "new";
 const WIDE = new Set(["Income note", "Situation", "Who"]);
 function draw() {
@@ -178,6 +194,7 @@ function draw() {
   const list = show === "archived" ? old : rows.filter((r) => show === "all" || (show === "contacted" ? r.status === "contacted" : r.status !== "contacted"));
   if (!list.length) { $("list").innerHTML = `<div class="panel empty">${rows.length ? (show === "new" ? "No new leads right now. Nice work." : "Nothing here yet.") : "No website leads yet."}</div>`; return; }
   $("list").innerHTML = list.map((r) => {
+    if (r.sent) return agentCard(r);
     const done = r.status === "contacted", tel = r.phone ? escH(r.phone.replace(/[^\d+]/g, "")) : "";
     const src = r.profile && r.profile.loan_check ? "Loan Estimate check" : /workspace\.html|tool=/.test(r.page_url || "") ? "From a calculator" : "From the website chat", lk = linked(r);
     const fx = facts(r.profile);
@@ -205,12 +222,15 @@ $("filters").addEventListener("click", (e) => { const b = e.target.closest("butt
 async function load() {
   const { data, error } = await sb.from("web_leads").select("*").order("created_at", { ascending: false }).limit(1000);
   if (error) { $("list").innerHTML = `<div class="panel">Couldn't load leads: ${escH(error.message)}</div>`; return; }
-  await loadClients(); every = data; draw(); if (window.tmcCountLeads) window.tmcCountLeads();
+  // Agents buyers sent results to (042_sent_results.sql; a missing table just shows none)
+  const { data: sent } = await sb.from("sent_results").select("id, created_at, kind, first_name, agent_name, agent_phone, agent_email, lines, expires_at, stopped_at, first_opened_at, page_asked_at, status").order("created_at", { ascending: false }).limit(500);
+  await loadClients(); every = data.concat((sent || []).map((r) => ({ ...r, sent: true }))).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)); draw(); if (window.tmcCountLeads) window.tmcCountLeads();
 }
 $("list").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const id = b.dataset.id, r = every.find((x) => x.id === id);
-  if (b.dataset.act === "toggle") { await sb.from("web_leads").update({ status: r.status === "contacted" ? "new" : "contacted" }).eq("id", id); return load(); }
+  const table = r && r.sent ? "sent_results" : "web_leads";
+  if (b.dataset.act === "toggle") { await sb.from(table).update({ status: r.status === "contacted" ? "new" : "contacted" }).eq("id", id); return load(); }
   if (b.dataset.act === "archive") { await sb.from("web_leads").update({ archived_at: r.archived_at ? null : new Date().toISOString() }).eq("id", id); return load(); }
   if (b.dataset.act === "client") {
     b.disabled = true; const ok = await loadClients(); // someone may have added them a minute ago
@@ -231,7 +251,7 @@ $("list").addEventListener("click", async (e) => {
   }
   if (b.dataset.act === "del") { askDel = id; return draw(); }
   if (b.dataset.act === "delno") { askDel = null; return draw(); }
-  if (b.dataset.act === "delyes") { askDel = null; await sb.from("web_leads").delete().eq("id", id); return load(); }
+  if (b.dataset.act === "delyes") { askDel = null; await sb.from(table).delete().eq("id", id); return load(); }
 });
 $("list").addEventListener("input", (e) => {
   if (!asc || !e.target.matches("[data-name]")) return;
@@ -246,6 +266,6 @@ $("list").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target
   load();
 })();
 </script>
-<script src="staff-nav.js?v=20261230a"></script>
+<script src="staff-nav.js?v=20261231s"></script>
 </body>
 </html>
