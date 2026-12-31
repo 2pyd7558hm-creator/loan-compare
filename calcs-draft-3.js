@@ -265,7 +265,7 @@ function downsizeAt(d) {
   let last = null; const draw = +d.draw || 0;
   if (draw > 0) {
     let bal = Math.max(0, free), m = 0; const r = (+d.ret || 0) / 1200;
-    while (bal > 0 && m < 1200) { bal = bal * (1 + r) - draw; m++; }
+    while (bal > 0 && m < 1200) { bal = bal * (1 + r) - draw * growBy(d.drawUp, Math.floor(m / 12)); m++; } // goes up once a year with the cost of living
     if (bal <= 0) last = m;
   }
   const gain = +d.paid > 0 ? value * (1 - sell) - give - +d.paid : null;
@@ -277,7 +277,7 @@ const DOWNSIZE = {
   title: () => "What would downsizing free up?",
   intro: () => "Sell this home, buy a smaller or simpler one, and see the cash it could free up and how your monthly costs could change.",
   note: `Downsizing: the cash freed is the sale price minus selling costs, any seller concessions, your loan, closing costs, moving and what you put into the next home. Monthly costs are principal and interest, taxes, insurance, upkeep and the new HOA dues. Utilities, mortgage insurance, income taxes and any current HOA dues are not included. Money left in the bank can earn more or less than shown, and that's not a promise. ${NOT_ADVISOR}`,
-  blank: () => ({ value: "", owed: "", newPrice: "", curRate: "", yrsLeft: "", payHow: 1, downPct: 50, rate: "", sellPct: 6, concede: "", closing: 4800, moving: 5000, ti: TI_PCT, upNow: 1, upNew: 1, hoaNew: 0, draw: "", ret: 4, paid: "" }),
+  blank: () => ({ value: "", owed: "", newPrice: "", curRate: "", yrsLeft: "", payHow: 1, downPct: 50, rate: "", sellPct: 6, concede: "", closing: 4800, moving: 5000, ti: TI_PCT, upNow: 1, upNew: 1, hoaNew: 0, draw: "", drawUp: 3, ret: 4, paid: "" }),
   ask: (d) => askCut(`I'm thinking about downsizing. My home is worth about ${usd.format(+d.value || 0)}, I owe ${usd.format(+d.owed || 0)}, and the next one is about ${usd.format(+d.newPrice || 0)}. What should I look at?`),
   mount(sec, d, changed) {
     const onlyLoan = (html) => html.replace('<label class="f', '<label data-show="payHow=2" class="f');
@@ -308,7 +308,8 @@ const DOWNSIZE = {
         ${amtIn("Upkeep on this home", "upNow", d, { step: 0.25, help: "Repairs and maintenance. About 1% of the value a year is a common rough guess." })}
         ${amtIn("Upkeep on the next home", "upNew", d, { step: 0.25, help: "A newer or smaller place may need less." })}
         ${numIn("You'd use each month", "draw", d, { pre: "$", step: 100, opt: true, help: "Optional. How much you'd take from the freed cash each month, to see how long it could last." })}
-        ${numIn("What the freed cash earns", "ret", d, { suf: "% a year", step: 0.5, help: "An estimate about savings or investments, not a promise." })}
+        ${numIn("Cost of living increase a year", "drawUp", d, { suf: "%", step: 0.5, help: "We start at 3% a year for the rising cost of living, so you take out a little more each year. Type 0 to keep it the same every year." })}
+        ${numIn("What the freed cash earns", "ret", d, { suf: "% a year", step: 0.5, help: "We start at 4%. It's an estimate about savings or investments, not a promise." })}
       </div>
       ${RATE_ASK("what the next home could cost each month")}
       <div class="results-head"><h2>What it could free up</h2></div>
@@ -341,10 +342,11 @@ const DOWNSIZE = {
           g <= 0 ? "The sale after costs comes to no more than you paid." : g <= 250000 ? `You'd have a gain of about ${about(g)}. Ask a tax professional.` : g <= 500000 ? `You'd have a gain of about ${about(g)}. It may be covered if married filing jointly ($500,000). Otherwise part may be taxable. Ask a tax professional.` : `You'd have a gain of about ${about(g)}. Part may be taxable. Ask a tax professional.`, "",
           "Sale price minus selling costs, any seller concessions and what you paid. Improvements you've made could lower it. The limits apply to a home owned and lived in 2 of the last 5 years.");
       }
+      const upTxt = +d.drawUp ? `, rising ${pct(+d.drawUp, 2)} a year for the cost of living` : "";
       const lastBox = x.free <= 0 ? hlBox("How long it lasts", "No cash left over", "On these numbers there's no freed cash to draw from.")
         : !(draw > 0) ? hlBox("How long it lasts", "Add a monthly amount", "Type what you'd use each month to see how long the money could last.")
-        : x.last === null ? hlBox("How long it lasts", "Over 100 years", `Using ${usd.format(draw)} a month, if the rest earns ${pct(ret, 1)} a year. Not a promise.`)
-        : hlBox("How long it lasts", `About ${downsizeSpan(x.last)}`, `That's using ${usd.format(draw)} a month, with the rest earning ${pct(ret, 1)} a year. It's an estimate, not a promise.`);
+        : x.last === null ? hlBox("How long it lasts", "Over 100 years", `That's using ${usd.format(draw)} a month${upTxt}, with the rest earning ${pct(ret, 1)} a year. It's an estimate, not a promise.`)
+        : hlBox("How long it lasts", `About ${downsizeSpan(x.last)}`, `That's using ${usd.format(draw)} a month${upTxt}, with the rest earning ${pct(ret, 1)} a year. It's an estimate, not a promise.`);
       hl.innerHTML =
         hlBox(x.free >= 0 ? "Cash left after downsizing" : "Cash to downsize", answer, `${x.free >= 0 ? "That's after selling, buying and moving." : "The sale may not cover the next home and the costs of getting there."} Your housing would cost ${moTxt}.`, "good",
           `Sale price minus selling costs, any seller concessions and your loan, then minus closing costs, moving and ${loanWay ? "the down payment" : "the price of the next home"}. Monthly costs include taxes, insurance and upkeep.`) +
@@ -370,7 +372,7 @@ const DOWNSIZE = {
   }
 };
 draftCalc("downsize", DOWNSIZE, {
-  answer: "#dzHl", main: ["value", "owed", "curRate", "yrsLeft", "newPrice", "payHow", "downPct", "rate", "hoaNew", "draw", "paid"], empty: ["value", "owed", "newPrice"], req: ["value", "owed", "newPrice"],
+  answer: "#dzHl", main: ["value", "owed", "curRate", "yrsLeft", "newPrice", "payHow", "downPct", "rate", "hoaNew", "draw", "drawUp", "ret", "paid"], empty: ["value", "owed", "newPrice"], req: ["value", "owed", "newPrice"],
   ph: { value: "Your best estimate", owed: "0 if paid off", curRate: "If you still owe", yrsLeft: "If you still owe", newPrice: "A price you have in mind", draw: "Optional", paid: "Optional" },
   groups: { value: "Your home now", newPrice: "The next home", draw: "Optional" },
   chips: (d) => [

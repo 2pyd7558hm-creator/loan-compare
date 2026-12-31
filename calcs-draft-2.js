@@ -59,6 +59,7 @@ draftCalc("giftkids", {
         ${numIn("Your savings and investments", "assets", d, { pre: "$", step: 10000, help: "Everything you have saved and invested today, before the gift. Don't include your home. It has its own box below." })}
         ${numIn("What you take out each year", "spend", d, { pre: "$", step: 1000, opt: true, help: "How much you take from savings in a year to live on, after Social Security, pensions and other income. Type 0 if you don't take any." })}
         ${numIn("What your savings earn a year", "growth", d, { suf: "%", step: 0.5, min: -10, help: "We start at 6%. It's an estimate, not a promise. If your money is in something safer, like CDs, try a lower number." })}
+        ${numIn("Cost of living increase a year", "spendUp", d, { suf: "%", step: 0.5, help: "We start at 3% a year for the rising cost of living, so you take out a little more each year. Type 0 to keep it the same every year." })}
         ${numIn("Your age today", "age", d, { step: 1, opt: true, help: "Optional. Add your age and we'll show how old you'd be if your savings ran out. If there are two of you, use the younger person's age." })}
       </div>
       <div class="calc-head"><h2>Your own home</h2></div>
@@ -76,7 +77,6 @@ draftCalc("giftkids", {
       </div>
       <div class="calc-head"><h2>Assumptions you can change</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("What you take out rises each year by", "spendUp", d, { suf: "%", step: 0.5, help: "We start at 3%, because prices tend to go up over time and you may need to take out more each year." })}
         ${numIn("Rate on your own loan", "curRate", d, { suf: "%", step: 0.125, help: "You only need this if you still owe on your home. It's the rate on the loan you have now, not a rate we're offering." })}
         ${numIn("Years left on your own loan", "yrsLeft", d, { suf: "years", step: 1, help: "You only need this if you still owe on your home. It's how long until your loan is paid off." })}
         ${askSeg("Who is giving?", "givers", d, [[1, "One of us"], [2, "Two of us"]], "For 2027, each person can give up to $20,000 to each person before a gift tax form is usually needed. Two givers can give twice as much.")}
@@ -131,7 +131,7 @@ draftCalc("giftkids", {
         hlBox("Your savings right after the gift", U(a.sav[0]), `${parts([["Before the gift", +d.assets || 0], ["The gift", -gift]])}`) +
         hlBox(`What you'd have in ${yrs(Y)}`, about(x.estate), `${parts([["Your savings", a.sav[Y], `earning ${pct(+d.growth || 0, 2)} a year`], ["Equity in your home", a.home[Y], `growing ${pct(+d.homeUp || 0, 2)} a year`]])}Without the gift, it would be about ${about(x.estate0)}.`);
       const span = Math.max(Y, a.out || 0, b.out || 0) > 28 || !spends ? 40 : 30, monthlyPts = (v) => Array.from({ length: span * 12 + 1 }, (_, m) => { const y = Math.floor(m / 12), f = m % 12 / 12; return f ? v[y] + (v[y + 1] - v[y]) * f : v[y]; });
-      $id("gkChartP").textContent = `This is your savings only, earning ${pct(+d.growth || 0, 2)} a year. It leaves out your own home. The dotted line is ${yrs(Y)} from now${when}.`;
+      $id("gkChartP").textContent = `This is your savings only, earning ${pct(+d.growth || 0, 2)} a year.${spends ? ` You take out ${U(+d.spend)} the first year, ${+d.spendUp ? `then ${pct(+d.spendUp, 2)} more each year for the cost of living` : "and the same every year after"}.` : ""} Your own home isn't counted here. The dotted line is ${yrs(Y)} from now${when}.`;
       lineChart($id("gkChart"), [{ color: "--s4", values: monthlyPts(b.sav) }, { color: "--s1", values: monthlyPts(a.sav) }], Y * 12, span * 12);
 
       // 2. What does each child end up with?
@@ -183,7 +183,7 @@ draftCalc("giftkids", {
     wireEstimates(sec, d, EST_KIND.giftkids);
   }
 }, {
-  answer: "#gkHl", main: ["gift", "assets", "growth", "spend", "age", "value", "owed", "homeUp", "newPrice", "childUp", "own", "rate"], empty: ["gift", "assets", "spend", "age", "value", "owed", "newPrice", "own"], req: ["gift", "assets"],
+  answer: "#gkHl", main: ["gift", "assets", "growth", "spend", "spendUp", "age", "value", "owed", "homeUp", "newPrice", "childUp", "own", "rate"], empty: ["gift", "assets", "spend", "age", "value", "owed", "newPrice", "own"], req: ["gift", "assets"],
   ph: { gift: "What you'd give", assets: "Before the gift", spend: "Beyond your income", age: "Optional", value: "Your best estimate", owed: "0 if paid off", newPrice: "Optional", own: "Optional" },
   groups: { gift: "The gift and your savings", value: "Your own home", newPrice: "The home your child is buying" },
   chips: (d) => [
