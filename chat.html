@@ -277,7 +277,7 @@ html.full.hint .fullhint { opacity: 1; transform: none }
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
   </footer>
 </div>
-<script src="chat-cards.js?v=20261231b"></script>
+<script src="chat-cards.js?v=20261231c"></script>
 <script>
 /* ===== Settings ===== */
 const FN_URL = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
@@ -439,7 +439,7 @@ const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.re
 function draw() {
   const el = $("log");
   el.innerHTML = drawMsgs([embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
-  const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? "Type your answer, or tap one above" : ($("in").dataset.ph || $("in").placeholder);
+  const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? "Type your answer, or tap one above" : (log[log.length - 1] || {}).soft ? "Type your answer" : ($("in").dataset.ph || $("in").placeholder);
   keepInView(); requestAnimationFrame(() => { sizeLog(); keepInView(); holdFloor(); });
 }
 // When a long answer pushes the question below the box, a small "Question for you" button at the bottom takes them to it when they're ready
@@ -647,6 +647,7 @@ $("f").addEventListener("submit", (e) => {
   // A button's question that was only filled in (sent once already this visit, or a link without send=1) and is sent unchanged
   // still gets its ready-made card, with no AI (David 2026-12-13: "should have been quick and not run through AI")
   if (starterCardQ && v === starterCardQ && !log.length) { const c = cardFor(v); starterCardQ = ""; if (c) { $("in").value = ""; counter(); showCard(v, c); return; } }
+  if (softAnswer(v)) { $("in").value = ""; counter(); return; }
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) { tsWaitSince = 0; tsWait(); tsShowBox(); say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
 });
@@ -909,6 +910,7 @@ function sendChip(t) {
   }
   if (intakeAnswer(t)) return;
   if (cardChip(t)) return;
+  if (softAnswer(t)) return;
   aiTurn(t, null);
 }
 /* ---- Ready-made answers (chat-cards.js, David 2026-12-11): a question that comes from a button (a website link with
@@ -918,7 +920,41 @@ function showCard(q, c) {
   intake = null;
   log.push({ who: "u", text: q, raw: q });
   if (c.id === "ask-numbers") { log.push({ who: "a", text: "Sure! What would you like to know about your numbers?", msg: "", q: "Sure! What would you like to know about your numbers?", scr: true }); draw(); try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } return; }
-  const m = cardMessage(c); if (!c.calc && !c.noCalc) { const k = calcPick(q, null); if (k) m.calc = k; } log.push(m); holdQ(m); draw();
+  const m = cardMessage(c); if (!c.calc && !c.noCalc) { const k = calcPick(q, null); if (k) m.calc = k; } log.push(m); holdQ(m, m.soft ? () => softWait(m, SOFT_MS) : undefined); draw();
+}
+/* ---- A card that asks for numbers first (soft, the HELOC offer card; David 2026-12-30: "Talk to Stephanie comes up a little fast") ----
+   No Stephanie button on the first question. If they say they don't have the numbers, or nothing happens for a while, one gentle
+   follow-up offers her, with no AI call. Asking for her in words opens the form at once. Numbers and questions go to the AI as usual. */
+const SOFT_MS = 45000, SOFT_TYPE = "I'll type what I see";
+const SOFT_Q = "Do you see those numbers, or would you rather just talk it through with Stephanie?";
+const SOFT_HESITATE = /\b(skip|not sure|unsure|idk|no idea|no clue|not yet|later|can'?t find|(don'?t|do not|didn'?t) (have|know|see|remember|get)|haven'?t (got|gotten|received))\b|^(no|nope|none|hmm+|um+)[.!]*$/i;
+const SOFT_STEPH = /\b(talk|speak|chat|call|text)\b.{0,30}\b(stephanie|someone|somebody|person|human|her)\b|^stephanie[.!]*$|\bcall me\b/i;
+function softWait(m, ms) {
+  setTimeout(() => {
+    if (log[log.length - 1] !== m || busy || ended || !$("lead").hidden) return;
+    if ($("in").value.trim() || document.hidden) { softWait(m, 15000); return; } // typing, or looking at the offer in another tab
+    softAsk("");
+  }, ms);
+}
+function softAsk(msg) {
+  const a = { who: "a", text: (msg ? msg + " " : "") + SOFT_Q, msg, q: SOFT_Q, quick: [SOFT_TYPE, CARD_STEPH], softAsk: true };
+  log.push(a); holdQ(a); draw();
+}
+function softForm() {
+  log.push({ who: "a", text: "Great! Fill in the short form below and Stephanie will reach out. Or call or text her at (303) 931-6776.", scr: true }); draw(); openLead(true);
+}
+// What they typed or tapped right after a soft card or its follow-up. true = handled here
+function softAnswer(t) {
+  const last = [...log].reverse().find((m) => m.who === "a"), s = String(t).replace(/[\u2018\u2019]/g, "'").trim();
+  if (!last || !(last.soft || last.softAsk) || /\d/.test(s) || /\?/.test(s) && !SOFT_STEPH.test(s) || s.split(/\s+/).length > 14) return false;
+  const hist = () => log.push({ who: "u", text: t, raw: t });
+  if (SOFT_STEPH.test(s)) { hist(); softForm(); return true; }
+  if (last.softAsk && s === SOFT_TYPE) {
+    const q = "Great. What do you see for the rate, any fees or the payment? One is enough to start.";
+    hist(); const a = { who: "a", text: q, msg: "", q }; log.push(a); holdQ(a); draw(); try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } return true;
+  }
+  if (last.soft && SOFT_HESITATE.test(s)) { hist(); softAsk("No problem."); return true; }
+  return false;
 }
 // The buttons under a card: start that path's quick questions, open Stephanie's form, or invite a typed question. true = handled
 function cardChip(t) {

@@ -71,6 +71,23 @@ const ok = (c, m) => { if (!c) { fail++; console.log("FAIL", m); } else console.
     await page.waitForTimeout(800);
     ok(shown && calls.length === 0, `card with no AI: "${q.slice(0, 60)}" (${Date.now() - t} ms incl. page load, ${calls.length} calls)`);
   }
+  // 3. The HELOC offer card (David 2026-12-30): no Stephanie button on the first question; she's offered only if they hesitate or ask
+  const HQ = "http://localhost:8765/chat.html?embed=1&send=1&q=" + encodeURIComponent("I have a HELOC offer. Can you look it over?");
+  const typed = async (v) => { await page.fill("#in", v); await page.click("#send"); };
+  const chips = () => page.$$eval("#log [data-chip]", (b) => b.map((x) => x.dataset.chip));
+  const FOLLOW = /Do you see those numbers, or would you rather just talk it through with Stephanie\?/;
+  const start = async () => { calls.length = 0; await page.goto(HQ); await page.waitForFunction(() => /No paperwork needed\.$/.test((document.querySelector("#log .live .qt") || {}).textContent || ""), null, { timeout: 8000 }); await page.waitForTimeout(900); };
+  await start(); ok((await chips()).length === 0, "HELOC offer: no Stephanie button on the first question");
+  await typed("I don’t have it with me"); await page.waitForSelector('[data-chip="Talk to Stephanie"]', { timeout: 6000 });
+  ok(FOLLOW.test(await page.textContent("#log")) && calls.length === 0, "hesitating gets the follow-up, no AI");
+  await page.screenshot({ path: process.env.SHOT || "/tmp/soft.png" });
+  await page.click(`[data-chip="I'll type what I see"]`); await page.waitForTimeout(500); ok(await page.$eval("#lead", (e) => e.hidden) && calls.length === 0, "I'll type what I see: keeps going, no form");
+  await typed("8.25%"); await page.waitForFunction(() => /Here's what fits/.test(document.querySelector("#log").textContent), null, { timeout: 6000 }); ok(calls.length === 1 && JSON.stringify(calls[0].history).includes("HELOC"), "a number goes to the AI with the conversation");
+  await start(); await typed("I'd rather talk to Stephanie"); await page.waitForTimeout(400); ok(!(await page.$eval("#lead", (e) => e.hidden)) && calls.length === 0, "asking for Stephanie opens her form at once");
+  await start(); await typed("prime plus one"); await page.waitForTimeout(1200); ok(calls.length === 1, "an answer in words goes to the AI");
+  await page.clock.install(); await page.goto(HQ); await page.clock.runFor(12000); ok(!FOLLOW.test(await page.textContent("#log")), "no follow-up while they're still looking");
+  await page.clock.runFor(50000); ok(FOLLOW.test(await page.textContent("#log")), "a quiet minute gets the follow-up");
+  await page.clock.runFor(180000); ok((await page.textContent("#log")).match(new RegExp(FOLLOW, "g")).length === 1, "only once");
   await browser.close(); server.close();
   console.log(fail ? `\n${fail} failed` : "\nall passed");
   process.exit(fail ? 1 : 0);
