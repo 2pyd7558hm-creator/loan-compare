@@ -110,8 +110,14 @@ function nearMisses(list, sc, max = 10) {
 
 // Save a search for 90 days (supabase/020_lender_searches.sql; staff only, never in GitHub). Emails, phone and ID numbers are taken
 // out of the question here; the workspace also takes out the client's name before calling. Never blocks or breaks the search.
+// Social Security numbers out of typed text: same filter as the website chat (tests/chat-ssn.test.js keeps every copy the same)
+const SSN = /\d{3}-\d{2}-\d{4}|\d{3}(?:[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}\d{2}[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}|\/\d{2}\/|-\d{2})\d{4}|\d{9}/g;
+const noSsn = (t, put) => String(t).replace(SSN, (m, i, s) => {
+  const before = s.slice(0, i), after = s.slice(i + m.length);
+  return /\d$/.test(before) || /^\d/.test(after) || (!/^\d{3}-\d{2}-/.test(m) && (/\$\s*$|\d[.,]$/.test(before) || /^[.,]\d/.test(after))) ? m : put;
+});
 function scrubSearch(t) {
-  return String(t || "").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]").replace(/\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, "[phone]")
+  return noSsn(t || "", "[number]").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]").replace(/\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, "[phone]")
     .replace(/\b\d{3}-\d{2}-\d{4}\b|\b9\d{2}-[78]\d-\d{4}\b|\b\d{9,}\b/g, "[number]").slice(0, 1500);
 }
 async function logLenderSearch(sb, source, question, filters, res, near, answer) {

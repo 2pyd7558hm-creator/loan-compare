@@ -14,6 +14,15 @@
   const INS_PCT = 0.55, TAX_PCT = 0.80, MAX_HOMES = 6, MAX_PICS = 12;
   // David 2026-12-20: new construction in Colorado usually runs about 1.1% a year in taxes
   const NEW_CO_TAX_PCT = 1.1;
+// Social Security numbers out of typed text: same filter as the website chat (tests/chat-ssn.test.js keeps every copy the same)
+const SSN = /\d{3}-\d{2}-\d{4}|\d{3}(?:[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}\d{2}[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}|\/\d{2}\/|-\d{2})\d{4}|\d{9}/g;
+const noSsn = (t, put) => String(t).replace(SSN, (m, i, s) => {
+  const before = s.slice(0, i), after = s.slice(i + m.length);
+  return /\d$/.test(before) || /^\d/.test(after) || (!/^\d{3}-\d{2}-/.test(m) && (/\$\s*$|\d[.,]$/.test(before) || /^[.,]\d/.test(after))) ? m : put;
+});
+// Home listings: numbers labeled as a listing, MLS or parcel number, and web addresses, are left alone
+const HOME_IDS = /(https?:\/\/\S+|(?:www\.)?(?:zillow|redfin|realtor|homes|trulia)\.com\S*|\b(?:mls|listing|parcel|property|apn|zpid|recolorado|ires)(?:[\s®#:.]|\b(?:mls|id|number|num|no)\b)*[\d-]+)/gi;
+const noSsnHome = (t, put) => String(t ?? "").split(HOME_IDS).map((x, i) => i % 2 ? x : noSsn(x, put)).join("");
   const isCO = (a) => /,\s*(CO|Colorado)\b/i.test(a || "");
   const taxPct = (h) => (h && h.new_build && isCO(h.address) ? NEW_CO_TAX_PCT : TAX_PCT);
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } } };
@@ -269,6 +278,7 @@
     return pubPost(payload);
   }
   async function callReader(payload) {
+    if (payload.text) payload = { ...payload, text: noSsnHome(payload.text, "[removed]") };
     if (isPub()) return pubCall(payload);
     if (isClient()) {
       const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
@@ -397,9 +407,9 @@
     const by = new Map(((res && res.list) || []).map((x) => [x.h, x.r]));
     return homes.filter((h) => h.status === "ok" && h.price > 0).map((h) => {
       const r = by.get(h);
-      return { address: h.address || "", price: h.price, taxes: h.taxes || 0, hoa: h.hoa || 0, credit: h.credit || 0, credit_use: h.credit_use === "rate" ? "rate" : "costs",
+      return { address: noSsnHome(h.address, "[removed]"), price: h.price, taxes: h.taxes || 0, hoa: h.hoa || 0, credit: h.credit || 0, credit_use: h.credit_use === "rate" ? "rate" : "costs",
         buydown: h.buydown || "none", seller_offer: h.seller_offer || "", est_taxes: !!h.est_taxes, beds: h.beds || 0, baths: h.baths || 0, sqft: h.sqft || 0,
-        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan, look: h.look || null, buyer_note: (h.buyer_note || "").trim().slice(0, 300), new_build: !!h.new_build };
+        pay: r ? Math.round(r.total) : 0, cash: r ? Math.round(r.cashToClose) : 0, pinned: !!h.pinned, inplan: !!h.inplan, look: h.look || null, buyer_note: noSsnHome(h.buyer_note, "[removed]").trim().slice(0, 300), new_build: !!h.new_build };
     });
   }
   function fromSaved(list) {
@@ -431,7 +441,7 @@
   async function preapprove(h, btn) {
     btn.disabled = true; btn.textContent = "Sending…";
     const res = results(), r = res && res.list.find((x) => x.h === h);
-    const home = savable(res).find((x) => x.address === (h.address || "") && x.price === h.price);
+    const home = savable(res).find((x) => x.address === noSsnHome(h.address, "[removed]") && x.price === h.price);
     let ok = false;
     try {
       const resp = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY },
@@ -829,7 +839,7 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   const ADDR_ERR = { not_found: "We couldn't find that address. Check the spelling, or add a screenshot instead.", bad_address: "Type the full address, like 1190 Willow Ln, Erie, CO.",
     month_limit: "Address lookups are used up for this month. Add a screenshot instead.", limit: "That's all the lookups for today. Add a screenshot instead.", off: "Address lookup is off right now. Add a screenshot instead." };
   async function addrLookup(typed) {
-    const inp = document.getElementById("chmAddr"); const v = typed !== undefined ? String(typed).trim() : inp ? inp.value.trim() : "";
+    const inp = document.getElementById("chmAddr"); const v = noSsnHome(typed !== undefined ? typed : inp ? inp.value : "", " ").trim();
     if (v.length < 8) { if (guest) { msg = ADDR_ERR.bad_address; guest(); } else if (inp) inp.focus(); return; }
     if (homes.length >= MAX_HOMES) { msg = `Up to ${MAX_HOMES} homes at a time. Remove one to add another.`; draw(); return; }
     addrBusy = true; msg = ""; draw();
@@ -1320,10 +1330,10 @@ body.chm-open { overflow: hidden } body.chm-open .chm { display: flex }
   window.tmcHomesSummary = function () {
     const res = results(), L = res ? res.list : [], o = res && res.opts[0];
     const usd = (v) => money(v);
-    const lines = L.map((x, i) => [`${i + 1}) ${x.h.address || "A home (no address)"}: ${usd(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}`,
+    const lines = L.map((x, i) => [`${i + 1}) ${noSsnHome(x.h.address, "[removed]") || "A home (no address)"}: ${usd(x.h.price)}${x.h.beds ? ` · ${x.h.beds} bd` : ""}${x.h.baths ? ` ${x.h.baths} ba` : ""}`,
       `   Payment about ${usd(x.r.total)}/mo · Cash to close ${usd(x.r.cashToClose)}`,
       `   Taxes ${usd(x.h.taxes || 0)}/yr${x.h.est_taxes ? " (our estimate)" : ""} · HOA ${x.h.hoa ? usd(x.h.hoa) + "/mo" : "none"}${x.r.credit > 0.5 ? ` · Seller credit ${usd(x.r.credit)}` : ""}`,
-      x.h.seller_offer ? `   Listing says: "${x.h.seller_offer}"` : "", (x.h.buyer_note || "").trim() ? `   Their note: "${x.h.buyer_note.trim()}"` : ""].filter(Boolean).join("\n"));
+      x.h.seller_offer ? `   Listing says: "${x.h.seller_offer}"` : "", (x.h.buyer_note || "").trim() ? `   Their note: "${noSsnHome(x.h.buyer_note, "[removed]").trim()}"` : ""].filter(Boolean).join("\n"));
     const loanTxt = o ? `${o.name} at ${pubRate()}%${pub.rateTyped ? " (rate they entered)" : " (our estimate)"}` : "";
     return { title: "Compare homes", text: `Compare homes on the website: ${L.length} home${L.length === 1 ? "" : "s"}${loanTxt ? ", with " + loanTxt : ""}\n\n${lines.join("\n\n")}`,
       short: `Compared ${L.length} home${L.length === 1 ? "" : "s"} on the website${L[0] ? `: ${shortName(L[0].h, 0)} ${usd(L[0].h.price)}, about ${usd(L[0].r.total)}/mo` : ""}` };
