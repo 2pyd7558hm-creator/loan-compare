@@ -1852,6 +1852,7 @@ body.newsite .compact .c-main.fields { grid-template-columns: repeat(auto-fill, 
 body.newsite .calc-in label.f.c-opt { grid-row: span 4; background: #F4FAFA; border: 1px solid #BFE6E6; border-radius: 14px; padding: 14px 14px 16px }
 .c-opt-h { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; align-content: start; font-size: 14.5px; font-weight: 400; line-height: 1.4; color: #55606A } .c-opt-h strong { font-size: 17px; line-height: 1.25; color: var(--navy) } .c-opt-h > span { grid-column: 1 / -1 } .c-opt-h > span b { color: var(--navy) }
 body.newsite .calc-in label.f.c-opt > .help { grid-row: 4 }
+#rnHl > .hl:first-child { grid-column: 1 / -1 } body.app #rnHl > .hl:first-child .v { font-size: clamp(26px, 3vw, 34px); line-height: 1.2 } body.app #rnHl > .hl:first-child .s { font-size: 15px } body.app #renoSec .calc-in + .calc-head { margin-top: 24px }
 #renoSec .c-main { padding-bottom: 18px } #renoSec .c-group:has(+ .c-opt) { font-size: 21px; margin-bottom: 0 }
 @media (min-width: 860px) { /* the three choices, and their three answers, fill the row */
   body.newsite #renoSec .c-main.fields { grid-template-columns: repeat(12, minmax(0, 1fr)) } body.newsite #renoSec .c-main > .f { grid-column: span 3 !important } body.newsite #renoSec .c-main > .f.c-opt { grid-column: span 4 !important } body.newsite #renoSec .c-main > div.f { grid-column: span 5 !important }
@@ -3828,7 +3829,7 @@ render();
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231c"></script>
+<script src="calcs-site5.js?v=20261231d"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -3854,7 +3855,7 @@ const newSite = !!publicTool && (SITE_PREVIEW.includes(publicTool) || publicTool
 
 /* ---- Borrower file: several calculators ("tabs"), each with its own inputs. Older saves held one loan comparison. ---- */
 const BLANK_COMPARE = JSON.parse(JSON.stringify({ ...state }));
-const KIND_LABEL = Object.assign(Object.fromEntries(BUBBLES), SITE_LABEL);
+const KIND_LABEL = Object.assign(Object.fromEntries(BUBBLES), SITE_LABEL, publicTool ? {} : { reno: "Renovation: keep or replace" }); // a shorter tab name on client files
 const uid = () => Math.random().toString(36).slice(2, 8);
 const escH = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 let file = null;
@@ -4049,7 +4050,7 @@ function drawTabs() {
 const WAY_TEASE = { compare: "Your loan options side by side", fr: "What refinancing later could save", cow: "What waiting could cost you",
   rvb: "What buying builds vs renting", aff: "How much home you may qualify for", debt: "Paying off debts with your loan", amort: "What extra payments save",
   arm: "ARM vs fixed over time", equity: "How your equity could grow", invest: "Cash flow on a rental", cash: "Paying cash vs financing",
-  keep: "Keep it as a rental or sell", dscr: "Does the rent cover the payment?", heloc: "HELOC vs cash-out refinance", buydown: "What a temporary buydown saves",
+  keep: "Keep it as a rental or sell", dscr: "Does the rent cover the payment?", heloc: "HELOC vs cash-out refinance", reno: "Borrow for a project: keep your loan or replace it", buydown: "What a temporary buydown saves",
   offers: "Two loan offers compared", close: "Cash you'll need to close", points: "Should you pay points?", power: "Your buying power",
   bah: "What your housing allowance covers", reinvest: "Putting your savings to work",
   homes: "Snap the listings you like. We'll line up payment and cash to close.", together: "Answer apart, then see where you agree" };
@@ -4089,6 +4090,7 @@ const WAY_ICON = {
   keep: '<path d="M3 8h15M14.5 4.5L18 8l-3.5 3.5M21 16H6M9.5 12.5L6 16l3.5 3.5"/>',
   dscr: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6h5zM19 7l-2.5 6h5z"/>',
   heloc: '<path d="M4 10l8-6 8 6v10H4zM12 10v7M14.3 11.5c-.6-.8-4.3-1-4.3.6s4.3.8 4.3 2.5-3.7 1.5-4.5.5"/>',
+  reno: '<path d="M13.5 8.5L5 17a2 2 0 0 0 2.8 2.8l8.5-8.5M9.5 6.5L13 3h3.5L21 7.5 17.5 11l-2-2-2 2z"/>',
   buydown: '<path d="M4 5h5v5h5v5h6M20 11.5V15M4 19.5h16"/>',
   together: '<path d="M3 5h11v8H8l-3 3v-3H3zM17 9h4v8h-2v3l-3-3h-5v-1"/>',
   other: '<path d="M4 19h16M7 15l3-4 3 2 4-6"/>'
@@ -4206,14 +4208,14 @@ async function moreStaffNote() {
 }
 // The menu's groups on a long list, in the order people wonder about them
 const WAY_GROUPS = [["Your loan", ["compare", "together", "offers", "arm", "buydown", "points", "close"]], ["Buying a home", ["homes", "aff", "power", "bah", "rvb", "cow", "cash"]],
-  ["Paying less over time", ["fr", "amort", "debt", "reinvest"]], ["Using your home to build wealth", ["equity", "heloc", "keep", "invest", "dscr"]]];
+  ["Paying less over time", ["fr", "amort", "debt", "reinvest"]], ["Using your home to build wealth", ["equity", "heloc", "reno", "keep", "invest", "dscr"]]];
 // "What if..." questions: each ends the sentence, and opens the tool that answers it. WHAT_NEXT picks the ones that fit the answer on screen
 const WHAT_IF = { compare: "I change the loan?", fr: "rates drop later?", cow: "I wait to buy?", rvb: "I keep renting?", aff: "I stretch my budget?", debt: "I pay off my debts too?", amort: "I pay extra?",
-  arm: "I choose an ARM?", equity: "my home's value changes?", invest: "I buy a rental?", cash: "I pay cash?", keep: "I keep it and rent it out?", dscr: "rent has to cover the payment?", heloc: "I borrow from my equity?",
+  arm: "I choose an ARM?", equity: "my home's value changes?", invest: "I buy a rental?", cash: "I pay cash?", keep: "I keep it and rent it out?", dscr: "rent has to cover the payment?", heloc: "I borrow from my equity?", reno: "I renovate?",
   buydown: "my payment starts lower?", offers: "I have another offer?", close: "I need less cash up front?", points: "I pay points?", power: "rates move?", bah: "I use my housing allowance?", reinvest: "I invest the savings?", homes: "I pick a different home?", together: "we don't agree?" };
 const WHAT_NEXT = { compare: ["amort", "fr", "homes"], fr: ["amort", "reinvest", "arm"], cow: ["rvb", "fr", "power"], rvb: ["cow", "amort", "homes"], aff: ["homes", "buydown", "rvb"], debt: ["amort", "heloc", "reinvest"],
-  amort: ["fr", "reinvest", "equity"], arm: ["fr", "points", "amort"], equity: ["heloc", "amort", "keep"], invest: ["dscr", "equity", "keep"], cash: ["amort", "equity", "compare"], keep: ["dscr", "equity", "heloc"],
-  dscr: ["invest", "keep", "points"], heloc: ["debt", "equity", "amort"], buydown: ["fr", "points", "amort"], offers: ["points", "amort", "close"], close: ["points", "buydown", "compare"], points: ["fr", "buydown", "amort"],
+  amort: ["fr", "reinvest", "equity"], arm: ["fr", "points", "amort"], equity: ["heloc", "reno", "amort", "keep"], invest: ["dscr", "equity", "keep"], cash: ["amort", "equity", "compare"], keep: ["dscr", "equity", "heloc"],
+  dscr: ["invest", "keep", "points"], heloc: ["reno", "debt", "equity", "amort"], reno: ["heloc", "equity", "amort"], buydown: ["fr", "points", "amort"], offers: ["points", "amort", "close"], close: ["points", "buydown", "compare"], points: ["fr", "buydown", "amort"],
   power: ["buydown", "homes", "cow"], bah: ["homes", "rvb", "equity"], reinvest: ["amort", "equity", "fr"] };
 let whatWatch = null, whatEl = null;
 const whatBox = () => whatEl || (whatEl = $("whatIf")); // kept, since a redraw can take it off the page for a moment
@@ -4302,12 +4304,27 @@ function basicsOf() {
   }
   return b;
 }
+// The mortgage they have now, for tools about keeping or replacing it. A refinance file: the loan being paid off, best from a tab where it was typed
+// (a tab's sample numbers don't count). A purchase file: the first option's loan, as if it had just closed.
+function ownLoan() {
+  syncActive();
+  const cmp = file.calcs.find((c) => c.kind === "compare"), d = cmp && cmp.data, s0 = d && d.scenarios[0], refi = isRefiFile() || !!(d && d.payoff > 0), out = {};
+  const typed = (kind, from) => { const c = file.calcs.find((x) => x.kind === kind); if (!c) return; const blank = CALCS[kind].blank({}); if (String(c.data[from.owed]) === String(blank[from.owed])) return;
+    Object.entries(from).forEach(([k, f]) => { if (+c.data[f] > 0 && out[k] === undefined && String(c.data[f]) !== String(blank[f])) out[k] = +c.data[f]; }); };
+  typed("heloc", { owed: "owed", value: "value", curRate: "curRate", yrsLeft: "yrsLeft" });
+  typed("keep", { owed: "owed", value: "price", curRate: "curRate", yrsLeft: "yrsLeft" });
+  typed("debt", { owed: "mBal", curRate: "mRate", yrsLeft: "mYears" });
+  if (d && +d.price > 0) out.value ??= +d.price;
+  if (refi) { if (d && +d.payoff > 0) out.owed ??= Math.round(+d.payoff); }
+  else if (s0 && out.owed === undefined && +d.price > 0) Object.assign(out, { owed: Math.round(d.price * (1 - (+s0.downPct || 0) / 100)), curRate: +s0.rate || "", yrsLeft: +s0.term || 30 });
+  return out;
+}
 function addCalc(kind, extra, silent) {
   syncActive();
   const b = basicsOf(), n = file.calcs.filter((c) => c.kind === kind).length;
   let data;
   if (kind === "compare") { data = JSON.parse(JSON.stringify(BLANK_COMPARE)); data.frefi = frDefault(); if (b.price) data.price = b.price; if (b.taxes) data.taxes = b.taxes; if (b.insurance) data.insurance = b.insurance; }
-  else data = CALCS[kind].blank(b);
+  else data = Object.assign(CALCS[kind].blank(b), kind === "reno" ? ownLoan() : {});
   Object.assign(data, extra || {});
   const t = { id: uid(), kind, title: KIND_LABEL[kind] + (n ? " " + (n + 1) : ""), shared: true, data };
   file.calcs.push(t);
@@ -4316,7 +4333,7 @@ function addCalc(kind, extra, silent) {
   return t;
 }
 // Every calculator staff can use on a client: the hub calculators plus the new-website ones (David 2026-12-10)
-const STAFF_KINDS = BUBBLES.map((b) => b[0]).concat(["offers", "close", "points", "keep", "dscr", "heloc", "buydown"]).filter((k, i, a) => a.indexOf(k) === i && (k === "compare" || CALCS[k]));
+const STAFF_KINDS = BUBBLES.map((b) => b[0]).concat(["offers", "close", "points", "keep", "dscr", "heloc", "reno", "buydown"]).filter((k, i, a) => a.indexOf(k) === i && (k === "compare" || CALCS[k]));
 let amUndo = null, amMsg = "";
 function drawBubbles() {
   if (!file) return;
@@ -4344,7 +4361,7 @@ $("bubbles").addEventListener("change", (e) => {
   }
   const box = e.target.closest("input[data-kind]"); if (!box) return;
   const k = box.dataset.kind;
-  if (box.checked) { addCalc(k); amUndo = null; amMsg = `Added ${KIND_LABEL[k]}.`; drawBubbles(); return; }
+  if (box.checked) { addCalc(k); amUndo = null; amMsg = `Added ${KIND_LABEL[k]}.` + (k === "reno" ? " We filled in what the file has. Check their loan, then add the project cost." : ""); drawBubbles(); return; }
   syncActive();
   if (file.calcs.every((c) => c.kind === k)) { amMsg = "Keep at least one calculator. Check another one first, then uncheck this one."; drawBubbles(); return; }
   amUndo = { calcs: file.calcs.slice(), active: file.active };
