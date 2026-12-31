@@ -25,7 +25,7 @@
     "fha": {
       "label": "30-year fixed FHA",
       "base": "y30",
-      "add": -0.585,
+      "add": -0.375,
       "credit": 780,
       "down": 3.5,
       "points": 0
@@ -33,7 +33,7 @@
     "va": {
       "label": "30-year fixed VA",
       "base": "y30",
-      "add": -0.585,
+      "add": -0.26,
       "credit": 780,
       "down": 0,
       "points": 0

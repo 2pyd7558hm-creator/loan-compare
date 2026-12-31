@@ -93,14 +93,14 @@ const DRAFT_SAMPLES = {
   commute: { priceA: 600000, priceB: 520000, milesA: 8, milesB: 35, rate: 7.375, minsA: 16, minsB: 70 },
   parents: { newPrice: 400000, rate: 7.375, nowRent: 2200, theyPay: 1200 },
   college: { newPrice: 380000, rentMo: 1200, rate: 7.375, mateRent: 800 },
-  cobuy: { newPrice: 500000, downA: 70000, downB: 30000, rate: 7.375 }
+  cobuy: { newPrice: 500000, downA: 70000, downB: 30000, rate: 7.375 },
+  vadebt: { price: 500000, appr: 530000, income: 120000, rate: 6.625, n0: "Credit card", b0: 12000, m0: 360, n1: "Car loan", b1: 19000, m1: 420, n2: "Personal loan", b2: 8000, m2: 250, n3: "Store card", b3: 6000, m3: 180 }
 };
 (function () {
-  const q = new URLSearchParams(location.search), want = q.get("sample") === "1";
-  if (!want) return;
+  const q = new URLSearchParams(location.search), set = q.get("sample") === "1" && DRAFT_SAMPLES[q.get("tool")];
+  if (!set) return;
   window.DRAFT_TAG = "Draft with made-up numbers · not a rate quote";
   addEventListener("load", () => {
-    const set = DRAFT_SAMPLES[q.get("tool")]; if (!set) return; // read now: some drafts add their sample in their own file, after this one
     const pane = document.querySelector(".calc-pane:not([hidden])"), see = pane && pane.querySelector(".c-see");
     if (!see) return;
     Object.entries(set).forEach(([k, v]) => { const el = pane.querySelector(`input[data-k="${k}"]:not([type=hidden]), input[data-pv="${k}"]`); if (el) { if (el.type === "checkbox") el.checked = !!v; else el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); } });
