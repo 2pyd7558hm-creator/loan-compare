@@ -201,7 +201,7 @@ draftCalc("famloan", {
       <div class="results-head"><h2>At different rates</h2></div>
       <div class="table-wrap"><table id="flTable"></table></div>
       <details class="good-know"><summary>Good to know</summary><ul>
-        <li><b>A loan can't be called a gift.</b> If the money is for a down payment, a gift letter says no repayment is expected. So a family loan has to be told to the lender, and its payment counts when they qualify.</li>
+        <li><b>A loan can't be called a gift.</b> If the money is for a down payment, a gift letter says no repayment is expected. So the lender has to know about a family loan, and its payment counts when they qualify. Many loans don't accept borrowed money for the down payment unless it's secured, such as by the home, and that has its own rules. Ask us before you sign anything.</li>
         <li><b>Your home backs the HELOC.</b> If they stop paying you, you still owe the money, and your home is at risk if you can't pay it.</li>
         <li>Your HELOC rate is variable. Theirs stays fixed, unless your note says otherwise.</li>
         <li>Put it in a written note and have an attorney look at it.</li>
@@ -310,6 +310,7 @@ draftCalc("inherited", {
       <details class="good-know"><summary>Good to know</summary><ul>
         <li>The tax value of an inherited home generally resets to its value at the date of death, so selling soon often means little taxable gain. Ask a tax professional.</li>
         <li>Get an appraisal as of the date of death and keep it.</li>
+        <li>Buying the others out may be treated as a regular refinance instead of cash-out, even soon after you inherit. It takes a written agreement signed by everyone, and you can't take any of the cash yourself.</li>
         <li>The estate may need to finish probate or transfer the title before anyone can sell or borrow. An attorney can tell you.</li>
         <li>If there's a mortgage, talk with the servicer before you assume anything about the loan.</li>
         <li>The rate estimate is for a home you live in. Terms for a rental may differ.</li>

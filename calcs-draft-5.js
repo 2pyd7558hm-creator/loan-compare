@@ -1,5 +1,6 @@
 /* DRAFT calculator, group 5: parents (David 2026-12-31: "Buying for your senior parents can be counted just like a kiddy condo").
-   Loaded only by name (see calcs-draft-base.js). Rules checked 2026-12-31:
+   Loaded only by name (see calcs-draft-base.js). Rules checked 2026-12-31 (down payments also match Freddie Mac's own LTV page;
+   Freddie Mac 4201.11 and 5103.1 and the FHA rule were read in reprints only, so confirm those on the official text before this goes public):
    - Fannie Mae B2-1.1-01 (11/04/2026): when a parent can't work or doesn't have enough income to qualify alone, the child buying for them is
      treated as the owner-occupant. Income and ability to work decide it, not age. A student child is NOT covered (only a disabled adult child).
    - Freddie Mac 4201.11 (11/04/2026): a home the borrower's parent lives in as a primary residence is treated as a primary residence.
@@ -59,6 +60,7 @@ const PARENTS = {
         <li>Being a senior doesn't decide it. Some loans ask whether your parents can't work or don't have enough income to qualify alone.</li>
         <li>Your parents would need to live there as their main home.</li>
         <li>You'd qualify with your own housing payment and this one together.</li>
+        <li>If the home counts as a rental, gift money usually can't go toward it.</li>
         <li>A home for a college student follows different rules. Usually the student is on the loan with you and lives there.</li>
         <li>If you don't live there, the tax break on selling a main home may not cover your gain. Rent from family has its own tax rules. Ask a tax professional.</li>
         <li>If your parents help with the down payment, or may need Medicaid later, talk with an elder law attorney first.</li>
