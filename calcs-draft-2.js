@@ -257,7 +257,8 @@ function inheritedAt(d) {
   const sell = (+d.sellPct || 0) / 100, years = +d.years || 10, m = years * 12, tiMo = value * (+d.ti || 0) / 1200;
   const known = +d.curRate > 0 && +d.yrsLeft > 0, curRate = known ? +d.curRate : rate, yrs = known ? +d.yrsLeft : 30;
   const loanPay = owed > 0 ? pmtC(owed, curRate, yrs) : 0, balance = owedAt(owed, curRate, yrs, m);
-  const net = value * (1 - sell) - owed, sellShare = net / owners, sellEnd = sellShare > 0 ? sellShare * growBy(d.ret, years) : sellShare;
+  const give = value * concedePct(d) / 100; // on a sale now, not on one years away
+  const net = value * (1 - sell) - give - owed, sellShare = net / owners, sellEnd = sellShare > 0 ? sellShare * growBy(d.ret, years) : sellShare;
   let buy = null;
   if (owners > 1) {
     const others = Math.max(0, value - owed) * (owners - 1) / owners, loan = owed + others + (+d.coCosts || 0), pay = pmtC(loan, rate, 30);
@@ -280,7 +281,7 @@ draftCalc("inherited", {
   title: () => "We inherited a house. Keep it, rent it, sell it, or buy the others out?",
   intro: () => "This can be a lot to sort through, especially while you're grieving. There's no rush to decide here. These numbers lay the choices side by side.",
   note: "Inherited house: selling takes off the selling costs and any loan, then splits what's left evenly. A buyout is a new 30-year loan for the old balance, the others' shares of value minus what's owed, and closing costs. Rent is kept flat. Income taxes, probate and repairs beyond the rental percent are not included. Home growth and returns are guesses, not a promise. " + NOT_ADVISOR,
-  blank: () => ({ value: "", owed: 0, owners: 2, rent: "", curRate: "", yrsLeft: "", rate: "", sellPct: 6, coCosts: COST_CO, opex: 25, ti: TI_PCT, appr: 3, ret: 5, years: 10 }),
+  blank: () => ({ value: "", owed: 0, owners: 2, rent: "", curRate: "", yrsLeft: "", rate: "", sellPct: 6, concede: "", coCosts: COST_CO, opex: 25, ti: TI_PCT, appr: 3, ret: 5, years: 10 }),
   ask: (d) => askCut(`We inherited a home worth about ${usd.format(+d.value || 0)}${+d.owed > 0 ? ` with ${usd.format(+d.owed)} still owed` : ""}. What would it take for one of us to keep it with a new loan?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -296,7 +297,8 @@ draftCalc("inherited", {
       </div>
       <div class="calc-head"><h2>Costs and guesses</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("Cost to sell", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${numIn("Commissions and selling costs", "sellPct", d, { suf: "% of price", step: 0.5, help: "Agent commissions, title and other selling costs. Commissions are negotiable." })}
+        ${concedeIn(d, " Counted only on a sale now.")}
         ${numIn("Closing costs on a new loan", "coCosts", d, { pre: "$", step: 100, help: "A rough figure for a buyout loan, added to the loan." })}
         ${numIn("Rental expenses", "opex", d, { suf: "% of rent", step: 1, help: "Empty months, repairs and a manager. We start at 25% of rent." })}
         ${numIn("Taxes and insurance / yr", "ti", d, { suf: "% of value", step: 0.05, help: "Property taxes and homeowners insurance together. They can change after a home changes hands." })}
@@ -328,7 +330,7 @@ draftCalc("inherited", {
       const x = inheritedAt(d), Y = +d.years, mine = owners > 1 ? "your share" : "you";
       const assumed = x.assumedPay ? ` We don't know the old loan's payment, so we figured it at ${pct(rate)} over 30 years. Add its rate and years left for a closer number.` : "";
       const answer = x.sellShare >= 0
-        ? hlBox("Sell it", `Selling gives you about ${about(x.sellShare)} now`, `${owners > 1 ? `Your share, split ${owners} ways, after` : "After"} ${pct(+d.sellPct || 0, 1)} selling costs${owed > 0 ? " and paying off the loan" : ""}. Before any taxes or estate costs.`, "good")
+        ? hlBox("Sell it", `Selling gives you about ${about(x.sellShare)} now`, `${owners > 1 ? `Your share, split ${owners} ways, after` : "After"} ${sellCostTxt(d, value)}${owed > 0 ? ", and paying off the loan" : ""}. Before any taxes or estate costs.`, "good")
         : hlBox("Sell it", `Selling would come up about ${about(-x.sellShare)} short`, `The loan and selling costs add up to more than the home would bring${owners > 1 ? ". This is your share of the gap" : ""}. An attorney can tell you who would owe it.`, "good");
       let keep;
       if (x.buy) {
@@ -352,7 +354,7 @@ draftCalc("inherited", {
       setExample(sec, estLines(d, [
         x.buy ? `Buyout loan: ${usd.format(x.buy.loan)}, 30-year fixed at the ${pct(rate)} rate you entered, ${usd2(x.buy.pay)}/mo principal and interest. APR counts ${usd.format(+d.coCosts || 0)} in closing costs.` : "",
         owed > 0 ? (x.assumedPay ? `The old loan's payment is unknown, so it's figured on ${usd.format(owed)} at the ${pct(rate)} rate you entered over 30 years.` : `Existing loan: ${usd.format(owed)} at ${pct(+d.curRate)} with ${+d.yrsLeft} years left (${usd2(x.loanPay)}/mo).`) : "No loan on the house now.",
-        `Taxes and insurance ${pct(+d.ti || 0, 2)} of value a year; home value grows ${pct(+d.appr || 0, 2)} a year; selling costs ${pct(+d.sellPct || 0, 1)}; sale cash earns ${pct(+d.ret || 0, 2)} a year.${x.rent ? ` Rent ${usd.format(+d.rent)} a month, kept flat, with ${pct(+d.opex || 0, 0)} for rental expenses.` : ""}`,
+        `Taxes and insurance ${pct(+d.ti || 0, 2)} of value a year; home value grows ${pct(+d.appr || 0, 2)} a year; selling costs ${pct(+d.sellPct || 0, 2)}${concedePct(d) > 0 ? `, plus ${pct(concedePct(d), 2)} seller concessions on a sale now` : ""}; sale cash earns ${pct(+d.ret || 0, 2)} a year.${x.rent ? ` Rent ${usd.format(+d.rent)} a month, kept flat, with ${pct(+d.opex || 0, 0)} for rental expenses.` : ""}`,
         "Income taxes, probate and estate costs, mortgage insurance and major repairs are not included."
       ]));
     };
