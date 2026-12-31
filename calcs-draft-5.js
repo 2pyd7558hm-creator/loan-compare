@@ -1,12 +1,13 @@
 /* DRAFT calculator, group 5: parents (David 2026-12-31: "Buying for your senior parents can be counted just like a kiddy condo").
    Loaded only by name (see calcs-draft-base.js). Rules checked 2026-12-31 (down payments also match Freddie Mac's own LTV page;
-   the FHA rule was read in HUD's own handbook, Update 18 of 08/12/2026; Freddie Mac 4201.11 and 5103.1 were read in reprints only, so confirm
-   those on the official text before this goes public):
+   the FHA rule was read in HUD's own handbook, Update 18 of 08/12/2026; Freddie Mac 4201.11 and 5103.1 on guide.freddiemac.com):
    - Fannie Mae B2-1.1-01 (11/04/2026): when a parent can't work or doesn't have enough income to qualify alone, the child buying for them is
      treated as the owner-occupant. Income and ability to work decide it, not age. A student child is NOT covered (only a disabled adult child).
    - Freddie Mac 4201.11 (11/04/2026): a home the borrower's parent lives in as a primary residence is treated as a primary residence.
+     It has no test of whether the parent could qualify alone, so a parent who could isn't ruled out.
    - One-unit minimums, Fannie Mae Eligibility Matrix (08/05/2026): main home 5% down (3% with a first-time buyer), second home 10%, rental 15%.
-     A co-borrower who won't live there: 5% down (B2-2-04; Freddie Mac 5103.1).
+     A co-borrower who won't live there: 5% down (B2-2-04; Freddie Mac 5103.1: 95% LTV
+     with an Accept, 90% manual, purchase or no cash-out, and never the seller, builder or agent on the deal).
    - FHA Handbook 4000.1 II.A.2.b: one borrower lives there; 3.5% down with a family member who won't (one unit, score 580+), otherwise 25%.
      Not when a family member is selling to a family member who will be the co-borrower living elsewhere. */
 const PAR_MIN = { main: 5, fha: 3.5, second: 10, rental: 15 };
@@ -25,7 +26,7 @@ function parentsAt(d, years = +d.years || 7) {
 const PARENTS = {
   label: "Buy a home for your parents",
   title: () => "Buy a home for your parents?",
-  intro: () => "When a parent can't qualify for a mortgage alone, the home you buy for them may count as a main home, even if you live somewhere else. See what it could take.",
+  intro: () => "The home you buy for your parents may count as a main home if they live there, even if you live somewhere else. See what it could take.",
   note: `Home for your parents: a 30-year fixed loan plus estimated property taxes, homeowners insurance, upkeep, any HOA and estimated mortgage insurance under 20% down. The comparison counts the cash to buy, every monthly cost and what you'd get back from a sale. Home value growth is a guess, not a promise. Income taxes, care costs and what your cash could have earned elsewhere are not included. How a loan treats the home depends on the loan, your parents' situation and the property. ${NOT_ADVISOR}`,
   blank: () => ({ newPrice: "", downPct: 5, rate: "", alone: 1, nowRent: "", theyPay: "", years: 7, appr: 3, sellPct: 6, closing: 4800, ti: TI_PCT, upkeep: 1, hoa: 0 }),
   ask: (d) => askCut(`I'd like to buy a ${usd.format(+d.newPrice || 0)} home for my parents to live in. Could it count as a main home, and how much down would I need?`),
@@ -58,7 +59,7 @@ const PARENTS = {
       <div class="calc-head"><h2>How the home could count</h2></div>
       <div class="table-wrap"><table id="paTable"></table></div>
       <details class="good-know"><summary>Good to know</summary><ul>
-        <li>Being a senior doesn't decide it. Some loans ask whether your parents can't work or don't have enough income to qualify alone.</li>
+        <li>Being a senior doesn't decide it. Some loans only ask that your parents live there. Others also ask whether they can't work or don't have enough income to qualify alone.</li>
         <li>Your parents would need to live there as their main home.</li>
         <li>You'd qualify with your own housing payment and this one together.</li>
         <li>With FHA, everyone on the loan also goes on the title.</li>
@@ -78,8 +79,8 @@ const PARENTS = {
       hl.innerHTML =
         hlBox(x.out >= 0 ? "Your cost each month" : "Left over each month", monthly(Math.abs(x.out)), `${x.help > 0 ? `after the ${monthly(x.help)} your parents would pay` : "for the whole home"}.<br>${loanTxt}`, "good",
           `The home costs ${monthly(x.mo)}: loan payment, taxes, insurance, upkeep${+d.hoa > 0 ? ", HOA" : ""}${x.mi > 0 ? ` and about ${monthly(x.mi)} of mortgage insurance. That insurance is an estimate for good credit and usually comes off later` : ""}.`) +
-        hlBox("Could it count as a main home?", alone === 1 ? "It may" : alone === 2 ? "It depends on the loan" : "Let's find out",
-          alone === 1 ? "When a parent can't work or can't qualify alone, some loans treat the home as if you lived there." : alone === 2 ? "Some loans only do this when a parent can't qualify alone. Your parents might also buy it themselves, or with you on the loan." : "It can turn on whether your parents could qualify alone. We can look at that with you.") +
+        hlBox("Could it count as a main home?", alone === 1 ? "It may" : alone === 2 ? "It may, on some loans" : "Let's find out",
+          alone === 1 ? "When a parent can't work or can't qualify alone, some loans treat the home as if you lived there." : alone === 2 ? "Some loans only ask that your parents live there. Others also need them to be unable to qualify alone. Your parents might also buy it themselves, or with you on the loan." : "Some loans only ask that your parents live there. Others look at whether they could qualify alone. We can look at that with you.") +
         hlBox("Cash to buy", usd.format(x.cashIn), `${usd.format(x.down)} down and ${usd.format(+d.closing || 0)} in closing costs${low ? `<br><b>${pct(PAR_MIN.main, 1)} down is a more usual starting point</b> when you're buying for them.` : ""}${big ? "<br>This loan is above the standard limit in most counties, so the down payment may differ." : ""}`) +
         hlBox(x.back >= 0 ? `Yours if you sold after ${yrs}` : `You'd need to bring after ${yrs}`, about(Math.abs(x.back)), `Sale price about ${about(x.value)}, less selling costs and ${about(x.owed)} still owed. Growth is a guess.`) +
         (x.nowCost > 0 ? hlBox(`Compared with their rent, ${yrs}`, close ? "It's close" : `${about(Math.abs(x.diff))} ${x.diff > 0 ? "less" : "more"} to own`,
@@ -87,7 +88,7 @@ const PARENTS = {
           `Owning: the cash to buy, plus ${x.m} months of costs, minus what you'd get back from a sale. This is for the whole family, so what your parents pay you isn't counted as savings. Rent is held flat. Under $3,000 apart, we call it close.`) : "");
       const row = (name, who, p) => `<tr><td>${name}</td><td>${who}</td><td>${pct(p, 1)}</td><td>${usd.format(price * p / 100)}</td></tr>`;
       tb.innerHTML = `<thead><tr><th></th><th>When it may fit</th><th>Down, at least</th><th>On this home</th></tr></thead><tbody>
-        ${row("Main home, in your name", "They can't qualify alone", PAR_MIN.main)}
+        ${row("Main home, in your name", "Your parents live there. Some loans also need them to be unable to qualify alone", PAR_MIN.main)}
         ${row("FHA, together with a parent", "A parent on the loan lives there", PAR_MIN.fha)}
         ${row("Second home", "You'd stay there part of the year too", PAR_MIN.second)}
         ${row("Rental", "None of the others fit", PAR_MIN.rental)}</tbody>`;
