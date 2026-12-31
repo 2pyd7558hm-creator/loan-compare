@@ -1852,6 +1852,9 @@ body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 .rn-time, .rn-h, .rn-add { grid-column: 1 / -1 } .rn-time { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
 .rn-time h3, .rn-h { margin: 0; font-size: 18px; font-weight: 600; color: var(--navy) } .rn-h { margin-top: 8px }
 .rn-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font-size: 14px; color: #55606A } .rn-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
+.rn-b { border: 0; background: none; padding: 6px 0; font: inherit; font-weight: 600; color: var(--brand-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer } .rn-b:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px } .rn-acts { display: flex; flex-wrap: wrap; gap: 0 18px }
+.rn-form { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 6px 0 2px; padding: 12px 14px; border-radius: 12px; background: var(--tint, #E6F7F7); font-size: 15px; color: var(--navy) } .rn-form > b { flex-basis: 100% } .rn-form .affix { width: 150px; background: #fff } .rn-form label { display: flex; align-items: center; gap: 8px; min-height: 40px } .rn-form input[type=checkbox] { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--brand-deep) }
+.rn-warn { display: block; margin-top: 4px; color: var(--navy) } @media print { .rn-b, .rn-form { display: none } }
 .need-box .affix { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(60,192,193,.28) } .rn-ready > span { display: none }
 .rn-time .t { background: #A9B4BE } .rn-time .m { background: var(--navy) } .rn-time .n { background: var(--teal) } .rn-time .u { background: repeating-linear-gradient(120deg, var(--teal) 0 3px, #d5f1f1 3px 7px) }
 .rn-time ol { list-style: none; margin: 14px 0 0; padding: 0 } .rn-time li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line) }
@@ -3842,7 +3845,7 @@ render();
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231h"></script>
+<script src="calcs-site5.js?v=20261231i"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */

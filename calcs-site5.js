@@ -63,6 +63,21 @@ function renoRates(d) {
   if (v.coCosts === "" || v.coCosts == null) { v.coCosts = renoFees(d); v.estCosts = true; } // a cash-out refinance always has costs, so a blank box counts our estimate
   return { v, skipped };
 }
+/* "My payment is $1,800" (David 2026-12-31): typed right in the Today step. Unless they say it's the loan only, it's the full payment:
+   what's above the loan's own payment is taken as taxes and insurance, and joins every choice. When that can't be right (less than the
+   loan's payment, or far too much left over) nothing is forced: it says so and offers the years left that would fit the payment. */
+function renoTI(d, x) {
+  const tx = +d.taxes || 0, ins = +d.insurance || 0, typed = (tx + ins) / 12, P = +d.myPay || 0, what = tx > 0 ? (ins > 0 ? "taxes and insurance" : "property taxes") : "insurance";
+  const out = { esc: typed, what, P }; if (!P || !(x.curPay > 0)) return out;
+  const all = d.myPayAll !== false, loan = P - (all ? typed : 0), gap = loan - x.curPay, U = (v) => usd.format(v), i = x.cur / 1200;
+  if (all && !typed && gap > x.curPay * 0.02 && gap <= x.value * 0.04 / 12) return { ...out, esc: gap, what: "taxes and insurance", assumed: true };
+  if (all && typed && Math.abs(gap) <= P * 0.05 && typed + gap > 0) return { ...out, esc: typed + gap, close: true };
+  if (Math.abs(gap) <= x.curPay * 0.02) return { ...out, same: true };
+  // Years that would give this loan payment (allowing for usual taxes and insurance when they're in it and nobody typed them)
+  const part = all && !typed ? P - x.value * 0.0135 / 12 : loan, n = part > x.owed * i ? (i ? -Math.log(1 - x.owed * i / part) / Math.log(1 + i) : x.owed / part) / 12 : 0;
+  const fit = Math.round(n * 10) / 10, ok = fit >= 1 && fit <= 30 && Math.abs(fit - x.left) >= 0.3;
+  return { ...out, off: `${U(P)} doesn't fit this loan, so we haven't used it. ${U(x.owed)} at ${pct(x.cur)} with ${x.left} years left works out to ${U(x.curPay)} before taxes and insurance${gap > 0 ? `, which would leave ${U(P - x.curPay)}${all ? " for them" : " extra"}` : ""}. The balance, rate or years left may be off.`, fit: ok ? fit : 0 };
+}
 const ABC = (l) => `<b class="abc">${l}</b>`; // the same letter on a choice's rate box and on its answer
 const RENO = {
   label: SITE_LABEL.reno, tag: "Renovate: keep or replace", rateKeys: ["helocRate", "coRate"],
@@ -115,6 +130,7 @@ const RENO = {
       </ul></details>
       ${EX_BOX}`;
     const more = sec.querySelector(".rn-more"); more.addEventListener("toggle", () => window.dispatchEvent(new Event("resize"))); // fit the tables once they can be measured
+    let payOpen = false; // the little "what do you pay?" form in the Today step
     const compute = () => {
       const cb = sec.querySelector('input[data-k="coCosts"]'); // on client files the costs follow our template: blank until there's a new loan rate, then filled in, until someone types their own
       if (cb.value === "") d.coCosts = "";
@@ -128,7 +144,7 @@ const RENO = {
       ["helocRate", "coRate"].forEach((k) => { const b = q(`input[data-k="${k}"]`), two = q('input[data-k="fixRate"]'); if (two) two.placeholder = "Optional"; ["taxes", "insurance"].forEach((k) => { const t = q(`input[data-k="${k}"]`); if (t) t.placeholder = "Optional"; }); if (b) b.placeholder = !skipped.includes(k) ? "" : show ? `Est. ${v[k]}` : "Optional"; });
       cb.placeholder = show ? `Est. ${v.coCosts.toLocaleString("en-US")}` : "Optional";
       foldLine(sec, [`<b>${usd.format(x.value)}</b> home`, `<b>${usd.format(x.owed)}</b> owed at ${pct(x.cur)}`, `<b>${usd.format(x.project)}</b> project`, x.hr && `HELOC ${pct(x.hr)}${v.est.helocRate ? " estimated" : ""}`, x.cr && `new loan ${pct(x.cr)}${v.est.coRate ? " estimated" : ""}`]);
-      const esc = ((+d.taxes || 0) + (+d.insurance || 0)) / 12, tiW = +d.taxes > 0 ? (+d.insurance > 0 ? "taxes and insurance" : "property taxes") : "insurance", ti = esc ? ` + ${usd.format(esc)} ${tiW}` : "";
+      const own = renoTI(d, x), esc = own.esc, tiW = own.what, ti = esc ? ` + ${usd.format(esc)} ${tiW}` : "";
       const tap = cardsOn() ? "tap Change above and type it in" : "type it in above";
       if (!show) { ["#rnHl", "#rnStage", "#rnPay"].forEach((s) => { q(s).innerHTML = ""; }); setExample(sec, ["Type your numbers and the rates to see the payments."]); return; }
       const rate0 = pct(x.cur), ok = x.spare >= 0, U = (v) => usd.format(v), about = (v) => U(Math.round(v / 100) * 100), r = (l, ...c) => `<td>${l}</td>${c.map((v) => `<td>${v}</td>`).join("")}`;
@@ -141,9 +157,13 @@ const RENO = {
         : `${!coFits ? `Replacing it probably isn't an option: a new loan would be ${pct(coLtv, 0)} of your home's value, and these refinances usually stop at ${CO_MAX}%.${keep && !close ? ` Even if it were, ${costs.replace(/^Over/, "over")}` : ""}` : costs + flips} <b>You have the equity:</b> ${equity.replace("You'd", "you'd")}`;
       // One row per stage: the mortgage they have (navy) + the project loan (teal)
       const after = x.mort(x.B + 1), split = x.leftM > x.B && x.leftM < N, end = x.mort(N + 1), top = Math.max(...[1, x.B, x.B + 1, N].map((m) => x.mort(m) + x.second(m))) + esc, w = (v) => (v / top * 100).toFixed(2) + "%";
-      const step = (t, amt, say, m, n, up = 0) => `<li><span class="rn-t">${t}</span><b class="rn-a">${amt}</b><span class="rn-bar" aria-hidden="true">${esc ? `<i class="t" style="width:${w(esc)}"></i>` : ""}<i class="m" style="width:${w(m)}"></i><i class="n" style="width:${w(n)}"></i><i class="u" style="width:${w(up)}"></i></span><span class="rn-s">${say}</span></li>`;
+      const step = (t, amt, say, m, n, up = 0, more = "") => `<li><span class="rn-t">${t}</span><b class="rn-a">${amt}</b><span class="rn-bar" aria-hidden="true">${esc ? `<i class="t" style="width:${w(esc)}"></i>` : ""}<i class="m" style="width:${w(m)}"></i><i class="n" style="width:${w(n)}"></i><i class="u" style="width:${w(up)}"></i></span><span class="rn-s">${say}</span>${more}</li>`;
       const yr = (m) => +(m / 12).toFixed(1);
-      const line = step("Today", `${U(x.curPay + esc)}/mo`, esc ? `${U(x.curPay)} mortgage${ti}` : "Your mortgage", x.curPay, 0) +
+      const btn = (a, t) => `<button type="button" class="rn-b" data-pay="${a}">${t}</button>`;
+      const pay = payOpen ? `<div class="rn-form"><b>What ${staff ? "do they" : "do you"} pay each month?</b><div class="affix pre"><span>$</span><input type="number" min="0" step="10" id="rnPayIn" aria-label="Monthly payment today" value="${own.P || ""}"></div>
+          <label><input type="checkbox" id="rnPayAll"${d.myPayAll === false ? "" : " checked"}> Taxes and insurance are in it</label><button type="button" class="btn primary" data-pay="save">Use it</button>${btn("close", "Cancel")}</div>`
+        : `<span class="rn-s">${own.off ? `<span class="rn-warn">${own.off}</span>` : own.same ? `<span class="rn-warn">That matches the ${U(own.P)} ${staff ? "they" : "you"} pay${d.myPayAll !== false && !esc ? ", so we take it taxes and insurance are paid separately" : ""}.</span>` : ""}<span class="rn-acts">${own.fit ? btn("fit", `Use ${own.fit} years left`) : ""}${own.P ? btn("open", "Change the payment") + btn("undo", "Undo") : btn("open", staff ? "Not what they pay? Type it in" : "Not what you pay? Type it in")}</span></span>`;
+      const line = step("Today", `${U(x.curPay + esc)}/mo`, esc ? `${U(x.curPay)} mortgage${ti}${own.assumed ? ` (assumed: it's the rest of the ${U(own.P)}${staff ? "" : " you pay"})` : ""}` : "Your mortgage", x.curPay, 0, 0, pay) +
         step(`While you build, ${x.B} months`, `${U(x.mort(1) + x.io(1) + esc)} to ${U(x.mort(x.B) + x.io(x.B) + esc)}/mo`, `${U(x.mort(1))} mortgage + ${U(x.io(1))} rising to ${U(x.io(x.B))}${ti}. You only pay interest on what you've used.`, x.mort(1), x.io(1), x.io(x.B) - x.io(1)) +
         step(`After the work, to year ${split ? yr(x.leftM) : x.yrs}`, `${U(after + x.h.after + esc)}/mo`, after ? `${U(after)} mortgage + ${U(x.h.after)} to pay the project off${ti}` : `${U(x.h.after)} to pay the project off${ti}. Your mortgage is paid off.`, after, x.h.after) +
         (split ? step(`Years ${yr(x.leftM)} to ${x.yrs}`, `${U(x.h.after + esc)}/mo`, `Your mortgage is paid off. Just the project is left${esc ? `, plus ${tiW}` : ""}.`, 0, x.h.after) : "") +
@@ -153,7 +173,7 @@ const RENO = {
         hlBox("On your numbers", head, say, ok ? "good" : "", `We count every payment and what you'd still owe after ${x.yrs} years, both ways, with the same money going toward either one each month. Keeping your ${rate0} loan and adding the HELOC works out to a blended rate of ${pct(x.blended, 2)} across both. The new loan would be ${pct(x.cr)} on all of it. Equity: home equity lines can go up to ${HELOC_MAX}% of your home's value, counting both loans: ${U(x.value)} × ${HELOC_MAX}% − ${U(x.owed)} owed = ${U(x.room)}. You'd borrow the ${U(x.project)} project, a ${pct(+d.cushion || 0)} cushion and roughly ${U(x.costs)} in set-up costs. This isn't an approval: what you can borrow depends on your credit, income, the property and the appraisal.`) +
         (skipped.length ? `<p class="rn-fine rn-add">${skipped.length > 1 ? "The HELOC and new loan rates here are" : skipped[0] === "helocRate" ? "The HELOC rate here is" : "The new loan rate here is"} our estimate, not a quote. ${staff ? `You left ${skipped.length > 1 ? "them" : "it"} blank, and your client sees the estimate too. To use your own, ${tap}.` : `Have a rate you've been quoted? To use it, ${tap}.`}</p>` : "") +
         (staff && x.left >= 30 && x.cur + 1 < x.cr ? `<p class="rn-fine rn-add"><b>Check the years left.</b> It says ${x.left}, which would mean they just got their ${rate0} loan. Fewer years left means a higher payment today. Only you see this note.</p>` : "") +
-        `<div class="rn-time"><h3>${ABC("A")} Your payment if you keep your loan and use a HELOC</h3><p class="rn-key">${esc ? `<span><i class="t"></i>${tiW[0].toUpperCase() + tiW.slice(1)}</span>` : ""}<span><i class="m"></i>Mortgage you have</span><span><i class="n"></i>Project (HELOC)</span></p><ol>${line}</ol><p class="rn-fine">${esc ? `Principal and interest${ti} a month, the same either way.${+d.taxes > 0 && +d.insurance > 0 ? "" : ` ${+d.taxes > 0 ? "Insurance is" : "Property taxes are"} extra.`}` : `Principal and interest. Taxes and insurance are extra and stay the same either way. ${cardsOn() ? "Tap Change above to add yours." : "Add yours above to see the full payment."}`} HELOC rates are variable, so its part can change.</p></div>
+        `<div class="rn-time"><h3>${ABC("A")} Your payment if you keep your loan and use a HELOC</h3><p class="rn-key">${esc ? `<span><i class="t"></i>${tiW[0].toUpperCase() + tiW.slice(1)}</span>` : ""}<span><i class="m"></i>Mortgage you have</span><span><i class="n"></i>Project (HELOC)</span></p><ol>${line}</ol><p class="rn-fine">${esc ? `Principal and interest${ti} a month, the same either way.${own.assumed || (+d.taxes > 0 && +d.insurance > 0) ? "" : ` ${+d.taxes > 0 ? "Insurance is" : "Property taxes are"} extra.`}` : `Principal and interest. Taxes and insurance are extra and stay the same either way. ${cardsOn() ? "Tap Change above to add yours." : "Add yours above to see the full payment."}`} HELOC rates are variable, so its part can change.</p></div>
         <h3 class="rn-h">Your total payment, side by side</h3>` +
         hlBox(`${ABC("A")} Keep your loan + HELOC`, `${U(after + x.h.after + esc)}/mo`, `after the work${esc ? `, with ${tiW}` : ""}. ${then}<br>HELOC ${v.est.helocRate ? "at an estimated " : ""}${pct(x.hr)} variable · APR ${pct(x.hr)}`, "", `${U(x.io(x.B))}/mo interest only is usually the minimum on a HELOC during the draw period (often 10 years). We show ${U(x.h.after)}/mo instead, because paying only the interest doesn't bring the balance down. For a home equity line the APR is the interest rate and doesn't include fees.`) +
         (x.f ? hlBox(`${ABC("B")} Keep your loan + fixed-rate second`, `${U(x.curPay + x.f.pay + esc)}/mo`, `from the first month${esc ? `, with ${tiW}` : ""}. ${then}<br>Fixed ${pct(x.fr)} · APR ${aprTxt(x.fApr)}`, "", `${U(x.curPay)} mortgage + ${U(x.f.pay)} for the project${ti}. The rate doesn't change. You get all ${U(x.line)} on day one and pay interest on all of it from the start, even before the contractor needs it.`) : "") +
@@ -167,13 +187,23 @@ const RENO = {
       q("#rnPay").innerHTML = `<thead><tr>${cells("Pay it off in", "HELOC payment after the work", "HELOC interest and costs", fx(() => "Fixed-rate payment"), fx(() => "Fixed-rate interest and costs")).map((t) => `<th>${t}</th>`).join("")}</tr></thead><tbody>
         ${[5, 10, 15, 20].map((y) => { const h = x.heloc(y), f = x.f ? x.fixed(y) : null; return `<tr${y === x.yrs ? ' class="strong"' : ""}>${r(...cells(`${y} years`, `${usd.format(h.after)}/mo`, usd.format(h.paid - x.need), f && `${usd.format(f.pay)}/mo`, f && usd.format(f.paid - x.need)))}</tr>`; }).join("")}</tbody>`;
       setExample(sec, estLines(v, [
-        `Your current loan stays as it is: ${usd.format(x.owed)} at the ${rate0} you entered, ${x.left} years left, ${usd2(x.curPay)}/mo principal and interest. ${esc ? `The payments above also include ${usd2(esc)} a month for the ${tiW} you entered, the same with every choice.` : "Taxes and insurance are extra and don't change here."}`,
+        `Your current loan stays as it is: ${usd.format(x.owed)} at the ${rate0} you entered, ${x.left} years left, ${usd2(x.curPay)}/mo principal and interest. ${esc ? `The payments above also include ${usd2(esc)} a month for ${own.assumed ? `${tiW}, assumed from the ${usd2(own.P)} payment you entered` : `the ${tiW} you entered`}, the same with every choice.` : "Taxes and insurance are extra and don't change here."}`,
         `HELOC: ${usd.format(x.line)} at the ${pct(x.hr)} variable rate you entered, drawn evenly over ${x.B} months with interest-only payments, then ${x.yrs * 12 - x.B} payments of ${usd2(x.h.after)}. The rate and payment can change.`,
         x.f ? `Fixed-rate second mortgage: ${usd.format(x.line)} at the fixed ${pct(x.fr)} you entered, ${x.yrs * 12} payments of ${usd2(x.f.pay)}. Estimated APR ${aprTxt(x.fApr)}, counting roughly ${usd.format(x.costs)} in set-up costs. We use the same costs for both.` : "",
         `Set-up costs of roughly ${usd.format(x.costs)} (${pct(+d.orig || 0, 2)} origination + ${usd.format(+d.other || 0)} other; could be more) come out of the money borrowed, leaving ${usd.format(x.need)} for the project and cushion.`,
         x.cr ? `Cash-out refinance: ${usd.format(x.coLoan)}, 30-year fixed at the ${pct(x.cr)} rate you entered. 360 payments of ${usd2(x.coPay)} principal and interest. Estimated APR ${aprTxt(x.coApr)}, counting roughly ${usd.format(x.coCosts)} in closing costs.` : ""
       ]));
     };
+    const hl = sec.querySelector("#rnHl"), redo = (to) => { compute(); guardResults(sec); const t = hl.querySelector(to); if (t) t.focus({ preventScroll: true }); };
+    const save = () => { const P = +hl.querySelector("#rnPayIn").value || 0; d.myPay = P > 0 && P < 1e5 ? P : ""; d.myPayAll = hl.querySelector("#rnPayAll").checked; payOpen = false; redo("[data-pay]"); changed(); };
+    hl.onclick = (e) => {
+      const b = e.target.closest("[data-pay]"); if (!b) return; const a = b.dataset.pay; e.preventDefault(); e.stopPropagation();
+      if (a === "save") return save();
+      if (a === "fit") { const y = sec.querySelector('input[data-k="yrsLeft"]'); y.value = renoTI(d, renoAt(renoRates(d).v)).fit; y.dispatchEvent(new Event("input", { bubbles: true })); return; }
+      payOpen = a === "open"; if (a === "undo") { d.myPay = ""; d.myPayAll = true; changed(); }
+      redo(payOpen ? "#rnPayIn" : "[data-pay]");
+    };
+    hl.onkeydown = (e) => { if (e.target.id === "rnPayIn" && e.key === "Enter") { e.preventDefault(); save(); } else if (payOpen && e.key === "Escape") { payOpen = false; redo("[data-pay]"); } };
     sec.querySelector('input[data-k="coCosts"]').addEventListener("input", () => { d.coAuto = false; });
     wireCalc(sec, d, compute, changed);
     wireEstimates(sec, d, EST_KIND.reno);

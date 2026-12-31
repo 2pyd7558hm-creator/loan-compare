@@ -73,6 +73,17 @@ const only = process.argv[2]; // phone, computer or links; left out = all
       await shot(page, `${w}-reno-7-taxes`); await fill(page, { insurance: "" }); r = await results(page); ok(near(money(r.hl[1].v), money(b4.hl[1].v) + 300, 1) && /with property taxes/.test(r.hl[1].s) && /Insurance is extra/.test(r.all), `${w}: one without the other works, and says what's extra`, r.hl[1]);
       await fill(page, { taxes: "" }); r = await results(page); ok(r.hl[1].v === b4.hl[1].v && /Taxes and insurance are extra/.test(r.all), `${w}: blank again: principal and interest only`);
     }
+    { // "Not what you pay? Type it in", in the Today step (David 2026-12-31)
+      const b4 = r, P = "#rnHl ", today = async () => (await steps(page))[0], use = async (v, all = true) => { await page.click(P + '[data-pay="open"]'); await page.fill("#rnPayIn", String(v)); await page.setChecked("#rnPayAll", all); await page.click(P + '[data-pay="save"]'); r = await results(page); };
+      await use(1800); let t = await today(), ti = 1800 - mp;
+      ok(t.a === "$1,800/mo" && /assumed/.test(t.s) && near(money(t.s.match(/\+ (\$[\d,]+)/)[1]), ti, 1) && r.hl.slice(1).every((h, i) => near(money(h.v), money(b4.hl[i + 1].v) + ti, 1)) && r.hl[0].s === b4.hl[0].s, `${w}: $1,800 today: the rest is assumed taxes and insurance, in every choice`, [t, r.hl]);
+      ok(/assumed from the \$1,800\.00 payment/.test(r.ex) && r.wide <= 0 && !r.bad, `${w}: and the fine print says it's assumed`); await shot(page, `${w}-reno-8-my-payment`);
+      await use(900); t = await today(); ok(near(money(t.a), mp, 1) && /doesn't fit this loan/.test(r.all) && r.hl[1].v === b4.hl[1].v, `${w}: less than the loan's payment: says so, changes nothing`, t); await shot(page, `${w}-reno-9-payment-off`);
+      await use(1500, false); ok(/doesn't fit this loan/.test(r.all), `${w}: loan only, higher than it works out to`); const y = +(await page.innerText(P + '[data-pay="fit"]')).match(/[\d.]+/)[0];
+      ok(near(payOf(300000, 2, y * 12), 1500, 8), `${w}: offers the years left that fit (${y})`); await page.click(P + '[data-pay="fit"]'); r = await results(page); ok(+(await page.inputValue('[data-k="yrsLeft"]')) === y && near(money((await today()).a), 1500, 8) && /matches the \$1,500/.test(r.all), `${w}: one tap uses them`, await today());
+      await fill(page, { yrsLeft: 25, taxes: 3600, insurance: 2400 }); await use(1800); ok((await today()).a === "$1,800/mo", `${w}: close to the taxes they typed: shows what they pay`); await use(3000); ok(near(money((await today()).a), mp + 500, 1) && /doesn't fit/.test(r.all), `${w}: far off the taxes they typed: keeps theirs`, await today());
+      await page.click(P + '[data-pay="undo"]'); await fill(page, { taxes: "", insurance: "" }); r = await results(page); ok(r.hl[1].v === b4.hl[1].v && !(await page.isVisible(P + '[data-pay="undo"]')), `${w}: undo puts it back`);
+    }
     await page.click(".rn-more summary"); await page.waitForTimeout(300); r = await results(page);
     const pay = r.rows.filter((x) => /^\d+ years$/.test(x[0])), mo = r.rows.filter((x) => /^Month/.test(x[0]));
     ok(pay.length === 4 && [5, 10, 15, 20].every((y, i) => { const z = heloc(6, y, 8.5), p = payOf(L, 8.5, y * 12); return near(money(pay[i][1]), z.after, 1) && near(money(pay[i][2]), z.paid - need, 3) && near(money(pay[i][3]), p, 1) && near(money(pay[i][4]), p * y * 12 - need, 3); }), `${w}: pay-off table`, pay);
