@@ -48,7 +48,7 @@ draftCalc("giftkids", {
   label: "Help one child now and keep it fair", rateKeys: ["rate"],
   title: () => "Help one child buy a home now, and keep it fair",
   intro: () => "See if your savings can spare a gift, what each child could end up with, and four ways families even things out.",
-  note: "Gift and fairness: savings grow at the yearly rate shown, minus what you take out. If they run out, what you still need comes out of your home's value. What the children share later is your savings plus your own home's value, less what you still owe on it. The child you help is credited with the gift and its growth, in the home they buy, a later one or another investment, not the whole home. The gift is never counted as coming back to you. Income taxes, care costs, other debts, selling costs and estate costs are not included. Growth is an estimate, not a promise. " + NOT_ADVISOR,
+  note: "Gift and fairness: savings grow at the yearly rate shown, minus what you take out. If they run out, what you still need comes out of your home's value. What the children share upon your passing is your savings plus your own home's value, less what you still owe on it. The child you help is credited with the gift and its growth, in the home they buy, a later one or another investment, not the whole home. The gift is never counted as coming back to you. Income taxes, care costs, other debts, selling costs and estate costs are not included. Growth is an estimate, not a promise. " + NOT_ADVISOR,
   blank: () => ({ gift: "", assets: "", spend: "", age: "", value: "", owed: "", newPrice: "", own: "", rate: "", kids: 2, spendUp: 3, growth: 6, homeUp: 3, childUp: 3, curRate: 4, yrsLeft: 20, years: 20, givers: 2, getters: 1 }),
   ask: (d) => askCut(`I used your gift calculator. We may give one child ${usd.format(+d.gift || 0)}${+d.newPrice > 0 ? ` toward a ${usd.format(+d.newPrice)} home` : " toward a home"}. What does the loan need to see for a gift?`),
   mount(sec, d, changed) {
@@ -91,7 +91,7 @@ draftCalc("giftkids", {
       <div class="highlights gk-two" id="gkHl"></div>
       <div class="charts one" id="gkChartBox"><div class="chart"><h3>Your savings over time</h3><p id="gkChartP"></p><div id="gkChart"></div>
         <div class="legend"><span><i style="background:var(--s1)"></i>With the gift</span><span><i style="background:var(--s4)"></i>Without it</span></div></div></div>
-      <div class="results-head"><h2 id="gkH2">2. What does each child end up with?</h2><div><span class="seg-label">Children</span>${segIn("kids", d, [1, 2, 3, 4, 5, 6], "").replace(/ <\/button>/g, "</button>")}</div></div>
+      <div class="results-head"><h2 id="gkH2">2. What does each child end up with?</h2><div><span class="seg-label">If you live another</span>${segIn("years", d, [5, 10, 20, 30], "yrs")}</div></div>
       <div class="highlights" id="gkKids"></div>
       <p class="fine" id="gkGone"></p>
       <div class="results-head" id="gkEven"><h2>3. How could we even it out?</h2></div>
@@ -149,9 +149,9 @@ draftCalc("giftkids", {
       const rest = nm.slice(1), list = !one && rest.length && rest.every(Boolean) ? rest.slice(0, -1).join(", ") + " and " + rest[rest.length - 1] : "";
       const otherT = one ? rest[0] || "Your other child" : list ? `${list}, each` : `Each of your other ${K - 1} children`, otherS = one ? rest[0] || "your other child" : list ? `${list}, each` : "each of your other children";
       const gets = one ? `${otherT} gets` : `${list || "The others"} each get`, none = x.estate < 1, lost = x.share0 - x.share, gained = x.grown + x.share - x.share0;
-      $id("gkH2").textContent = solo ? "2. Give it now or leave it later?" : `2. What does each child end up with in ${yrs(Y)}?`;
+      $id("gkH2").textContent = solo ? "2. Give it now or leave it later?" : "2. What does each child end up with?";
       [$id("gkEven"), tb.closest(".table-wrap"), fair].forEach((e) => e.hidden = solo);
-      const part = ["", "All", "Half", "One third", "One fourth", "One fifth", "One sixth"][K], shares = [[`${part} of your savings then`, a.sav[Y] / K, `in ${yrs(Y)}`]].concat(+d.value > 0 ? [[`${part} of your own home then`, a.home[Y] / K, +d.owed > 0 ? "its value, less what you owe" : "its value"]] : []); // the parents' own home, never the one the child bought
+      const part = ["", "All", "Half", "One third", "One fourth", "One fifth", "One sixth"][K], shares = [[`${part} of your savings`, a.sav[Y] / K, "upon your passing"]].concat(+d.value > 0 ? [[`${part} of your own home`, a.home[Y] / K, `upon your passing${+d.owed > 0 ? ", less what you owe" : ""}`]] : []); // the parents' own home, never the one the child bought
       // One child: nothing to even out, so the choice is timing. later = what the gift would have become if it stayed with the parents
       const later = x.estate0 - x.estate, kept = (a.out === null || a.out > Y) && (b.out === null || b.out > Y), saves = hasRate && x.loan1 > 0 && !x.shortDown && x.pay0 > x.pay1;
       const up = +d.childUp || 0, grows = `We assume ${H ? `${H}'s` : "this"} gift ${up < 0 ? `loses ${pct(-up, 2)} a year` : up ? `keeps growing ${pct(up, 2)} a year` : "keeps its value"} for ${yrs(Y)}, in this home, a later one or another investment.`;
@@ -163,7 +163,7 @@ draftCalc("giftkids", {
       else kidsBox.innerHTML =
         hlBox(H ? `${H}, with help now` : "The child you help now", about(x.even.helped), parts([["The gift", gift, "today"], [x.grown >= gift ? "Its growth" : "Its loss", x.grown - gift, `${pct(+d.childUp || 0, 2)} a year`], ...shares]) + grows, "",
           "We count only the gift and its own growth, not the whole home they buy, because your child pays the mortgage for the rest.") +
-        hlBox(otherT, about(x.even.others), `${parts([["The gift", 0], ...shares])}${none ? "<b>Nothing is left to share by then on these numbers.</b>" : a.sav[Y] < 1 ? "<b>Your savings would be gone.</b> All that's left to share is your own home, if you still own it." : `That's about ${about(x.grown)} less than ${helpS}.`}`) +
+        hlBox(otherT, about(x.even.others), `${parts([["The gift", 0], ...shares])}${none ? "<b>Nothing would be left to share on these numbers.</b>" : a.sav[Y] < 1 ? "<b>Your savings would be gone.</b> All that's left to share is your own home, if you still own it." : `That's about ${about(x.grown)} less than ${helpS}.`}`) +
         hlBox(`What ${one ? `${otherS} gives` : `${list || "the others"} each give`} up`, lost < 1 ? "Nothing" : `About ${about(lost)}`, `Without the gift, each child would get about ${about(x.share0)}. With it, ${helpS} comes out about ${about(Math.abs(gained))} ${gained >= 0 ? "ahead" : "behind"}.`, "",
           `The ${U(gift)} would have stayed in your savings, and all ${K} children would have shared what was left of it. So ${one ? `${otherS} gives` : `${list || "the others"} each give`} up only their own share of it, not all of it.`);
 
@@ -174,12 +174,12 @@ draftCalc("giftkids", {
       const row = (name, how, h, o) => `<tr><td><b>${name}</b><br><span class="est">${how}</span></td><td>${about(h)}</td><td>${about(o)}</td><td>${gap(h, o)}</td></tr>`;
       const short = " There wouldn't be enough to do all of it.";
       tb.innerHTML = `<thead><tr><th>What you could do</th><th>${helpT}</th><th>${otherT}</th><th>The difference</th></tr></thead><tbody>
-        ${row("Leave it as it is", `Split your savings and home evenly in ${yrs(Y)}.`, x.even.helped, x.even.others)}
+        ${row("Leave it as it is", "Split your savings and home evenly upon your passing.", x.even.helped, x.even.others)}
         ${row("Count the gift as part of their share", `${gets} ${U(gift)} more of your savings and home, the same as the gift.${x.count.capped ? short : ""}`, x.count.helped, x.count.others)}
         ${row(`Leave ${one ? rest[0] || "the other child" : list || "the others"} more`, `${gets} about ${about(x.grown)} more of your savings and home, to match the gift and its growth.${x.more.capped ? short : ""}`, x.more.helped, x.more.others)}
         ${x.now.ok ? row(`Give ${one ? "both" : `all ${K}`} the same now`, `That's ${U(gift * K)} today.${spends ? ` Your savings would last ${lasts(x.all.out)}.` : ""} We assume each child puts it into a home they buy.`, x.now.each, x.now.each)
           : `<tr><td><b>Give ${one ? "both" : `all ${K}`} the same now</b><br><span class="est">That's ${U(gift * K)} today, more than your savings.</span></td><td>–</td><td>–</td><td>Not possible on these numbers</td></tr>`}</tbody>`;
-      fair.innerHTML = `These totals are ${yrs(Y)} from now, and count the gift, its growth, and your savings and home at that point. None of these is the right answer. Some families want it even, and some help the child who needs it most.`;
+      fair.innerHTML = `These totals assume you live another ${yrs(Y)}${age ? `, to about ${age + Y}` : ""}. They count the gift, its growth, and your savings and home upon your passing. None of these is the right answer. Some families want it even, and some help the child who needs it most.`;
 
       // What the gift does today: these don't change with the years above
       const withTxt = x.loan1 > 0 ? parts([["With the gift", x.pay1, giftkidsApr(x.loan1, rate)], ["Without it", x.pay0, x.loan0 > 0 ? giftkidsApr(x.loan0, rate) : ""]]) : "", miTxt = x.miGone && x.loan1 > 0 ? "It also gets them to 20% down, so mortgage insurance isn't usually needed." : "";
