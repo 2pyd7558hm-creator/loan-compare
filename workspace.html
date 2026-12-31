@@ -1835,6 +1835,16 @@ body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 /* Compact layout for the new-website calculators (compact.js) */
 .compact .c-in { margin-bottom: 8px }
 .compact .c-main { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 6px }
+.c-group { grid-column: 1 / -1; margin: 4px 0 -4px; font-size: 16px; font-weight: 700; color: var(--navy) } .c-group:not(:first-child) { margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line) }
+/* Renovating: keep or replace (calcs-site5.js): one payment timeline, the mortgage they have + the project */
+.rn-time, .rn-h, .rn-add { grid-column: 1 / -1 } .rn-time { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
+.rn-time h3, .rn-h { margin: 0; font-size: 18px; font-weight: 600; color: var(--navy) } .rn-h { margin-top: 8px }
+.rn-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font-size: 14px; color: #55606A } .rn-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
+.rn-time .m { background: var(--navy) } .rn-time .n { background: var(--teal) } .rn-time .u { background: repeating-linear-gradient(120deg, var(--teal) 0 3px, #d5f1f1 3px 7px) }
+.rn-time ol { list-style: none; margin: 14px 0 0; padding: 0 } .rn-time li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line) }
+.rn-t { font-size: 15px; font-weight: 600; color: var(--navy) } .rn-a { font-size: 18px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; text-align: right } .rn-bar, .rn-s { grid-column: 1 / -1 } .rn-s { font-size: 14px; color: #55606A }
+.rn-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #EEF1F3 } .rn-bar i { display: block; height: 100% } .rn-fine { margin: 8px 0 0; font-size: 13.5px; color: #55606A }
+.rn-more h3 { margin: 16px 0 8px; font-size: 16px; font-weight: 600 } @media print { .rn-bar, .rn-key i { print-color-adjust: exact; -webkit-print-color-adjust: exact } }
 body.newsite .compact .c-main.fields { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) }
 .compact .c-hint { grid-row: 3; font-size: 14px; color: var(--muted) }
 .compact .fill-note { display: none !important }
@@ -3797,11 +3807,11 @@ render();
 <script src="calcs-site.js?v=20261228a"></script>
 <script src="calcs-site2.js?v=20261228a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261228a"></script>
+<script src="compact.js?v=20261231a"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261230a"></script>
+<script src="calcs-site5.js?v=20261231a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
