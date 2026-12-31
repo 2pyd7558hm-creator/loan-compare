@@ -5431,7 +5431,7 @@ function formForAi() {
   const comp = compareTab(), d = comp ? comp.data : state, pays = window.hubOptions();
   return { price: d.price, state: file.st || null, county: file.county || null, refinance: /refi/i.test($("cTitle").value), fee_template: (d.closing && d.closing.template) || null,
     tabs: file.calcs.map((c) => c.kind), open_tab: activeCalc().kind,
-    options: (d.scenarios || []).map((x, i) => ({ letter: LETTERS[i], name: x.name, type: x.type, term: x.term, arm: x.arm || 0, rate: x.rate, rate_estimated: !!x.est,
+    options: (d.scenarios || []).map((x, i) => ({ letter: LETTERS[i], name: x.name, type: x.type === "pro" ? "doctor" : x.type, term: x.term, arm: x.arm || 0, rate: x.rate, rate_estimated: !!x.est,
       points: x.points, down_pct: x.downPct, buydown: x.bd || 0, seller_credit: x.credit || 0, payment: pays[i] ? Math.round(pays[i].total) : null })) };
 }
 const CALC_WORD = { amort: "extra", arm: "ARM", cash: "paying cash", cow: "wait", debt: "debts", equity: "equity", invest: "investment" };
@@ -5549,8 +5549,10 @@ async function asChat(v) {
   $("quickBtn").disabled = true; asSay("Thinking…");
   let res = null;
   try {
-    const r = await aiCall({ mode: "chat", note: strip(v), form: formForAi(), history });
+    const form = formForAi(), doc = DOC_NOTE.test(v) || form.options.some((o) => o.type === "doctor") || history.slice(-4).some((m) => m.who === "u" && DOC_NOTE.test(m.text));
+    const r = await aiCall({ mode: "chat", note: strip(v) + (doc ? DOC_HINT : ""), form, history });
     if (!r.error && r.data && r.data.kind === "chat") res = r.data;
+    if (res && doc && Array.isArray(res.actions)) res.actions = res.actions.map((a) => a.type === "jumbo" ? { ...a, type: "pro" } : a);
   } catch (e) { res = null; }
   $("quickBtn").disabled = false;
   if (asLog.length && asLog[asLog.length - 1].text === "Thinking…") asLog.pop();
@@ -5681,8 +5683,15 @@ function aiOption(o, base) {
   p.ai = o;
   return p;
 }
+/* Doctor loans in the typing box (2026-12-31): the AI reader answers with conventional, FHA, VA or jumbo only. When a note is about a
+   doctor loan we ask it to answer "jumbo" for that one and "conv" for a real jumbo (the page turns conventional over the limit into
+   jumbo by itself), then docType turns its "jumbo" into our Doctor type. */
+const DOC_NOTE = /\b(?:doctors?|physicians?)\b|\bmedical professionals?\b/i;
+const DOC_HINT = `\n\n[Workspace note: this workspace has a doctor (physician) loan: no monthly mortgage insurance, 0% down unless a down payment is stated. Return a doctor loan as type "jumbo", and any other loan over the limit as type "conv". A client who is a doctor isn't enough: only a loan described as a doctor or physician loan counts. Always call it a "doctor loan" in your words, never jumbo, and don't ask for the county because of it.]`;
+const docType = (t) => t === "jumbo" ? "doctor" : t;
 // Turn the AI reader's fields back into a note the typed rules read exactly, then fill the comparison from it
 function applyAi(job, d) {
+  if (jobDoc(job)) d = { ...d, jumbo_all: false, options: d.options.map((o) => ({ ...o, type: docType(o.type) })) };
   const n = (v) => String(Math.round(+v));
   const anyArm = d.options.some((o) => o.arm);
   const bits = [d.price ? "$" + n(d.price) : "", d.state || "", d.county ? d.county.replace(/\s+county$/i, "") + " County" : "", d.refi ? "refi" : "", d.condo ? "condo" : "",
@@ -5694,6 +5703,7 @@ function applyAi(job, d) {
   const notes = (d.assumptions || []).filter(Boolean);
   if (notes.length) say("saveStatus", $("saveStatus").textContent + " AI reader notes: " + notes.join(" "));
 }
+const jobDoc = (job) => DOC_NOTE.test(job.note + " " + job.answers.map((x) => x.a).join(" "));
 let aiJob = null;
 // The AI reader gets 45 seconds; after that the page carries on as if it were unavailable instead of "Reading…" forever
 function aiCall(body) { return Promise.race([sb.functions.invoke("draft-reader", { body }), new Promise((ok) => setTimeout(() => ok({ error: "timeout" }), 45000))]); }
@@ -5702,7 +5712,7 @@ async function runAi(job, final) {
   $("quickBtn").disabled = true; asSay("Reading your note…");
   let data = null;
   try {
-    const r = await aiCall({ note: job.note, answers: job.answers, final: !!final });
+    const r = await aiCall({ note: job.note + (jobDoc(job) ? DOC_HINT : ""), answers: job.answers, final: !!final });
     if (!r.error && r.data && !r.data.error) data = r.data;
   } catch (e) { data = null; }
   $("quickBtn").disabled = false;
