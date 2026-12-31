@@ -127,7 +127,9 @@ for (const c of CARDS) {
   if (!used.has(c.id)) { bad++; console.log("UNTESTED CARD:", c.id); }
   const all = [c.h, ...c.d].join(" ");
   if (!c.figures && /[$%]|\d+(\.\d+)?\s*(percent|points?\b)/i.test(all)) { bad++; console.log("FIGURE IN CARD:", c.id); }
-  const m = cardMessage(c); assert(m.quick.length >= 1 && !m.quick.includes("Ask a question") && m.quick.includes("Talk to Stephanie") && m.rec.headline && m.q, c.id);
+  const m = cardMessage(c); assert(!m.quick.includes("Ask a question") && m.rec.headline && m.q, c.id);
+  // Every card offers Stephanie, except a soft one (HELOC offer, David 2026-12-30), where chat.html offers her if they hesitate
+  assert.strictEqual(m.quick.includes("Talk to Stephanie"), !c.soft, c.id);
 }
 assert.strictEqual(bad, 0, bad + " problem(s)");
 console.log("ok:", Object.keys(want).length, "button questions,", CARDS.length, "cards");

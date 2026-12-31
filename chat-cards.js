@@ -8,7 +8,8 @@
 
    Each card: id, m (patterns the button's question matches, lowercase), h (the short answer, bold), d (2 to 4 points),
    go (what the "next step" button starts: buy | refi | equity | debt; none = Stephanie and a question only),
-   q (optional: this card's own question, in place of the next-step one), noCalc (true: no calculator button under it),
+   q (optional: this card's own question, in place of the next-step one), noCalc (true: no calculator button under it), soft (true: no Stephanie button on the
+   first question; chat.html offers her only if they hesitate, David 2026-12-30),
    calc (true: the button sits under a calculator, so "Ask about my numbers" is offered).
    Rules: no rates, no payment amounts, no down payment percents or dollar figures (except a card marked figures: true, which
    states a named public assistance program's published terms), no lender or investor names,
@@ -152,7 +153,7 @@ const CARDS = [
     h: "It mostly comes down to the rate on your current mortgage.",
     d: ["A HELOC keeps your first mortgage and its rate, and you borrow only what you use.", "A cash-out refi replaces your mortgage with one new, larger loan.", "Your current rate and how much you owe help decide which one fits."] },
   // Website HELOC pages, "Have a HELOC offer?" button: chat first, paperwork later (our loan offer page can't read a HELOC offer)
-  { id: "heloc-offer", m: [/^i have a heloc offer\. can you look it over\??$/], noCalc: true,
+  { id: "heloc-offer", m: [/^i have a heloc offer\. can you look it over\??$/], noCalc: true, soft: true,
     h: "Yes, we'd be glad to look it over.",
     d: ["HELOCs don't come with a Loan Estimate, so there's no form to upload. Look for these in your offer or HELOC disclosures.", "The rate: is it fixed or variable, and is it a starter rate that changes later?", "The costs: setup fees, a yearly fee, or a fee for closing the line early.", "The payment: is it interest only at first, and when does that end?"],
     q: "What rate does your offer show? Just type what you know. No paperwork needed." },
@@ -325,7 +326,7 @@ function cardMessage(c) {
   const g = c.go && CARD_GO[c.go];
   const q = c.q || (g ? g.q : CARD_NO_GO_Q);
   // No "Ask a question" chip: the typing box is right there (David 2026-12-12: "doesn't make sense"). Calculator cards keep "Ask about my numbers".
-  const chips = [...(g ? [g.chip] : []), CARD_STEPH, ...(c.calc ? [CARD_ASK_CALC] : [])];
-  return { who: "a", text: q, msg: "", q, rec: { k: "Quick answer", headline: c.h, details: c.d.map((x) => "• " + x).join("\n") }, quick: chips, card: c.id };
+  const chips = [...(g ? [g.chip] : []), ...(c.soft ? [] : [CARD_STEPH]), ...(c.calc ? [CARD_ASK_CALC] : [])];
+  return { who: "a", text: q, msg: "", q, rec: { k: "Quick answer", headline: c.h, details: c.d.map((x) => "• " + x).join("\n") }, quick: chips, card: c.id, ...(c.soft ? { soft: true } : {}) };
 }
 if (typeof module !== "undefined") module.exports = { REGION_CHOICES, CARDS, CARD_GO, CARD_STEPH, CARD_ASK, CARD_ASK_CALC, cardFor, cardMessage };
