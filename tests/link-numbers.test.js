@@ -16,7 +16,8 @@ const CASES = [ // tool, link, boxes
   ["amort", "balance=300000&currate=5", { loan: 300000, rate: 5 }], ["heloc", "value=600000&balance=300000&currate=4&cash=50000", { value: 600000, owed: 300000, curRate: 4, cash: 50000 }],
   ["debt", "value=600000&balance=300000&currate=4", { value: 600000, mBal: 300000, mRate: 4 }], ["keep", "value=600000&balance=300000&currate=4&rent=2600", { price: 600000, owed: 300000, curRate: 4, rent: 2600 }],
   ["power", "price=650000&down=65000&rate=6.5", { price: 650000, downPct: 65000, rate: 6.5 }], ["bah", "bah=2700&rate=6", { bah: 2700, rate: 6 }],
-  ["refi", "balance=300000&currate=7&yearsleft=25", { bal: 300000, curRate: 7, yrsLeft: 25 }], ["reinvest", "monthly=250", { monthly: 250 }]];
+  ["refi", "balance=300000&currate=7&yearsleft=25", { bal: 300000, curRate: 7, yrsLeft: 25 }], ["reinvest", "monthly=250", { monthly: 250 }],
+  ["reno", "value=600000&balance=300000&currate=2&yearsleft=25&project=100000", { value: 600000, owed: 300000, curRate: 2, yrsLeft: 25, project: 100000 }]];
 (async () => {
   const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   await ctx.route(/fonts\.(googleapis|gstatic)\.com|challenges\.cloudflare\.com/, (r) => r.abort());

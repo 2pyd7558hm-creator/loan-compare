@@ -3811,7 +3811,7 @@ render();
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231a"></script>
+<script src="calcs-site5.js?v=20261231b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -6975,7 +6975,7 @@ function publicView() {
   // The new website leaves out the loan comparison (a loan officer tool with many boxes); it stays on the current website
   const kinds = publicTool === "all" ? BUBBLES.map((b) => b[0]).filter((k) => k !== "points" && !["power", "bah", "reinvest"].includes(k) && ((k === "compare" && !newSite) || CALCS[k])).concat(newSite ? SITE_PREVIEW.filter((k) => CALCS[k] && !SITE4_HOLD.includes(k)) : []) : [newSite && publicTool === "compare" ? "offers" : publicTool]; // the new website's loan comparison is the simpler Compare loan offers
   // Short tab names for the 4 new-website calculators on the all-in-one page
-  const SHORT = { keep: "Keep or sell", dscr: "Rent covers payment?", heloc: "HELOC vs cash-out", buydown: "Temporary buydown", offers: "Compare loan offers", close: "Cash to close", points: "Pay points?" };
+  const SHORT = { keep: "Keep or sell", dscr: "Rent covers payment?", heloc: "HELOC vs cash-out", buydown: "Temporary buydown", offers: "Compare loan offers", close: "Cash to close", points: "Pay points?", reno: "Renovating?" };
   const first = kinds.includes(tabParam) ? tabParam : kinds[0];
   const calcs = kinds.map((k) => ({ id: k, kind: k, title: (publicTool === "all" && SHORT[k]) || KIND_LABEL[k], shared: true, data: k === "compare" ? JSON.parse(JSON.stringify(BLANK_COMPARE)) : k === first ? plainFromLink(k, numbersFromLink(k, CALCS[k].blank({}))) : CALCS[k].blank({}) }));
   file = { v: 2, active: first, calcs };
