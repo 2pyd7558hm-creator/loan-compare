@@ -803,12 +803,14 @@ export function estDisclosure(r: { asof: string }): string {
 // Two questions joined into one ("what's it worth and how much do you owe?")
 const DOUBLE_Q = /\b(and|plus)\s+(what|how|where|when|which|who|do|does|are|is|did|have|has|will|would|can|roughly|about)\b|(worth|value)[^?]{0,50}\b(and|plus)\b[^?]{0,40}\b(owe|balance)|how much[^?]{0,40}\band\b[^?]{0,25}(what (it'?s|for)|why)/i;
 // Social Security numbers (and ITINs): with dashes, spaces or dots, or nine digits in a row. Dollar amounts, 10-digit phone numbers and
-// ZIP+4 codes (80124-1234) stay. The same three lines are in chat.html, ask.html and draft-reader: change them together (tests/chat-ssn.test.js).
+// ZIP+4 codes (80124-1234) stay. The same filter is in chat.html, ask.html, compare-homes.js, lender-match.js, draft-reader and lender-ask: change them together (tests/chat-ssn.test.js).
 const SSN = /\d{3}-\d{2}-\d{4}|\d{3}(?:[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}\d{2}[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}|\/\d{2}\/|-\d{2})\d{4}|\d{9}/g;
 export const noSsn = (t: unknown, put: string): string => String(t).replace(SSN, (m: string, i: number, s: string) => {
   const before = s.slice(0, i), after = s.slice(i + m.length);
   return /\d$/.test(before) || /^\d/.test(after) || (!/^\d{3}-\d{2}-/.test(m) && (/\$\s*$|\d[.,]$/.test(before) || /^[.,]\d/.test(after))) ? m : put;
-});
+});// Home listings: numbers labeled as a listing, MLS or parcel number, and web addresses, are left alone
+const HOME_IDS = /(https?:\/\/\S+|(?:www\.)?(?:zillow|redfin|realtor|homes|trulia)\.com\S*|\b(?:mls|listing|parcel|property|apn|zpid|recolorado|ires)(?:[\s®#:.]|\b(?:mls|id|number|num|no)\b)*[\d-]+)/gi;
+export const noSsnHome = (t: unknown, put: string): string => String(t ?? "").split(HOME_IDS).map((x, i) => i % 2 ? x : noSsn(x, put)).join("");
 // The calculator around the chat sends what the visitor typed and what it shows (plain text, from our own page).
 // Cleaned again here: control characters, anything like a phone, email or SSN, and at most 2,000 characters.
 export function calcBlock(raw: unknown): string {
@@ -1288,7 +1290,7 @@ async function publicTurn(req: Request, origin: string | null, body: any, reply:
   let partner: any = null;
   if (lead) {
     row = { first_name: t(body.first_name, 60), phone: t(body.phone, 30), email: t(body.email, 120).toLowerCase(), best_time: t(body.best_time, 120),
-      summary: t(body.summary, 800), conversation: t(body.conversation, 8000), profile: body.profile && typeof body.profile === "object" && JSON.stringify(body.profile).length < 4000 ? body.profile : null,
+      summary: t(noSsnHome(body.summary, "[removed]"), 800), conversation: t(noSsnHome(body.conversation, "[removed]"), 8000), profile: body.profile && typeof body.profile === "object" && JSON.stringify(body.profile).length < 4000 ? body.profile : null,
       consent: body.consent === true, consent_text: String(body.consent_text || ""), page_url: t(body.page_url, 300), ip_hash: ipHash, session_id: session };
     if (!row.consent || row.consent_text !== CONSENT_TEXT) return reply({ error: "consent" }, 400);
     const digits = row.phone.replace(/\D/g, "");
@@ -2299,7 +2301,7 @@ async function listingTurn(req: Request, origin: string | null, body: any, reply
   // top to bottom). Or pasted text.
   const raw = Array.isArray(body.images) ? body.images.slice(0, 4) : body.image ? [body.image] : [];
   const pics = raw.map((x: unknown) => /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(String(x || ""))).filter(Boolean) as RegExpExecArray[];
-  const text = String(body.text || "").replace(/[ \t]+/g, " ").trim().slice(0, 6000);
+  const text = noSsnHome(String(body.text || "").replace(/[ \t]+/g, " "), "[removed]").trim().slice(0, 6000);
   if (raw.length && pics.length !== raw.length) return reply({ error: "bad_image" }, 400);
   if (!pics.length && text.length < 15) return reply({ error: "nothing" }, 400);
   if (pics.reduce((n, p) => n + p[2].length, 0) > 9_000_000) return reply({ error: "too_big" }, 413);
@@ -2381,12 +2383,12 @@ export function cleanHome(h: any) {
   const n = (v: unknown, hi: number) => { const x = Math.round(Number(v) || 0); return x > 0 && x <= hi ? x : 0; };
   const s = (v: unknown, k: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, k);
   return {
-    address: s(h && h.address, 120), price: n(h && h.price, 50000000), taxes: n(h && h.taxes, 500000), hoa: n(h && h.hoa, 20000),
+    address: s(noSsnHome(h && h.address, "[removed]"), 120), price: n(h && h.price, 50000000), taxes: n(h && h.taxes, 500000), hoa: n(h && h.hoa, 20000),
     credit: n(h && h.credit, 500000), credit_use: h && h.credit_use === "rate" ? "rate" : "costs",
     buydown: ["1-0", "2-1", "3-2-1"].includes(String(h && h.buydown)) ? String(h.buydown) : "none",
     seller_offer: s(h && h.seller_offer, 160), pay: n(h && h.pay, 1000000), cash: n(h && h.cash, 50000000),
     est_taxes: !!(h && h.est_taxes), pinned: !!(h && h.pinned), inplan: !!(h && h.inplan), beds: Math.min(Math.max(Number(h && h.beds) || 0, 0), 30), baths: Math.min(Math.max(Number(h && h.baths) || 0, 0), 30), sqft: n(h && h.sqft, 100000),
-    look: cleanLook(h && h.look), buyer_note: s(h && h.buyer_note, 300), new_build: !!(h && h.new_build),
+    look: cleanLook(h && h.look), buyer_note: s(noSsnHome(h && h.buyer_note, "[removed]"), 300), new_build: !!(h && h.new_build),
   };
 }
 // Client links: load or save the homes they're comparing
@@ -2681,7 +2683,7 @@ async function addressTurn(origin: string | null, body: any, reply: (b: unknown,
   if (!key || cErr) return reply({ error: "off" }, 503);
   const valueOnly = staff && body.action === "value";
   if (left < (valueOnly ? 1 : 2)) { await noteLimit(admin, "limit_addr_month", cid, who0); return reply({ error: "month_limit" }, 429); }
-  const typed = String(body.address || "").replace(/\s+/g, " ").trim().slice(0, 160);
+  const typed = noSsnHome(body.address || "", " ").replace(/\s+/g, " ").trim().slice(0, 160);
   if (typed.length < 8 || !/\d/.test(typed)) return reply({ error: "bad_address" }, 400);
   if (cid) {
     const { count: mine } = await admin.from("listing_reads").select("id", { count: "exact", head: true }).eq("comparison_id", cid).eq("kind", "address").gte("created_at", new Date(Date.now() - 864e5).toISOString());
@@ -2757,7 +2759,7 @@ async function addressPublic(req: Request, origin: string | null, body: any, rep
   }
   if (!on) return reply({ error: "off" }, 503);
   if (room < 2) { await noteLimit(admin, "limit_addr_month", null, visitor); return reply({ error: "month_limit" }, 429); }
-  const typed = String(body.address || "").replace(/\s+/g, " ").trim().slice(0, 160);
+  const typed = noSsnHome(body.address || "", " ").replace(/\s+/g, " ").trim().slice(0, 160);
   if (typed.length < 8 || !/\d/.test(typed)) return reply({ error: "bad_address" }, 400);
   if (!/^[0-9a-f-]{36}$/i.test(session)) return reply({ error: "bad_session" }, 400);
   const tsSecret = Deno.env.get("TURNSTILE_SECRET_KEY");

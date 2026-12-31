@@ -309,7 +309,7 @@ let log = [], profile = {}, name = "", contact = { phone: "", email: "" }, busy 
 // Phone numbers, emails and SSNs never go to the AI; the first name is sent once, then replaced with {name}
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g, PHONE = /\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
 // Social Security numbers (and ITINs): with dashes, spaces or dots, or nine digits in a row. Dollar amounts, 10-digit phone numbers and
-// ZIP+4 codes (80124-1234) stay. The same three lines are in chat.html, ask.html and draft-reader: change them together (tests/chat-ssn.test.js).
+// ZIP+4 codes (80124-1234) stay. The same filter is in chat.html, ask.html, compare-homes.js, lender-match.js, draft-reader and lender-ask: change them together (tests/chat-ssn.test.js).
 const SSN = /\d{3}-\d{2}-\d{4}|\d{3}(?:[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}\d{2}[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}|\/\d{2}\/|-\d{2})\d{4}|\d{9}/g;
 const noSsn = (t, put) => String(t).replace(SSN, (m, i, s) => {
   const before = s.slice(0, i), after = s.slice(i + m.length);

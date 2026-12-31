@@ -228,7 +228,7 @@ button.sm, a.sm { font-size: 13.5px; padding: 4px 12px } a.btn { display: inline
 </div>
 <button type="button" class="totop" id="toTop" aria-label="Back to the top"><span aria-hidden="true">&uarr;</span> <span id="toTopTxt">Back to top</span></button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="lender-match.js"></script>
+<script src="lender-match.js?v=20261231d"></script>
 <script>
 // The program list is NOT in this file (the repo is public). It loads after sign-in through the staff-only function
 // staff_lender_directory (supabase/014_staff_lender_finder.sql). Matching follows the website chat's product check
@@ -439,6 +439,8 @@ function openReader(k) {
 function closeReader() { const x = $("readerBg"); if (x) x.remove(); document.body.style.overflow = ""; }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReader(); });
 async function askFn(body) {
+  // The workspace can hand over an earlier conversation, so it is cleaned here too
+  if (Array.isArray(body.conversation)) body = { ...body, conversation: body.conversation.map((m) => ({ ...m, q: noSsn(m.q || "", "[removed]") })) };
   const { data } = await sb.auth.getSession();
   const r = await fetch("https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/lender-ask", { method: "POST",
     headers: { "Content-Type": "application/json", apikey: "sb_publishable_8lBhstmey8uIbNnJelcbqQ_H8WpOHKT", Authorization: "Bearer " + (data.session?.access_token || "") },
@@ -466,7 +468,7 @@ const thinking = (t) => `<div class="thinking" role="status"><span class="tdots"
 let CONVO = [];
 const AE_INTENT = /\b(which|what|who)\b.{0,30}\b(investors?|lenders?|aes?)\b.{0,30}\b(ask|email|reach out|contact)\b|\bask the aes?\b/i;
 async function ask() {
-  const q = $("askBox").value.trim(); if (!q) return $("askBox").focus();
+  const q = noSsn($("askBox").value, "[removed]").trim(); if (!q) return $("askBox").focus();
   if (AE_INTENT.test(q) && LAST.length) { $("askBox").value = ""; return aePick(q); }
   const out = $("askOut"), btn = $("askBtn"); btn.disabled = true; out.innerHTML = thinking("Reading your question");
   try {
@@ -507,7 +509,7 @@ function privacyFlags(t) {
   const f = [];
   if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)) f.push("an email address");
   if (/\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/.test(t)) f.push("a phone number");
-  if (/\b\d{3}-\d{2}-\d{4}\b|\b9\d{2}-[78]\d-\d{4}\b|\b\d{9,}\b/.test(t)) f.push("an ID or account number");
+  if (noSsn(t, "") !== String(t) || /\b\d{9,}\b/.test(t)) f.push("an ID or account number");
   if (/\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+(?:\s[A-Z][a-z]+)?\s(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Blvd|Way|Pl|Place|Cir|Circle|Pkwy|Trl|Trail)\b/.test(t)) f.push("a street address");
   return f;
 }

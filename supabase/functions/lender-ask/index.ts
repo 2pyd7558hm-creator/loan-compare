@@ -124,12 +124,18 @@ export function pickPrograms(keys: string[], programs: Any[], details: Record<st
   return rows.slice(0, max);
 }
 
+// Social Security numbers out of typed text: same filter as the website chat (tests/chat-ssn.test.js keeps every copy the same)
+const SSN = /\d{3}-\d{2}-\d{4}|\d{3}(?:[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}\d{2}[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}|\/\d{2}\/|-\d{2})\d{4}|\d{9}/g;
+export const noSsn = (t: unknown, put: string): string => String(t).replace(SSN, (m: string, i: number, s: string) => {
+  const before = s.slice(0, i), after = s.slice(i + m.length);
+  return /\d$/.test(before) || /^\d/.test(after) || (!/^\d{3}-\d{2}-/.test(m) && (/\$\s*$|\d[.,]$/.test(before) || /^[.,]\d/.test(after))) ? m : put;
+});
 // Scenario-only check for an AE email: what looks like personal details (same checks the Investor Directory's finder uses)
 export function privacyFlags(t: string) {
   const f: string[] = [];
   if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(t)) f.push("an email address");
   if (/\(?\b\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/.test(t)) f.push("a phone number");
-  if (/\b\d{3}-\d{2}-\d{4}\b|\b9\d{2}-[78]\d-\d{4}\b|\b\d{9,}\b/.test(t)) f.push("an ID or account number");
+  if (noSsn(t, "") !== String(t) || /\b\d{9,}\b/.test(t)) f.push("an ID or account number");
   if (/\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[A-Z][a-z]+(?:\s[A-Z][a-z]+)?\s(?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Blvd|Way|Pl|Place|Cir|Circle|Pkwy|Trl|Trail)\b/.test(t)) f.push("a street address");
   return f;
 }
@@ -155,7 +161,7 @@ export function lenderCards(keys: string[], fits: string[], programs: Any[], det
   }
   return [...groups.entries()].slice(0, max).map(([lender, progs]) => ({ lender, programs: progs }));
 }
-const convoText = (c: unknown) => (Array.isArray(c) ? c.slice(-6) : []).map((m: Any) => `Loan officer: ${String(m?.q || "").slice(0, 1200)}${m?.a ? `\nFinder AI: ${String(m.a).slice(0, 2500)}` : ""}`).join("\n\n");
+const convoText = (c: unknown) => (Array.isArray(c) ? c.slice(-6) : []).map((m: Any) => `Loan officer: ${noSsn(m?.q || "", "[removed]").slice(0, 1200)}${m?.a ? `\nFinder AI: ${String(m.a).slice(0, 2500)}` : ""}`).join("\n\n");
 
 async function staffOnly(req: Request) {
   const auth = req.headers.get("Authorization") || "";
@@ -183,7 +189,7 @@ if (import.meta.main) Deno.serve(async (req) => {
   if (!(await staffOnly(req))) return send({ error: "not_staff" }, 403);
   const key = Deno.env.get("ANTHROPIC_API_KEY");
   if (!key) return send({ error: "not_configured" }, 503);
-  const question = typeof body?.question === "string" ? body.question.trim().slice(0, 1200) : "";
+  const question = typeof body?.question === "string" ? noSsn(body.question, "[removed]").trim().slice(0, 1200) : "";
   if (!question) return send({ error: "no_question" }, 400);
   const client = new Anthropic({ apiKey: key });
   try {
