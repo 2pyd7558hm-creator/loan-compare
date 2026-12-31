@@ -10,7 +10,7 @@ let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m,
 const PAGES = { aff: "how-much-can-i-afford", rvb: "rent-vs-buy", cow: "cost-of-waiting", close: "cash-to-close", offers: "compare-loan-offers", points: "should-i-pay-points",
   buydown: "temporary-buydown", arm: "arm-vs-fixed", cash: "cash-vs-financing", heloc: "heloc-vs-cash-out", debt: "debt-consolidation", amort: "pay-off-faster",
   equity: "home-equity-growth", keep: "keep-or-sell", invest: "rental-income", dscr: "dscr", power: "buying-power", bah: "military-housing-allowance",
-  refi: "when-to-refinance", reinvest: "payment-savings", homes: "compare-homes" };
+  refi: "when-to-refinance", reinvest: "payment-savings", homes: "compare-homes", reno: "renovation-keep-or-replace" };
 (async () => {
   const browser = await chromium.launch();
   const context = async (signedIn) => {
