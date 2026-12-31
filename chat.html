@@ -520,10 +520,12 @@ const CALC_PAGES = {
   heloc: ["heloc-vs-cash-out", "HELOC or cash-out refinance?"], debt: ["debt-consolidation", "Rolling your debts into your mortgage"],
   amort: ["pay-off-faster", "Paying your loan off faster"], equity: ["home-equity-growth", "The wealth a home can build"],
   keep: ["keep-or-sell", "Keep your home and rent it out, or sell?"], invest: ["rental-income", "What a rental could earn"],
-  dscr: ["dscr", "Will the rent cover the payment?"] };
+  dscr: ["dscr", "Will the rent cover the payment?"], reno: ["renovation-keep-or-replace", "Ways to pay for a remodel"] };
 // What they asked, in their own words, picks first (in this order); otherwise the AI's pick
 const CALC_WORDS = [
   [/rent(al)? (income )?(cover|pay for|pays? for) (the |my |our )?(mortgage|payment|loan)|\bdscr\b|debt service coverage/i, "dscr"],
+  // Paying for work on a home they own (David 2026-12-31). Not when they're buying, flipping or it's a rental, and not work that's already done
+  [/^(?![\s\S]*\b(buy(ing)?|purchas\w*|fixer|flip\w*|rentals?|tenants?)\b)[\s\S]*(\bremodel(ing|s)?\b|\brenovat(e|ing|ions?)\b|\bhome (improvements?|projects?|repairs?)\b|\b(new|redo(ing)?|update|updating|replace|replacing) (my |our |the |a )?(kitchen|bath(room)?s?|roof|windows|siding|hvac|furnace|deck)\b|\bfinish(ing)? (my |our |the |a )?basement\b|\b(add|adding|build|building|put|putting) (on |in )?(an? |another )?(addition|room|bedroom|bath(room)?|garage|deck|pool|adu|second (floor|story))\b)/i, "reno"],
   [/keep (it|my|our|the)\b.{0,30}\b(rent|lease)|rent (it|my (home|house|condo|place)|our (home|house)) out|keep or sell|sell or (keep|rent)|rent (it )?or sell/i, "keep"],
   [/rent(ing)? (vs\.?|or|versus) (buy|own)|buy(ing)? (vs\.?|or|versus) rent|(keep|stop|tired of) renting|cheaper to rent|should (i|we) (buy|rent)\b/i, "rvb"],
   [/rental (property|properties|income)|investment property|(rental|investment) .{0,20}(earn|make|return|cash flow)|cap rate|cash[- ]on[- ]cash/i, "invest"],
@@ -541,7 +543,8 @@ const CALC_WORDS = [
 const BUY_NUMS = ["price", "down", "state"];
 const CALC_USES = { aff: ["income", "debts", "down", "savings"], cow: BUY_NUMS, equity: BUY_NUMS, rvb: BUY_NUMS, invest: BUY_NUMS, dscr: ["price", "down"],
   cash: ["price", "down", "savings"], buydown: ["price", "down"], arm: ["price", "down"], amort: ["balance", "currate"],
-  heloc: ["value", "balance", "currate", "payment", "cash"], debt: ["value", "balance", "currate", "income"], keep: ["value", "balance", "currate", "state"] };
+  heloc: ["value", "balance", "currate", "payment", "cash"], reno: ["value", "balance", "currate", "cash"], // cash wanted = the project cost
+  debt: ["value", "balance", "currate", "income"], keep: ["value", "balance", "currate", "state"] };
 const CALC_AI = { affordability: "aff", payment: "aff", va: "aff", rent_vs_buy: "rvb", cost_of_waiting: "cow", heloc_vs_cash_out: "heloc", debt_consolidation: "debt", extra_payments: "amort" };
 const calcOffered = new Set();
 const SITE_NEW = new URLSearchParams(location.search).get("site") === "new";
@@ -573,7 +576,7 @@ function calcPick(text, ai) {
   if (calcCtx || inCalcPage) return null; // already inside a calculator
   const t = String(text || "");
   let k = null;
-  for (const [re, kind] of CALC_WORDS) if (re.test(t)) { k = kind; break; }
+  for (const [re, kind] of CALC_WORDS) if (re.test(t) && !(kind === "reno" && /buy|purchase|invest/.test((profile || {}).goal || ""))) { k = kind; break; }
   if (!k && ai && CALC_AI[ai]) k = CALC_AI[ai];
   if (!k || calcOffered.has(k) || !CALC_PAGES[k]) return null;
   calcOffered.add(k);
