@@ -65,6 +65,13 @@ const only = process.argv[2]; // phone, computer or links; left out = all
     await fill(page, { fixRate: 8.5 }); r = await results(page);
     ok(r.hl.length === 4 && near(money(r.hl[2].v), mp + f, 1) && /APR (8\.[5-9]|9\.)/.test(r.hl[2].s) && /fixed 8\.5% you entered/.test(r.ex), `${w}: fixed-rate second joins in, never as our estimate`, [r.hl[2], mp + f]);
     ok(r.hl.slice(1).map((h) => h.k[0]).join("") === "ABC" && /cash-out refinance/.test(r.hl[3].k), `${w}: the answers carry the same letters`, r.hl.map((h) => h.k));
+    { // Taxes and insurance (optional, David 2026-12-31): the same amount joins every payment; the answer doesn't move
+      const b4 = r, s0 = await steps(page); await fill(page, { taxes: 3600, insurance: 2400 }); r = await results(page); const s1 = await steps(page);
+      ok(r.hl[0].v === b4.hl[0].v && r.hl[0].s === b4.hl[0].s && r.hl.slice(1).every((h, i) => near(money(h.v), money(b4.hl[i + 1].v) + 500, 1) && /with taxes and insurance/.test(h.s)), `${w}: taxes and insurance add $500 to every choice`, r.hl);
+      ok(s1.every((x, i) => near(money(x.a.split(" to ")[0]), money(s0[i].a.split(" to ")[0]) + 500, 1) && x.over <= 100.1) && /\$500 taxes and insurance/.test(s1[0].s) && r.wide <= 0 && !r.bad, `${w}: and to every step of the timeline`, s1);
+      await shot(page, `${w}-reno-7-taxes`); await fill(page, { insurance: "" }); r = await results(page); ok(near(money(r.hl[1].v), money(b4.hl[1].v) + 300, 1) && /with property taxes/.test(r.hl[1].s) && /Insurance is extra/.test(r.all), `${w}: one without the other works, and says what's extra`, r.hl[1]);
+      await fill(page, { taxes: "" }); r = await results(page); ok(r.hl[1].v === b4.hl[1].v && /Taxes and insurance are extra/.test(r.all), `${w}: blank again: principal and interest only`);
+    }
     await page.click(".rn-more summary"); await page.waitForTimeout(300); r = await results(page);
     const pay = r.rows.filter((x) => /^\d+ years$/.test(x[0])), mo = r.rows.filter((x) => /^Month/.test(x[0]));
     ok(pay.length === 4 && [5, 10, 15, 20].every((y, i) => { const z = heloc(6, y, 8.5), p = payOf(L, 8.5, y * 12); return near(money(pay[i][1]), z.after, 1) && near(money(pay[i][2]), z.paid - need, 3) && near(money(pay[i][3]), p, 1) && near(money(pay[i][4]), p * y * 12 - need, 3); }), `${w}: pay-off table`, pay);

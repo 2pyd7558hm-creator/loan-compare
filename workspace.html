@@ -1852,7 +1852,7 @@ body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 .rn-time, .rn-h, .rn-add { grid-column: 1 / -1 } .rn-time { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 1px 2px rgba(27,42,58,.04), 0 8px 24px rgba(27,42,58,.05) }
 .rn-time h3, .rn-h { margin: 0; font-size: 18px; font-weight: 600; color: var(--navy) } .rn-h { margin-top: 8px }
 .rn-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; font-size: 14px; color: #55606A } .rn-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px }
-.rn-time .m { background: var(--navy) } .rn-time .n { background: var(--teal) } .rn-time .u { background: repeating-linear-gradient(120deg, var(--teal) 0 3px, #d5f1f1 3px 7px) }
+.rn-time .t { background: #A9B4BE } .rn-time .m { background: var(--navy) } .rn-time .n { background: var(--teal) } .rn-time .u { background: repeating-linear-gradient(120deg, var(--teal) 0 3px, #d5f1f1 3px 7px) }
 .rn-time ol { list-style: none; margin: 14px 0 0; padding: 0 } .rn-time li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line) }
 .rn-t { font-size: 15px; font-weight: 600; color: var(--navy) } .rn-a { font-size: 18px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; text-align: right } .rn-bar, .rn-s { grid-column: 1 / -1 } .rn-s { font-size: 14px; color: #55606A }
 .rn-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #EEF1F3 } .rn-bar i { display: block; height: 100% } .rn-fine { margin: 8px 0 0; font-size: 13.5px; color: #55606A }
@@ -3841,7 +3841,7 @@ render();
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231e"></script>
+<script src="calcs-site5.js?v=20261231f"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -6878,6 +6878,7 @@ function calcSummary() {
     const tap = l.querySelector(".calc-in > div.f [aria-pressed=true], div.f > .seg [aria-pressed=true]"); if (tap) return `  ${name} ${clean(tap.textContent)}`;
     if (l.classList.contains("mi-none")) return `  ${name}: none (20% or more down)`;
     if (el.dataset.opt && el.value === "") return `  ${name}: (optional, left blank; the calculator figures it)`;
+    if (el.tagName !== "SELECT" && el.value === "") return `  ${name}: (left blank)`;
     const v = el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value, aff = l.querySelector(".affix span");
     const eq = clean((l.querySelector(".amt-eq") || {}).textContent); // what a dollars-or-percent box understood
     return `  ${name}: ${aff && aff.closest(".pre") ? aff.textContent + v : v + (aff && aff.textContent ? " " + aff.textContent : "")}${eq ? " (" + eq + ")" : ""}`;
