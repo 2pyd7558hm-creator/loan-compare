@@ -13,7 +13,7 @@ const want = {
   "Can you help me build a home or buy land?": "construction", "How do investor loans work?": "investor",
   "We're thinking about a 1031 exchange. How does the loan side work?": "1031", "We're thinking about a second home. What should we know?": "second-home",
   "How do fix and flip loans work?": "fix-flip", "Should I refinance?": "refinance", "HELOC or cash-out refi?": "heloc-vs-cashout",
-  "Can I finance repairs with my mortgage?": "renovation",
+  "Can I finance repairs with my mortgage?": "renovation", "I have a HELOC offer. Can you look it over?": "heloc-offer",
   // calculator buttons (compact.js chips, calcs-*.js ask())
   "I used your affordability calculator: $95,000 a year income, $500/mo in debts, $25,000 saved. What price range fits me?": "aff-fit",
   "I have $25,000 saved to buy a home. Is there down payment help I could use?": "dpa",

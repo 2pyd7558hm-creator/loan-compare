@@ -8,6 +8,7 @@
 
    Each card: id, m (patterns the button's question matches, lowercase), h (the short answer, bold), d (2 to 4 points),
    go (what the "next step" button starts: buy | refi | equity | debt; none = Stephanie and a question only),
+   q (optional: this card's own question, in place of the next-step one), noCalc (true: no calculator button under it),
    calc (true: the button sits under a calculator, so "Ask about my numbers" is offered).
    Rules: no rates, no payment amounts, no down payment percents or dollar figures (except a card marked figures: true, which
    states a named public assistance program's published terms), no lender or investor names,
@@ -150,6 +151,11 @@ const CARDS = [
   { id: "heloc-vs-cashout", m: [/heloc or cash-out/, /compared a heloc with a cash-out/, /heloc be better than a cash-out/], go: "equity",
     h: "It mostly comes down to the rate on your current mortgage.",
     d: ["A HELOC keeps your first mortgage and its rate, and you borrow only what you use.", "A cash-out refi replaces your mortgage with one new, larger loan.", "If your current rate is low, a HELOC often wins. If you owe little or your rate is high, cash-out can."] },
+  // Website HELOC pages, "Have a HELOC offer?" button: chat first, paperwork later (our loan offer page can't read a HELOC offer)
+  { id: "heloc-offer", m: [/^i have a heloc offer\. can you look it over\??$/], noCalc: true,
+    h: "Yes, we'd be glad to look it over.",
+    d: ["HELOCs don't come with a Loan Estimate, so there's no form to upload. Look for these in your offer or HELOC disclosures.", "The rate: is it fixed or variable, and is it a starter rate that changes later?", "The costs: setup fees, a yearly fee, or a fee for closing the line early.", "The payment: is it interest only at first, and when does that end?"],
+    q: "What rate does your offer show? Just type what you know. No paperwork needed." },
   { id: "renovation", m: [/finance repairs with my mortgage/, /renovate in one loan/], go: "buy",
     h: "Yes, you can roll repairs into your mortgage.",
     d: ["Renovation loans combine the purchase or refinance with the cost of repairs or upgrades in one loan.", "There are FHA, conventional and VA options.", "You'll need a contractor's bid, and the work is paid out as it's done."] },
@@ -317,7 +323,7 @@ function cardMessage(c) {
     return { who: "a", text: q, msg: "", q, rec: { k: "Quick answer", headline: c.h, details: c.d.join("\n") }, quick: [...REGION_CHOICES.map((x) => x.chip), CARD_STEPH], card: c.id };
   }
   const g = c.go && CARD_GO[c.go];
-  const q = g ? g.q : CARD_NO_GO_Q;
+  const q = c.q || (g ? g.q : CARD_NO_GO_Q);
   // No "Ask a question" chip: the typing box is right there (David 2026-12-12: "doesn't make sense"). Calculator cards keep "Ask about my numbers".
   const chips = [...(g ? [g.chip] : []), CARD_STEPH, ...(c.calc ? [CARD_ASK_CALC] : [])];
   return { who: "a", text: q, msg: "", q, rec: { k: "Quick answer", headline: c.h, details: c.d.map((x) => "• " + x).join("\n") }, quick: chips, card: c.id };
