@@ -307,7 +307,7 @@ const COBUY = {
       const apr = x.loan > 0 ? aprTxt(aprFixed(x.loan, rate, 30, LEND_FEES)) : null;
       const loanTxt = x.loan > 0 ? `Whole loan payment ${usd.format(x.pay)} at ${pct(rate)}, APR ${apr}` : "No loan needed";
       hl.innerHTML =
-        hlBox(x.net >= 0 ? `If you sell after ${yrs}` : `If you sell after ${yrs}, you'd be short`, x.net >= 0 ? `About ${about(x.net)} to split` : `About ${about(-x.net)}`,
+        hlBox(x.net >= 0 ? `To split if you sell after ${yrs}` : `If you sell after ${yrs}, you'd be short`, x.net >= 0 ? `About ${about(x.net)}` : `About ${about(-x.net)}`,
           `${x.net >= 0 ? "" : "That's money you'd have to bring to closing. "}${range}`, "good",
           `That's a sale price of about ${about(x.value)} if the value changes ${pct(+d.appr || 0, 1)} a year (an estimate, not a promise), less ${pct(+d.sellPct || 0, 1)} selling costs and ${about(x.owed)} still owed on the loan.`) +
         hlBox("Person 1 each month", monthly(x.moA), `That's ${pct(pA, 1)} of ${monthly(x.mo)}, plus ${usd.format(x.upA)} up front.<br>${loanTxt}`, "",

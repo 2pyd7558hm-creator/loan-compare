@@ -111,14 +111,14 @@ draftCalc("moveup", {
       const x = moveupAt(d), { stay, fix, move } = x, Y = +d.years, U = moveupU;
       const diff = move.cost - fix.cost, close = Math.abs(diff) < 5000 || Math.abs(diff) < 0.03 * Math.max(Math.abs(fix.cost), Math.abs(move.cost));
       const shortCash = move.cash < 0.03 * +d.newPrice;
-      const head = close ? "It's close" : diff > 0 ? `Remodeling costs about ${about(diff)} less` : `Moving costs about ${about(-diff)} less`;
+      const head = close ? "It's close" : diff > 0 ? `About ${about(diff)} less` : `About ${about(-diff)} less`;
       const warn = `${fix.fits ? "" : " Today's value may not support borrowing that much for the remodel."}${shortCash ? " You may need more cash to move." : ""}`;
       const vsToday = (mo) => { const g = Math.round(mo) - Math.round(stay.mo); return `${g === 0 ? "the same as" : `${U(Math.abs(g))} ${g > 0 ? "more" : "less"} than`} today's ${U(stay.mo)}`; };
       const moveLoan = move.loan > 0
         ? `The new loan would be ${U(move.loan)}, at ${U(move.pay)}/mo principal and interest.<br>${moveupFixedApr(move.loan, d.rate)}${move.ltv > 100 ? "<br><b>That loan is more than the home's price,</b> so this move may not work as shown." : move.ltv > 80 ? "<br>Mortgage insurance isn't counted." : ""}`
         : `No new loan needed${move.extra >= 1 ? `, and about ${about(move.extra)} is left over` : ""}.`;
       hl.innerHTML =
-        hlBox("Remodel or move?", head, `That's the difference in true cost over ${Y} years.${warn}`, "good",
+        hlBox(close ? "Remodel or move?" : diff > 0 ? "Remodeling costs less" : "Moving costs less", head, `That's the difference in true cost over ${Y} years.${warn}`, "good",
           `For each path we add up every payment over ${Y} years, add what you'd walk away with if you sold today, and take away what you'd walk away with if you sold then. It's close when the two are within $5,000 or 3%.`) +
         hlBox("If you remodel", `${U(fix.mo)}/mo`, `That's ${vsToday(fix.mo)}, with taxes and insurance. It includes ${U(fix.pay2)}/mo on a ${U(fix.line)} line for ${d.payYrs} years.<br>${moveupHelocApr(d.helocRate)}${fix.fits ? "" : `<br><b>Today's value may not support borrowing that much.</b> Home equity lines can go up to ${HELOC_MAX}% of the value, counting both loans.`}`) +
         hlBox("If you move", `${U(move.mo)}/mo`, `That's ${vsToday(move.mo)}, with taxes and insurance.<br>${moveLoan}${shortCash ? `<br><b>You may need more cash to move.</b> ${move.cash < 0 ? `Selling now would leave you about ${about(-move.cash)} short after costs.` : `Selling now would leave about ${about(move.cash)} after costs.`}` : ""}<br>Selling now takes off ${sellCostTxt(d, +d.value)}.`) +
@@ -221,19 +221,19 @@ draftCalc("adu", {
       if (!(+d.project > 0)) return clear("Type what it would cost to build.");
       const x = aduAt(d), Y = +d.years, g = +d.appr || 0, U = moveupU, fam = +d.use !== 1, rent = +d.rent || 0;
       const fromStart = x.even !== null && x.even <= 1 && x.flow >= 0;
-      const head = x.even === null ? "It doesn't pay for itself within 40 years on these numbers"
-        : fromStart ? (fam ? "It saves enough to cover itself from the start" : "It pays its own way from the start")
-        : `${fam ? "It saves enough to pay for itself" : "It pays for itself"} in about ${Math.max(1, x.even)} year${x.even > 1 ? "s" : ""}`;
+      const head = x.even === null ? "Not within 40 years"
+        : fromStart ? "From the start"
+        : `In about ${Math.max(1, x.even)} year${x.even > 1 ? "s" : ""}`;
       const slips = x.even !== null && aduTotal(d, 40).total < 0;
       const what = fam ? "savings" : "rent";
       const sub = `That counts what it adds to a later sale${rent > 0 ? "" : `. Add ${fam ? "what it would save" : "what it could rent for"} each month to see the other side`}${slips ? ". The monthly shortfall puts it behind again later on" : ""}${x.fits ? "" : ". Today's value may not support borrowing that much"}.`;
       const after = x.net - x.tiMo;
       hl.innerHTML =
-        hlBox("The short answer", head, sub, "good",
+        hlBox(fam ? "When it saves enough to pay for itself" : "When it pays for itself", head, sub, "good",
           `For each year we add up the ${what} coming in, take away the loan payments and extra taxes and insurance, add what the unit would add to a sale after selling costs, and take away what you'd still owe.`) +
         hlBox("Each month while paying it off", Math.round(x.flow) >= 0 ? `${U(x.flow)} left over` : `${U(-x.flow)} out of pocket`,
           `${parts([[fam ? "What you'd save" : "Rent after expenses", x.net], [`Payment on a ${U(x.line)} line`, -x.pay, moveupHelocApr(d.helocRate)], ["Taxes and insurance", -x.tiMo]])}After the ${d.payYrs} years, ${after >= 0 ? `about ${U(after)}/mo stays with you` : `it costs about ${U(-after)}/mo`}.${x.fits ? "" : `<br><b>Today's value may not support borrowing that much.</b> Home equity lines can go up to ${HELOC_MAX}% of the value, counting both loans.`}`) +
-        hlBox(`After ${Y} years`, x.total >= 0 ? `About ${about(x.total)} ahead` : `About ${about(-x.total)} behind`,
+        hlBox(`After ${Y} years`, x.total >= 0 ? `${about(x.total)} ahead` : `${about(-x.total)} behind`,
           `${x.cash >= 0 ? `${about(x.cash)} more came in than went out` : `${about(-x.cash)} more went out than came in`}. The unit adds about ${about(x.worth)} at sale, and ${x.left >= 1 ? `${about(x.left)} is still owed` : "the line is paid off"}.`) +
         hlBox("Added to your home's value", `About ${about(x.added)}`,
           `That's ${pct(+d.back || 0, 1)} of the ${U(d.project)} building cost. ${g ? `If home values ${g > 0 ? "rise" : "fall"} ${pct(Math.abs(g), 2)} a year, it could be about` : "If home values stay the same, it would still be about"} ${about(x.added * growBy(g, Y))} in ${Y} years, before selling costs. This is an estimate, not an appraisal, and it varies widely.<button type="button" class="br-sell" data-to="back">Change the ${pct(+d.back || 0, 1)}</button><button type="button" class="br-sell" data-to="appr">Change the home value growth</button>`, "",
@@ -319,17 +319,17 @@ draftCalc("proceeds", {
       if (d.value === "" || d.owed === "") return clear("");
       if (!(+d.value > 0)) return clear("Type the price you expect to sell for.");
       const x = proceedsAt(d), cap = U(x.limit);
-      const head = x.net >= 50 ? `About ${about(x.net)} in your pocket` : x.net <= -50 ? `You'd need to bring about ${about(-x.net)}` : "About break even";
+      const head = x.net >= 50 ? `About ${about(x.net)}` : x.net <= -50 ? `About ${about(-x.net)}` : "About break even";
       let tax, taxSub;
-      if (x.gain === null) { tax = "Add what you paid to check"; taxSub = "It's optional. Open the details and type the price you paid."; }
-      else if (x.gain <= 0) { tax = "No gain on these numbers"; taxSub = "The sale comes in at or under what you put into the home. A tax professional can confirm."; }
-      else if (x.over <= 0) { tax = `Your gain looks under the ${cap} limit`; taxSub = `You'd have a gain of about ${about(x.gain)}. Ask a tax professional how it applies to you.`; }
+      if (x.gain === null) { tax = "Add what you paid"; taxSub = "It's optional. Open the details and type the price you paid to check the tax."; }
+      else if (x.gain <= 0) { tax = "No gain showing"; taxSub = "The sale comes in at or under what you put into the home. A tax professional can confirm."; }
+      else if (x.over <= 0) { tax = `Under ${cap}`; taxSub = `You'd have a gain of about ${about(x.gain)}, and up to ${cap} can be left out. Ask a tax professional how it applies to you.`; }
       else {
-        tax = `About ${about(x.over)} may be taxable`;
+        tax = `${about(x.over)} may be taxed`;
         taxSub = `You'd have a gain of about ${about(x.gain)}${x.limit ? `, with up to ${cap} left out` : ". The usual amount left out needs 2 of the last 5 years owned and lived in"}. Ask a tax professional.`;
       }
       hl.innerHTML =
-        hlBox("If you sell", head, x.net >= 0 ? `That's after selling costs and paying off your loans, on a ${U(x.price)} sale.` : `The ${U(x.price)} sale doesn't cover the selling costs and loans.`, "good",
+        hlBox(x.net <= -50 ? "What you'd need to bring" : "What you'd take home", head, x.net >= 0 ? `That's after selling costs and paying off your loans, on a ${U(x.price)} sale.` : `The ${U(x.price)} sale doesn't cover the selling costs and loans.`, "good",
           `${U(x.price)} sale price, less ${U(x.costs)} in selling costs, less ${U(x.loans)} in loans.`) +
         hlBox("Costs to sell", `About ${about(x.costs)}`, `That's ${pct((+d.agentPct || 0) + (+d.otherPct || 0), 2)} of the price for commissions and other costs${+d.credit > 0 || +d.fix > 0 ? `, plus ${U((+d.credit || 0) + (+d.fix || 0))} in buyer credit, repairs and staging` : ""}.`) +
         hlBox("Loans paid off", U(x.loans), x.loans > 0 ? `That's your ${U(d.owed)} mortgage${+d.owed2 > 0 ? ` and ${U(d.owed2)} second loan or HELOC` : ""}. You'd also owe a little interest up to closing.` : "No loans to pay off") +

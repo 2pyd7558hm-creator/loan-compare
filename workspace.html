@@ -793,6 +793,8 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
   body.newsite #commuteSec .calc-in div.f.pts-q:has([data-seg=days]) { grid-column: 1 / span 2 } body.newsite #commuteSec .calc-in div.f.pts-q:has([data-seg=drivers]) { grid-column: 3 / -1 }
   #commuteSec .calc-in label.f:has([data-k=minsA]) { grid-column-start: 1 }
 }
+@media (min-width: 700px) { .highlights.gk-two { grid-template-columns: 1fr 1fr !important } .highlights.gk-two > .hl:first-child { grid-column: 1 / -1 } }
+.hl .v { text-wrap: balance } .hl .s { text-wrap: pretty } /* no single word left on its own line (David 2026-12-31) */
 .mu-parts { display: block; margin: 8px 0; border-top: 1px solid var(--line, #d5dfe3); }
 .mu-parts > span { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line, #d5dfe3); }
 .mu-parts b { white-space: nowrap; }
@@ -3874,7 +3876,7 @@ render();
 (function () {
   var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4, parents: 5 };
   var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
-  if (n) document.write('<script src="calcs-draft-base.js?v=20261231m"><\/script><script src="calcs-draft-' + n + '.js?v=20261231m"><\/script>');
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231n"><\/script><script src="calcs-draft-' + n + '.js?v=20261231n"><\/script>');
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
