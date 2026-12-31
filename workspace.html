@@ -1932,11 +1932,17 @@ body.newsite #affSec table.stack tr.off td:not(:first-child) { display: none }
 body.newsite #affSec table.stack td:nth-child(3) { flex-wrap: wrap }
 body.newsite #affSec table.stack td:nth-child(3) .est { flex-basis: 100% }
 body.newsite #affSec table.stack td:last-child:empty { display: none }
-.compact .c-chat { margin: 6px 0 18px }
-.compact .c-chat h3 { margin: 0 0 8px; font-size: 18px }
-.compact .c-chips { display: flex; flex-wrap: wrap; gap: 8px }
-.compact .c-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--brand-2, #3CC0C1); background: var(--surface); color: var(--navy, #1B2A3A); font-weight: 600; font-size: 15px; text-decoration: none; line-height: 1.25 }
-.compact .c-chip.solid { background: var(--brand-2, #3CC0C1) }
+/* Chat questions under the answer (David 2026-12-30: people slid past them, and the filled first button looked already picked):
+   their own tinted box with a chat icon, every button the same and none filled in */
+.compact .c-chat { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; margin: 14px 0 22px; padding: 16px 18px 18px; border-radius: 16px; border: 1.5px solid var(--brand-2, #3CC0C1); background: var(--tint, #E6F7F7) }
+.compact .c-chat-ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--navy, #1B2A3A); color: #fff }
+.compact .c-chat h3 { margin: 0; font-size: 21px; line-height: 1.25 }
+.compact .c-chat-t p { margin: 2px 0 0; font-size: 15px; color: var(--navy, #1B2A3A) }
+.compact .c-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px }
+.compact .c-chip { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid #167f80; background: #fff; color: var(--navy, #1B2A3A); font-weight: 600; font-size: 15px; text-decoration: none; line-height: 1.25; box-shadow: 0 1px 3px rgba(27, 42, 58, .12) }
+.compact .c-chip::after { content: ""; flex: none; width: 7px; height: 7px; border: solid #167f80; border-width: 2px 2px 0 0; transform: rotate(45deg) }
+.compact .c-chip:hover { border-color: var(--navy, #1B2A3A); box-shadow: 0 2px 8px rgba(27, 42, 58, .2) }
+@media (max-width: 600px) { .compact .c-chips { flex-direction: column } }
 .compact .c-chip:focus-visible, .compact .c-back:focus-visible, .compact .c-fine > summary:focus-visible { outline: 3px solid var(--navy, #1B2A3A); outline-offset: 2px }
 .compact .c-back { margin-top: 10px; background: none; border: 0; padding: 6px 0; color: #167f80; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; min-height: 44px }
 @media print { .compact .c-go, .compact .c-chat, .compact .c-fine > summary::before, .compact .c-full-bar .c-simple { display: none !important } }
@@ -3807,7 +3813,7 @@ render();
 <script src="calcs-site.js?v=20261228a"></script>
 <script src="calcs-site2.js?v=20261228a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261231a"></script>
+<script src="compact.js?v=20261231c"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
