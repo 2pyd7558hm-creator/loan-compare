@@ -142,16 +142,16 @@ function bridgeAt(d) {
   const first = { monthly: monthlyBoth, setup, principal, cost: monthlyBoth * gap + setup - principal };
   const sellFirst = { cost: (+d.rentMo || 0) * gap + (+d.moving || 0) };
   // Selling costs (agent commissions included) come out of the sale either way, so they're in both "left after" figures and not in the cost of waiting
-  const sellCost = value * (+d.sellPct || 0) / 100, cashAfter = value - sellCost - (owed > 0 ? owedAt(owed, cur, yrs, gap) : 0) - line;
-  const cashFirst = value - sellCost - owed;
-  return { sellCost, cashFirst, down, need, line, room, fits, loan, oldPay, newPay, oldTi, newTi, io, first, sellFirst, diff: first.cost - sellFirst.cost, cashAfter };
+  const sellCost = value * (+d.sellPct || 0) / 100, give = +d.concede || 0, cashAfter = value - sellCost - give - (owed > 0 ? owedAt(owed, cur, yrs, gap) : 0) - line;
+  const cashFirst = value - sellCost - give - owed;
+  return { sellCost, give, cashFirst, down, need, line, room, fits, loan, oldPay, newPay, oldTi, newTi, io, first, sellFirst, diff: first.cost - sellFirst.cost, cashAfter };
 }
 const BRIDGE = {
   label: "Buy before you sell?",
   title: () => "Buy the next home before you sell this one?",
   intro: () => "Buying first means owning two homes for a while. Selling first can mean renting and moving twice. See what each could cost.",
-  note: `Buy first or sell first: buying first counts both homes' payments, taxes and insurance, plus interest only on a HELOC, for the months you own both, adds the HELOC set-up costs, and takes off the loan principal you'd pay down. Selling first counts rent and one extra move. Price and rate changes while you wait, utilities, upkeep, HOA dues and mortgage insurance are not included. Selling costs, including agent commissions, and closing costs on the new home are paid either way, so they aren't in that comparison. Selling costs do come out of what's left after the sale. ${NOT_ADVISOR}`,
-  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", newPrice: "", cash: "", gap: 3, downPct: 20, helocRate: "", rate: "", rentMo: 2500, moving: 3000, closing: 4800, sellPct: 6, ti: TI_PCT }),
+  note: `Buy first or sell first: buying first counts both homes' payments, taxes and insurance, plus interest only on a HELOC, for the months you own both, adds the HELOC set-up costs, and takes off the loan principal you'd pay down. Selling first counts rent and one extra move. Price and rate changes while you wait, utilities, upkeep, HOA dues and mortgage insurance are not included. Selling costs, including agent commissions, any seller concessions, and closing costs on the new home are paid either way, so they aren't in that comparison. Selling costs and concessions do come out of what's left after the sale. ${NOT_ADVISOR}`,
+  blank: () => ({ value: "", owed: "", curRate: "", yrsLeft: "", newPrice: "", cash: "", gap: 3, downPct: 20, helocRate: "", rate: "", rentMo: 2500, moving: 3000, closing: 4800, sellPct: 6, concede: "", ti: TI_PCT }),
   ask: (d) => askCut(`My home is worth about ${usd.format(+d.value || 0)} and I owe ${usd.format(+d.owed || 0)}. Can I buy a ${usd.format(+d.newPrice || 0)} home before I sell this one?`),
   mount(sec, d, changed) {
     sec.innerHTML = `
@@ -177,6 +177,7 @@ const BRIDGE = {
         ${numIn("Rent if you sell first / mo", "rentMo", d, { pre: "$", step: 50, help: "What a short-term rental might cost each month. Short leases can cost more than usual." })}
         ${numIn("Extra move and storage", "moving", d, { pre: "$", step: 100, help: "Selling first can mean moving twice and storing things in between." })}
         ${numIn("Commissions and selling costs", "sellPct", d, { suf: "% of value", step: 0.5, help: "Agent commissions plus title and other costs of selling. We start at 6% for all of it. Commissions are negotiable, so type your own number if you know it." })}
+        ${numIn("Seller concessions", "concede", d, { pre: "$", step: 500, opt: true, help: "Optional. Money you agree to give your buyer from the sale, such as help with their closing costs or a lower rate. It's on top of the selling costs above. Leave it blank if you don't expect any." })}
         ${numIn("Taxes and insurance", "ti", d, { suf: "% of value a year", step: 0.05, help: "Property taxes and homeowners insurance together, used for both homes." })}
       </div>
       ${RATE_ASK("what buying first could cost", true)}
@@ -205,7 +206,7 @@ const BRIDGE = {
       const close = Math.abs(x.diff) < 1500, each = x.first.monthly - x.first.principal / gap;
       const fitLine = x.fits ? "" : " This counts on borrowing from your home, and on these numbers it may not support that much.";
       const roomTxt = x.room > 0 ? `You may be able to borrow up to ${HELOC_MAX}% of your home's value${owed > 0 ? `, counting the loan you have now. That leaves about ${usd.format(x.room)}` : `, about ${usd.format(x.room)}`}.` : `The loan you have now already uses up ${HELOC_MAX}% of your home's value, the most we count on here.`;
-      const sellTxt = `${pct(+d.sellPct || 0, 2)} selling costs, including agent commissions (${usd.format(x.sellCost)})`, sellFix = ' <button type="button" class="br-sell">Change selling costs</button>';
+      const sellTxt = `${pct(+d.sellPct || 0, 2)} selling costs, including agent commissions (${usd.format(x.sellCost)})${x.give > 0 ? `, ${usd.format(x.give)} in seller concessions` : ""}`, sellFix = ` <button type="button" class="br-sell">${x.give > 0 ? "Change selling costs or concessions" : "Change selling costs or add concessions"}</button>`;
       hl.innerHTML =
         hlBox(`Over ${mos}`, close ? "It's close" : `Buying first costs about ${about(Math.abs(x.diff))} ${x.diff > 0 ? "more" : "less"}`,
           `${close ? `The two are within about ${about(Math.abs(x.diff))} of each other. ` : ""}Buying first about ${about(x.first.cost)}, selling first about ${about(x.sellFirst.cost)}.${fitLine}`, "good",
@@ -218,7 +219,7 @@ const BRIDGE = {
         (x.cashAfter >= 0
           ? hlBox("Left after this home sells", usd.format(x.cashAfter), `${owed > 0 || x.line ? `After ${sellTxt}, and paying off ${owed > 0 ? "your current loan" : ""}${owed > 0 && x.line ? " and " : ""}${x.line ? "the HELOC" : ""}` : `After ${sellTxt}`}.${sellFix}`)
           : hlBox("Short when this home sells", usd.format(-x.cashAfter), `The sale may not cover ${sellTxt}${owed > 0 ? ", plus your current loan" : ""}${x.line ? `${owed > 0 ? " and" : ", plus"} the HELOC` : ""}. You'd need to bring this much.${sellFix}`)) +
-        hlBox("Sell first instead", about(x.sellFirst.cost), `${mos} of rent at ${usd.format(+d.rentMo || 0)}, plus ${usd.format(+d.moving || 0)} to move and store. Selling costs aren't in this number because you pay them either way. ${x.cashFirst >= 0 ? `The sale would leave about ${usd.format(x.cashFirst)}` : `The sale would come up about ${usd.format(-x.cashFirst)} short`} after ${sellTxt}${owed > 0 ? " and your current loan" : ""}, before the next down payment.${sellFix}`);
+        hlBox("Sell first instead", about(x.sellFirst.cost), `${mos} of rent at ${usd.format(+d.rentMo || 0)}, plus ${usd.format(+d.moving || 0)} to move and store. Selling costs${x.give > 0 ? " and concessions" : ""} aren't in this number because you pay them either way. ${x.cashFirst >= 0 ? `The sale would leave about ${usd.format(x.cashFirst)}` : `The sale would come up about ${usd.format(-x.cashFirst)} short`} after ${sellTxt}${owed > 0 ? " and your current loan" : ""}, before the next down payment.${sellFix}`);
       const row = (name, a, b, cls = "") => `<tr${cls}><td>${name}</td><td>${a}</td><td>${b}</td></tr>`;
       tb.innerHTML = `<thead><tr><th>Over ${mos}</th><th>Buy first</th><th>Sell first</th></tr></thead><tbody>
         ${row("Both homes' payments", usd.format(x.first.monthly * gap), "–")}
@@ -227,15 +228,16 @@ const BRIDGE = {
         ${row("Rent", "–", usd.format((+d.rentMo || 0) * gap))}
         ${row("Extra move and storage", "–", usd.format(+d.moving || 0))}
         ${row("Cost of the time in between", usd.format(x.first.cost), usd.format(x.sellFirst.cost), ' class="strong"')}
-        ${row("Paid either way: selling costs, with commissions", usd.format(x.sellCost), usd.format(x.sellCost))}</tbody>`;
+        ${row("Paid either way: selling costs, with commissions", usd.format(x.sellCost), usd.format(x.sellCost))}
+        ${x.give > 0 ? row("Paid either way: seller concessions", usd.format(x.give), usd.format(x.give)) : ""}</tbody>`;
       setExample(sec, estLines(d, [
         x.loan > 0 ? `Next home ${usd.format(newPrice)}, ${usd.format(x.down)} down. A ${usd.format(x.loan)} 30-year fixed loan at the ${pct(rate)} rate you entered, ${usd2(x.newPay)}/mo principal and interest, APR ${apr}, counting about ${usd.format(LEND_FEES)} in lender fees.` : `Next home ${usd.format(newPrice)}, paid without a new mortgage.`,
         x.line ? `A ${usd.format(x.line)} HELOC on this home (${usd.format(x.need)} for the down payment and closing costs, plus estimated set-up) at the ${pct(hR)} variable rate you entered, interest only, ${usd2(x.io)}/mo. APR ${pct(+d.helocRate)}. It's paid off when this home sells.` : "No borrowing from this home.",
-        `This home: ${usd.format(value)} value, ${usd.format(owed)} owed${owed > 0 ? ` at your ${pct(+d.curRate || 0)} rate, ${+d.yrsLeft} years left` : ""}, sold at that value with ${pct(+d.sellPct || 0, 2)} selling costs, including agent commissions.`,
+        `This home: ${usd.format(value)} value, ${usd.format(owed)} owed${owed > 0 ? ` at your ${pct(+d.curRate || 0)} rate, ${+d.yrsLeft} years left` : ""}, sold at that value with ${pct(+d.sellPct || 0, 2)} selling costs, including agent commissions${x.give > 0 ? `, and ${usd.format(x.give)} in seller concessions` : ". No seller concessions are counted"}.`,
         `Taxes and insurance ${pct(+d.ti || 0, 2)} of value a year on each home. ${mos} in between. Price and rate changes, utilities, HOA dues${(+d.downPct || 0) < 20 ? " and mortgage insurance (likely with under 20% down)" : " and upkeep"} are left out.`
       ]));
     };
-    // "Change selling costs" on a card opens every box and lands on that one
+    // The "Change selling costs" link on a card opens every box and lands on that one
     sec.querySelector("#brHl").addEventListener("click", (e) => {
       if (!e.target.closest(".br-sell")) return;
       sec.querySelector(".c-more")?.click();
