@@ -2378,7 +2378,7 @@ const state = {
 const $ = (id) => document.getElementById(id);
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const usdK = (v) => Math.abs(v) >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : "$" + Math.round(v / 1000) + "k";
-const pct = (v, d = 3) => v.toFixed(d).replace(/0+$/, "").replace(/\.$/, "") + "%";
+const pct = (v, d = 3) => (d ? v.toFixed(d).replace(/\.?0+$/, "") : v.toFixed(0)) + "%"; // whole percents keep their zeros (80% used to read 8%)
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const MONTHS = 360;
 
@@ -3846,6 +3846,14 @@ render();
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
 <script src="calcs-site5.js?v=20261231i"></script>
+<script>
+/* Draft calculators (calcs-draft-*.js, listed on drafts.html): only loaded when the address asks for one by name, never on client links or tool=all */
+(function () {
+  var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4 };
+  var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231a"><\/script><script src="calcs-draft-' + n + '.js?v=20261231a"><\/script>');
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */
@@ -3924,7 +3932,7 @@ function drawIntro() {
     q("h1").innerHTML = frv ? "What a refinance <em>could save</em> later" : ro ? "Your loan options <em>side by side</em>" : INTRO0.h1h;
     q("p").textContent = frv ? "Each option, refinanced a few years from now if rates come down. Tap a year to see the difference." : ro ? "" : INTRO0.p;
   } else {
-    q(".sample").textContent = ro ? "Prepared for" : "Estimates · not a rate quote"; q("h1").textContent = m.title(c.data); q("p").textContent = m.intro(c.data);
+    q(".sample").textContent = ro ? "Prepared for" : (window.DRAFT_TAG || "Estimates · not a rate quote"); q("h1").textContent = m.title(c.data); q("p").textContent = m.intro(c.data);
   }
   // Their loan from another lender, sent back when we couldn't beat it (Loan Estimate check, David 2026-12-22): say whose offer it is, always in view
   const theirs = !!c.theirs && (c.kind !== "compare" || state.scenarios.length === 1);
@@ -7073,7 +7081,7 @@ function homesPublicView() {
   Object.assign(state, d);
   file = { v: 2, active: "compare", calcs: [{ id: "compare", kind: "compare", title: "Compare homes", shared: true, data: JSON.parse(JSON.stringify(d)) }] };
   const q = (s) => document.querySelector(".intro " + s);
-  q(".sample").textContent = "Estimates · not a rate quote";
+  q(".sample").textContent = window.DRAFT_TAG || "Estimates · not a rate quote";
   q("h1").innerHTML = "Compare homes <em>side by side</em>";
   q("p").textContent = "Snap the listings you like or type in an address. We'll line up the monthly payment and cash to close for each home, so you can see which one fits.";
   // Inside the website, its own page header has the drawing (David 2026-12-28)
@@ -7364,6 +7372,6 @@ onScrollLayout();
 })();
 </script>
 
-<script src="staff-nav.js?v=20261230a"></script>
+<script src="staff-nav.js?v=20261231a"></script>
 </body>
 </html>

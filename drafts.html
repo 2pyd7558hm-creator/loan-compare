@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<script>
+/* Frame guard (security check-up, 2026-12-03). GitHub Pages can't send a frame-ancestors header, so the page does it itself:
+   inside a frame it only shows when every site around it is one of ours; framed by any other site it stops loading and stays blank. */
+(function () {
+  if (window.top === window.self) return;
+  var ok = ["https://www.thatmortgagecouple.com", "https://thatmortgagecouple.com", "https://thatmortgagecouple.pages.dev", "https://compare.thatmortgagecouple.com"];
+  var a = location.ancestorOrigins, allowed = false, i, r = "";
+  if (a && a.length) { allowed = true; for (i = 0; i < a.length; i++) if (ok.indexOf(a[i]) < 0) allowed = false; }
+  else { try { r = new URL(document.referrer).origin; } catch (e) {} allowed = ok.indexOf(r) >= 0; }
+  if (!allowed) { document.documentElement.style.display = "none"; if (window.stop) window.stop(); throw new Error("framing blocked"); }
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<link rel="apple-touch-icon" href="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png">
+<meta name="robots" content="noindex">
+<title>Draft calculators to review | That Mortgage Couple</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Inter:wght@400;600&display=swap">
+<style>
+/* Review list for the draft calculators (calcs-draft-*.js). Not linked from anywhere, and search engines are told to skip it. */
+* { box-sizing: border-box }
+body { margin: 0; background: #F4F7F9; color: #1B2A3A; font: 16px/1.55 Inter, system-ui, sans-serif }
+header { background: #1B2A3A; color: #fff; padding: 30px 16px 34px } header > div, main { max-width: 760px; margin: 0 auto }
+header p { color: #C9D3DC; margin: 8px 0 0 } main { padding: 8px 16px 60px }
+h1, h2, h3 { font-family: Lora, Georgia, serif; font-weight: 600; margin: 0; line-height: 1.25 }
+h1 { font-size: 30px } h2 { font-size: 23px; margin: 30px 0 12px } h3 { font-size: 19px }
+.panel { background: #fff; border: 1px solid #DDE5EA; border-radius: 14px; padding: 18px 20px; margin-bottom: 12px }
+.panel p { margin: 6px 0 0 } .q { color: #55606A; font-size: 15px }
+.go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px }
+.btn { display: inline-block; background: #3CC0C1; border: 1.5px solid #3CC0C1; color: #1B2A3A; font-weight: 600; text-decoration: none; border-radius: 999px; padding: 9px 20px }
+.btn.quiet { background: #fff; border-color: #2E8F90; color: #1f7f80 } a:focus-visible { outline: 3px solid #1B2A3A; outline-offset: 2px }
+</style>
+</head>
+<body>
+<header><div><h1>13 draft calculators to look at</h1><p>Nothing links to this page. The drafts aren't on the website, in the workspace menus or on client links. The filled-in numbers are made up.</p></div></header>
+<main>
+<h2>Growing or changing your home</h2>
+<section class="panel"><h3>Remodel, move, or stay put?</h3><p>A 3.25% loan and a $120,000 remodel against a $750,000 move.</p><p class="q"><b>For you two:</b> Does "true cost" make sense at first glance?</p><div class="go"><a class="btn" href="workspace.html?tool=moveup&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=moveup&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>Add a place for Mom, or to rent out?</h3><p>What a $165,000 unit costs each month and when it pays for itself.</p><p class="q"><b>For you two:</b> I assumed the unit adds 45% of its cost to the home's value. Does that feel right for Denver?</p><div class="go"><a class="btn" href="workspace.html?tool=adu&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=adu&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>Buy before you sell?</h3><p>Owning two homes for a few months against renting in between.</p><p class="q"><b>For you two:</b> Is $2,500 a month for a short rental about right?</p><div class="go"><a class="btn" href="workspace.html?tool=bridge&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=bridge&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>Cheaper home, longer drive?</h3><p>The lower payment against miles and hours. Uses the IRS 76.5 cents a mile for 2027.</p><div class="go"><a class="btn" href="workspace.html?tool=commute&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=commute&amp;stay=1">Start blank</a></div></section>
+<h2>Family</h2>
+<section class="panel"><h3>Help one child now and keep it fair</h3><p>What the gift does today, whether you can spare it, and three ways to even it out. It never picks one.</p><p class="q"><b>For you two:</b> Is it kind enough to the child who isn't getting the gift?</p><div class="go"><a class="btn" href="workspace.html?tool=giftkids&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=giftkids&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>Lending family money from your home equity</h3><p>The rate that breaks even, the IRS minimum, and what happens if your HELOC goes up.</p><p class="q"><b>For you two:</b> The break-even rate comes out higher than most people expect, because the interest you collect is usually taxed.</p><div class="go"><a class="btn" href="workspace.html?tool=famloan&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=famloan&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>We inherited a house</h3><p>Sell it, rent it, or buy the others out, side by side.</p><div class="go"><a class="btn" href="workspace.html?tool=inherited&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=inherited&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>Keeping the house after a divorce</h3><p>The buyout, two ways to borrow it, and what each person gets if you sell.</p><p class="q"><b>For you two:</b> Does the tone feel right for someone going through it?</p><div class="go"><a class="btn" href="workspace.html?tool=divorce&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=divorce&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>Buy a place while they're in college</h3><p>A few years of rent against owning, with roommates helping.</p><div class="go"><a class="btn" href="workspace.html?tool=college&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=college&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>Buying together: who puts in what?</h3><p>Two people, two down payments, and three ways to split the sale.</p><div class="go"><a class="btn" href="workspace.html?tool=cobuy&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=cobuy&amp;stay=1">Start blank</a></div></section>
+<h2>Selling, downsizing and extra money</h2>
+<section class="panel"><h3>What will I walk away with if I sell?</h3><p>Price minus costs and loans, with a rough tax check.</p><p class="q"><b>For you two:</b> Is 5% for commissions and 1% for other costs what you see now?</p><div class="go"><a class="btn" href="workspace.html?tool=proceeds&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=proceeds&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>What would downsizing free up?</h3><p>Cash in the bank, the change in monthly costs, and how long the money could last.</p><div class="go"><a class="btn" href="workspace.html?tool=downsize&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=downsize&amp;stay=1">Start blank</a></div></section>
+<section class="panel"><h3>A lump of money: pay down or keep it?</h3><p>Pay the loan down, lower the payment, or keep it invested.</p><div class="go"><a class="btn" href="workspace.html?tool=lump&amp;stay=1&amp;sample=1">See it filled in</a><a class="btn quiet" href="workspace.html?tool=lump&amp;stay=1">Start blank</a></div></section>
+</main>
+</body>
+</html>
