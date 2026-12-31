@@ -91,6 +91,22 @@ const user = { id: uuid(1), email: "staff@example.com", aud: "authenticated", ro
   o = await kind({ goal: "buy_home", price: 1500000, down_payment: 75000, state: "CO", product_tags: ["doctor"] }); ok(doc(o) && o.sc.some((x) => x[1] === "jumbo" && x[2] === 10), "big doctor loan sits beside a 10% down jumbo", o.sc);
   o = await kind({ goal: "buy_home", price: 400000, credit: "580_619", state: "CO" }); ok(o.sc.every((x) => x[1] === "fha") && o.sc.length === 2, "low credit: FHA choices", o.sc);
   o = await kind({ goal: "buy_home", price: 500000, state: "CO", product_tags: ["bank_stmt"] }); ok(o.sc[0][2] === 10 && o.sc[1][2] === 20 && /bank statement/.test(o.notes), "bank statement loan: 10% and 20% down, and a note", o);
+  // The price range in their own words: the chat saves one number, often the top of the range
+  const chat = (...l) => ({ lead: { conversation: l.join("\n") } }), ask = "Assistant: That helps. About what price range are you thinking?";
+  o = await kind({ goal: "unknown", price: 900000, first_time_buyer: 1, state: "CO", credit: "680_739", product_tags: ["doctor"] }, { ...chat("Borrower: physician loans?", ask, "Borrower: $500k to $900K"), shot: "lead-10-range.png" });
+  ok(o.price === 700000 && doc(o) && /they said \$500,000 to \$900,000, so we used the middle, \$700,000/.test(o.notes) && !/900,?000/.test(JSON.stringify(o.posts[0].data)), "range: the middle, range only in the notes", o); console.log(o.sc, o.notes);
+  o = await kind({ goal: "buy_home", state: "CO", income_yearly: 300000 }, chat(ask, "Borrower: 450-550k")); ok(o.price === 500000, "range with no saved price beats the income guess", o.price);
+  o = await kind({ goal: "buy_home", price: 610000, state: "CO" }, chat(ask, "Borrower: $500k to $750k")); ok(o.price === 610000 && /They also said/.test(o.notes), "an exact price inside the range stays", o);
+  // Words only
+  t = await run({ goal: "buy_home" }); await t.page.goto(SITE + "workspace.html"); await t.page.waitForTimeout(1200);
+  const read = (...l) => t.page.evaluate((c) => JSON.stringify(leadPriceSaid({ conversation: c })), l.join("\n"));
+  for (const [want, ...l] of [
+    ['{"lo":600000,"hi":800000}', ask, "Borrower: 600 to 800"], ['{"lo":1200000,"hi":1500000}', ask, "Borrower: 1.2-1.5M"], ['{"lo":800000,"hi":1100000}', ask, "Borrower: 800-1.1M"],
+    ['{"lo":500000,"hi":700000}', "Borrower: I make $250k to $300k, looking at homes between $500,000 and $700,000"], ['{"hi":300000}', "Borrower: Price range: under $300k."], ['{"lo":750000}', "Borrower: Price range: over $750k."],
+    ['{"at":625000}', "Borrower: The house is $625,000 and it's in Denver"], ["null", "Assistant: About how much do you have saved?", "Borrower: $50k to $75k"], ["null", "Assistant: What is your household income?", "Borrower: $100k to $150k"],
+    ["null", "Borrower: I have $60k to $80k in student loans"], ["null", ask, "Borrower: Not sure yet"], ["null", "Assistant: Homes around $500k to $600k are common.", "Borrower: ok"], ["null", "Assistant: What price range? And your credit score?", "Borrower: 680 to 739"],
+    ['{"lo":400000,"hi":500000}', ask, "Borrower: $300k to $400k", "Borrower: actually our price range is $400k to $500k"] ]) { const got = await read(...l); ok(got === want, "price words: " + l[l.length - 1].slice(10), got); }
+  ok(await t.page.evaluate(() => JSON.stringify(leadPriceSaid({ summary: "First-time buyer, income $200k. Price $500k-$700k, credit 680-739." }))) === '{"lo":500000,"hi":700000}', "the summary's range is a fallback"); await t.ctx.close();
   // "For [client]" shows only with a client; the Share box asks for the guesses to be checked
   t = await run({ goal: "buy_home", price: 600000, state: "CO", product_tags: ["doctor"] }); await t.page.goto(SITE + "workspace.html"); await t.page.waitForTimeout(1500);
   ok(!(await t.page.isVisible("#waMore")), "no client open: no For button"); await t.page.screenshot({ path: path.join(OUT, "lead-8-nobody.png") });
