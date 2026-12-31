@@ -67,6 +67,12 @@ textarea { flex: 1; resize: none }
 #in:focus, #in:focus-visible { outline: none; box-shadow: 0 0 0 4px rgba(60,192,193,.25) }
 #send { background: #3cc0c1; border-color: #3cc0c1; color: #1b2a3a }
 .count { font-size: 12px; color: var(--muted); text-align: right; margin-top: 4px; min-height: 18px }
+/* One small line under the typing box (David 2026-12-31); the character count shares its row */
+.under { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; flex: none }
+.noids { font-size: 12px; line-height: 18px; color: var(--muted); margin-top: 4px; padding-left: 4px }
+.under .count { margin-left: auto }
+@media (max-width: 599px) { .under .count:empty { display: none } }
+@media (max-width: 389px) { .noids { font-size: 11px; padding-left: 0 } } /* stays on one line on phones inside the website */
 .count.over { color: var(--err) }
 button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--fg); padding: 8px 16px; cursor: pointer }
 button.primary { background: var(--brand-deep); border-color: var(--brand-deep); color: #fff }
@@ -242,8 +248,8 @@ html.full.hint .fullhint { opacity: 1; transform: none }
     <div class="log" id="log" aria-live="polite"></div>
     <div id="tsMsg" role="status" hidden></div>
     <div id="ts"></div>
-    <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
-    <div class="count" id="count"></div>
+    <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" aria-describedby="noIds" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
+    <div class="under"><span class="noids" id="noIds">Please don't enter Social Security or account numbers.</span><div class="count" id="count"></div></div>
     <button type="button" id="leadOpen" class="cta"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg><span>Have Stephanie text or call me</span></button>
     <div class="row cta-alt"><span class="muted">Sends her this chat. Or call/text <a href="tel:+13039316776">(303) 931-6776</a></span><button type="button" class="infolink" id="infoOpen">About this assistant &amp; privacy</button></div>
   </div>
@@ -301,9 +307,16 @@ let session = newId();
 let log = [], profile = {}, name = "", contact = { phone: "", email: "" }, busy = false, lastRes = null, tsToken = "", tsWidget = null, verified = false, ended = false;
 
 // Phone numbers, emails and SSNs never go to the AI; the first name is sent once, then replaced with {name}
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g, PHONE = /\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, SSN = /\b\d{3}-\d{2}-\d{4}\b/g;
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g, PHONE = /\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
+// Social Security numbers (and ITINs): with dashes, spaces or dots, or nine digits in a row. Dollar amounts, 10-digit phone numbers and
+// ZIP+4 codes (80124-1234) stay. The same three lines are in chat.html, ask.html and draft-reader: change them together (tests/chat-ssn.test.js).
+const SSN = /\d{3}-\d{2}-\d{4}|\d{3}(?:[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}\d{2}[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}|\/\d{2}\/|-\d{2})\d{4}|\d{9}/g;
+const noSsn = (t, put) => String(t).replace(SSN, (m, i, s) => {
+  const before = s.slice(0, i), after = s.slice(i + m.length);
+  return /\d$/.test(before) || /^\d/.test(after) || (!/^\d{3}-\d{2}-/.test(m) && (/\$\s*$|\d[.,]$/.test(before) || /^[.,]\d/.test(after))) ? m : put;
+});
 function scrub(t) {
-  let s = String(t).replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  let s = noSsn(String(t), "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
   if (name) s = s.replace(new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"), "{name}");
   return s;
 }
@@ -594,7 +607,7 @@ function calcGoHtml(m, done) {
 async function turn(text, opts) {
   const o = opts || {}, note = o.note || scrub(text);
   // Contact details typed into the chat stay here and fill in the form instead
-  const ph = String(text || "").replace(SSN, "").match(PHONE), em = String(text || "").match(EMAIL);
+  const ph = noSsn(String(text || ""), "").match(PHONE), em = String(text || "").match(EMAIL);
   if (ph) contact.phone = ph[0]; if (em) contact.email = em[0];
   // The quick questions and answers (scr) aren't sent one by one: the AI sees their answers gathered into one message (hist)
   const history = log.filter((m) => m.who !== "t" && !m.scr).map((m) => ({ who: m.who, text: m.who === "u" ? (m.hist || scrub(m.raw)) : histText(m) }));
@@ -1036,7 +1049,7 @@ $("in").addEventListener("input", counter);
 /* ---- Lead form ---- */
 // A copy of the chat goes with the lead so Stephanie knows what was discussed. Phone numbers, emails and SSNs are taken out.
 function transcript() {
-  const clean = (t) => String(t).replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  const clean = (t) => noSsn(String(t), "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
   return log.filter((m) => m.who !== "t").map((m) => (m.who === "u" ? "Borrower: " + clean(m.text) : "Assistant: " + clean(show(m.text)))).join("\n").slice(-8000);
 }
 let leadSent = false;
@@ -1224,7 +1237,7 @@ addEventListener("message", (e) => {
 });
 // The conversation so far, packed into the address of the full-screen page (contact details taken out)
 function packChat(extra) {
-  const clean = (t) => String(t || "").replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  const clean = (t) => noSsn(String(t || ""), "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
   const l = log.filter((m) => m.who === "u" || m.who === "a").slice(-40).map((m) => ({ ...(m.who === "u" ? { w: "u", t: clean(m.raw || m.text), h: m.hist ? clean(m.hist) : undefined }
     : { w: "a", t: clean(m.text), m: m.msg ? clean(m.msg) : undefined, q: m.q ? clean(m.q) : undefined, r: m.rec || undefined, k: m.quick || undefined }), s: m.scr ? 1 : undefined }));
   const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, ik: intake || undefined, i: clean($("in").value), u: txt(document.referrer, 300), x: typeof calcCtx === "string" && calcCtx ? calcCtx : undefined, ...extra };
@@ -1258,7 +1271,7 @@ if (SOLO_FULL) {
     if (txt(st.i, 2000)) { $("in").value = txt(st.i, 2000); }
     if (/^https:\/\/([\w-]+\.)*thatmortgagecouple\.(com|pages\.dev)\//.test(txt(st.u, 300))) pageFrom = txt(st.u, 300);
     // The calculator's numbers, when the chat came from inside a calculator (same clean-up as when the calculator sends them)
-    const x = txt(st.x, 2000).replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").trim();
+    const x = noSsn(txt(st.x, 2000), " ").replace(EMAIL, " ").replace(PHONE, " ").trim();
     if (x) setTimeout(() => { calcCtx = x; }, 0);
     if (st.lead) setTimeout(() => openLead(false), 300);
     // They tapped one of the tap answers: send it as soon as the "I'm human" check allows
@@ -1355,15 +1368,15 @@ const STARTER_MAX = 200;
 let calcCtx = "";
 if (window.parent !== window) addEventListener("message", (e) => {
   if (e.source !== window.parent || e.origin !== location.origin || !e.data || typeof e.data.tmcCalc !== "string") return;
-  calcCtx = e.data.tmcCalc.replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
-    .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").slice(0, 2000).trim();
+  calcCtx = noSsn(e.data.tmcCalc.replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " "), " ")
+    .replace(EMAIL, " ").replace(PHONE, " ").slice(0, 2000).trim();
 });
 let starterCardQ = "";
 (() => {
   let q = "", autoSend = false;
   try { const p = new URLSearchParams(location.search); q = p.get("q") || ""; autoSend = p.get("send") === "1"; } catch (e) { return; }
-  q = q.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
-    .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim();
+  q = noSsn(q.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " "), " ")
+    .replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim();
   if (q.length > STARTER_MAX) q = q.slice(0, STARTER_MAX).replace(/\s+\S*$/, "");
   if (!/[a-z0-9]/i.test(q)) return;
   try { const u = new URL(location.href); u.searchParams.delete("q"); u.searchParams.delete("send"); history.replaceState(null, "", u); } catch (e) { /* keep going */ }
@@ -1401,8 +1414,8 @@ let starterCardQ = "";
    (compare.thatmortgagecouple.com). Same clean-up as a starting question. Sent at once when the chat is free, otherwise left in the box. */
 if (window.parent !== window) addEventListener("message", (e) => {
   if (e.source !== window.parent || e.origin !== location.origin || !e.data || typeof e.data.tmcAsk !== "string") return;
-  let q = e.data.tmcAsk.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " ")
-    .replace(SSN, " ").replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim();
+  let q = noSsn(e.data.tmcAsk.replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " "), " ")
+    .replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim();
   if (q.length > STARTER_MAX) q = q.slice(0, STARTER_MAX).replace(/\s+\S*$/, "");
   if (!/[a-z0-9]/i.test(q) || ended) return;
   // From a phone, the question opens the chat full screen first so they can see the answer (David 2026-12-11)

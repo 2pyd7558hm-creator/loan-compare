@@ -197,9 +197,16 @@ const STAGE = { getting_to_know: "Getting to know them", exploring: "Exploring o
 let log = [], profile = {}, name = "", contact = [], busy = false;
 
 // Phone numbers, emails and SSNs stay in this browser; the first name is sent once, then replaced with {name}
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g, PHONE = /\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, SSN = /\b\d{3}-\d{2}-\d{4}\b/g;
+const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g, PHONE = /\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
+// Social Security numbers (and ITINs): with dashes, spaces or dots, or nine digits in a row. Dollar amounts, 10-digit phone numbers and
+// ZIP+4 codes (80124-1234) stay. The same three lines are in chat.html, ask.html and draft-reader: change them together (tests/chat-ssn.test.js).
+const SSN = /\d{3}-\d{2}-\d{4}|\d{3}(?:[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}\d{2}[ \t\u00A0._\u2010-\u2015\u2212-]{1,3}|\/\d{2}\/|-\d{2})\d{4}|\d{9}/g;
+const noSsn = (t, put) => String(t).replace(SSN, (m, i, s) => {
+  const before = s.slice(0, i), after = s.slice(i + m.length);
+  return /\d$/.test(before) || /^\d/.test(after) || (!/^\d{3}-\d{2}-/.test(m) && (/\$\s*$|\d[.,]$/.test(before) || /^[.,]\d/.test(after))) ? m : put;
+});
 function scrub(t) {
-  let s = String(t).replace(SSN, "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  let s = noSsn(String(t), "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
   if (name) s = s.replace(new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"), "{name}");
   return s;
 }
@@ -373,7 +380,7 @@ function drawSide(res) {
 }
 async function turn(text) {
   const note = scrub(text);
-  for (const m of String(text).replace(SSN, "").match(new RegExp(EMAIL.source + "|" + PHONE.source, "g")) || []) if (!contact.includes(m)) contact.push(m);
+  for (const m of noSsn(String(text), "").match(new RegExp(EMAIL.source + "|" + PHONE.source, "g")) || []) if (!contact.includes(m)) contact.push(m);
   const history = log.map((m) => ({ who: m.who, text: m.who === "u" ? scrub(m.raw) : histText(m) }));
   log.push({ who: "u", text, raw: text }, { who: "t", text: "Thinking…", at: Date.now(), steps: tStepsFor(text) }); draw(); tTick();
   busy = true; $("send").disabled = true;
