@@ -15,6 +15,13 @@ async function onStaff(browser) {
   ok(await vals(page) === want, "a purchase file starts from option A's loan, with years left blank", [await vals(page), want]);
   ok(/Renovation: keep or replace/.test(await page.textContent("#calcTabs")) && /add the years left and the project cost/.test(await page.textContent("#bubbles")), "the tab has a short name, and the menu says what to do next");
   await page.click("#bubbles [data-done]"); ok(/add the years left on the mortgage and project cost/.test(await page.innerText(P + "[data-must]")), "it says what it still needs"); await page.fill(P + '[data-k="yrsLeft"]', "25"); await page.fill(P + '[data-k="project"]', "100000"); await page.waitForTimeout(500);
+  { // the cash-out refinance's costs come from the refinance fee template once there's a rate (David 2026-12-31)
+    const tpl = await page.evaluate(() => defaultTemplate(true, false).items.filter((i) => i.by !== "S" && i.by !== "L" && !i.prepaid).reduce((n, i) => n + i.amt, 0)), costs = () => page.$eval(P + '[data-k="coCosts"]', (e) => e.value), card = () => page.$eval("#rnHl > .hl:last-of-type .s, #rnHl > .hl:nth-last-child(2) .s", (e) => e.textContent), all = () => page.textContent("#rnHl"), $$ = "$" + tpl.toLocaleString("en-US");
+    ok(tpl > 1000 && await costs() === "" && (await all()).includes(`an estimated ${$$} in closing costs`), "no new loan rate: the costs box is blank, and C still counts estimated costs", [tpl, await costs(), await card()]);
+    await page.fill(P + '[data-k="coRate"]', "7.5"); ok(+(await costs()) === tpl && (await all()).includes(`about ${$$} in closing costs`), "typing the rate fills the costs from the refinance template", [tpl, await costs()]);
+    await page.fill(P + '[data-k="coCosts"]', "5200"); await page.fill(P + '[data-k="coRate"]', "7.625"); ok(+(await costs()) === 5200 && /about \$5,200 in closing costs/.test(await all()), "costs staff type stay theirs");
+    await page.fill(P + '[data-k="coCosts"]', ""); ok(await costs() === "" && (await all()).includes(`an estimated ${$$}`), "cleared: back to the estimate, never zero"); await page.fill(P + '[data-k="coRate"]', "");
+  }
   ok((await page.$$(P + ".hl")).length === 3 && await page.isVisible("#rnHl .rn-time") && await fine(page), "it runs with estimated rates when they're skipped");
   await page.screenshot({ path: `${OUT}/reno-ws-staff.png`, fullPage: true });
   ok(/your client sees the estimate too/.test(await page.textContent("#rnHl")), "and tells staff the client sees the estimate");
