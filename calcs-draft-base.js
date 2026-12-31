@@ -83,7 +83,7 @@ const DRAFT_SAMPLES = {
   moveup: { what: "kitchen", back: 60, value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 120000, newPrice: 750000, helocRate: 8.5, rate: 7.375 },
   adu: { value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 165000, rent: 1700, helocRate: 8.5 },
   proceeds: { value: 600000, owed: 300000, owed2: 20000, paid: 380000, improve: 40000 },
-  giftkids: { gift: 100000, assets: 900000, spend: 50000, age: 70, value: 650000, owed: 150000, newPrice: 450000, own: 22500, rate: 7.375 },
+  giftkids: { gift: 100000, assets: 900000, spend: 50000, ageA: 70, planA: 90, ageB: 72, planB: 90, value: 650000, owed: 150000, newPrice: 450000, own: 22500, rate: 7.375 },
   famloan: { amount: 100000, helocRate: 8.5, famRate: 5.5 },
   inherited: { value: 500000, owed: 0, rent: 2600, rate: 7.75 },
   divorce: { value: 600000, owed: 250000, curRate: 3, yrsLeft: 25, coRate: 7.75, helocRate: 8.5 },
@@ -102,7 +102,7 @@ const DRAFT_SAMPLES = {
   addEventListener("load", () => {
     const pane = document.querySelector(".calc-pane:not([hidden])"), see = pane && pane.querySelector(".c-see");
     if (!see) return;
-    Object.entries(set).forEach(([k, v]) => { const el = pane.querySelector(`input[data-k="${k}"]:not([type=hidden])`); if (el) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); } });
+    Object.entries(set).forEach(([k, v]) => { const el = pane.querySelector(`input[data-k="${k}"]:not([type=hidden]), input[data-pv="${k}"]`); if (el) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); } });
     see.click(); setTimeout(() => scrollTo(0, 0), 600);
   });
 })();
