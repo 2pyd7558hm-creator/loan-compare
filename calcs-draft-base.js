@@ -42,6 +42,7 @@ const DRAFT_SAMPLES = {
   downsize: { value: 700000, owed: 0, newPrice: 420000, curRate: 0, yrsLeft: 0, draw: 2000, paid: 310000 },
   lump: { amount: 80000, owed: 300000, curRate: 3.25, yrsLeft: 25 },
   commute: { priceA: 600000, priceB: 520000, milesA: 8, milesB: 35, rate: 7.375, minsA: 16, minsB: 70 },
+  parents: { newPrice: 400000, rate: 7.375, nowRent: 2200, theyPay: 1200 },
   college: { newPrice: 380000, rentMo: 1200, rate: 7.375, mateRent: 800 },
   cobuy: { newPrice: 500000, downA: 70000, downB: 30000, rate: 7.375 }
 };
