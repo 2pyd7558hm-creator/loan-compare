@@ -795,6 +795,8 @@ section[id$="Sec"]:not(#hubSec):not(#homeSec):not([hidden]) { animation: fadein 
 }
 @media (min-width: 700px) { .highlights.gk-two { grid-template-columns: 1fr 1fr !important } .highlights.gk-two > .hl:first-child { grid-column: 1 / -1 } }
 .gk-two .s a { color: var(--teal-dark, #0d7f80); text-underline-offset: 2px }
+.gk-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 14px; margin-top: 14px } .gk-names label { display: block; min-width: 0 } .gk-names label[hidden] { display: none } .gk-names label > span { display: block; margin-bottom: 4px } .gk-names input { width: 100%; box-sizing: border-box } .gk-names .hint { grid-column: 1 / -1; margin: 0 }
+body.newsite .calc-in div.f.pts-q:has(.gk-names) { grid-column: 1 / -1 }
 .hl .v { text-wrap: balance } .hl .s { text-wrap: pretty } /* no single word left on its own line (David 2026-12-31) */
 .mu-parts { display: block; margin: 8px 0; border-top: 1px solid var(--line, #d5dfe3); }
 .mu-parts > span { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line, #d5dfe3); }
@@ -3877,7 +3879,7 @@ render();
 (function () {
   var DRAFT_TOOLS = { moveup: 1, adu: 1, proceeds: 1, giftkids: 2, famloan: 2, inherited: 2, divorce: 3, bridge: 3, downsize: 3, lump: 3, commute: 4, college: 4, cobuy: 4, parents: 5 };
   var q = new URLSearchParams(location.search), n = !q.has("c") && Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, q.get("tool")) && DRAFT_TOOLS[q.get("tool")];
-  if (n) document.write('<script src="calcs-draft-base.js?v=20261231q"><\/script><script src="calcs-draft-' + n + '.js?v=20261231q"><\/script>');
+  if (n) document.write('<script src="calcs-draft-base.js?v=20261231r"><\/script><script src="calcs-draft-' + n + '.js?v=20261231r"><\/script>');
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -6919,11 +6921,14 @@ function calcLink() {
   return u.toString();
 }
 // The calculator's numbers in plain text, read from the page the borrower is looking at: what they typed, then the results
-function calcSummary() {
+function calcSummary() { // a calculator with names in it (giftkids) leaves them out of anything we read or send
+  const s = $(activeCalc().kind + "Sec"); return s && s._plain ? s._plain(calcSummary0) : calcSummary0();
+}
+function calcSummary0() {
   if (publicTool === "homes" && window.tmcHomesSummary) return tmcHomesSummary();
   const c = activeCalc(), sec = c.kind === "compare" ? document.querySelector("main") : $(c.kind + "Sec");
   const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
-  const ins = [...sec.querySelectorAll(c.kind === "compare" ? "#homeSec label.f, .card label.f" : ".calc-in label.f, .calc-in div.f")].filter((l) => !l.closest("[hidden]") && (l.offsetParent !== null || sec.classList.contains("in-fold"))).map((l) => {
+  const ins = [...sec.querySelectorAll(c.kind === "compare" ? "#homeSec label.f, .card label.f" : ".calc-in label.f, .calc-in div.f")].filter((l) => !l.closest("[hidden], [data-private]") && (l.offsetParent !== null || sec.classList.contains("in-fold"))).map((l) => {
     const name = clean((l.querySelector(".lab") || l).childNodes[0].textContent), el = l.querySelector("input, select"); if (!el || !name) return "";
     const tap = l.querySelector(".calc-in > div.f [aria-pressed=true], div.f > .seg [aria-pressed=true]"); if (tap) return `  ${name} ${clean(tap.textContent)}`;
     if (l.classList.contains("mi-none")) return `  ${name}: none (20% or more down)`;
