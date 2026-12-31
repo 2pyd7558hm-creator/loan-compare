@@ -70,12 +70,12 @@ let fail = 0; const ok = (c, m, x) => { if (!c) { fail++; console.log("FAIL", m,
 
   // ARM vs fixed: after the fixed rate is estimated, the page says the ARM rate is still needed, and never fills one in
   for (const how of ["estimate", "typed"]) { const page = await open(PHONE, "tool=arm&site=new&embed=1&loan=400000"), ask = "#armSec [data-rateask]", arm = '#armSec input[data-k="armRate"]';
-    ok(/let us estimate one/.test(await page.innerText(ask)), `arm ${how}: starts by asking for a rate or an estimate`);
+    ok(/skip it and we'll use an estimate/.test(await page.innerText(ask)), `arm ${how}: starts by asking for a rate or an estimate`);
     how === "typed" ? await page.fill('#armSec input[data-k="fixedRate"]', "6.5") : await page.click("#armSec [data-est-all]");
-    const t = await page.innerText(ask); ok(/^Now type the ARM starting rate/.test(t) && !/let us estimate/.test(t) && !(await page.isVisible("#armSec [data-est-all]")) && (await page.inputValue(arm)) === "", `arm ${how}: then asks for the ARM rate`, t);
+    const t = await page.innerText(ask); ok(/^Now type the ARM starting rate/.test(t) && !/use an estimate/.test(t) && !(await page.isVisible("#armSec [data-est-all]")) && (await page.inputValue(arm)) === "", `arm ${how}: then asks for the ARM rate`, t);
     if (OUT) await page.locator("#armSec").screenshot({ path: `${OUT}/arm-${how}.png` });
     await page.fill(arm, "5.875"); ok(await page.isVisible("#armHl .hl .v") && !(await page.isVisible(ask)), `arm ${how}: results open once it's typed`);
-    await page.fill('#armSec input[data-k="fixedRate"]', ""); await page.fill(arm, ""); ok(await page.isVisible("#armSec [data-est-all]") && /let us estimate one/.test(await page.innerText(ask)), `arm ${how}: both emptied, back to the first prompt`); await page.context().close(); }
+    await page.fill('#armSec input[data-k="fixedRate"]', ""); await page.fill(arm, ""); ok(await page.isVisible("#armSec [data-est-all]") && /skip it and we'll use an estimate/.test(await page.innerText(ask)), `arm ${how}: both emptied, back to the first prompt`); await page.context().close(); }
 
   // Loading: nothing but a quiet line until the calculator is ready
   for (const q of ["tool=rvb&site=new&embed=1", "tool=homes&embed=1", "tool=rvb&site=new"]) {

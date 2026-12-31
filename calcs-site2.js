@@ -150,7 +150,7 @@ siteify("arm", {
   est: (d) => termKind(d.term),
   // We don't estimate ARM rates (that needs Stephanie's pricing), so say plainly it's still needed
   askNext: (d) => rateIs(d.fixedRate) && !rateIs(d.armRate) ? ["Now type the ARM starting rate above to see how the two loans compare.", "We don't estimate ARM rates here. Use one you've been quoted, or one you'd like to test. Want today's rate for your situation? Use the \"Let's chat about it\" button below."] : "",
-  rateHelp: { armRate: "The rate for the first years, before it can change. Your loan officer can quote it." },
+  rateHelp: { armRate: "The rate for the first years, before it can change. Your Mortgage Broker can quote it." },
   loans: (d) => {
     const loan = +d.loan || 0, term = +d.term || 30;
     return [

@@ -51,11 +51,10 @@ const only = process.argv[2]; // phone, computer or links; left out = all
     ok((await page.$$eval("#renoSec .c-group", (e) => e.map((x) => x.textContent))).length === 3, `${w}: the boxes come in three groups`);
     ok((await page.$$eval("#renoSec .c-opt-h", (e) => e.map((x) => x.textContent.slice(0, 6)))).join() === "AHELOC,BFixed,CCash-" && (await page.$$eval('#renoSec .c-opt [data-k]', (e) => e.map((x) => x.dataset.k))).join() === "helocRate,fixRate,coRate", `${w}: the three choices are A, B and C`); await shot(page, `${w}-reno-0-start`);
     await fill(page, { value: 600000, owed: 300000, curRate: 2, yrsLeft: 25, project: 100000 });
-    r = await see(page); ok(r.ask && !r.hl.length, `${w}: asks for the rates, or offers an estimate`);
-    await page.click(".est-all"); r = await results(page);
+    r = await see(page); ok(!r.ask && /our estimate, not a quote/.test(r.all) && (await page.inputValue('[data-k="coRate"]')) === "", `${w}: skipped rates use our estimates, labeled, and the boxes stay blank`);
     ok(r.hl.length === 3 && /Estimated HELOC rate 8\.5%/.test(r.ex) && /Estimated cash-out rate/.test(r.ex) && r.rows[0].length === 3, `${w}: estimates fill the HELOC and the new loan; no made-up fixed rate`, [r.hl, r.rows[0]]);
     ok(!(await page.$('[data-est="fixRate"]')), `${w}: no Estimate button on the fixed rate`);
-    const co = +(await page.inputValue('[data-k="coRate"]')), h = heloc(6, 10, 8.5), f = payOf(L, 8.5, 120), mp = payOf(300000, 2, 300), cp = payOf(300000 + need + 4600, co, 360);
+    const co = +(await page.getAttribute('[data-k="coRate"]', "placeholder")).replace("Est. ", ""), h = heloc(6, 10, 8.5), f = payOf(L, 8.5, 120), mp = payOf(300000, 2, 300), cp = payOf(300000 + need + 4600, co, 360);
     const saved = (t) => money(t.match(/costs about (\$[\d,]+) less/)[1]);
     ok(r.hl[0].v === "Keep your 2% loan" && near(saved(r.hl[0].s), compare(2, 25, 8.5, co, 6, 10), 75) && /keeping it costs/.test(r.hl[0].s) && !/same amount/.test(r.hl[0].s) && /You have the equity/.test(r.hl[0].s), `${w}: at 2%, keep it`, [r.hl[0], compare(2, 25, 8.5, co, 6, 10)]);
     const flip = +r.hl[0].s.match(/were about ([\d.]+)% or more/)[1]; ok(compare(flip, 25, 8.5, co, 6, 10) < 0 && compare(flip - 0.125, 25, 8.5, co, 6, 10) >= 0, `${w}: replacing starts to win at ${flip}%`);
@@ -76,19 +75,21 @@ const only = process.argv[2]; // phone, computer or links; left out = all
     await fill(page, { curRate: 5 }); r = await results(page); { const c = compare(5, 25, 8.5, co, 6, 10); ok(c > 0 && /^Keep your 5%/.test(r.hl[0].v) && /even if you paid the same amount/.test(r.hl[0].s) && near(saved(r.hl[0].s), c, 75), `${w}: at 5%`, [r.hl[0], c]); } await shot(page, `${w}-reno-5-five-percent`);
     await fill(page, { curRate: 9 }); r = await results(page); { const c = compare(9, 25, 8.5, co, 6, 10); ok(c < 0 && /^Replace it/.test(r.hl[0].v) && /replacing it costs/.test(r.hl[0].s) && /if you keep paying the same amount/.test(r.hl[0].s) && near(saved(r.hl[0].s), -c, 75) && /Keeping would cost less if/.test(r.hl[0].s), `${w}: at 9%, replace it`, [r.hl[0], c]); } await shot(page, `${w}-reno-6-replace`);
     await fill(page, { curRate: flip }); r = await results(page); ok(r.hl[0].v === "It's close", `${w}: near the tipping point it says it's close`, r.hl[0]);
-    await fill(page, { curRate: 9, value: 500000 }); r = await results(page); ok(/^Keep/.test(r.hl[0].v) && /84% of your home's value/.test(r.hl[0].s), `${w}: never says replace when the new loan wouldn't fit`, r.hl[0]);
+    await fill(page, { curRate: 9, value: 500000 }); r = await results(page); ok(/^Keep/.test(r.hl[0].v) && /^Replacing it probably isn't an option.*84% of your home's value/.test(r.hl[0].s) && /Probably not available/.test(r.all), `${w}: never says replace when the new loan wouldn't fit`, r.hl[0]);
     await fill(page, { curRate: 2, value: 600000, yrsLeft: 6 }); r = await results(page); { const s6 = await steps(page); ok(s6.length === 5 && /Years 6 to 10/.test(s6[3].t) && near(money(s6[3].a), h.after, 1) && s6[4].a === "$0/mo", `${w}: a mortgage that ends first`, s6); }
     await fill(page, { yrsLeft: 1 }); await page.click('[data-seg="build"] [data-v="12"]'); r = await results(page); { const s1 = await steps(page); ok(s1.length === 4 && near(money(s1[2].a), heloc(12, 10, 8.5).after, 1) && !r.bad, `${w}: a mortgage that ends during the work`, s1); }
     await fill(page, { yrsLeft: 25 }); await page.click('[data-seg="years"] [data-v="5"]'); { const s5 = await steps(page); ok(near(money(s5[2].a), mp + heloc(12, 5, 8.5).after, 1), `${w}: 12-month build, paid off in 5 years`, s5); }
     await fill(page, { value: 420000 }); r = await results(page); ok(/short on equity/.test(r.hl[0].v) && near(money(r.hl[0].v), L - 78000, 51) && /after the work/.test(r.hl[0].s) && /project of about/.test(r.hl[0].s), `${w}: says when today's equity isn't enough`, r.hl[0]);
     await shot(page, `${w}-reno-3-short`);
     await fill(page, { value: 250000 }); r = await results(page); ok(!r.bad && !/[-−]\$|\$[-−]/.test(r.hl[0].s), `${w}: owing more than it's worth`, r.hl[0]);
-    await fill(page, { value: 600000, coRate: "" }); r = await results(page); ok(r.ask && !r.hl.length && !(await page.isVisible(".rn-more")), `${w}: no new loan rate: asks for it`);
+    await fill(page, { value: 600000, coRate: 7 }); r = await results(page); ok(/Fixed 7%/.test(r.hl[3].s) && /The HELOC rate here is our estimate/.test(r.all), `${w}: a typed rate is used, the skipped one is estimated`, r.hl[3]);
+    await fill(page, { project: "" }); r = await results(page); ok(!r.hl.length && !r.ask && !(await page.isVisible(".rn-more")) && /add the project cost\./.test(await page.innerText("#renoSec [data-must]")), `${w}: it won't run without the project cost, and says so`);
+    await fill(page, { project: 100000 });
     await page.click(".c-more"); await page.waitForTimeout(300); await shot(page, `${w}-reno-4-details`); r = await results(page); ok(r.wide <= 0 && !r.bad, `${w}: the detailed view fits`); await page.context().close();
   }
   if (only && only !== "links") { await browser.close(); console.log(fail ? fail + " FAILED" : "all passed"); process.exit(fail ? 1 : 0); }
-  let page = await open(PHONE, "tool=reno&value=600,000&balance=300000&currate=2&yearsleft=25&project=100000"), r = await results(page); ok(r.ask && !r.hl.length, "a link with their numbers fills the boxes and asks for the rate");
-  await page.click(".est-all"); r = await results(page); ok(r.hl.length === 3 && r.chips.length === 3 && r.chips.every((q) => q.length <= 200), "and one tap opens the answer", r.chips);
+  let page = await open(PHONE, "tool=reno&value=600,000&balance=300000&currate=2&yearsleft=25&project=100000"), r = await results(page); ok(!r.ask, "a link with their numbers never asks for a rate");
+  ok(r.hl.length === 3 && r.chips.length === 3 && r.chips.every((q) => q.length <= 200), "and it opens on the answer", r.chips);
   console.log("tipping point by years left:", await page.evaluate(() => [29, 25, 15, 8].map((y) => [y, renoFlip({ ...file.calcs[0].data, yrsLeft: y })].join(": ")).join(", ")));
   const link = await page.evaluate(() => calcLink()); await page.context().close(); page = await open(PHONE, link.split("?")[1]); ok((await results(page)).hl[1].v === r.hl[1].v, "a copied link brings the same numbers back", link); await page.context().close();
   page = await open(PC, "tool=all&site=new"); ok(await page.evaluate(() => file.calcs.some((c) => c.kind === "reno" && c.title === "Renovating?") && STAFF_KINDS.includes("reno")), "on the all-calculators page, and in the staff menu"); await page.context().close();
