@@ -217,6 +217,10 @@ function compactCalc(sec, kind, d) {
     const inp = fine.querySelector(`.calc-in [data-k="${k}"]:not([data-list])`) || fine.querySelector(`[data-k="${k}"]:not([data-list])`), lab = inp && inp.closest(".f"); if (!lab) return;
     if (cfg.ph && cfg.ph[k] && inp.tagName === "INPUT") inp.placeholder = cfg.ph[k];
     if (cfg.hint && cfg.hint[k] && !lab.querySelector(".c-hint")) lab.querySelector(".affix, select")?.insertAdjacentHTML("afterend", `<span class="c-hint">${cfg.hint[k]}</span>`);
+    if (!full && cfg.opts && cfg.opts[k] && !lab.querySelector(".c-opt-h")) { // one of several choices: its letter, name and a line on what it does, above its box
+      const [l, name, text] = cfg.opts[k]; lab.classList.add("c-opt");
+      lab.insertAdjacentHTML("afterbegin", `<span class="c-opt-h"><b class="abc">${l}</b><strong>${name}</strong><span>${text}</span></span>`);
+    }
     if (cfg.info && cfg.info[k] && !lab.querySelector("button.info")) {
       const l = lab.querySelector(".lab"); if (l) l.insertAdjacentHTML("beforeend", infoBtn(l.textContent.trim()));
       lab.insertAdjacentHTML("beforeend", helpBox(cfg.info[k]));

@@ -1847,6 +1847,16 @@ body.newsite .mi-unit button { font-size: 14px; padding: 5px 12px }
 .rn-more h3 { margin: 16px 0 8px; font-size: 16px; font-weight: 600 } @media print { .rn-bar, .rn-key i { print-color-adjust: exact; -webkit-print-color-adjust: exact } }
 body.newsite .compact .c-main.fields { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) }
 .compact .c-hint { grid-row: 3; font-size: 14px; color: var(--muted) }
+/* A, B, C: the same letter on a choice's rate box and on its answer */
+.abc { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--navy); color: #fff; font: 700 14px/1 var(--font-body, inherit); letter-spacing: 0; text-transform: none; vertical-align: 2px; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+body.newsite .calc-in label.f.c-opt { grid-row: span 4; background: #F4FAFA; border: 1px solid #BFE6E6; border-radius: 14px; padding: 14px 14px 16px }
+.c-opt-h { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; align-content: start; font-size: 14.5px; font-weight: 400; line-height: 1.4; color: #55606A } .c-opt-h strong { font-size: 17px; line-height: 1.25; color: var(--navy) } .c-opt-h > span { grid-column: 1 / -1 } .c-opt-h > span b { color: var(--navy) }
+body.newsite .calc-in label.f.c-opt > .help { grid-row: 4 }
+#renoSec .c-main { padding-bottom: 18px } #renoSec .c-group:has(+ .c-opt) { font-size: 21px; margin-bottom: 0 }
+@media (min-width: 860px) { /* the three choices, and their three answers, fill the row */
+  body.newsite #renoSec .c-main.fields { grid-template-columns: repeat(12, minmax(0, 1fr)) } body.newsite #renoSec .c-main > .f { grid-column: span 3 !important } body.newsite #renoSec .c-main > .f.c-opt { grid-column: span 4 !important } body.newsite #renoSec .c-main > div.f { grid-column: span 5 !important }
+  #rnHl { grid-template-columns: repeat(6, minmax(0, 1fr)) } #rnHl > .hl:not(:first-child) { grid-column: span 2 } #rnHl:has(.rn-add) > .hl:not(:first-child) { grid-column: span 3 }
+}
 .compact .fill-note { display: none !important }
 .need-rate .c-in .table-wrap { display: block !important }
 .compact .c-in > .calc-in:not(.c-main) { margin-bottom: 12px }
@@ -3814,11 +3824,11 @@ render();
 <script src="calcs-site.js?v=20261228a"></script>
 <script src="calcs-site2.js?v=20261228a"></script>
 <script src="calcs-site3.js?v=20261209z"></script>
-<script src="compact.js?v=20261231c"></script>
+<script src="compact.js?v=20261231d"></script>
 <script src="calcs-points.js?v=20261210a"></script>
 <script src="calcs-more.js?v=20261216a"></script>
 <script src="calcs-site4.js?v=20261227a"></script>
-<script src="calcs-site5.js?v=20261231b"></script>
+<script src="calcs-site5.js?v=20261231c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script>
 /* ===== Workspace: connects the calculator to Supabase ===== */

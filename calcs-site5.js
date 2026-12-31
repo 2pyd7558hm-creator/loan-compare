@@ -49,6 +49,7 @@ function renoFlip(d) {
   return null;
 }
 
+const ABC = (l) => `<b class="abc">${l}</b>`; // the same letter on a choice's rate box and on its answer
 const RENO = {
   label: SITE_LABEL.reno, tag: "Renovate: keep or replace", rateKeys: ["helocRate", "coRate"],
   title: () => SITE_LABEL.reno,
@@ -68,16 +69,16 @@ const RENO = {
         ${askSeg("How long will the work take?", "build", d, [[3, "3 mo"], [6, "6 mo"], [9, "9 mo"], [12, "12 mo"]], "With a HELOC you use the money as the bills come in. We spread the draws evenly over this time.")}
         ${numIn("Cushion for surprises", "cushion", d, { suf: "% of project", step: 5, help: "Old wiring, a change of heart on the tile. 10% to 20% is common. With a HELOC, you only pay interest on the cushion if you use it. Our numbers assume you do." })}
       </div>
-      <div class="calc-head"><h2>Keep your loan and borrow for the project</h2></div>
+      <div class="calc-head"><h2>Keep your loan: A. HELOC or B. fixed-rate second</h2></div>
       <div class="panel fields calc-in">
         ${numIn("HELOC rate", "helocRate", d, { suf: "%", step: 0.125, help: RATE_HELP + " HELOC rates are variable, so the rate and the payment can go up or down." })}
-        ${numIn("Fixed-rate second", "fixRate", d, { suf: "%", step: 0.125, help: "Optional. The other way to borrow and keep your loan: a second mortgage with a rate that doesn't change, also called a home equity loan. Type a rate you've been quoted to see it beside the HELOC, or ask us for one in the chat below." })}
+        ${numIn("Second mortgage rate", "fixRate", d, { suf: "%", step: 0.125, help: "Optional. The other way to borrow and keep your loan: a second mortgage with a rate that doesn't change, also called a home equity loan. Type a rate you've been quoted to see it beside the HELOC, or ask us for one in the chat below." })}
         ${numIn("Origination fee", "orig", d, { suf: "%", step: 0.25, help: "The fee to set up the second loan, as a percent of the amount. Roughly 1.5%; it's often 1% to 2% and can be more. It comes out of the money you borrow." })}
         ${numIn("Other set-up costs", "other", d, { pre: "$", step: 100, help: "Appraisal, title, recording and similar: roughly $1,700, and they can be more or less. They come out of the money you borrow." })}
       </div>
-      <div class="calc-head"><h2>Or replace your loan</h2></div>
+      <div class="calc-head"><h2>Or replace your loan: C. cash-out refinance</h2></div>
       <div class="panel fields calc-in">
-        ${numIn("New loan rate", "coRate", d, { suf: "%", step: 0.125, help: "A cash-out refinance replaces your first mortgage with one bigger new 30-year loan at a new rate." })}
+        ${numIn("New loan rate", "coRate", d, { suf: "%", step: 0.125, help: "This is the rate on a cash-out refinance: one new 30-year loan that pays off your mortgage and gives you the money for the project. You'd have one loan and one payment, with no second loan." })}
         ${numIn("Refinance closing costs", "coCosts", d, { pre: "$", step: 100, help: "Roughly $4,600 for lender fees, appraisal, title and recording. Added to the new loan here." })}
       </div>
       ${RATE_ASK("which one costs you less, and the payments")}
@@ -104,7 +105,7 @@ const RENO = {
       const costs = close ? `Over ${x.yrs} years the two cost about the same.` : `Over ${x.yrs} years, ${keep ? "keeping" : "replacing"} it costs about ${about(Math.abs(x.diff))} less in interest and costs${x.matched ? (keep ? ", even if you paid the same amount each month on the new loan" : ", if you keep paying the same amount each month") : ""}.`;
       const flips = !flip ? "" : keep ? ` Replacing would start to cost less if your current rate were about ${pct(flip)} or more.` : ` Keeping would cost less if your current rate were under about ${pct(flip)}.`;
       const equity = `You'd borrow about ${about(x.line)}, and today's value supports about ${about(Math.max(0, x.room))} on top of your loan.`;
-      const head = !ok ? `About ${about(-x.spare)} short on equity` : close ? "It's close" : keep || !coFits ? `Keep your ${rate0} loan` : "Replace it with one new loan";
+      const head = !ok ? `About ${about(-x.spare)} short on equity` : close ? "It's close" : keep || !coFits ? `Keep your ${rate0} loan` : "Replace it with a cash-out refinance";
       const say = !ok ? `${equity} ${x.fits >= 1000 ? `A project of about ${about(x.fits)} would fit, or you could pay part in cash.` : "Paying part in cash could help."} Some renovation lines use your home's value after the work instead (not available in all states).`
         : `${costs}${!coFits ? ` A new loan would be ${pct(coLtv, 0)} of your home's value, and these refinances usually stop at ${CO_MAX}%.` : flips} <b>You have the equity:</b> ${equity.replace("You'd", "you'd")}`;
       // One row per stage: the mortgage they have (navy) + the project loan (teal)
@@ -119,12 +120,12 @@ const RENO = {
       const then = end ? `Back to ${U(end)} after year ${x.yrs}.` : `Nothing left after year ${x.yrs}.`;
       q("#rnHl").innerHTML =
         hlBox("On your numbers", head, say, ok ? "good" : "", `We count every payment and what you'd still owe after ${x.yrs} years, both ways, with the same money going toward either one each month. Keeping your ${rate0} loan and adding the HELOC works out to a blended rate of ${pct(x.blended, 2)} across both. The new loan would be ${pct(x.cr)} on all of it. Equity: home equity lines can go up to ${HELOC_MAX}% of your home's value, counting both loans: ${U(x.value)} × ${HELOC_MAX}% − ${U(x.owed)} owed = ${U(x.room)}. You'd borrow the ${U(x.project)} project, a ${pct(+d.cushion || 0)} cushion and roughly ${U(x.costs)} in set-up costs. This isn't an approval: what you can borrow depends on your credit, income, the property and the appraisal.`) +
-        `<div class="rn-time"><h3>Your payment if you keep your loan and use a HELOC</h3><p class="rn-key"><span><i class="m"></i>Mortgage you have</span><span><i class="n"></i>Project (HELOC)</span></p><ol>${line}</ol><p class="rn-fine">Principal and interest. Taxes and insurance are extra and stay the same either way. HELOC rates are variable, so its part can change.</p></div>
+        `<div class="rn-time"><h3>${ABC("A")} Your payment if you keep your loan and use a HELOC</h3><p class="rn-key"><span><i class="m"></i>Mortgage you have</span><span><i class="n"></i>Project (HELOC)</span></p><ol>${line}</ol><p class="rn-fine">Principal and interest. Taxes and insurance are extra and stay the same either way. HELOC rates are variable, so its part can change.</p></div>
         <h3 class="rn-h">Your total payment, side by side</h3>` +
-        hlBox("Keep your loan + HELOC", `${U(after + x.h.after)}/mo`, `after the work. ${then}<br>HELOC ${pct(x.hr)} variable · APR ${pct(x.hr)}`, "", `${U(x.io(x.B))}/mo interest only is usually the minimum on a HELOC during the draw period (often 10 years). We show ${U(x.h.after)}/mo instead, because paying only the interest doesn't bring the balance down. For a home equity line the APR is the interest rate and doesn't include fees.`) +
-        (x.f ? hlBox("Keep your loan + fixed-rate second", `${U(x.curPay + x.f.pay)}/mo`, `from the first month. ${then}<br>Fixed ${pct(x.fr)} · APR ${aprTxt(x.fApr)}`, "", `${U(x.curPay)} mortgage + ${U(x.f.pay)} for the project. The rate doesn't change. You get all ${U(x.line)} on day one and pay interest on all of it from the start, even before the contractor needs it.`) : "") +
-        hlBox("Replace it with one new loan", `${U(x.coPay)}/mo`, `from the first month, for 30 years.<br>Fixed ${pct(x.cr)} · APR ${aprTxt(x.coApr)} on ${U(x.coLoan)}`, "", `A cash-out refinance pays off your ${U(x.owed)} loan and adds the project, the cushion and roughly ${U(x.coCosts)} in closing costs. You have ${x.left} years left now, and a new loan starts over at 30.${coFits ? "" : ` It would be ${pct(coLtv, 0)} of your home's value, and these refinances usually stop at ${CO_MAX}%, so it may not be an option.`}`) +
-        (x.f ? "" : `<p class="rn-fine rn-add">Want a payment that won't change and still keep your loan? Add a fixed-rate second above to see it here.</p>`);
+        hlBox(`${ABC("A")} Keep your loan + HELOC`, `${U(after + x.h.after)}/mo`, `after the work. ${then}<br>HELOC ${pct(x.hr)} variable · APR ${pct(x.hr)}`, "", `${U(x.io(x.B))}/mo interest only is usually the minimum on a HELOC during the draw period (often 10 years). We show ${U(x.h.after)}/mo instead, because paying only the interest doesn't bring the balance down. For a home equity line the APR is the interest rate and doesn't include fees.`) +
+        (x.f ? hlBox(`${ABC("B")} Keep your loan + fixed-rate second`, `${U(x.curPay + x.f.pay)}/mo`, `from the first month. ${then}<br>Fixed ${pct(x.fr)} · APR ${aprTxt(x.fApr)}`, "", `${U(x.curPay)} mortgage + ${U(x.f.pay)} for the project. The rate doesn't change. You get all ${U(x.line)} on day one and pay interest on all of it from the start, even before the contractor needs it.`) : "") +
+        hlBox(`${ABC("C")} Replace it: cash-out refinance`, `${U(x.coPay)}/mo`, `from the first month, for 30 years. Just one loan.<br>Fixed ${pct(x.cr)} · APR ${aprTxt(x.coApr)} on ${U(x.coLoan)}`, "", `A cash-out refinance pays off your ${U(x.owed)} loan and adds the project, the cushion and roughly ${U(x.coCosts)} in closing costs. You have ${x.left} years left now, and a new loan starts over at 30.${coFits ? "" : ` It would be ${pct(coLtv, 0)} of your home's value, and these refinances usually stop at ${CO_MAX}%, so it may not be an option.`}`) +
+        (x.f ? "" : `<p class="rn-fine rn-add">${ABC("B")} Want a payment that won't change and still keep your loan? Type a second mortgage rate above to see it here.</p>`);
       const months = [...new Set([1, 1 / 3, 2 / 3, 1].map((p, i) => i ? Math.round(x.B * p) : 1))]; // a few steps, so it stays short on a phone
       const fx = (v) => x.f ? v() : null, cells = (...c) => c.filter((v) => v !== null);
       q("#rnStage").innerHTML = `<thead><tr>${cells("", "Used so far", "HELOC payment", fx(() => "Fixed-rate payment")).map((t) => `<th>${t}</th>`).join("")}</tr></thead><tbody>
@@ -149,8 +150,12 @@ CALCS.reno = RENO;
 COMPACT.reno = {
   answer: "#rnHl", main: ["value", "owed", "curRate", "yrsLeft", "project", "build", "helocRate", "fixRate", "coRate"], empty: ["value", "owed", "curRate", "yrsLeft", "project"], req: ["value", "owed", "curRate", "yrsLeft", "project"],
   ph: { value: "Your best guess", owed: "From your statement", curRate: "From your statement", yrsLeft: "Like 25", project: "A bid or your best guess", fixRate: "Optional" },
-  groups: { value: "Your home and loan", project: "Your project", helocRate: "Three ways to borrow for it" },
-  hint: { helocRate: "Keep your loan. Use the money as you need it.", fixRate: "Keep your loan. All the money up front, same payment.", coRate: "Replace your loan with one bigger one." },
+  groups: { value: "Your home and loan", project: "Your project", helocRate: "Compare three ways to borrow for it" },
+  opts: {
+    helocRate: ["A", "HELOC", "<b>Keep your loan</b> and add a credit line. Use the money as you need it."],
+    fixRate: ["B", "Fixed-rate second mortgage", "<b>Keep your loan</b> and add a second one. All the money up front, same payment."],
+    coRate: ["C", "Cash-out refinance", "<b>Replace your loan</b> with one bigger one. No second loan."]
+  },
   chips: (d) => [
     ["Should I keep my loan?", RENO.ask(d)],
     ["Can I use the after-remodel value?", "Can I borrow for a renovation based on what my home will be worth after the work is done?"],
