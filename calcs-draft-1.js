@@ -185,7 +185,7 @@ draftCalc("adu", {
         <li>Many Colorado cities must now allow these units on single-family lots. Check your city and your HOA.</li>
         <li>Permits and utility hookups take time and money.</li>
         <li>Renting it out adds landlord duties.</li>
-        <li>Lenders may count some of the rent. Ask us.</li>
+        <li>Some loans can count part of the rent from a unit that's already there, usually when you buy or refinance without taking cash out. Ask us.</li>
         <li>Your homeowners insurance may need to change.</li>
         <li>A home equity line has a variable rate, so the payment can change. Many lenders require a first draw.</li>
       </ul></details>

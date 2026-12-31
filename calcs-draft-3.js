@@ -63,9 +63,9 @@ const DIVORCE = {
       <details class="good-know"><summary>Good to know</summary><ul>
         <li>Keeping the old loan can leave the other person responsible for it until the lender releases them, whatever the decree says.</li>
         <li>Sometimes one person can take over the loan (called an assumption). It depends on the loan and the company you pay, and you would need to qualify on your own.</li>
-        <li>A buyout of a co-owner under a written agreement may be treated as a regular refinance instead of cash-out, when you've both owned the home at least 12 months. The rate may be different.</li>
+        <li>A buyout of a co-owner under a written agreement may be treated as a regular refinance instead of cash-out, when you've both owned the home at least 12 months and you don't take any of the cash yourself. The rate may be different.</li>
         <li>Talk with your attorney before you agree to numbers.</li>
-        <li>Support income can count toward a loan, but only if you want it to.</li>
+        <li>Support income can count toward a loan, but only if you want it to. Lenders often look for six months of payments received and at least three more years to come.</li>
         <li>Whether a loan works may depend on your credit, income and the property.</li>
       </ul></details>
       ${EX_BOX}`;
@@ -183,7 +183,7 @@ const BRIDGE = {
       <div class="table-wrap"><table id="brTable"></table></div>
       <details class="good-know"><summary>Good to know</summary><ul>
         <li>Talk with us before you list. Many lenders won't open a HELOC on a home that's for sale, and you'd need to tell them your plans.</li>
-        <li>Lenders may count both house payments, so buying first depends on your income.</li>
+        <li>Lenders usually count both house payments. This home's payment may be left out once you have a signed sale contract and the buyer's financing is cleared.</li>
         <li>A short-term loan made for this, called a bridge loan, is another way. Terms may differ.</li>
         <li>An offer that depends on your home selling is a third way. A seller may or may not take it.</li>
         <li>Prices or rates can move while you wait, in either direction.</li>
