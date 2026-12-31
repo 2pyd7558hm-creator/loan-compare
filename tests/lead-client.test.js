@@ -79,7 +79,26 @@ const user = { id: uuid(1), email: "staff@example.com", aud: "authenticated", ro
   // 5. Other kinds of leads
   const kind = async (p, o) => { const t = await run(p, [], o), r = await t.make("Robin Sample"); r.posts = t.db.posts; if (o && o.shot) { await t.page.waitForTimeout(600); await t.page.screenshot({ path: path.join(OUT, o.shot) }); } await t.page.waitForTimeout(5500); r.n = t.db.files.length; await t.ctx.close(); return r; };
   o = await kind({ goal: "buy_home", income_yearly: 90000, monthly_debts: 0, savings: 20000, state: "CO" }, { phone: true, shot: "lead-6-afford-phone.png" });
-  ok(JSON.stringify(o.kinds) === '[["aff",true]]' && o.aff.income === 90000 && o.aff.down === 20000 && o.n === 1 && /monthly debts, so Affordability shows a sample/.test(o.notes) && /estimates/.test(o.notes), "no price but income: starts with affordability", o);
+  ok(JSON.stringify(o.kinds) === '[["compare",true],["aff",false]]' && o.price >= 150000 && o.price < 500000 && o.price % 5000 === 0 && o.aff.income === 90000 && o.aff.down === 20000 && o.n === 1 && /Price: they didn't give one/.test(o.notes) && /monthly debts, so that part is a sample/.test(o.notes), "no price but income: a suggested price", o); console.log(o.price, o.notes);
+  // Doctor loans: from the chat's tag, or only from their own words; never from what the assistant said
+  const doc = (o) => o.sc.some((x) => x[1] === "pro" && x[2] === 0) && o.sc.some((x) => x[1] === "conv" || x[1] === "jumbo");
+  o = await kind({ goal: "buy_home", income_yearly: 260000, monthly_debts: 1800, debts_known: true, state: "CO", product_tags: ["doctor"] }, { shot: "lead-7-doctor.png" });
+  ok(doc(o) && o.sc.length === 3 && o.aff.program === "pro" && o.price > 500000 && o.price < 1500000 && /doctor loans/.test(o.notes), "doctor loan, no price: doctor beside regular, suggested price", o); console.log(o.price, o.sc, o.notes);
+  o = await kind({ goal: "buy_home", price: 600000, down_payment: 60000, state: "CO" }, { lead: { conversation: "Assistant: Hi!\nBorrower: do you have physician home loans?" } });
+  ok(doc(o) && o.sc.some((x) => x[1] === "pro" && x[2] === 10) && !/physician/.test(JSON.stringify(o.posts)), "doctor loan spotted in their words, words not copied", o);
+  o = await kind({ goal: "buy_home", price: 600000, down_payment: 60000, state: "CO" }, { lead: { summary: "Has medical debt from a doctor visit.", conversation: "Assistant: We have doctor loans too.\nBorrower: no thanks" } });
+  ok(!o.sc.some((x) => x[1] === "pro"), "not a doctor: no doctor loan", o.sc);
+  o = await kind({ goal: "buy_home", price: 1500000, down_payment: 75000, state: "CO", product_tags: ["doctor"] }); ok(doc(o) && o.sc.some((x) => x[1] === "jumbo" && x[2] === 10), "big doctor loan sits beside a 10% down jumbo", o.sc);
+  o = await kind({ goal: "buy_home", price: 400000, credit: "580_619", state: "CO" }); ok(o.sc.every((x) => x[1] === "fha") && o.sc.length === 2, "low credit: FHA choices", o.sc);
+  o = await kind({ goal: "buy_home", price: 500000, state: "CO", product_tags: ["bank_stmt"] }); ok(o.sc[0][2] === 10 && o.sc[1][2] === 20 && /bank statement/.test(o.notes), "bank statement loan: 10% and 20% down, and a note", o);
+  // "For [client]" shows only with a client; the Share box asks for the guesses to be checked
+  t = await run({ goal: "buy_home", price: 600000, state: "CO", product_tags: ["doctor"] }); await t.page.goto(SITE + "workspace.html"); await t.page.waitForTimeout(1500);
+  ok(!(await t.page.isVisible("#waMore")), "no client open: no For button"); await t.page.screenshot({ path: path.join(OUT, "lead-8-nobody.png") });
+  await t.make("Robin Sample"); ok(/For Robin/.test(await t.page.innerText("#waMore")) && await t.page.isVisible("#waMore"), "client open: For Robin");
+  await t.page.keyboard.press("Escape"); await t.page.click("#tbShare"); ok(await t.page.isVisible("#spGuess"), "sharing asks to check the guesses"); await t.page.screenshot({ path: path.join(OUT, "lead-9-share.png") });
+  await t.page.click("#spGuessOk"); await t.page.waitForTimeout(6500); ok(!(await t.page.isVisible("#spGuess")) && /Starting guesses \(checked\)/.test(t.db.files[0].notes), "checked: warning gone, saved", t.db.files[0].notes);
+  const mi = await t.page.evaluate(() => state.scenarios.map((x) => [x.type, analyze(x).mi || 0, x.rate])); ok(mi.every((x) => x[0] !== "pro" || !x[1]) && mi.some((x) => x[0] === "conv" && x[1] > 0), "doctor loan has no monthly MI", mi);
+  await t.page.evaluate(() => applyPreset("doctor")); ok(await t.page.evaluate(() => state.scenarios.map((x) => x.type).join() === "pro,pro,conv" && [...$("preset").options].some((x) => x.value === "doctor")), "Doctor quick start"); await t.ctx.close();
   o = await kind({ goal: "heloc", home_value: 600000, current_balance: 300000, current_rate: 3.25, cash_out: 50000, state: "CO" });
   ok(/^Refinance Options/.test(o.title) && o.price === 600000 && o.payoff === 300000 && o.heloc && o.heloc.owed === 300000 && o.heloc.curRate === 3.25 && o.heloc.cash === 50000 && /refi/i.test(o.tpl), "equity: refinance plus HELOC vs cash-out", o);
   o = await kind({ goal: "refi_lower_payment", home_value: 500000 }); ok(o.price === 500000 && /guess at 80%/.test(o.notes) && /^Refinance/.test(o.title), "refinance without a balance says it's a guess", o);

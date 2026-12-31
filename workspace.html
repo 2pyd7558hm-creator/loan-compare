@@ -1317,6 +1317,8 @@ body.staff:not(.readonly) .who-bar b { font-size: 21px }
 .who-chip.icon { padding: 6px 9px; display: inline-flex; align-items: center }
 .who-acts .tb-actions { margin-left: 2px }
 body.ws-has-client #tbSave { display: none }
+/* "For [client]" is about one client, so it's gone while nobody is picked (David 2026-12-31) */
+body.staff #whoBar.nobody #whoActs { display: none !important }
 body.staff:not(.readonly) .tab-tools .switch { display: none }
 .cf-links { margin: 8px 0 4px; padding: 10px 12px; background: #F7FBFB; border: 1px solid #D5ECEC; border-radius: 10px; font-size: 13.5px; display: grid; gap: 6px }
 .cf-links ul { margin: 4px 0 0; padding-left: 18px } .cf-links li span { color: var(--muted); font-size: 12.5px } .cf-links .btn.link { padding: 0 4px; font-size: 13.5px }
@@ -2090,6 +2092,7 @@ body.newsite #talkBtn { background: var(--surface); color: var(--brand-deep); bo
         <div class="sp-state"><span class="sp-dot" id="spDot"></span><b id="spStateTxt">Client link is off</b></div>
         <label class="toggle" hidden><input id="shareOn" type="checkbox"> Client can open their tabs with a private link</label>
         <p class="sp-warn" id="spNoFees" hidden><b>No closing costs yet.</b> The loan comparison has no fees, so cash to close looks too low. Choose a fee template under Closing costs before you send the link.</p>
+        <p class="sp-warn" id="spGuess" hidden><b>Best guesses to check first.</b> This file started from a website lead, and some of it is our guess. The list is in the private notes. <button class="btn link" type="button" id="spGuessOk">I've checked them</button></p>
         <div class="sp-start" id="spStartRow"><button class="btn primary big" id="spStart" type="button">Turn on the client link and copy it</button>
           <span class="status">Your client can then open the tabs marked "Borrower sees this tab". Never your notes.</span></div>
         <div class="share-row" id="shareRow" hidden>
@@ -2353,7 +2356,7 @@ function vaFeeFor(downPct) { return isRefiFile() ? (state.irrrl ? 0.5 : 2.15) : 
 // Starting PMI rate for conventional loans (borrower-paid monthly, good credit). An estimate the loan officer can change on the card.
 // Most a seller can pay toward the buyer's costs, as a share of the price (interested party contribution limits):
 // conventional 3% over 90% LTV, 6% at 75-90%, 9% at 75% or less; FHA 6%; VA 4% (VA doesn't count normal closing costs toward it). Jumbo varies by lender.
-function sellerLimit(type, downPct) { return type === "fha" ? 6 : type === "va" ? 4 : type === "jumbo" ? null : downPct < 10 ? 3 : downPct < 25 ? 6 : 9; }
+function sellerLimit(type, downPct) { return type === "fha" ? 6 : type === "va" ? 4 : type === "jumbo" || type === "pro" ? null : downPct < 10 ? 3 : downPct < 25 ? 6 : 9; }
 // fthb: first-time buyer with income at or under 80% of the area median (HomeReady / Home Possible). Over 90% LTV those
 // loans need 25% MI coverage instead of 30-35%, so the monthly MI is lower. A 3% down conventional loan is assumed to be one.
 function convPmi(downPct, termYrs, fthb) {
@@ -2774,7 +2777,7 @@ function renderCards() {
       </div>
       ${state.scenarios.length > 1 ? `<button class="card-x" type="button" data-remove="${i}" aria-label="Close option ${LETTERS[i]}" title="Close option ${LETTERS[i]}">×</button>` : ""}
       <div class="fields">
-        ${field("Loan type", "type", i, s, { select: [["conv", "Conv."], ["jumbo", "Jumbo"], ["fha", "FHA"], ["va", "VA"]] })}
+        ${field("Loan type", "type", i, s, { select: [["conv", "Conv."], ["jumbo", "Jumbo"], ["fha", "FHA"], ["va", "VA"], ["pro", "Doctor"]] })}
         ${field("Rate type", "arm", i, s, { select: [[0, "Fixed"], [5, "5/6 ARM"], [7, "7/6 ARM"], [10, "10/6 ARM"]] })}
         ${field("Term", "term", i, s, { select: [[30, "30 years"], [25, "25 years"], [20, "20 years"], [15, "15 years"], [10, "10 years"]] })}
         ${field(s.est ? "Interest rate (estimated)" : "Interest rate", "rate", i, s, { suf: "%", step: 0.125 })}
@@ -2808,6 +2811,7 @@ function syncMI(i) {
   let label, val, locked;
   if (s.type === "fha") { const f = fhaMip(base, hp, s.term); label = `Annual MIP (HUD, ${f.years === 11 ? "11 yrs" : "life of loan"})`; val = f.rate; locked = true; }
   else if (s.type === "jumbo") { label = "No MI (jumbo)"; val = 0; locked = true; }
+  else if (s.type === "pro") { label = "No MI (doctor loan)"; val = 0; locked = true; }
   else if (s.type === "va") { label = "VA funding fee (first use)"; val = vaFee(s.downPct); locked = true; }
   else { const none = s.downPct >= 20, usd = s.miMode === "usd"; label = none ? "PMI (none at 20% down)" : usd ? "PMI / mo" : "PMI rate / yr"; val = none ? 0 : usd ? miUsdOf(s, base) : s.mi; locked = none; }
   const usdMode = !locked && s.type === "conv" && s.miMode === "usd";
@@ -3409,7 +3413,7 @@ function render() {
 
   const row = (label, f, best, cls = "") => `<tr class="${cls}"><td>${label}</td>${res.map((r, i) => `<td class="${best === i ? "best" : ""}">${f(r, i)}</td>`).join("")}</tr>`;
   const group = (t) => `<tr class="group"><td colspan="${res.length + 1}"><span class="g-l">${t}</span></td></tr>`;
-  const typeName = { conv: "Conventional", jumbo: "Jumbo", fha: "FHA", va: "VA" };
+  const typeName = { conv: "Conventional", jumbo: "Jumbo", fha: "FHA", va: "VA", pro: "Doctor loan" };
   const any2 = res.some((r) => r.amt2), anyBd = res.some((r) => r.bd), anyCredit = res.some((r) => r.credit || r.creditUnused);
   const typeOf = (r) => { if (r.s.type !== "conv") return typeName[r.s.type]; const k = loanClass(Math.max(0, homeOf(r.s).price - r.down), where().st, where().county).kind; return k === "high" ? "High balance" : k === "jumbo" ? "Conventional (over limit)" : "Conventional"; };
   $("table").innerHTML = `<thead><tr><th></th>${res.map((r, i) => `<th>${tagOf(i)}${nameBr(r.s.name)}</th>`).join("")}</tr></thead><tbody>
@@ -3606,7 +3610,12 @@ function noFeesWarn() {
   let miss = false;
   try { miss = !publicTool && file.calcs.some((c) => c.kind === "compare" && isShared(c) && feesBlank(c.id === file.active ? state : (c.data || {}))); } catch (e) { return; /* the page or file isn't set up yet */ }
   const w = $("spNoFees"); if (w && w.hidden !== !miss) w.hidden = !miss;
+  const g = $("spGuess"), left = $("cNotes").value.includes(GUESS_HEAD); if (g && g.hidden !== !left) g.hidden = !left;
 }
+// Heads the list of guesses in a website lead's private notes. While it's there, the Share box asks staff to check them.
+const GUESS_HEAD = "BEST GUESSES TO CHECK BEFORE YOU SHARE", GUESS_DONE = "Starting guesses (checked)";
+$("spGuessOk").addEventListener("click", () => { $("cNotes").value = $("cNotes").value.replace(GUESS_HEAD, GUESS_DONE); noFeesWarn(); });
+$("cNotes").addEventListener("input", noFeesWarn);
 // A tab made from someone's Loan Estimate (loan-checks.html, "Open as a client"): each option already carries its own lender's fees,
 // so only the rest of our template goes in (title, taxes, prepaids), the same for both. Runs once, the first time staff see the tab.
 const LENDER_FEE = /* same as loan-check.js */ /underwrit|process|originat|application|admin|commitment|lender fee|doc(ument)?s? prep/i;
@@ -3651,6 +3660,8 @@ const OT_BUILTIN = [
   { slug: "convfha", name: "Conventional vs FHA", options: [{ name: "Conventional - 5% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 5 }, { name: "FHA - 3.5% down", type: "fha", term: 30, rate_adj: -0.25, points: 0, down_pct: 3.5 }] },
   { slug: "term", name: "30-year vs 15-year", options: [{ name: "30-year fixed", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: null }, { name: "15-year fixed", type: "conv", term: 15, rate_adj: -0.5, points: 0, down_pct: null }] },
   { slug: "convfhava", name: "Conventional vs FHA vs VA", options: [{ name: "Conventional - 5% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 5 }, { name: "FHA - 3.5% down", type: "fha", term: 30, rate_adj: -0.25, points: 0, down_pct: 3.5 }, { name: "VA - 0% down", type: "va", term: 30, rate_adj: -0.375, points: 0, down_pct: 0 }] },
+  // Doctor loans (type "pro", same as the Affordability calculator): no monthly mortgage insurance, up to 100% financing (David 2026-12-31)
+  { slug: "doctor", name: "Doctor loan 0% vs 5% vs Conventional 5%", options: [{ name: "Doctor loan - 0% down", type: "pro", term: 30, rate_adj: 0, points: 0, down_pct: 0 }, { name: "Doctor loan - 5% down", type: "pro", term: 30, rate_adj: 0, points: 0, down_pct: 5 }, { name: "Conventional - 5% down", type: "conv", term: 30, rate_adj: 0, points: 0, down_pct: 5 }] },
 ];
 let optTemplates = JSON.parse(JSON.stringify(OT_BUILTIN)), otFromDb = false, otEdit = null;
 const otKey = (t) => t.slug || "id:" + t.id;
@@ -3661,6 +3672,7 @@ async function loadOptTemplates() {
   const { data, error } = await sb.from("option_templates").select("id, slug, name, options, sort").order("sort").order("name");
   otFromDb = !error && !!data;
   optTemplates = !error && data && data.length ? data : JSON.parse(JSON.stringify(OT_BUILTIN));
+  if (!optTemplates.some((t) => t.slug === "doctor" || (t.options || []).some((o) => o.type === "pro"))) optTemplates.push(JSON.parse(JSON.stringify(OT_BUILTIN.find((t) => t.slug === "doctor")))); // newer than the saved list
   fillOptTplSelect();
   if (!$("otBox").hidden && !otEdit) drawOtList();
 }
@@ -3672,7 +3684,7 @@ function applyPreset(kind) {
   state.scenarios = t.options.slice(0, 4).map((o) => {
     const type = o.type || "conv", term = +o.term || 30, dp = o.down_pct === null || o.down_pct === undefined || o.down_pct === "" ? down : +o.down_pct;
     const sc = { name: o.name || "", type, term, arm: +o.arm || 0, rate: +(r + (+o.rate_adj || 0)).toFixed(3), points: +o.points || 0, fees, downPct: dp };
-    sc.mi = type === "fha" ? 0.55 : type === "va" || type === "jumbo" ? 0 : convPmi(dp, term, dp < 5);
+    sc.mi = type === "fha" ? 0.55 : type === "va" || type === "jumbo" || type === "pro" ? 0 : convPmi(dp, term, dp < 5);
     return sc;
   });
   renderCards(); render();
@@ -3681,7 +3693,7 @@ function applyPreset(kind) {
 fillOptTplSelect();
 
 // Manage: list with Edit and Delete; Edit opens the template's options right here
-const OT_TYPES = [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"], ["jumbo", "Jumbo"]], OT_TERMS = [30, 25, 20, 15, 10], OT_ARMS = [[0, "Fixed"], [5, "5/6 ARM"], [7, "7/6 ARM"], [10, "10/6 ARM"]];
+const OT_TYPES = [["conv", "Conventional"], ["fha", "FHA"], ["va", "VA"], ["jumbo", "Jumbo"], ["pro", "Doctor loan"]], OT_TERMS = [30, 25, 20, 15, 10], OT_ARMS = [[0, "Fixed"], [5, "5/6 ARM"], [7, "7/6 ARM"], [10, "10/6 ARM"]];
 const otSel = (k, list, v) => `<select data-ok="${k}">${list.map(([x, l]) => `<option value="${x}"${String(v) === String(x) ? " selected" : ""}>${l}</option>`).join("")}</select>`;
 function otRowsFromScreen() {
   const a = state.scenarios[0], ra = +a.rate || 0;
@@ -4582,7 +4594,7 @@ function optionSpecs(text) {
   const SPLIT = /(?<!\d)\.(?!\d)|[;\n]|,(?!\d{3})|\s[-–—]\s|\s+then\s+/i, VS = /\s+(?:vs\.?|versus|compared (?:to|with))\s+/i;
   // Which loan details a phrase names, so "20% down, 7.375%" reads as one option (a down payment and its rate)
   const feats = (c) => ({ rate: /\d\s*%(?!\s*down)|\b(?:at|rate)\s*\d/i.test(c), down: /%\s*(?:down|dn)|\b(?:no|zero|\d+(?:\.\d+)?)\s*(?:down|dn)\b/i.test(c),
-    points: /\b(?:no|zero|\d+(?:\.\d+)?)\s*(?:points?|pts?)\b/i.test(c), type: /\b(?:conv|conventional|fha|va|jumbo)\b/i.test(c), term: /\b(?:10|15|20|25|30)\s*-?\s*(?:yr|year)s?\b(?!\s*arm)/i.test(c),
+    points: /\b(?:no|zero|\d+(?:\.\d+)?)\s*(?:points?|pts?)\b/i.test(c), type: /\b(?:conv|conventional|fha|va|jumbo|doctor|physician)\b/i.test(c), term: /\b(?:10|15|20|25|30)\s*-?\s*(?:yr|year)s?\b(?!\s*arm)/i.test(c),
     product: /\bfixed\b|\barm\b|adjustable/i.test(c) });
   let specs = [];
   for (const group of text.split(VS)) {
@@ -4601,7 +4613,7 @@ function optionSpecs(text) {
   }
   specs = specs.map((x) => x.text);
   // typed without commas ("John Smith 450k CO no points vs ..."): start the first option at its first loan word
-  const m0 = specs[0] && specs[0].match(/\b(?:no|zero|conv|conventional|fha|va|buy ?down|\d+(?:\.\d+)?\s*(?:%|points?|pts?|-?\s*(?:yr|year)s?\b))/i);
+  const m0 = specs[0] && specs[0].match(/\b(?:no|zero|doctor|physician|conv|conventional|fha|va|buy ?down|\d+(?:\.\d+)?\s*(?:%|points?|pts?|-?\s*(?:yr|year)s?\b))/i);
   if (m0 && m0.index > 0) specs[0] = specs[0].slice(m0.index);
   // "a loan comparison with 2 scenarios": keep exactly that many
   const cm = text.match(OPT_COUNT), want = cm ? ({ two: 2, three: 3, four: 4 }[cm[1].toLowerCase()] || +cm[1]) : 4;
@@ -4617,14 +4629,14 @@ function nameOptions(opts) {
     if (showPts) det.push(ptsTxt(s.points));
     if (showDown) det.push(refi ? `${+(100 - s.downPct).toFixed(1)}% LTV` : `${+(+s.downPct).toFixed(+s.downPct % 1 ? 1 : 0)}% Down`);
     const bd = s.bd || o.bd;
-    return (showType ? { conv: "Conv", jumbo: "Jumbo", fha: "FHA", va: "VA" }[s.type] + " " : "") + (s.arm ? `${s.arm}/6 ARM` : `${s.term} Yr Fixed`) + (det.length ? " - " + det.join(", ") : "") + (bd ? `, ${{ 1: "1-0", 2: "2-1", 3: "3-2-1" }[bd]} Buydown` : "");
+    return (showType ? { conv: "Conv", jumbo: "Jumbo", fha: "FHA", va: "VA", pro: "Doctor Loan" }[s.type] + " " : "") + (s.arm ? `${s.arm}/6 ARM` : `${s.term} Yr Fixed`) + (det.length ? " - " + det.join(", ") : "") + (bd ? `, ${{ 1: "1-0", 2: "2-1", 3: "3-2-1" }[bd]} Buydown` : "");
   });
   // Names never carry the rate (the rate has its own row); the letters A, B, C tell twins apart
   opts.forEach((o, i) => { o.s.name = names[i]; });
 }
 function parseOption(sp, base) {
   const low = sp.toLowerCase(), num = (re) => { const m = low.match(re); return m ? parseFloat(m[1]) : null; };
-  const type = /\bfha\b/.test(low) ? "fha" : /\bva\b/.test(low) ? "va" : /\bjumbo\b/.test(low) ? "jumbo" : "conv";
+  const type = /\b(?:doctor|physician)\b/.test(low) ? "pro" : /\bfha\b/.test(low) ? "fha" : /\bva\b/.test(low) ? "va" : /\bjumbo\b/.test(low) ? "jumbo" : "conv";
   // "7/6 ARM", "7 yr ARM", "10-year ARM"; a bare "ARM" is read as 7/6
   const am = low.match(/\b(3|5|7|10)\s*(?:\/\s*\d+|-?\s*(?:yr|year)s?)?\s*(?:arm|adjustable)\b/), arm = am ? +am[1] : /\barm\b|adjustable/.test(low) ? 7 : 0;
   let points = /\b(no|zero|0)\s*(points?|pts?)\b/.test(low) ? 0 : num(/(\d+(?:\.\d+)?)\s*(?:points?|pts?)\b/);
@@ -4639,13 +4651,13 @@ function parseOption(sp, base) {
   if (rate === null) { const m = low.match(/(?:^|\s)((?:[2-9]|1[0-2])\.\d{1,3})(?![\d.]|\s*%?\s*(?:down|dn|k|m|mil|points?|pts?|yrs?|years?)\b)/); if (m) rate = parseFloat(m[1]); }
   const guessed = rate === null;
   if (guessed) rate = base.rate - (type === "fha" ? 0.25 : type === "va" ? 0.375 : 0) - ((term || 30) <= 15 ? 0.5 : 0) - 0.25 * (points || 0) - (arm ? 0.5 : 0);
-  if (down === null) down = type === "fha" ? 3.5 : type === "va" ? 0 : base.downPct;
+  if (down === null) down = type === "fha" ? 3.5 : type === "va" || type === "pro" ? 0 : base.downPct;
   const bdm = low.match(/\b([123])\s*[-\/]\s*[0-2](?:\s*[-\/]\s*[01])?\s*(?:temporary\s+)?buy\s*-?\s*downs?\b/), bd = bdm ? +bdm[1] : 0;
   return { guessed, src: sp, bd, typed: { points: points !== null, down: /\bdown\b/.test(low) }, s: { name: "", type, term: term || 30, rate: +rate.toFixed(3), points: points || 0, arm, fees: base.fees, downPct: down,
     mi: type === "conv" ? convPmi(down, term || 30) : 0 } };
 }
 // Words that end a client's name in a note
-const NAME_STOP = /^(conv|conventional|fha|va|vs|points?|pts?|no|down|refi|refinance|condo|purchase|purchasing|buy|buying|home|house|property|loans?|price|scenarios?|options?|compare|comparison|year|yr|fixed|rate|at|rent|income|wait|waiting|afford|cost|debt|debts|consolidate|consolidation|extra|arm|adjustable|equity|bid|over|asking|investment|investor|rental|inv|invest|noo|duplex|triplex|fourplex|townhome|townhouse|dn|bal|value|owe|owes|owed|offering|consol|makes|ftb|biweekly|cc|heloc|streamline|irrrl|pays|paying|renting|county|jumbo|cash|seller|credit|dpa|add|can|could|we|please|also|with|new|wants?|needs?|looking|is|are|has|the|a|an|to|of|in|what|if|they|their|them|he|she|his|her|it|its|i|you|did|do|does|how|about|show|me|make|change|swap|switch|try|use|let'?s|would|should|could|instead|actually|maybe|yes|no|ok|okay|sure|thanks|on|for|from|at|by|but|so|then|that|this|these|those|one|ones|both|all|hi|hello|hey|my|our|wife|husband|we're|were|i'm|im)$/i;
+const NAME_STOP = /^(conv|conventional|fha|va|vs|points?|pts?|no|down|refi|refinance|condo|purchase|purchasing|buy|buying|home|house|property|loans?|price|scenarios?|options?|compare|comparison|year|yr|fixed|rate|at|rent|income|wait|waiting|afford|cost|debt|debts|consolidate|consolidation|extra|arm|adjustable|equity|bid|over|asking|investment|investor|rental|inv|invest|noo|duplex|triplex|fourplex|townhome|townhouse|dn|bal|value|owe|owes|owed|offering|doctor|physician|consol|makes|ftb|biweekly|cc|heloc|streamline|irrrl|pays|paying|renting|county|jumbo|cash|seller|credit|dpa|add|can|could|we|please|also|with|new|wants?|needs?|looking|is|are|has|the|a|an|to|of|in|what|if|they|their|them|he|she|his|her|it|its|i|you|did|do|does|how|about|show|me|make|change|swap|switch|try|use|let'?s|would|should|could|instead|actually|maybe|yes|no|ok|okay|sure|thanks|on|for|from|at|by|but|so|then|that|this|these|those|one|ones|both|all|hi|hello|hey|my|our|wife|husband|we're|were|i'm|im)$/i;
 const US_STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
 // The client, price, state and extras in a note, read by the typed rules (also used to strip names before the AI reader)
 const STATE_WORDS = /^(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|ohio|oklahoma|oregon|pennsylvania|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|new|north|south|west|rhode|county|city|springs)$/i;
@@ -5055,7 +5067,7 @@ function calcsFromNote(text, ctx, reuse) {
   if (income || /\bafford/i.test(text)) {
     // Affordability uses option A's program and rate, and the cash and debts in the note
     const ex = income ? { income } : {};
-    if (s0) Object.assign(ex, { program: s0.type === "fha" ? "fha" : s0.type === "va" ? "va" : "conv", rate: s0.rate, term: s0.term });
+    if (s0) Object.assign(ex, { program: s0.type === "fha" ? "fha" : s0.type === "va" ? "va" : s0.type === "pro" ? "pro" : "conv", rate: s0.rate, term: s0.term });
     if (F.monthly_debts) ex.debts = F.monthly_debts;
     if (F.cash_for_down != null) ex.down = F.cash_for_down; else if (s0 && s0.type === "va" && s0.downPct === 0) ex.down = 0;
     addOrFill("aff", ex, true); added.push("affordability");
@@ -5155,7 +5167,7 @@ function followUp(text) {
       const base = { ...state.scenarios[0] }, opts = specs.slice(0, room).map((sp) => parseOption(sp, base));
       for (const o of opts) {
         if (o.s.type === "conv" && loanClass(state.price * (1 - o.s.downPct / 100), file.st, file.county).kind === "jumbo") { o.s.type = "jumbo"; o.s.mi = 0; }
-        o.s.name = (o.s.type === "conv" ? "" : { jumbo: "Jumbo ", fha: "FHA ", va: "VA " }[o.s.type]) + (o.s.arm ? `${o.s.arm}/6 ARM` : `${o.s.term} Yr Fixed`) + (o.typed.points ? ` - ${+o.s.points} Point${+o.s.points === 1 ? "" : "s"}` : "") + (o.typed.down ? ` - ${+o.s.downPct}% Down` : "");
+        o.s.name = (o.s.type === "conv" ? "" : { jumbo: "Jumbo ", fha: "FHA ", va: "VA ", pro: "Doctor Loan " }[o.s.type]) + (o.s.arm ? `${o.s.arm}/6 ARM` : `${o.s.term} Yr Fixed`) + (o.typed.points ? ` - ${+o.s.points} Point${+o.s.points === 1 ? "" : "s"}` : "") + (o.typed.down ? ` - ${+o.s.downPct}% Down` : "");
         if (o.bd) { o.s.bd = o.bd; o.s.name += `, ${{ 1: "1-0", 2: "2-1", 3: "3-2-1" }[o.bd]} Buydown`; }
       }
       state.scenarios.push(...opts.map((o) => o.s)); renderCards(); render(); syncActive(); autoTitle();
@@ -5205,7 +5217,7 @@ function asRender() {
 function drawWho() {
   const bar = $("whoBar"); if (!bar) return;
   const who = $("cName").value.trim();
-  bar.classList.toggle("new", !current && !who); bar.classList.toggle("arch", !!(current && current.archived));
+  bar.classList.toggle("new", !current && !who); bar.classList.toggle("nobody", !current && !who && document.body.classList.contains("cl-start")); bar.classList.toggle("arch", !!(current && current.archived));
   $("whoK").textContent = current ? (current.archived ? "Archived client" : "Working on") : document.body.classList.contains("cl-start") && !who ? "Clients" : "New client";
   { const first = (who || (current && current.client_name) || "").split(/\s+|&/)[0] || "this client"; document.querySelectorAll("#whoActs .wa-n").forEach((el) => { el.textContent = first; }); }
   document.body.classList.toggle("ws-has-client", !!current); answerHead();
@@ -5593,7 +5605,7 @@ function clientLenderFilters() {
   const comp = compareTab(), d = comp ? comp.data : state, a = (d.scenarios || [])[0] || {}, price = +d.price || 0;
   const loan = price && a.downPct != null ? Math.round(price * (1 - (+a.downPct || 0) / 100)) : 0;
   const inv = file.calcs.some((c) => c.kind === "invest") || /\b(investment|rental|investor|non.?owner)\b/i.test($("cTitle").value);
-  return { score: 0, value: price, loan, ltv: 0, dti: 0, occupancy: inv ? "Investment" : "", state: file.st || "", tags: a.type === "jumbo" ? ["jumbo"] : [], text: "" };
+  return { score: 0, value: price, loan, ltv: 0, dti: 0, occupancy: inv ? "Investment" : "", state: file.st || "", tags: a.type === "jumbo" ? ["jumbo"] : a.type === "pro" ? ["doctor"] : [], text: "" };
 }
 function lenderMatches(f) {
   const sc = { score: f.score || null, loan: f.loan || null, ltv: f.ltv || (f.value && f.loan ? Math.round(f.loan / f.value * 1000) / 10 : null), dti: f.dti || null,
@@ -5862,7 +5874,7 @@ function fillClient(r) {
 /* Title lists the loan types, like "Purchase Options: 7/6 ARM, 30 Yr Fixed, 15 Yr Fixed", until the loan officer types their own */
 let titleHand = false;
 function loanWord(x, mixed) {
-  const prog = mixed ? ({ conv: "Conv ", fha: "FHA ", va: "VA ", jumbo: "Jumbo " }[x.type] || "") : "";
+  const prog = mixed ? ({ conv: "Conv ", fha: "FHA ", va: "VA ", jumbo: "Jumbo ", pro: "Doctor Loan " }[x.type] || "") : "";
   return prog + (x.arm ? `${x.arm}/6 ARM` : `${x.term} Yr Fixed`);
 }
 function autoTitle(force) {
@@ -6069,33 +6081,61 @@ async function openComparison(id, tab) {
    life details and the chat itself stay on the leads page, never in the file (its tabs can end up on the client's link).
    The lead remembers its client (web_leads.profile.loan_client, same as loan-checks.html), so pressing again opens that one. */
 const LEAD_CREDIT = { under_580: "under 580", "580_619": "580 to 619", "620_679": "620 to 679", "680_739": "680 to 739", "740_plus": "740 or higher" };
-function leadDraft(p) {
+// Special loans they asked the chat about (profile.product_tags, or their own words), in plain words for the staff notes
+const LEAD_TAGS = { bank_stmt: "a bank statement loan", "1099": "a 1099 income loan", pnl: "a profit and loss loan", asset: "qualifying on assets", no_income: "a no-income loan", dscr: "a DSCR (rental income) loan", str: "a short-term rental loan",
+  itin: "an ITIN loan", fn: "a foreign national loan", credit_event: "buying after a credit event", nonwarr: "a non-warrantable condo", multi5: "a 5+ unit property", rural: "a rural loan", manufactured: "a manufactured home", second: "a second mortgage",
+  dpa: "down payment assistance", reno: "a renovation loan", construction: "a construction loan", bridge: "a bridge loan", reverse: "a reverse mortgage", commercial: "a commercial loan" };
+const MED = "(?:doctor|physician|dentist|surgeon|pharmacist|veterinarian|medical (?:professional|resident))s?";
+const DOCTOR_ASK = new RegExp(`\\b${MED}\\b[^.\\n]{0,25}\\b(?:loans?|mortgages?|programs?|financing)\\b|\\b(?:i'?m|i am|is|are|as|we'?re)\\s+(?:both\\s+)?(?:an?\\s+)?(?:\\w+\\s+)?${MED}\\b`, "i");
+// A price from their income when they gave none: total debts at 45% of income (between the 36% and 55% the chat quotes), rounded down
+function leadPrice(p, program, cash) {
+  const income = +p.income_yearly || 0; if (income < 1000) return 0;
+  const d = { ...CALCS.aff.blank({ rate: state.scenarios[0].rate }), income, program, dti: 45, dtiAuto: false, debts: p.debts_known || +p.monthly_debts > 0 ? +p.monthly_debts || 0 : 500 };
+  const noCash = affSolve({ ...d, program: "pro", down: 0 }).price, v = affSolve({ ...d, down: cash || (program === "pro" || program === "va" ? 0 : noCash * 0.05) }).price;
+  return v >= 50000 ? Math.floor(v / 5000) * 5000 : 0;
+}
+function leadDraft(p, words) {
   const n = (k) => +p[k] > 0 ? Math.round(+p[k]) : 0, goal = p.goal || "", usd0 = (v) => "$" + v.toLocaleString("en-US");
   const refi = /^(refi_lower_payment|cash_out|heloc|va_refi)$/.test(goal) || (!goal || /unknown|just_curious/.test(goal)) && !n("price") && !!(n("home_value") || n("current_balance"));
-  const equity = goal === "heloc" || goal === "cash_out", vet = p.veteran === 1 || /^va_/.test(goal), invest = p.occupancy === "investment" || goal === "investment";
-  const price = refi ? n("home_value") || n("price") : n("price"), st = US_STATES.includes(String(p.state || "").toUpperCase()) ? p.state.toUpperCase() : "";
-  const known = price >= 10000, say = [];
-  let d = !refi && known && n("down_payment") && n("down_payment") < price ? Math.round(n("down_payment") / price * 1000) / 10 : null;
+  const tags = Array.isArray(p.product_tags) ? p.product_tags.map(String) : [], tag = (...t) => t.some((x) => tags.includes(x));
+  const equity = goal === "heloc" || goal === "cash_out", vet = p.veteran === 1 || /^va_/.test(goal), invest = p.occupancy === "investment" || goal === "investment" || tag("dscr", "str");
+  const doctor = !invest && (tag("doctor") || DOCTOR_ASK.test(words || "")), special = tag("bank_stmt", "1099", "pnl", "asset", "no_income"), low = /^(under_580|580_619)$/.test(p.credit || "");
+  const st = US_STATES.includes(String(p.state || "").toUpperCase()) ? p.state.toUpperCase() : "", say = [];
+  newComparison();
+  const program = doctor ? "pro" : vet ? "va" : low ? "fha" : "conv", cash = n("down_payment") || n("savings");
+  const given = refi ? n("home_value") || n("price") : n("price"), guess = given >= 10000 || refi || invest ? 0 : leadPrice(p, program, cash);
+  const price = given >= 10000 ? given : guess, known = price >= 10000;
+  if (guess) say.push(`Price: they didn't give one, so ${usd0(guess)} is our suggestion from their income (house payment plus debts at about 45% of it${p.debts_known || n("monthly_debts") ? "" : ", assuming $500 a month of debts"}).`);
+  const d = !refi && known && n("down_payment") && n("down_payment") < price ? Math.round(n("down_payment") / price * 1000) / 10 : null;
+  // Over the usual limit a regular loan is jumbo, which needs at least 10% down
+  const big = known && price * (1 - (d ?? 5) / 100) > cllFloor(st), reg = Math.max(d ?? 5, big ? 10 : 3);
   let opts = "";
   if (!refi) {
     if (invest) opts = `conv ${d ?? 25}% down 30 yr vs conv ${d ?? 25}% down 15 yr`;
-    else if (vet) opts = `VA ${d ?? 0}% down vs conv ${Math.max(d ?? 5, 3)}% down`;
+    else if (doctor) opts = (vet ? "VA 0% down vs " : "") + `doctor loan 0% down vs ${reg < 20 ? `doctor loan ${reg}% down vs ` : ""}conv ${reg}% down`;
+    else if (vet) opts = `VA ${d ?? 0}% down vs conv ${reg}% down`;
+    else if (low) { const a = Math.max(d ?? 0, p.credit === "under_580" ? 10 : 3.5); opts = `FHA ${a}% down vs FHA ${a < 10 ? 10 : a + 5}% down`; }
+    else if (special) opts = `conv ${Math.max(d ?? 10, 10)}% down vs conv ${Math.max(d ?? 10, 10) + 10}% down`;
     else if (d >= 20) opts = `conv ${d}% down 30 yr vs conv ${d}% down 15 yr`;
+    else if (big) opts = `conv ${reg}% down vs conv 20% down`;
     else if (d >= 3) opts = `conv ${d}% down vs FHA ${Math.max(d, 3.5)}% down`;
+    if (doctor) say.push("Loans: they asked about doctor loans, so the options show a doctor loan beside a regular one. We used no monthly mortgage insurance and the same starting rate; check both with the lender.");
+    else if (!invest && !vet && low) say.push("Loans: FHA only, because of the credit range they gave.");
+    else if (special) say.push("Loans: priced like a regular loan for now. This kind usually costs more, so check the rate and down payment.");
+    else if (known) say.push("Loans: our best fit from what they told the chat. Swap any that don't suit them.");
   }
-  const owed = n("current_balance"), second = n("second_balance"), cash = n("cash_out");
+  const asked = tags.filter((t) => LEAD_TAGS[t]).map((t) => LEAD_TAGS[t]); if (asked.length) say.push(`They also asked about ${asked.join(", ")}. Ask Lenders can check who offers it.`);
+  const owed = n("current_balance"), second = n("second_balance"), out = n("cash_out");
   const text = [refi ? "refinance" : "", known ? usd0(price) : "", st, /condo/.test(p.property_type || "") ? "condo" : "", opts,
-    refi && owed ? `owes ${usd0(owed)}` : "", refi && second ? `second mortgage ${usd0(second)}` : "", refi && cash ? `cash out ${usd0(cash)}` : ""].filter(Boolean).join(", ");
+    refi && owed ? `owes ${usd0(owed)}` : "", refi && second ? `second mortgage ${usd0(second)}` : "", refi && out ? `cash out ${usd0(out)}` : ""].filter(Boolean).join(", ");
   quickDraft(text);
   const extra = (kind, data) => { const t = addCalc(kind, data, true); t.shared = false; return t; }; // hidden from their link until staff turn it on
-  const only = (t) => { t.shared = true; file.calcs = [t]; file.active = t.id; };
   if (!refi && n("income_yearly") >= 1000) {
-    const t = extra("aff", { income: n("income_yearly"), ...(p.debts_known || n("monthly_debts") ? { debts: n("monthly_debts") } : {}), ...(n("down_payment") || n("savings") ? { down: n("down_payment") || n("savings") } : {}), ...(vet ? { program: "va" } : {}) });
-    if (!known) { only(t); say.push("They didn't give a home price, so this starts with what they can afford."); }
-    const gap = [!(p.debts_known || n("monthly_debts")) && "monthly debts", !(n("down_payment") || n("savings")) && "cash for a down payment"].filter(Boolean);
-    if (gap.length) say.push(`They didn't give their ${gap.join(" or ")}, so Affordability shows a sample there. Ask, then change it.`);
-  } else if (refi && equity && known) extra("heloc", { value: price, ...(owed ? { owed } : {}), ...(+p.current_rate > 0 ? { curRate: +p.current_rate } : {}), ...(cash ? { cash } : {}) });
-  if (!known && file.calcs[0].kind === "compare") say.push(`They didn't give a ${refi ? "home value" : "home price"}, so ${usd0(state.price)} is only a sample. Change it before you share.`);
+    extra("aff", { income: n("income_yearly"), ...(p.debts_known || n("monthly_debts") ? { debts: n("monthly_debts") } : {}), ...(cash ? { down: cash } : doctor || vet ? { down: 0 } : {}), ...(doctor || vet ? { program: doctor ? "pro" : "va", dti: usualDti(doctor ? "pro" : "va"), progAuto: false } : {}) });
+    const gap = [!(p.debts_known || n("monthly_debts")) && "monthly debts", !cash && "cash for a down payment"].filter(Boolean);
+    say.push("Affordability is ready too, hidden from their link. It shows the most they may qualify for" + (gap.length ? `, but they didn't give their ${gap.join(" or ")}, so that part is a sample.` : "."));
+  } else if (refi && equity && known) extra("heloc", { value: price, ...(owed ? { owed } : {}), ...(+p.current_rate > 0 ? { curRate: +p.current_rate } : {}), ...(out ? { cash: out } : {}) });
+  if (!known) say.push(`They didn't give a ${refi ? "home value" : "home price"}${refi ? "" : " or income"}, so ${usd0(state.price)} is only a sample. Change it before you share.`);
   if (known && refi && !owed) say.push("They didn't say what they owe, so the loan is a guess at 80% of the value.");
   if (known && !refi && d === null) say.push("They didn't say how much they'd put down, so the down payments are examples.");
   say.push("The rates are starting estimates. Check them before you share.");
@@ -6105,7 +6145,7 @@ async function clientFromLead(id) {
   let name = ""; try { const k = JSON.parse(sessionStorage.getItem("tmcLead") || "{}"); if (k.id === id) name = String(k.name || "").trim().slice(0, 120); sessionStorage.removeItem("tmcLead"); } catch (e) {}
   if (!/^[0-9a-f-]{36}$/i.test(id)) return;
   const stop = (t) => alert(t);
-  const { data: r, error } = await sb.from("web_leads").select("id, created_at, page_url, profile").eq("id", id).maybeSingle();
+  const { data: r, error } = await sb.from("web_leads").select("id, created_at, page_url, profile, summary, conversation").eq("id", id).maybeSingle();
   if (error || !r) return stop("Couldn't open that lead. Please go back to Website leads and try again.");
   const was = r.profile && r.profile.loan_client;
   if (was && [...rows, ...archivedRows].some((x) => x.id === was.id)) return openComparison(was.id);
@@ -6115,9 +6155,11 @@ async function clientFromLead(id) {
   autoBusy = true; // the file is saved once, below; auto-save would make a second one
   let made;
   try {
-    const tips = leadDraft(p), bits = [LEAD_CREDIT[p.credit] && "Credit: " + LEAD_CREDIT[p.credit], p.timeline && "Timeline: " + p.timeline, p.area && "Area: " + p.area, p.first_time_buyer === 1 && "First-time buyer", p.veteran === 1 && "Military or veteran", +p.current_rate > 0 && `Current rate: ${+p.current_rate}%`].filter(Boolean);
+    // Read here only to spot a doctor loan request (their own lines, never the assistant's); none of it is saved in the file
+    const words = [r.summary, p.situation, p.income_detail, ...String(r.conversation || "").split("\n").filter((x) => /^Borrower:/.test(x))].filter(Boolean).join("\n");
+    const tips = leadDraft(p, words), bits = [LEAD_CREDIT[p.credit] && "Credit: " + LEAD_CREDIT[p.credit], p.timeline && "Timeline: " + p.timeline, p.area && "Area: " + p.area, p.first_time_buyer === 1 && "First-time buyer", p.veteran === 1 && "Military or veteran", +p.current_rate > 0 && `Current rate: ${+p.current_rate}%`].filter(Boolean);
     const from = /workspace\.html|tool=/.test(r.page_url || "") ? "a website calculator" : "the website chat";
-    const notes = [`From ${from}, ${new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`, bits.join(". "), ...tips, "Phone, email and what they wrote are on the Website leads page."].filter(Boolean).join("\n");
+    const notes = [`From ${from}, ${new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.`, bits.join(". "), GUESS_HEAD + ":", ...tips.map((x) => "- " + x), "Phone, email and what they wrote are on the Website leads page."].filter(Boolean).join("\n");
     const title = file.calcs.some((c) => c.kind === "compare") ? (autoTitle(), $("cTitle").value.trim()) : "";
     const ins = await sb.from("comparisons").insert({ client_name: name, title: title || null, notes, data: getState() }).select("id").single();
     if (ins.error || !ins.data) { newComparison(); return stop("That didn't save, so no client was made. Please go back to Website leads and try again."); }
@@ -6132,7 +6174,7 @@ async function clientFromLead(id) {
     }
     await loadList(); await openComparison(made);
     if (got.error) stop("The client is saved, but the lead couldn't be marked. Don't press the button on that lead again.");
-    else say("saveStatus", "From their website lead. See the notes in File details before you share.");
+    else { say("saveStatus", "Saved."); asNote("Started from their website lead. Check these before you share", tips); asShowLog(); }
   } finally { autoBusy = false; }
 }
 async function save(auto) {
@@ -7022,6 +7064,7 @@ function tbSync() {
 }
 [$("clientPane"), $("sharePop")].forEach((el) => new MutationObserver(tbSync).observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] }));
 function sharePop(open) {
+  if (open) noFeesWarn();
   $("sharePop").hidden = !open; $("tbShare").setAttribute("aria-expanded", String(open));
 }
 $("tbShare").addEventListener("click", () => sharePop($("sharePop").hidden));
