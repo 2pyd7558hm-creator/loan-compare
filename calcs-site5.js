@@ -2,7 +2,7 @@
    HELOC vs cash-out didn't talk about the project.   workspace.html?tool=reno
    Reworked the same day (David: "a bit to digest"): it answers keep or replace first (at 2% people know, at 5% they may not), then shows
    one payment timeline with their mortgage included, then each choice's total monthly payment. The tables sit behind "See the details".
-   It stays out of tool=all until David approves it (SITE4_HOLD) and isn't in the staff menu or on client links.
+   David approved it for the website on Dec 30, 2026. It isn't in the staff menu or on client links.
    Rules it follows:
    - Stephanie's HELOC rules (2026-12-09): 90% limit counting both loans, variable, interest-only minimum, costs come out of the
      line (1.5% origination + $1,700, "roughly"). The line is sized so the whole project is still paid for after those costs.
@@ -12,7 +12,6 @@
    - Wording (David via Website, 2026-12-30): no "often higher / often lower" about a loan, and many HELOCs do need a first draw. */
 
 SITE_PREVIEW.push("reno");
-SITE4_HOLD.push("reno");
 SITE_LABEL.reno = "Renovating? Keep your loan or replace it";
 EST_KIND.reno = (d, k) => k === "helocRate" ? "heloc" : "cashout";
 
