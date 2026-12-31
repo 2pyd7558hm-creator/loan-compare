@@ -1906,6 +1906,11 @@ body.newsite .calc-in label.f:has(.apr-h) > .lab, body.app .calc-in label.f:has(
 .compact .c-answer .hl:first-child { grid-column: 1 / -1 }
 .compact .c-go { scroll-margin-top: 16px }
 .compact .c-answer .hl:first-child .v { font-size: clamp(34px, 6vw, 50px); line-height: 1.05 }
+/* A touch of space between an answer and the line under it, on every calculator (David 2026-12-31); more under the big ones */
+@media screen {
+  .hl:not(.tile) > .v + .s:not(:empty) { margin-top: 5px }
+  .hl.rvb-hero > .v + .s:not(:empty), .compact .c-answer .hl:first-child > .v + .s:not(:empty), body.app #rnHl > .hl:first-child > .v + .s:not(:empty) { margin-top: 10px }
+}
 /* Affordability on the new website, reimagined (David 2026-12-13): no loan type pick, yes/no questions, best fit, other options */
 body.newsite #affSec .c-main.fields { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 @media (max-width: 700px) { body.newsite #affSec .c-main.fields { grid-template-columns: 1fr } }
