@@ -93,7 +93,8 @@ const DRAFT_SAMPLES = {
   commute: { priceA: 600000, priceB: 520000, milesA: 8, milesB: 35, rate: 7.375, minsA: 16, minsB: 70 },
   parents: { newPrice: 400000, rate: 7.375, nowRent: 2200, theyPay: 1200 },
   college: { newPrice: 380000, rentMo: 1200, rate: 7.375, mateRent: 800 },
-  cobuy: { newPrice: 500000, downA: 70000, downB: 30000, rate: 7.375 }
+  cobuy: { newPrice: 500000, downA: 70000, downB: 30000, rate: 7.375 },
+  vadebt: { price: 500000, appr: 530000, income: 120000, rate: 6.625, n0: "Credit card", b0: 12000, m0: 360, n1: "Car loan", b1: 19000, m1: 420, n2: "Personal loan", b2: 8000, m2: 250, n3: "Store card", b3: 6000, m3: 180 }
 };
 (function () {
   const q = new URLSearchParams(location.search), set = q.get("sample") === "1" && DRAFT_SAMPLES[q.get("tool")];

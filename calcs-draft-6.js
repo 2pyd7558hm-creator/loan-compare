@@ -14,7 +14,6 @@ const vaLeft = (region, n) => { const t = VA_LEFT[region] || VA_LEFT[1]; return 
 Object.assign(GUARD_MAX_PCT, { maxDti: 100, taxPay: 60 }); // 55% is a real answer here, not a slip for 5.5%
 const vdPrice = (d) => +d.price || 0;
 AMTS.vadebt = { downPct: amtOf("pct", 100, "the asking price", vdPrice, { max: 100 }), cc: amtOf("usd", 10, "the asking price", vdPrice, { max: 10 }), sellPct: A_SELL(vdPrice) };
-DRAFT_SAMPLES.vadebt = { price: 500000, appr: 530000, income: 120000, rate: 6.625, n0: "Credit card", b0: 12000, m0: 360, n1: "Car loan", b1: 19000, m1: 420, n2: "Personal loan", b2: 8000, m2: 250, n3: "Store card", b3: 6000, m3: 180 };
 
 const vdVal = (d) => +d.appr > 0 ? +d.appr : vdPrice(d);
 const vdList = (d) => (d.debts || []).map((x, i) => ({ i, name: String(x.name || "").trim() || `Debt ${i + 1}`, bal: +x.bal || 0, pay: +x.pay || 0, on: x.payoff !== false })).filter((x) => x.bal > 0 || x.pay > 0);
