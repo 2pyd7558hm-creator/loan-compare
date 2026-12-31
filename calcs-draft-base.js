@@ -80,7 +80,7 @@ window.DRAFT_TAG = "Draft for David and Stephanie · not a rate quote"; // the s
 
 // Made-up numbers for the "filled in" links on drafts.html (&sample=1), typed into the boxes the way a person would
 const DRAFT_SAMPLES = {
-  moveup: { what: "kitchen", back: 60, value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 120000, newPrice: 750000, helocRate: 8.5, rate: 7.375 },
+  moveup: { p_kitchen: 1, p_bath: 1, p_windows: 1, c_kitchen: 80000, c_bath: 25000, c_windows: 15000, value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, newPrice: 750000, helocRate: 8.5, rate: 7.375 },
   adu: { value: 600000, owed: 300000, curRate: 3.25, yrsLeft: 25, project: 165000, rent: 1700, helocRate: 8.5 },
   proceeds: { value: 600000, owed: 300000, owed2: 20000, paid: 380000, improve: 40000 },
   giftkids: { gift: 100000, assets: 900000, spend: 50000, ageA: 70, planA: 90, ageB: 72, planB: 90, value: 650000, owed: 150000, newPrice: 450000, own: 22500, rate: 7.375 },
@@ -102,7 +102,7 @@ const DRAFT_SAMPLES = {
   addEventListener("load", () => {
     const pane = document.querySelector(".calc-pane:not([hidden])"), see = pane && pane.querySelector(".c-see");
     if (!see) return;
-    Object.entries(set).forEach(([k, v]) => { const el = pane.querySelector(`input[data-k="${k}"]:not([type=hidden]), input[data-pv="${k}"]`); if (el) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); } });
+    Object.entries(set).forEach(([k, v]) => { const el = pane.querySelector(`input[data-k="${k}"]:not([type=hidden]), input[data-pv="${k}"]`); if (el) { if (el.type === "checkbox") el.checked = !!v; else el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); } });
     see.click(); setTimeout(() => scrollTo(0, 0), 600);
   });
 })();
