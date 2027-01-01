@@ -41,6 +41,13 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
     const pk = page.locator(".tmcsc-hint.peek"), pb = await pk.boundingBox(), vp = page.viewportSize();
     ok(pb.x >= 0 && pb.x + pb.width <= vp.width && pb.height < 260, `${name}: first visit to the list opens a little by itself (${Math.round(pb.width)}x${Math.round(pb.height)})`);
     ok(await page.evaluate(() => document.activeElement === document.body), `${name}: and doesn't take the cursor`);
+    // Closes back down by itself (a second page, so the rest carries on); stays while the mouse is on it
+    const p2 = await (await browser.newContext(opts)).newPage(); await p2.setContent(`<body style="height:3000px"></body>`);
+    const src = fs.readFileSync(path.join(ROOT, "site-chat.js"), "utf8").replace("document.currentScript", '{getAttribute:function(k){return k==="data-at"?"list":null},hasAttribute:function(){return true}}');
+    await p2.evaluate(src); await p2.waitForSelector(".tmcsc-hint.peek.on"); const t0 = Date.now();
+    if (!phone) { await p2.hover(".tmcsc-hint.peek p"); await p2.waitForTimeout(11500); ok(await p2.locator(".peek.on").count() === 1, `${name}: stays open while the mouse is on it`); await p2.mouse.move(5, 5); }
+    await p2.waitForSelector(".peek", { state: "detached", timeout: 13000 }); ok(phone ? Date.now() - t0 > 9000 : true, `${name}: closes back down by itself after ${Math.round((Date.now() - t0) / 1000)} s`); ok(await p2.locator(".tmcsc-btn").isVisible(), `${name}: and the button stays`); await p2.context().close();
+    await page.evaluate(() => localStorage.removeItem("tmcScPeek")); await page.reload(); await page.waitForSelector(".tmcsc-hint.peek.on");
     await pk.locator("button", { hasText: "I own a home" }).click(); await chat.locator(".chips button", { hasText: "Pay off debt" }).waitFor(); ok(true, `${name}: a choice tapped there is answered as the chat opens`);
     await chat.locator("#fOver").click(); await chat.locator(".chips button", { hasText: "I'm buying" }).waitFor(); await chat.locator("#fullX").click(); await page.waitForTimeout(200);
     await page.reload(); await page.waitForTimeout(2500); ok(await page.locator(".tmcsc-hint").count() === 0, `${name}: only the first time`);
