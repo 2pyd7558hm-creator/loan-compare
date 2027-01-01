@@ -16,6 +16,7 @@
   var at = (me && me.getAttribute("data-at")) || (m ? (m[1] ? "calc" : "list") : "site"), on = m && m[1] || "";
   var base = me && me.getAttribute("data-base") || FROM; // data-base: tests only
   if (/^\/ask(\/|$)/.test(path)) return;
+  var LOOK = !!(me && me.getAttribute("data-look") === "site"), SHELL = LOOK ? "#1B2A3A" : "#fff"; // data-look: the redesigned open chat, in the preview until David says yes
   var LABEL = at === "list" ? "Which calculator?" : "Ask us";
   // Our one-line house (as in the logo) inside a chat bubble, so it reads as "talk to us" and not "home page"
   var SYM = '<svg class="sy" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3C10.800 3 2.500 10.200 2.500 19.500c0 5.300 2.700 9.800 7 12.800L8 41l9.300-5.400c1.500.300 3.100.400 4.700.400 11.200 0 19.500-7.200 19.500-16.500S33.200 3 22 3Z" stroke="#fff" stroke-width="2.300"/><path d="M11.500 19.500 22 10l3.800 3.400V10.500h3.400v6l3.300 3M14.700 17v11.200h14.600V17" stroke="#3CC0C1" stroke-width="2.300"/><rect x="19.500" y="18.800" width="5" height="5" rx=".6" fill="#3CC0C1"/></svg>';
@@ -57,7 +58,7 @@
     "@media (prefers-reduced-motion:reduce){.tmcsc-btn,.tmcsc-btn.slide,.tmcsc-peek,.tmcsc-peek *{transition:none!important}.tmcsc-box.in{animation:none}}" +
     "@media print{.tmcsc{display:none!important}}";
 
-  var btn, box, cover, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", isFull = false, waiting = false, picked = "";
+  var btn, box, cover, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", htmlStyle = "", isFull = false, waiting = false, picked = "";
 
   function el(tag, cls, html) { var e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; }
   function away() {
@@ -76,12 +77,14 @@
   function pin(yes) {
     var b = document.body;
     if (yes && !isFull) {
-      if (!cover) { cover = el("div", "tmcsc tmcsc-cover"); cover.setAttribute("aria-hidden", "true"); }
+      if (!cover) { cover = el("div", "tmcsc tmcsc-cover"); cover.setAttribute("aria-hidden", "true"); cover.style.background = SHELL; }
       b.appendChild(cover); isFull = true; scrollY0 = window.pageYOffset || 0; bodyStyle = b.getAttribute("style") || "";
       b.style.position = "fixed"; b.style.top = -scrollY0 + "px"; b.style.left = "0"; b.style.right = "0"; b.style.width = "100%"; b.style.overflow = "hidden";
+      // iPhones can leave a strip above and below anything we place, where only the page's own color shows (David's screenshot, 2027-01-01): make that color ours while the chat is open
+      htmlStyle = document.documentElement.getAttribute("style") || ""; [document.documentElement, b].forEach(function (e) { e.style.setProperty("background", SHELL, "important"); });
       box.classList.add("full"); box.setAttribute("aria-modal", "true");
     } else if (!yes && isFull) {
-      isFull = false; cover.remove(); if (bodyStyle) b.setAttribute("style", bodyStyle); else b.removeAttribute("style");
+      isFull = false; cover.remove(); var de = document.documentElement; if (htmlStyle) de.setAttribute("style", htmlStyle); else de.removeAttribute("style"); if (bodyStyle) b.setAttribute("style", bodyStyle); else b.removeAttribute("style");
       box.classList.remove("full"); box.removeAttribute("aria-modal"); box.style.top = box.style.height = "";
       var h = document.documentElement, sb = h.style.scrollBehavior; h.style.scrollBehavior = "auto"; window.scrollTo(0, scrollY0); h.style.scrollBehavior = sb;
     }
@@ -91,10 +94,10 @@
     if (!box) {
       box = el("div", "tmcsc tmcsc-box"); box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Chat with That Mortgage Couple\u2019s AI assistant");
       frame = document.createElement("iframe"); frame.title = "Chat with That Mortgage Couple"; frame.setAttribute("allow", "clipboard-write");
-      frame.src = base + "/chat.html?embed=1&find=1&at=" + at + (on ? "&on=" + on : "") + "&pg=" + encodeURIComponent(path);
+      frame.src = base + "/chat.html?embed=1&find=1" + (LOOK ? "&look=site" : "") + "&at=" + at + (on ? "&on=" + on : "") + "&pg=" + encodeURIComponent(path);
       load = el("div", "tmcsc-load", '<button type="button" aria-label="Close chat">\u2715</button><span role="status">Opening the chat\u2026</span>');
       load.querySelector("button").addEventListener("click", close);
-      box.appendChild(frame); box.appendChild(load); document.body.appendChild(box);
+      box.appendChild(frame); box.appendChild(load); document.body.appendChild(box); if (LOOK) { box.style.background = frame.style.background = load.style.background = SHELL; load.style.color = "#fff"; }
       slow = setTimeout(function () { if (!ready) load.querySelector("span").innerHTML = 'The chat is taking a while. You can also call or text Stephanie at <a href="tel:+13039316776">(303) 931-6776</a>.'; }, 9000);
     }
     isOpen = true; box.hidden = false; btn.setAttribute("aria-expanded", "true");

@@ -10,7 +10,7 @@
    While the chat is full screen, the page's <html> has the class "tmc-chat-full" (handy for hiding a sticky header or a chat bubble). */
 (function () {
   var FROM = "https://compare.thatmortgagecouple.com";
-  var open = null, cover = null, frameStyle = "", bodyStyle = "", y = 0;
+  var open = null, cover = null, frameStyle = "", bodyStyle = "", htmlStyle = "", y = 0;
   function ours(f) { try { return new URL(f.src, location.href).origin === FROM; } catch (e) { return false; } }
   function frameOf(win) {
     var fs = document.getElementsByTagName("iframe");
@@ -43,6 +43,8 @@
     // Hold the page still behind the chat (the iPhone way: pin the page where it is)
     var b = document.body;
     set(b, "position", "fixed"); set(b, "top", -y + "px"); set(b, "left", "0"); set(b, "right", "0"); set(b, "width", "100%"); set(b, "overflow", "hidden");
+    // iPhones can leave a strip above and below the chat where only the page's own color shows: make it ours while open
+    htmlStyle = document.documentElement.getAttribute("style") || ""; set(document.documentElement, "background", "#fff"); set(b, "background", "#fff");
     document.documentElement.classList.add("tmc-chat-full");
     // Behind the chat: the page never shows through around the keyboard (David 2027-01-01, iPhone)
     cover = document.createElement("div"); cover.setAttribute("aria-hidden", "true");
@@ -55,6 +57,7 @@
     var f = open; open = null; if (cover) { cover.remove(); cover = null; }
     if (frameStyle) f.setAttribute("style", frameStyle); else f.removeAttribute("style");
     if (bodyStyle) document.body.setAttribute("style", bodyStyle); else document.body.removeAttribute("style");
+    if (htmlStyle) document.documentElement.setAttribute("style", htmlStyle); else document.documentElement.removeAttribute("style");
     document.documentElement.classList.remove("tmc-chat-full");
     window.scrollTo(0, y);
   }

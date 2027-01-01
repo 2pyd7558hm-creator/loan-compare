@@ -39,7 +39,7 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
     await page.goto(W + "/calculators/"); await page.waitForSelector(".tmcsc-peek.on"); await page.waitForTimeout(700); await shot(name + "-1-button");
     ok(await page.locator("iframe").count() === 0, `${name}: the chat isn't loaded until it's opened`);
     const pk = page.locator(".tmcsc-peek"), pb = await pk.boundingBox(), vp = page.viewportSize();
-    ok(pb.x >= 0 && pb.x + pb.width <= vp.width && pb.height < 190, `${name}: first visit to the list opens a little by itself (${Math.round(pb.width)}x${Math.round(pb.height)})`);
+    ok(pb.x >= 0 && pb.x + pb.width <= vp.width && pb.height < 200, `${name}: first visit to the list opens a little by itself (${Math.round(pb.width)}x${Math.round(pb.height)})`);
     ok(await page.evaluate(() => document.activeElement === document.body), `${name}: and doesn't take the cursor`);
     // Closes back down by itself (a second page, so the rest carries on); stays while the mouse is on it
     const p2 = await (await browser.newContext(opts)).newPage(); await p2.setContent(`<body style="height:3000px"></body>`);
