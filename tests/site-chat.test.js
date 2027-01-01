@@ -12,7 +12,7 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
 (async () => {
   const browser = await chromium.launch();
   async function open(opts) {
-    const ctx = await browser.newContext(opts), page = await ctx.newPage(), calls = [], errs = [];
+    const ctx = await browser.newContext(opts), page = await ctx.newPage(), calls = [], errs = []; let human = 0;
     page.on("pageerror", (e) => errs.push(e.message)); page.on("console", (m) => { if (/Content Security|Refused/.test(m.text()) && !/cloudflareinsights|elfsight/.test(m.text())) errs.push(m.text()); });
     await ctx.route("**/*", async (r) => {
       const u = new URL(r.request().url());
@@ -26,16 +26,16 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
       const SB = "/tmp/sbjs/package/dist/umd/supabase.js"; // see tests/compare-homes.test.js
       if (/jsdelivr/.test(u.host) && fs.existsSync(SB)) return r.fulfill({ contentType: "application/javascript", body: fs.readFileSync(SB), headers: { "access-control-allow-origin": "*" } });
       if (/pages\.dev/.test(u.host) && SITE && fs.existsSync(path.join(SITE, u.pathname))) return r.fulfill({ contentType: TYPES[path.extname(u.pathname)], body: fs.readFileSync(path.join(SITE, u.pathname)) });
-      if (/challenges\.cloudflare/.test(u.host)) return r.fulfill({ contentType: "application/javascript", body: "window.turnstile={render:function(e,o){setTimeout(function(){o.callback('t')},20);return 1},reset:function(){},remove:function(){}};setTimeout(function(){tmcTsLoaded()},0)" });
+      if (/challenges\.cloudflare/.test(u.host) && ++human) return r.fulfill({ contentType: "application/javascript", body: "window.turnstile={render:function(e,o){setTimeout(function(){o.callback('t')},20);return 1},reset:function(){},remove:function(){}};setTimeout(function(){tmcTsLoaded()},0)" });
       if (/draft-reader/.test(u.pathname)) { calls.push(JSON.parse(r.request().postData() || "{}")); return r.fulfill({ contentType: "application/json", body: JSON.stringify(AI), headers: { "access-control-allow-origin": "*" } }); }
       if (/fonts\.g/.test(u.host) && SHOTS) return r.continue().catch(() => {});
       return r.abort();
     });
-    return { ctx, page, calls, errs, chat: page.frameLocator(".tmcsc-box iframe"), shot: async (n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, n + ".png") }); } };
+    return { ctx, page, calls, checks: () => human, errs, chat: page.frameLocator(".tmcsc-box iframe"), shot: async (n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, n + ".png") }); } };
   }
   const box = (p) => p.locator(".tmcsc-box"), btn = (p) => p.locator(".tmcsc-btn");
   await Promise.all([["computer", { viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 }], ["phone", { viewport: { width: 390, height: 760 }, screen: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 3 : 1 }]].map(async ([name, opts]) => {
-    const { ctx, page, calls, errs, chat, shot } = await open(opts), phone = name === "phone";
+    const { ctx, page, calls, checks, errs, chat, shot } = await open(opts), phone = name === "phone";
     await page.goto(W + "/calculators/"); await page.waitForSelector(".tmcsc-hint.on"); await page.waitForTimeout(700); await shot(name + "-1-button");
     ok(await page.locator("iframe").count() === 0, `${name}: the chat isn't loaded until it's opened`);
     await page.evaluate(() => scrollTo(0, 300)); await btn(page).click(); await chat.locator(".chips button").first().waitFor(); await page.waitForTimeout(600); await shot(name + "-2-open");
@@ -45,7 +45,7 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
     const over = await chat.locator("html").evaluate((h) => h.scrollWidth > innerWidth || [...document.querySelectorAll("#in,#leadOpen,#send,#fullX")].some((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.bottom > innerHeight + 1; }));
     ok(!over, `${name}: nothing runs off the window`);
     await chat.locator("#in").fill("I want to remodel my kitchen"); await chat.locator("#send").click(); await chat.locator("a.fcard").waitFor(); await page.waitForTimeout(400); await shot(name + "-3-found");
-    ok(calls.length === 0, `${name}: found with no AI call`);
+    ok(calls.length === 0, `${name}: found with no AI call`); ok(!checks(), `${name}: and no "I'm human" check`);
     await chat.locator("a.fcard").click(); await page.waitForURL(W + "/calculators/renovation-keep-or-replace/"); ok(true, `${name}: opens in the main window, nothing typed in the address`);
     await page.waitForSelector(".tmcsc-btn"); await page.waitForTimeout(2200); ok(await page.locator(".tmcsc-hint").count() === 0, `${name}: no pop-up on a single calculator`);
     await btn(page).click(); await chat.locator("a.fcard.here").waitFor(); ok(/remodel my kitchen/.test(await chat.locator("#log").innerText()), `${name}: the conversation is still there`); ok(await chat.locator("#in").inputValue() === "", `${name}: the typing box starts empty`); await page.waitForTimeout(400); await shot(name + "-4-on-calculator");
@@ -60,9 +60,9 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
     // Keyboard: Escape closes from inside the chat and the focus goes back to the button
     await chat.locator("#in").press("Escape"); await page.waitForTimeout(150); ok(!(await box(page).isVisible()) && await btn(page).evaluate((e) => e === document.activeElement), `${name}: Escape closes, focus back on the button`);
     // Same spot on the page after closing; footer left clear; a calculator's own chat hides the button
-    await page.goto(W + "/"); await page.waitForTimeout(300); await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; scrollTo(0, 640); }); await btn(page).click(); await chat.locator("#fullX").click(); await page.waitForTimeout(200); ok(Math.abs(await page.evaluate(() => scrollY) - 640) < 2, `${name}: page comes back to the same spot`);
+    await page.goto(W + "/"); await page.waitForTimeout(400); if (SITE) ok(!(await btn(page).isVisible()), `${name}: home page waits until the Ask box is out of view`); await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; scrollTo(0, 900); }); await btn(page).click(); await chat.locator("#fullX").click(); await page.waitForTimeout(200); ok(Math.abs(await page.evaluate(() => scrollY) - 900) < 2, `${name}: page comes back to the same spot`);
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(500); ok(!(await btn(page).isVisible()), `${name}: steps aside for the footer`);
-    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(500); ok(await btn(page).isVisible(), `${name}: comes back above the footer`);
+    await page.evaluate(() => scrollTo(0, 900)); await page.waitForTimeout(500); ok(await btn(page).isVisible(), `${name}: comes back above the footer`);
     // A calculator's own chat (inside the page) and the corner button are never both there
     await page.goto(W + "/calculators/heloc-vs-cash-out/"); await page.waitForTimeout(800);
     if (!phone && await page.locator('iframe[src*="workspace.html"]').count()) {

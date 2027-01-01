@@ -3,7 +3,7 @@
    For the website (thatmortgagecouple.com). One line in the shared footer, once per page:
      <script src="https://compare.thatmortgagecouple.com/site-chat.js" defer></script>
    - The chat itself is chat.html?find=1 in a frame from compare.thatmortgagecouple.com. It loads only when someone opens it.
-   - Calculators open in the main window. What people type never goes in a page address.
+   - Calculators open in the main window. Only the page's path is passed to the chat, never what follows the "?".
    - Wording follows the page: the calculator list, a single calculator, or any other page. No button on /ask/ (it is the full chat).
    - Steps aside for the footer (NMLS, Equal Housing and legal links), for a calculator's own chat, and in print.
    - Closed button z-index 50: above the site header (20), below its "Call or text" menu (60). Motion is off for reduced motion.
@@ -49,10 +49,13 @@
     "@media (prefers-reduced-motion:reduce){.tmcsc-btn,.tmcsc-hint{transition:none}.tmcsc-btn.glow,.tmcsc-box.in{animation:none}}" +
     "@media print{.tmcsc{display:none!important}}";
 
-  var btn, box, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, scrollY0 = 0, bodyStyle = "", isFull = false;
+  var btn, box, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", isFull = false, waiting = false;
 
   function el(tag, cls, html) { var e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; }
-  function away() { btn.classList.toggle("away", isOpen || footSeen || calcChat); if (isOpen || footSeen || calcChat) endHint(); }
+  function away() {
+    var hide = isOpen || footSeen || calcChat || askSeen || document.documentElement.classList.contains("tmc-chat-full");
+    btn.classList.toggle("away", hide); if (hide) endHint(); else if (waiting) { waiting = false; setTimeout(hello, 600); }
+  }
 
   // Phones: the chat covers the screen and follows the keyboard; the page behind it holds still and comes back to the same spot
   function fit() {
@@ -77,7 +80,7 @@
     if (!box) {
       box = el("div", "tmcsc tmcsc-box"); box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Chat with That Mortgage Couple\u2019s AI assistant");
       frame = document.createElement("iframe"); frame.title = "Chat with That Mortgage Couple"; frame.setAttribute("allow", "clipboard-write");
-      frame.src = base + "/chat.html?embed=1&find=1&at=" + at + (on ? "&on=" + on : "");
+      frame.src = base + "/chat.html?embed=1&find=1&at=" + at + (on ? "&on=" + on : "") + "&pg=" + encodeURIComponent(path);
       load = el("div", "tmcsc-load", '<button type="button" aria-label="Close chat">\u2715</button><span role="status">Opening the chat\u2026</span>');
       load.querySelector("button").addEventListener("click", close);
       box.appendChild(frame); box.appendChild(load); document.body.appendChild(box);
@@ -98,6 +101,7 @@
   // A short hello once a visit (and once more on the calculator list, where it helps most); never on a single calculator
   function hello() {
     var key = at === "list" ? "tmcScHelloList" : "tmcScHello";
+    if (askSeen) { waiting = true; return; } // the home page: say hello once the Ask box is out of view
     if (at === "calc" || ss.get(key) || isOpen || btn.classList.contains("away")) { btn.classList.add("tuck"); return; }
     ss.set(key, "1");
     hint = el("div", "tmcsc tmcsc-hint", '<button type="button" class="t">' + HINT + '</button><button type="button" class="x" aria-label="Dismiss">\u00d7</button>');
@@ -116,6 +120,12 @@
     // The footer holds the license and Equal Housing lines: the button steps aside once the footer reaches it
     var foot = document.querySelector("footer.site-footer") || document.querySelector("body > footer") || document.querySelector("footer");
     if (foot && "IntersectionObserver" in window) new IntersectionObserver(function (es) { footSeen = es[es.length - 1].isIntersecting; away(); }, { rootMargin: "0px 0px -72px 0px" }).observe(foot);
+    // The home page has its own Ask box: the button waits until they've scrolled past it
+    var ask = document.getElementById("askbox");
+    if (ask && "IntersectionObserver" in window) {
+      askSeen = true; btn.classList.add("away");
+      new IntersectionObserver(function (es) { var r = es[es.length - 1]; askSeen = r.isIntersecting || r.boundingClientRect.top > 0; away(); }).observe(ask);
+    }
     setTimeout(hello, 1800);
   }
   window.addEventListener("message", function (e) {
