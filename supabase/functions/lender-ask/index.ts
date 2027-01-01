@@ -44,6 +44,29 @@ const PARSE_SCHEMA = {
   required: ["score", "value", "loan", "ltv", "dti", "occupancy", "state", "tags", "text", "needs_answer", "note"],
 };
 
+// New agency changes aren't a yes yet (David's rule, by way of the Investor Directory, 2027-01-01). Their notes mark one with "NEW CHANGE, NOT A YES YET
+// (no lender confirmed): ..." ending in a 'Say: "... do it for you."' line; the standing rule is the text around it. The marked part is
+// taken out of the notes and sent to the AI on its own, so it can't be read as what the program allows. When a lender confirms, the
+// Investor Directory removes the label and the text counts as a normal note again.
+const NOT_YET = /NEW CHANGE,? NOT A YES YET[\s\S]*?(?:do it for you\.?["”]?|(?=NEW CHANGE,? NOT A YES YET)|$)/gi;
+export function splitNotYet(v: unknown): { text: string; notYet: string[] } {
+  const t = String(v ?? "");
+  const notYet = (t.match(NOT_YET) || []).map((x) => x.trim()).filter(Boolean);
+  return { text: notYet.length ? t.replace(NOT_YET, " ").replace(/\s{2,}/g, " ").trim() : t, notYet };
+}
+// Takes the marked parts out of every text field of a record (in place) and lists them once under new_change_not_a_yes_yet
+function markNotYet(r: Any) {
+  const all = new Set<string>();
+  for (const k of ["docs", "credit_seasoning", "dti_notes", "notes", "guideline_summary"]) {
+    if (r[k] == null) continue;
+    const s = splitNotYet(Array.isArray(r[k]) ? r[k].join(", ") : typeof r[k] === "object" ? JSON.stringify(r[k]) : r[k]);
+    if (s.notYet.length) { r[k] = s.text; s.notYet.forEach((x) => all.add(x)); }
+  }
+  if (all.size) r.new_change_not_a_yes_yet = [...all].map((x) => x.slice(0, 700));
+  return r;
+}
+const NOT_YET_RULE = `NEW CHANGES: new_change_not_a_yes_yet on a record is a newly announced agency change that no lender is confirmed to take. Never say it can be done, never count it as the reason a program fits, and never list a lender as allowing it. If the question turns on it, say it's a recent or coming change with the date given, that no lender is confirmed yet, and that Stephanie should check which lender can do it; base the rest of the answer on the other fields (the standing rule). The same goes for any recent agency change you know of that the records don't show as confirmed.`;
+
 const PARSE_SYSTEM = `You turn a loan officer's plain-words description of a client (or a follow-up) into filters for an internal lender program finder.
 Return every field. Use 0 or "" for anything not stated or implied. CURRENT holds the filters already set: keep them unless the new message changes or clears them ("start over" or a different client clears everything).
 - score: middle credit score (a range like "around 700" -> 700; "mid 600s" -> 650).
@@ -63,6 +86,7 @@ Rules:
 - Programs marked fit=false are "worth a call": some limits aren't on file.
 - DTI: max_dti is the highest DTI under any tier and dti_std the standard limit (above it needs the conditions in dti_notes). dti_type "not used" means the program doesn't use DTI (DSCR, asset-only, no-ratio); "no set max" means AUS and residual income decide (dti_std is the usual benchmark). No dti_type means DTI isn't in our notes for that program.
 - When few or no programs match and RULED OUT BY ONE LIMIT is given, say plainly what rules the closest ones out (for example "ITIN programs top out at 80-85% LTV, so this needs about 15-20% down") and name them.
+- ${NOT_YET_RULE}
 - End with one short line reminding them to confirm on the lender's current guidelines before quoting a client.`;
 
 const AES_SCHEMA = {
@@ -77,6 +101,7 @@ const AES_SCHEMA = {
 const AES_SYSTEM = `You help That Mortgage Couple's loan officers (internal staff) decide which wholesale lenders' account executives (AEs) to email when the guidelines on file don't settle a client scenario (for example varied hours, an unusual property, a judgment call).
 Pick 3 to 6 lenders from LENDERS, best first. Use only lender names exactly as written in LENDERS. Prefer lenders whose programs fit, whose notes come closest to the issue, and lenders whose AEs said yes to something similar before (PAST AE ANSWERS). Skip a lender whose AE already said no to the same issue unless nothing else fits. Prefer lenders with an AE email on file when it's otherwise close.
 For each pick give one short reason (under 20 words, plain words, naming the program when it helps) and basis: "guideline" when a program record supports it, "past_answer" when a past AE answer supports it, "educated_guess" when the notes are silent and it's a judgment call. Be honest: when the notes are silent, it's an educated guess.
+${NOT_YET_RULE} Asking AEs whether they take it yet is exactly right: give those picks the reason "may take the new change, needs confirming" in your own words and basis "educated_guess", unless a past AE answer says yes.
 intro: one short sentence (under 25 words) on what you're asking the AEs about. Never mention rates or pricing.`;
 const EMAIL_SCHEMA = {
   type: "object", additionalProperties: false,
@@ -92,6 +117,7 @@ STRICT PRIVACY: describe the scenario only. Never include the client's name or i
 - scenario: 3 to 7 lines, each starting with "- ", with the key facts that are known: purpose and occupancy, property type, loan amount, LTV/CLTV, credit score, DTI, income or doc type, and the specific issue. Leave out anything not known; never invent facts.
 - question: 1 to 3 sentences stating exactly what we need them to answer.
 - per_lender: one entry per lender given (name exactly as given): one friendly sentence naming their program we think could fit, or why we thought of them.
+When the question is about a newly announced agency change, ask whether they're accepting it yet and from what date; never write as if they already do.
 Plain, friendly and professional. No rates, no promises, no jargon beyond normal mortgage terms.`;
 
 // deno-lint-ignore no-explicit-any
@@ -155,7 +181,9 @@ export function lenderCards(keys: string[], fits: string[], programs: Any[], det
     const g = groups.get(p.lender) || []; if (g.length < 4) { const d = details[k] || {};
       const r: Any = { program: p.program, fit: fits.includes(k) };
       for (const f of ["min_fico", "max_ltv", "min_loan", "max_loan", "max_dti", "dti_type", "occupancy", "tags"]) if (p[f] != null) r[f] = p[f];
-      for (const f of ["docs", "credit_seasoning", "notes", "dti_notes"]) if (d[f]) r[f] = String(Array.isArray(d[f]) ? d[f].join(", ") : d[f]).slice(0, 400);
+      const m = markNotYet({ docs: d.docs, credit_seasoning: d.credit_seasoning, notes: d.notes, dti_notes: d.dti_notes });
+      for (const f of ["docs", "credit_seasoning", "notes", "dti_notes"]) if (m[f]) r[f] = String(Array.isArray(m[f]) ? m[f].join(", ") : m[f]).slice(0, 400);
+      if (m.new_change_not_a_yes_yet) r.new_change_not_a_yes_yet = m.new_change_not_a_yes_yet.map((x: string) => x.slice(0, 250));
       g.push(r); }
     groups.set(p.lender, g);
   }
@@ -217,8 +245,10 @@ if (import.meta.main) Deno.serve(async (req) => {
         const r: Any = { lender: p.lender, program: p.program, status: p.status, fit: body.fits && Array.isArray(body.fits) ? body.fits.includes(`${String(p.lender).trim().toLowerCase()}|${String(p.program).trim().toLowerCase()}`) : undefined };
         for (const k of ["min_fico", "max_ltv", "max_cltv", "ltv_at_min_fico", "min_loan", "max_loan", "caps", "occ_caps", "tags", "occupancy", "states", "max_dti", "dti_std", "dti_type"]) if (p[k] != null) r[k] = p[k];
         for (const k of ["docs", "credit_seasoning", "min_dscr", "dti_notes", "notes"]) if (d[k] != null) r[k] = d[k];
-        if (d.guideline_summary) r.guideline_summary = String(d.guideline_summary).slice(0, 1500);
+        if (d.guideline_summary) r.guideline_summary = d.guideline_summary;
         if (r.notes == null && p.notes) r.notes = p.notes;
+        markNotYet(r);
+        if (r.guideline_summary) r.guideline_summary = String(r.guideline_summary).slice(0, 1500);
         return r;
       });
       const scenario = JSON.stringify(cleanFilters(body.current || {}));
