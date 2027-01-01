@@ -221,6 +221,8 @@ html.full.info .disclosure { display: grid; position: fixed; inset: 0; z-index: 
 html.full .infoclose { display: block; justify-self: start }
 /* Opened as its own page (not inside the website): the full notes with the Equal Housing Lender logo and NMLS line */
 html.solo body.embed .disclosure .ehl { display: flex } html.solo body.embed .disclosure .firm { display: block }
+/* Over a website page, the chat covers that page's footer, so "About this assistant" carries the company, NMLS and Equal Housing Lender lines itself (2027-01-01) */
+html.full body.embed .disclosure .ehl { display: flex } html.full body.embed .disclosure .firm { display: block }
 /* Opening is easy to notice (David 2026-12-09): the chat grows in with a teal glow, the X pulses twice,
    and the first time a small tag under the X says how to get back. Calm version for people who ask for less motion. */
 html.full .chat-head { position: relative }
@@ -258,22 +260,22 @@ html.full.typing.fresh .log .chips { display: none } /* nothing said yet: the gr
 html.site { --brand-deep: #236f70; --muted: #55606a; --line: #e6ded1; --fg: #1b2a3a; --font: 'Source Sans 3', -apple-system, 'Segoe UI', sans-serif; background: #1b2a3a }
 html.site body { background: #1b2a3a; font-size: 17px }
 html.site .panel:not(.lead) { background: #1b2a3a; padding: 0 }
-html.site .chat-head { padding: 12px 8px 12px 16px; margin: 0; gap: 12px; border-bottom: 1px solid rgba(60,192,193,.25) }
+html.site .chat-head { height: 70px; padding: 0 8px 0 16px; margin: 0; gap: 12px; border-bottom: 1px solid rgba(60,192,193,.25) }
 html.site .chat-head .dot, html.site .chat-head .short { display: none }
 html.site .nh { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0 }
 html.site .nh svg { width: 38px; height: 38px; flex: none } html.site .nh b { font: 500 19px/1.2 Lora, Georgia, serif; color: #fff } html.site .nh b em { color: #3cc0c1 }
-html.site .nh span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.25; color: #c9d3dc }
+html.site .nh span { display: block; margin-top: 1px; font-size: 16px; line-height: 1.25; color: #c9d3dc }
 html.site .fullx { width: 44px; height: 44px; background: none; color: #fff; font-size: 20px; font-weight: 400 } html.site .fullx:hover { color: #3cc0c1 } html.site .fullx:focus-visible { outline-color: #3cc0c1; outline-offset: -3px }
 html.site.opening .panel:not(.lead) { animation-name: fullIn } html.site.opening .fullx { animation: none }
-html.site .log { display: flex; flex-direction: column; gap: 10px; background: #f5f0e8; border: 0; border-radius: 0; padding: 18px 16px }
-html.site .log > * { flex: none; align-self: flex-start } html.site .log > :first-child { margin-top: auto } html.site .log > .msg.u { align-self: flex-end } html.site .log > .fcards, html.site .log > .rec { align-self: stretch; max-width: none } html.site .log > .qpill { align-self: flex-end }
+html.site .log { display: flex; flex-direction: column; gap: 10px; background: #f5f0e8; border: 0; border-radius: 0; padding: 24px 16px 18px }
+html.site .log > * { flex: none; align-self: flex-start } html.site .log > .msg.u { align-self: flex-end } html.site .log > .fcards, html.site .log > .rec { align-self: stretch; max-width: none } html.site .log > .qpill { align-self: flex-end }
 html.site .msg { padding: 11px 15px; line-height: 1.5; border-radius: 16px }
 html.site .msg.a, html.site .msg.a.q, html.site .msg.a.q.join, html.site .msg.a.q.done { background: #fff; color: #1b2a3a; border: 1px solid #e6ded1; box-shadow: none; border-bottom-left-radius: 5px }
 html.site .msg.u { background: #e6f7f7; color: #1b2a3a; border: 1px solid #bfe5e5; border-bottom-right-radius: 5px }
 html.site .msg.t { background: #fff; color: #55606a; border: 1px solid #e6ded1 }
 html.site .msg.a.q.join { margin-left: 0 } html.site .msg.a.q.join::before, html.site .msg.a.q.join .qk { display: none }
 html.site .chips { gap: 8px; margin-top: 12px }
-html.site .chips button { min-height: 44px; padding: 8px 17px; font-size: 16px; line-height: 1.2; background: #fff; border: 1.5px solid #1b2a3a; color: #1b2a3a } html.site .chips button:hover { background: #1b2a3a; color: #fff }
+html.site .chips button { min-height: 44px; padding: 8px 17px; font-size: 16px; line-height: 1.2; background: #fff; border: 1.5px solid #1b2a3a; color: #1b2a3a } @media (hover: hover) { html.site .chips button:hover { background: #1b2a3a; color: #fff } } html.site .chips button:active { background: #e6f7f7; color: #1b2a3a }
 html.site .msg.a.q.greet { background: none; border: 0; padding: 0; max-width: 100% } html.site .greet .qt { display: block; font: 500 25px/1.28 Lora, Georgia, serif } html.site .greet .sub { display: block; margin-top: 6px; font-size: 17px; line-height: 1.5; font-weight: 400; color: #55606a } html.site .greet .chips { margin-top: 16px } html.site .msg.greet.done { opacity: 1 }
 html.site .rec { background: #fff; border: 1px solid #e6ded1; border-left: 4px solid #3cc0c1; border-radius: 16px }
 html.site a.fcard { background: #fff; border: 1px solid #e6ded1; border-radius: 16px; padding: 15px 16px; box-shadow: none; gap: 4px } html.site a.fcard b { font-size: 18px } html.site a.fcard span { font-size: 16px; color: #55606a }
@@ -285,14 +287,18 @@ html.site #in { display: block; width: 100%; height: 52px; min-height: 52px; max
 @supports (field-sizing: content) { html.site #in { height: auto } }
 html.site #in:focus { box-shadow: 0 0 0 3px rgba(60,192,193,.75) }
 html.site #send, html.site.full.typing #send { position: absolute; right: 5px; bottom: 5px; width: 42px; height: 42px; min-height: 0; padding: 0; border: 0; border-radius: 50%; font-size: 0; display: grid; place-items: center; background: #3cc0c1 } html.site #send::before { content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; background: #1b2a3a; -webkit-mask: var(--up) center/contain no-repeat; mask: var(--up) center/contain no-repeat; --up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V4M5 11l7-7 7 7'/%3E%3C/svg%3E") }
-html.site #send:disabled { opacity: 1; background: #a9dede }
-html.site .under { padding: 0 20px } html.site .noids, html.site .count { font-size: 13px; color: #c9d3dc; padding: 0; margin-top: 6px } html.site .count.over { color: #ffb4a8 }
+html.site #send:disabled, html.site form.send:not(.has) #send { opacity: 1; background: #e6ded1 } html.site #send:disabled::before, html.site form.send:not(.has) #send::before { background: #55606a }
+html.site .under { padding: 0 20px } html.site .noids, html.site .count { font-size: 16px; line-height: 22px; color: #c9d3dc; padding: 0; margin-top: 6px } html.site .count.over { color: #ffb4a8 }
 html.site button.cta { margin: 12px auto 0; min-height: 44px; padding: 6px 20px; background: none; border: 1.5px solid #3cc0c1; color: #e6f7f7; box-shadow: none; font-size: 16px } html.site button.cta:hover { background: rgba(60,192,193,.14); box-shadow: none; transform: none } html.site button.cta svg { display: none } html.site button.cta.sent { background: none; color: #c9d3dc }
-html.site .cta-alt { margin: 8px 14px calc(12px + env(safe-area-inset-bottom)); gap: 4px 16px } html.site .cta-alt .long2 { display: none } html.site .cta-alt .muted, html.site .cta-alt a, html.site .cta-alt button { font-size: 14px; font-weight: 400; color: #c9d3dc } html.site .cta-alt a, html.site .cta-alt button { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(201,211,220,.45) }
-html.site.full.typing .panel:not(.lead) { padding: 0 0 9px } html.site.full.typing .chat-head { padding: 3px 8px 3px 16px; margin: 0 } html.site.full.typing .nh svg { width: 28px; height: 28px } html.site.full.typing .nh b { font-size: 17px; display: inline } html.site.full.typing .nh span { display: inline; margin-left: 8px } html.site.full.typing .nh > div { white-space: nowrap } html.site.full.typing .fullx { width: 36px; height: 36px } html.site.full.typing #in { min-height: 46px; padding-top: 11px; padding-bottom: 11px } html.site.full.typing #send { width: 38px; height: 38px; right: 4px; bottom: 4px } html.site.full.typing form.send { margin-top: 9px } html.site.full.typing .log { padding: 12px 16px }
-html.site .lead, html.site.info .disclosure { background: #f5f0e8 } html.site .lead h2 { font: 500 24px/1.25 Lora, Georgia, serif } html.site .lead p { font-size: 16px } html.site .lead button.primary { background: #3cc0c1; border-color: #3cc0c1; color: #1b2a3a; min-height: 46px; padding: 8px 26px } html.site .disclosure { font-size: 14px }
+html.site .cta-alt { margin: 8px 14px calc(12px + env(safe-area-inset-bottom)); gap: 4px 20px } html.site .cta-alt .muted { display: none } html.site .cta-alt .muted, html.site .cta-alt a, html.site .cta-alt button { font-size: 16px; font-weight: 400; color: #c9d3dc } html.site .cta-alt a, html.site .cta-alt button { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(201,211,220,.45) }
+html.site.full.typing .panel:not(.lead) { padding: 0 0 6px } html.site.full.typing .noids { margin-top: 4px; line-height: 20px } html.site.full.typing .chat-head { height: 44px; padding: 3px 8px 3px 16px; margin: 0 } html.site.full.typing .nh svg { width: 28px; height: 28px } html.site.full.typing .nh b { font-size: 17px; display: inline } html.site.full.typing .nh span { display: inline; margin-left: 8px } html.site.full.typing .nh > div { white-space: nowrap } html.site.full.typing .fullx { width: 36px; height: 36px } html.site.full.typing #in { min-height: 46px; padding-top: 11px; padding-bottom: 11px } html.site.full.typing #send { width: 38px; height: 38px; right: 4px; bottom: 4px } html.site.full.typing form.send { margin-top: 9px } html.site.full.typing .log { padding: 12px 16px }
+html.site .lead:not([hidden]), html.site.info .disclosure { background: #f5f0e8; top: 70px; padding-top: 20px }
+html.site #lClose, html.site .infoclose { background: none; border: 1.5px solid #1b2a3a; color: #1b2a3a; font-size: 16px; min-height: 44px; padding: 8px 20px }
+html.site .fields input { font-weight: 400 } html.site .fields label, html.site .consent, html.site .pref legend, html.site .pref span { font-size: 16px } html.site .pref { gap: 6px } html.site .pref span { padding: 8px 11px } html.site .lead .orcall a { color: #236f70; font-weight: 600 }
+html:not(.site) .orcall, html:not(.site) .noids .n2, html:not(.site) .infolink .n2, html.site .noids .n1, html.site .infolink .n1 { display: none } html.site .lead h2 { font: 500 24px/1.25 Lora, Georgia, serif } html.site .lead p { font-size: 16px } html.site .lead button.primary { background: #3cc0c1; border-color: #3cc0c1; color: #1b2a3a; min-height: 46px; padding: 8px 26px } html.site .disclosure { font-size: 16px }
 html:not(.site) .nh, html:not(.site) .greet .sub { display: none }
-@media (max-width: 374px) { html.site .nh b { font-size: 17px } html.site.full.typing .nh span { display: none } }
+@media (max-width: 374px) { html.site.full.typing .nh svg { display: none } html.site.full.typing .nh b { font-size: 16px } html.site .noids .pl { display: none } html.site .greet .qt { font-size: 21px } html.site .nh { gap: 9px } html.site .nh b { font-size: 17px; white-space: nowrap } }
+@media (max-height: 620px) { html.site button.cta { margin-top: 8px } html.site .cta-alt { margin-top: 5px; margin-bottom: 8px } html.site form.send { margin-top: 10px } html.site .log { padding-top: 16px } }
 @media (prefers-reduced-motion: reduce) { html.full.opening .panel:not(.lead) { animation: fullGlow 1.6s ease-out both } html.full.opening .fullx { animation: none } html.full .fullhint { transition: none } }
 </style>
 </head>
@@ -309,14 +315,15 @@ html:not(.site) .nh, html:not(.site) .greet .sub { display: none }
     <div id="tsMsg" role="status" hidden></div>
     <div id="ts"></div>
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" aria-describedby="noIds" placeholder="Type your question…"></textarea><button class="primary" id="send" aria-label="Send">Send</button></form>
-    <div class="under"><span class="noids" id="noIds">Please don't enter Social Security or account numbers.</span><div class="count" id="count"></div></div>
+    <div class="under"><span class="noids" id="noIds"><span class="n1">Please don't enter Social Security or account numbers.</span><span class="n2">No Social Security or account numbers<span class="pl">, please</span>.</span></span><div class="count" id="count"></div></div>
     <button type="button" id="leadOpen" class="cta"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg><span>Have Stephanie text or call me</span></button>
-    <div class="row cta-alt"><span class="muted"><span class="long2">Sends her this chat. Or call/text </span><a href="tel:+13039316776">(303) 931-6776</a></span><button type="button" class="infolink" id="infoOpen">About this assistant &amp; privacy</button><button type="button" class="fover" id="fOver" hidden>Start over</button></div>
+    <div class="row cta-alt"><span class="muted"><span class="long2">Sends her this chat. Or call/text </span><a href="tel:+13039316776">(303) 931-6776</a></span><button type="button" class="infolink" id="infoOpen"><span class="n1">About this assistant &amp; privacy</span><span class="n2">About, privacy &amp; licenses</span></button><button type="button" class="fover" id="fOver" hidden>Start over</button></div>
   </div>
 
   <form class="panel lead" id="lead" hidden novalidate>
     <h2>Have Stephanie text or call you</h2>
     <p>Stephanie is one of our Mortgage Brokers. Leave a phone number or email and she'll get back to you. No pressure. A copy of this chat comes with your request, so you won't have to repeat yourself.</p>
+    <p class="orcall">Or call or text her at <a href="tel:+13039316776">(303) 931-6776</a>.</p>
     <fieldset class="pref"><legend>How would you like Stephanie to reach you?</legend>
       <label><input type="radio" name="lPref" value="Text me"><span>Text me</span></label>
       <label><input type="radio" name="lPref" value="Call me"><span>Call me</span></label>
@@ -530,6 +537,7 @@ function draw() {
   el.innerHTML = drawMsgs([FIND_AT ? { who: "a", text: HELLO_FIND[FIND_AT], msg: "", q: HELLO_FIND[FIND_AT], quick: [...Object.keys(CALC_FINDER.GROUPS), F_ASK] } : embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
   if (SITE_LOOK) { const g = el.querySelector(".msg"), t = g.querySelector(".qt"), w = GREET[FIND_AT]; g.classList.add("greet"); if (t) { t.textContent = w[0]; t.insertAdjacentHTML("afterend", `<span class="sub">${escH(w[1])}</span>`); } else g.innerHTML = `<span class="qt">${escH(w[0])}</span>`; }
   const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? (isFull && phoneSized() ? "Type your answer" : "Type your answer, or tap one above") : (log[log.length - 1] || {}).soft ? "Type your answer" : ($("in").dataset.ph || $("in").placeholder);
+  $("f").classList.toggle("has", !!$("in").value.trim());
   keepInView(); requestAnimationFrame(() => { sizeLog(); keepInView(); holdFloor(); });
   if (FIND_AT) findSave();
 }
@@ -1181,7 +1189,7 @@ $("in").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKe
 function counter() {
   const n = $("in").value.length, over = n > MAX_CHARS;
   $("count").textContent = n > MAX_CHARS - 100 ? `${n} / ${MAX_CHARS}` + (over ? " · please shorten your message" : "") : "";
-  $("count").classList.toggle("over", over); $("send").disabled = busy || ended || over;
+  $("f").classList.toggle("has", !!$("in").value.trim()); $("count").classList.toggle("over", over); $("send").disabled = busy || ended || over;
 }
 $("in").addEventListener("input", counter);
 
