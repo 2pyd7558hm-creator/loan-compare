@@ -17,9 +17,7 @@
   var base = me && me.getAttribute("data-base") || FROM; // data-base: tests only
   if (/^\/ask(\/|$)/.test(path)) return;
   var LABEL = at === "list" ? "Which calculator?" : "Ask us";
-  var HINT = "<b>Have a question?</b> I can answer it or pull up the right calculator.";
   var calm = false; try { calm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
-  var ss = { get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} } };
   var small = function () { return window.innerWidth < 600 || window.innerHeight < 480; };
 
   var CSS = ".tmcsc,.tmcsc *{box-sizing:border-box}" +
@@ -28,20 +26,21 @@
     ".tmcsc-btn i{color:#3CC0C1;font-style:normal;margin-right:7px}" +
     ".tmcsc-btn .s{display:none}" +
     ".tmcsc-btn.away{opacity:0;transform:translateY(12px);pointer-events:none;visibility:hidden;transition:opacity .25s,transform .25s,visibility 0s .25s}" +
-    ".tmcsc-btn.glow{box-shadow:0 6px 20px rgba(0,0,0,.28),0 0 0 4px rgba(60,192,193,.4),0 0 22px rgba(60,192,193,.6);animation:tmcscGlow 1.6s ease-in-out 3}" +
-    "@keyframes tmcscGlow{50%{box-shadow:0 6px 20px rgba(0,0,0,.28),0 0 0 8px rgba(60,192,193,.16),0 0 30px rgba(60,192,193,.35)}}" +
     "@media (max-width:599px){.tmcsc-btn.tuck{padding:11px 16px}.tmcsc-btn.tuck .l{display:none}.tmcsc-btn.tuck .s{display:inline}}" +
-    ".tmcsc-hint{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:50;width:272px;max-width:calc(100vw - 32px);background:#fff;color:#1B2A3A;border:1px solid #bfe7e7;border-radius:14px;box-shadow:0 10px 28px rgba(0,0,0,.22);font:400 15.5px/1.4 'Source Sans 3',-apple-system,'Segoe UI',sans-serif;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s}" +
-    ".tmcsc-hint.on{opacity:1;transform:none}" +
-    ".tmcsc-hint .t{display:block;width:100%;text-align:left;background:none;border:0;margin:0;padding:12px 38px 12px 15px;font:inherit;color:inherit;cursor:pointer;border-radius:14px}" +
-    ".tmcsc-hint .x{position:absolute;top:3px;right:3px;width:34px;height:34px;border:0;background:none;font-size:20px;line-height:1;color:#55606A;cursor:pointer;border-radius:10px;padding:0}" +
-    ".tmcsc-hint.peek{width:330px;padding:14px 14px 14px;border:1.5px solid #3CC0C1;border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.3)}" +
-    ".tmcsc-hint.peek p{margin:0 30px 11px 2px;font-size:16px}" +
-    ".tmcsc-hint .c{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:11px}" +
-    ".tmcsc-hint .c button{margin:0;min-height:38px;padding:6px 13px;border:1px solid #1f7f80;border-radius:999px;background:#fff;color:#1f7f80;font-family:inherit;font-size:15px;font-weight:600;line-height:1.3;cursor:pointer}.tmcsc-hint .c button:hover{background:#1f7f80;color:#fff}" +
-    ".tmcsc-hint .w{display:block;width:100%;margin:0;min-height:44px;text-align:left;padding:9px 14px;border:2px solid #3CC0C1;border-radius:14px;background:#fff;color:#55606A;font:inherit;cursor:text}" +
-    ".tmcsc-hint button:focus-visible{outline:3px solid #3CC0C1;outline-offset:-3px}" +
-    ".tmcsc-hint::after{content:'';position:absolute;right:34px;bottom:-7px;width:13px;height:13px;background:#fff;border-right:1px solid #bfe7e7;border-bottom:1px solid #bfe7e7;transform:rotate(45deg)}" +
+    ".tmcsc-btn.pre{opacity:0;transform:translateY(90px);visibility:hidden}.tmcsc-btn.slide{transition:opacity .4s,transform .6s cubic-bezier(.22,1,.36,1)}.tmcsc-btn.under{opacity:0;transition:none;pointer-events:none}" +
+    // The opened card is the button itself, grown: same corner, same navy, same teal edge, no second box or pointer
+    ".tmcsc-peek{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:51;overflow:hidden;background:#1B2A3A;color:#fff;border:1.5px solid #3CC0C1;border-radius:25px;box-shadow:0 6px 20px rgba(0,0,0,.28);font:400 16px/1.35 'Source Sans 3',-apple-system,'Segoe UI',sans-serif;transition:width .55s cubic-bezier(.22,1,.36,1),height .55s cubic-bezier(.22,1,.36,1),border-radius .55s,box-shadow .55s}" +
+    ".tmcsc-peek.on{border-radius:20px;box-shadow:0 14px 40px rgba(0,0,0,.38)}" +
+    ".tmcsc-peek .in{position:absolute;right:0;bottom:0;padding:15px 15px 16px}" +
+    ".tmcsc-peek .in>*{opacity:0;transform:translateY(10px);transition:opacity .18s,transform .18s}" +
+    ".tmcsc-peek.on .in>*{opacity:1;transform:none;transition:opacity .35s .2s,transform .45s .2s cubic-bezier(.22,1,.36,1)}.tmcsc-peek.on .in>.c{transition-delay:.3s}" +
+    ".tmcsc-peek .lab{position:absolute;right:0;bottom:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-weight:600;line-height:1.3;transition:opacity .25s .25s}.tmcsc-peek.on .lab{opacity:0;transition:opacity .12s}" +
+    ".tmcsc-peek i{color:#3CC0C1;font-style:normal;margin-right:7px}" +
+    ".tmcsc-peek .t{display:block;width:100%;margin:0;padding:3px 40px 3px 3px;border:0;background:none;color:#fff;text-align:left;font:inherit;font-size:17px;font-weight:600;cursor:pointer;border-radius:8px}" +
+    ".tmcsc-peek .in>.x{position:absolute;top:7px;right:8px;width:38px;height:38px;border:0;background:none;color:#C9D3DC;font-size:22px;line-height:1;padding:0;cursor:pointer;border-radius:50%}.tmcsc-peek .x:hover{color:#fff}" +
+    ".tmcsc-peek .c{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}" +
+    ".tmcsc-peek .c button{min-height:44px;margin:0;padding:6px 8px;border:1.5px solid rgba(60,192,193,.75);border-radius:999px;background:rgba(60,192,193,.1);color:#fff;font:inherit;font-size:15.5px;font-weight:600;cursor:pointer}.tmcsc-peek .c button:hover{background:#3CC0C1;color:#1B2A3A}" +
+    ".tmcsc-peek button:focus-visible{outline:3px solid #3CC0C1;outline-offset:2px}" +
     ".tmcsc-box{position:fixed;right:20px;bottom:20px;width:400px;height:min(660px,calc(100vh - 40px));z-index:70;background:#f5f5f7;border:1.5px solid #3CC0C1;border-radius:18px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35);transform-origin:bottom right}" +
     ".tmcsc-box[hidden]{display:none}.tmcsc-box.in{animation:tmcscIn .28s cubic-bezier(.2,.8,.2,1)}" +
     "@keyframes tmcscIn{from{opacity:0;transform:translateY(16px) scale(.95)}to{opacity:1;transform:none}}" +
@@ -50,7 +49,7 @@
     ".tmcsc-load[hidden]{display:none}.tmcsc-load a{color:#1f7f80}" +
     ".tmcsc-load button{position:absolute;top:8px;right:12px;width:38px;height:38px;border-radius:50%;border:0;background:#3CC0C1;color:#1B2A3A;font-size:17px;font-weight:700;cursor:pointer}" +
     ".tmcsc-box.full{inset:0 0 auto 0;right:0;bottom:auto;width:100%;height:100%;border:0;border-radius:0;z-index:2147483000}" +
-    "@media (prefers-reduced-motion:reduce){.tmcsc-btn,.tmcsc-hint{transition:none}.tmcsc-btn.glow,.tmcsc-box.in{animation:none}}" +
+    "@media (prefers-reduced-motion:reduce){.tmcsc-btn,.tmcsc-btn.slide,.tmcsc-peek,.tmcsc-peek *{transition:none!important}.tmcsc-box.in{animation:none}}" +
     "@media print{.tmcsc{display:none!important}}";
 
   var btn, box, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", isFull = false, waiting = false, picked = "";
@@ -58,7 +57,7 @@
   function el(tag, cls, html) { var e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; }
   function away() {
     var hide = isOpen || footSeen || calcChat || askSeen || document.documentElement.classList.contains("tmc-chat-full");
-    btn.classList.toggle("away", hide); if (hide) endHint(); else if (waiting) { waiting = false; setTimeout(hello, 600); }
+    btn.classList.toggle("away", hide); if (hide) endHint(true); else if (waiting) { waiting = false; setTimeout(hello, 600); }
   }
 
   // Phones: the chat covers the screen and follows the keyboard; the page behind it holds still and comes back to the same spot
@@ -101,48 +100,57 @@
     isOpen = false; box.hidden = true; pin(false); btn.setAttribute("aria-expanded", "false"); btn.classList.add("tuck"); away();
     try { btn.focus({ preventScroll: true }); } catch (e) {}
   }
-  function endHint() { if (!hint) return; var h = hint; hint = null; btn.classList.remove("glow"); btn.classList.add("tuck"); h.classList.remove("on"); setTimeout(function () { h.remove(); }, calm ? 0 : 400); }
-  /* The calculator list, the first time someone comes (David 2027-01-01: "open a little bit if they're on the Calculator page
-     at least the first time"): a small piece of the chat opens by itself, with the first choices to tap. It closes back
-     down to the button by itself after 10 seconds (David, same day), or when they close it or scroll well past it. The clock
-     waits while the mouse or keyboard is on it or the tab is in the background. Tapping it opens the chat, which stays. It covers only the corner, never takes the cursor, and comes once per visitor. */
-  function peek() {
-    hint = el("div", "tmcsc tmcsc-hint peek", '<button type="button" class="x" aria-label="Close">\u00d7</button><p><b>Not sure which calculator to use?</b><br>Tell me what you\u2019re trying to do and I\u2019ll pull it up.</p>' +
-      '<div class="c">' + ["I'm buying", "I own a home", "I'm investing", "I have a question"].map(function (t) { return '<button type="button">' + t + "</button>"; }).join("") + '</div><button type="button" class="w">Type what you\u2019re trying to do\u2026</button>');
+  /* The hello (David 2027-01-01: "reveal the button, open the options and then hide it", one clean motion). The button slides in,
+     grows into a small card, and after about 6 seconds fully open folds back into the button. The clock waits while the mouse or keyboard is on it
+     or the tab is in the background. Tapping it opens the chat, which stays. It never takes the cursor.
+     Calculator list: the first time someone comes, with four things to tap. Other pages: one line, once a visit. Never on a single calculator. */
+  function size(w, h) { hint.style.width = w + "px"; hint.style.height = h + "px"; }
+  function endHint(now) {
+    if (!hint) return;
+    var h = hint, held = h.contains(document.activeElement); btn.classList.add("tuck");
+    // The real button comes back underneath first, so nothing blinks
+    var done = function () { btn.classList.remove("under"); setTimeout(function () { h.remove(); }, now || calm ? 0 : 300); if (held && !isOpen) btn.focus({ preventScroll: true }); };
+    if (now || calm) { hint = null; done(); return; }
+    // Fold into the button at the size it has now (on phones the small "Ask")
+    var r = btn.getBoundingClientRect(), lab = h.querySelector(".lab");
+    lab.innerHTML = btn.innerHTML.replace(/<span class="(l|s)">(.*?)<\/span>/g, function (m0, k, t) { return (getComputedStyle(btn.querySelector("." + k)).display === "none") ? "" : "<span>" + t + "</span>"; });
+    lab.style.width = r.width - 3 + "px"; lab.style.height = r.height - 3 + "px";
+    size(r.width, r.height); h.classList.remove("on"); hint = null; setTimeout(done, 560);
+  }
+  function grow(list) {
+    var r = btn.getBoundingClientRect(), W = Math.min(list ? 384 : 310, window.innerWidth - 32);
+    if (window.innerWidth < 600 && list) W = window.innerWidth - 32; // phones: edge to edge, so it never leaves half-covered words beside it
+    hint = el("div", "tmcsc tmcsc-peek", '<div class="lab" aria-hidden="true"><i>\u2726</i><span>' + LABEL + '</span></div><div class="in"><button type="button" class="t"><i aria-hidden="true">\u2726</i>' +
+      (list ? "What are you trying to do?" : "Have a question? I can answer it or pull up the right calculator.") + "</button>" +
+      (list ? '<div class="c">' + ["See what I can afford", "Rent or buy?", "Use my equity", "Something else"].map(function (t) { return '<button type="button">' + t + "</button>"; }).join("") + "</div>" : "") +
+      '<button type="button" class="x" aria-label="Close">\u00d7</button></div>');
     hint.setAttribute("role", "region"); hint.setAttribute("aria-label", "Help choosing a calculator");
-    hint.addEventListener("click", function (e) {
+    var h = hint, inner = h.querySelector(".in"), lab = h.querySelector(".lab");
+    inner.style.width = W - 3 + "px"; lab.style.width = r.width - 3 + "px"; lab.style.height = r.height - 3 + "px"; size(r.width, r.height);
+    h.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (!b) return;
-      if (!b.classList.contains("x")) { picked = b.parentNode.className === "c" ? b.textContent : ""; open(); }
-      endHint();
+      if (b.classList.contains("x")) { endHint(); return; }
+      picked = b.parentNode.className === "c" ? b.textContent : ""; endHint(true); open();
     });
-    var from = window.pageYOffset, h = hint;
-    window.addEventListener("scroll", function gone() { if (hint !== h) return window.removeEventListener("scroll", gone); if (Math.abs(window.pageYOffset - from) > window.innerHeight * 0.8) endHint(); }, { passive: true });
-    document.body.appendChild(hint); void hint.offsetWidth; hint.classList.add("on");
-    var over = false;
+    document.body.appendChild(h); btn.classList.add("under"); void h.offsetWidth;
+    h.classList.add("on"); size(W, inner.offsetHeight + 3);
+    var over = false, left = 6500, from = window.pageYOffset;
     h.addEventListener("pointerenter", function (e) { over = e.pointerType === "mouse"; }); h.addEventListener("pointerleave", function () { over = false; });
-    var left = 10000, tick = setInterval(function () {
+    window.addEventListener("scroll", function gone() { if (hint !== h) return window.removeEventListener("scroll", gone); if (Math.abs(window.pageYOffset - from) > window.innerHeight * 0.8) endHint(); }, { passive: true });
+    var tick = setInterval(function () {
       if (hint !== h) { clearInterval(tick); return; }
       if (document.hidden) return;
       if (h.matches(":focus-within") || over) { left = Math.max(left, 3000); return; }
       if ((left -= 250) <= 0) endHint();
     }, 250);
   }
-  // On other pages: a short hello once a visit; never on a single calculator
   function hello() {
-    var key = "tmcScHello";
     if (askSeen) { waiting = true; return; } // the home page: say hello once the Ask box is out of view
-    if (at === "list" && !isOpen && !btn.classList.contains("away")) {
-      var seen = null; try { seen = localStorage.getItem("tmcScPeek"); localStorage.setItem("tmcScPeek", "1"); } catch (e) { seen = ss.get("tmcScPeek"); ss.set("tmcScPeek", "1"); }
-      if (!seen || (me && me.hasAttribute("data-always-peek"))) { peek(); return; } // data-always-peek: the preview page
-      btn.classList.add("tuck"); return;
-    }
-    if (at === "calc" || ss.get(key) || isOpen || btn.classList.contains("away")) { btn.classList.add("tuck"); return; }
-    ss.set(key, "1");
-    hint = el("div", "tmcsc tmcsc-hint", '<button type="button" class="t">' + HINT + '</button><button type="button" class="x" aria-label="Dismiss">\u00d7</button>');
-    hint.querySelector(".t").addEventListener("click", function () { endHint(); open(); });
-    hint.querySelector(".x").addEventListener("click", endHint);
-    document.body.appendChild(hint); void hint.offsetWidth; hint.classList.add("on"); btn.classList.add("glow");
-    setTimeout(endHint, 10000);
+    var list = at === "list", key = list ? "tmcScPeek" : "tmcScHello", seen = null;
+    if (at === "calc" || isOpen || btn.classList.contains("away")) { btn.classList.add("tuck"); return; }
+    try { var st = list ? localStorage : sessionStorage; seen = st.getItem(key); st.setItem(key, "1"); } catch (e) {}
+    if (seen && !(me && me.hasAttribute("data-always-peek"))) { btn.classList.add("tuck"); return; } // data-always-peek: the preview page
+    grow(list);
   }
 
   function start() {
@@ -150,7 +158,13 @@
     var css = document.createElement("style"); css.textContent = CSS; document.head.appendChild(css);
     btn = el("button", "tmcsc tmcsc-btn", '<i aria-hidden="true">\u2726</i><span class="l">' + LABEL + '</span><span class="s">Ask</span>');
     btn.type = "button"; btn.setAttribute("aria-label", at === "list" ? "Help me find the right calculator" : "Ask us a question or find a calculator"); btn.setAttribute("aria-haspopup", "dialog"); btn.setAttribute("aria-expanded", "false");
-    btn.addEventListener("click", open); document.body.appendChild(btn);
+    btn.addEventListener("click", open);
+    // Seen the hello already, or a single calculator: the small button from the start
+    var seen = at === "calc"; try { seen = seen || (at === "list" ? localStorage.getItem("tmcScPeek") : sessionStorage.getItem("tmcScHello")); } catch (e) {}
+    if (seen && !(me && me.hasAttribute("data-always-peek"))) btn.classList.add("tuck");
+    if (!calm) btn.classList.add("pre", "slide");
+    document.body.appendChild(btn);
+    setTimeout(function () { btn.classList.remove("pre"); setTimeout(function () { btn.classList.remove("slide"); }, 700); }, 700);
     // The footer holds the license and Equal Housing lines: the button steps aside once the footer reaches it
     var foot = document.querySelector("footer.site-footer") || document.querySelector("body > footer") || document.querySelector("footer");
     if (foot && "IntersectionObserver" in window) new IntersectionObserver(function (es) { footSeen = es[es.length - 1].isIntersecting; away(); }, { rootMargin: "0px 0px -72px 0px" }).observe(foot);
@@ -160,7 +174,7 @@
       askSeen = true; btn.classList.add("away");
       new IntersectionObserver(function (es) { var r = es[es.length - 1]; askSeen = r.isIntersecting || r.boundingClientRect.top > 0; away(); }).observe(ask);
     }
-    setTimeout(hello, 1800);
+    setTimeout(hello, 1900);
   }
   window.addEventListener("message", function (e) {
     var d = e.data; if (e.origin !== new URL(base, location.href).origin || !d || typeof d !== "object") return;

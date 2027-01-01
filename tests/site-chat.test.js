@@ -36,21 +36,21 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
   const box = (p) => p.locator(".tmcsc-box"), btn = (p) => p.locator(".tmcsc-btn");
   await Promise.all([["computer", { viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 }], ["phone", { viewport: { width: 390, height: 760 }, screen: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: SHOTS ? 3 : 1 }]].map(async ([name, opts]) => {
     const { ctx, page, calls, checks, errs, chat, shot } = await open(opts), phone = name === "phone";
-    await page.goto(W + "/calculators/"); await page.waitForSelector(".tmcsc-hint.on"); await page.waitForTimeout(700); await shot(name + "-1-button");
+    await page.goto(W + "/calculators/"); await page.waitForSelector(".tmcsc-peek.on"); await page.waitForTimeout(700); await shot(name + "-1-button");
     ok(await page.locator("iframe").count() === 0, `${name}: the chat isn't loaded until it's opened`);
-    const pk = page.locator(".tmcsc-hint.peek"), pb = await pk.boundingBox(), vp = page.viewportSize();
-    ok(pb.x >= 0 && pb.x + pb.width <= vp.width && pb.height < 260, `${name}: first visit to the list opens a little by itself (${Math.round(pb.width)}x${Math.round(pb.height)})`);
+    const pk = page.locator(".tmcsc-peek"), pb = await pk.boundingBox(), vp = page.viewportSize();
+    ok(pb.x >= 0 && pb.x + pb.width <= vp.width && pb.height < 190, `${name}: first visit to the list opens a little by itself (${Math.round(pb.width)}x${Math.round(pb.height)})`);
     ok(await page.evaluate(() => document.activeElement === document.body), `${name}: and doesn't take the cursor`);
     // Closes back down by itself (a second page, so the rest carries on); stays while the mouse is on it
     const p2 = await (await browser.newContext(opts)).newPage(); await p2.setContent(`<body style="height:3000px"></body>`);
     const src = fs.readFileSync(path.join(ROOT, "site-chat.js"), "utf8").replace("document.currentScript", '{getAttribute:function(k){return k==="data-at"?"list":null},hasAttribute:function(){return true}}');
-    await p2.evaluate(src); await p2.waitForSelector(".tmcsc-hint.peek.on"); const t0 = Date.now();
-    if (!phone) { await p2.hover(".tmcsc-hint.peek p"); await p2.waitForTimeout(11500); ok(await p2.locator(".peek.on").count() === 1, `${name}: stays open while the mouse is on it`); await p2.mouse.move(5, 5); }
-    await p2.waitForSelector(".peek", { state: "detached", timeout: 13000 }); ok(phone ? Date.now() - t0 > 9000 : true, `${name}: closes back down by itself after ${Math.round((Date.now() - t0) / 1000)} s`); ok(await p2.locator(".tmcsc-btn").isVisible(), `${name}: and the button stays`); await p2.context().close();
-    await page.evaluate(() => localStorage.removeItem("tmcScPeek")); await page.reload(); await page.waitForSelector(".tmcsc-hint.peek.on");
-    await pk.locator("button", { hasText: "I own a home" }).click(); await chat.locator(".chips button", { hasText: "Pay off debt" }).waitFor(); ok(true, `${name}: a choice tapped there is answered as the chat opens`);
+    await p2.evaluate(src); await p2.waitForSelector(".tmcsc-peek.on"); const t0 = Date.now();
+    if (!phone) { await p2.hover(".tmcsc-peek .t"); await p2.waitForTimeout(11500); ok(await p2.locator(".tmcsc-peek.on").count() === 1, `${name}: stays open while the mouse is on it`); await p2.mouse.move(5, 5); }
+    await p2.waitForSelector(".tmcsc-peek", { state: "detached", timeout: 13000 }); ok(phone ? Date.now() - t0 > 5800 : true, `${name}: closes back down by itself after ${Math.round((Date.now() - t0) / 1000)} s`); ok(await p2.locator(".tmcsc-btn").isVisible(), `${name}: and the button stays`); await p2.context().close();
+    await page.evaluate(() => localStorage.removeItem("tmcScPeek")); await page.reload(); await page.waitForSelector(".tmcsc-peek.on");
+    await pk.locator("button", { hasText: "Use my equity" }).click(); await chat.locator("a.fcard", { hasText: "HELOC" }).waitFor(); ok(true, `${name}: a choice tapped there is answered as the chat opens`);
     await chat.locator("#fOver").click(); await chat.locator(".chips button", { hasText: "I'm buying" }).waitFor(); await chat.locator("#fullX").click(); await page.waitForTimeout(200);
-    await page.reload(); await page.waitForTimeout(2500); ok(await page.locator(".tmcsc-hint").count() === 0, `${name}: only the first time`);
+    await page.reload(); await page.waitForTimeout(2500); ok(await page.locator(".tmcsc-peek").count() === 0, `${name}: only the first time`);
     await page.evaluate(() => scrollTo(0, 300)); await btn(page).click(); await chat.locator(".chips button").first().waitFor(); await page.waitForTimeout(600); await shot(name + "-2-open");
     const b = await box(page).boundingBox();
     ok(phone ? b.width === 390 && b.height === 760 : b.width === 400 && b.x + b.width <= 1280 && b.y >= 0, `${name}: window size ${Math.round(b.width)}x${Math.round(b.height)}`);
@@ -60,7 +60,7 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
     await chat.locator("#in").fill("I want to remodel my kitchen"); await chat.locator("#send").click(); await chat.locator("a.fcard").waitFor(); await page.waitForTimeout(400); await shot(name + "-3-found");
     ok(calls.length === 0, `${name}: found with no AI call`); ok(!checks(), `${name}: and no "I'm human" check`);
     await chat.locator("a.fcard").click(); await page.waitForURL(W + "/calculators/renovation-keep-or-replace/"); ok(true, `${name}: opens in the main window, nothing typed in the address`);
-    await page.waitForSelector(".tmcsc-btn"); await page.waitForTimeout(2200); ok(await page.locator(".tmcsc-hint").count() === 0, `${name}: no pop-up on a single calculator`);
+    await page.waitForSelector(".tmcsc-btn"); await page.waitForTimeout(2200); ok(await page.locator(".tmcsc-peek").count() === 0, `${name}: no pop-up on a single calculator`);
     await btn(page).click(); await chat.locator("a.fcard.here").waitFor(); ok(/remodel my kitchen/.test(await chat.locator("#log").innerText()), `${name}: the conversation is still there`); ok(await chat.locator("#in").inputValue() === "", `${name}: the typing box starts empty`); await page.waitForTimeout(400); await shot(name + "-4-on-calculator");
     await chat.locator("a.fcard.here").click(); await page.waitForTimeout(200); ok(!(await box(page).isVisible()) && /renovation/.test(page.url()), `${name}: tapping the one you're on just closes the chat`);
     // Stays until Start over; a question goes to the AI; its calculator button opens in the main window with no numbers in the address
