@@ -16,7 +16,7 @@
   var at = (me && me.getAttribute("data-at")) || (m ? (m[1] ? "calc" : "list") : "site"), on = m && m[1] || "";
   var base = me && me.getAttribute("data-base") || FROM; // data-base: tests only
   if (/^\/ask(\/|$)/.test(path)) return;
-  var LOOK = !!(me && me.getAttribute("data-look") === "site"), SHELL = LOOK ? "#1B2A3A" : "#fff"; // data-look: the redesigned open chat, in the preview until David says yes
+  var LOOK = !(me && me.getAttribute("data-look") === "old"), SHELL = LOOK ? "#1B2A3A" : "#fff"; // the open chat in the website's style, for everyone since David's yes (2027-01-01); data-look="old" shows the first version
   var LABEL = at === "list" ? "Which calculator?" : "Ask us";
   // Our one-line house (as in the logo) inside a chat bubble, so it reads as "talk to us" and not "home page"
   var SYM = '<svg class="sy" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3C10.800 3 2.500 10.200 2.500 19.500c0 5.300 2.700 9.800 7 12.800L8 41l9.300-5.400c1.500.300 3.100.400 4.700.400 11.200 0 19.500-7.200 19.500-16.500S33.200 3 22 3Z" stroke="#fff" stroke-width="2.300"/><path d="M11.500 19.500 22 10l3.800 3.400V10.500h3.400v6l3.300 3M14.700 17v11.200h14.600V17" stroke="#3CC0C1" stroke-width="2.300"/><rect x="19.500" y="18.800" width="5" height="5" rx=".6" fill="#3CC0C1"/></svg>';
@@ -133,7 +133,7 @@
     var r = btn.getBoundingClientRect(), W = Math.min(list ? 384 : 310, window.innerWidth - 32);
     if (window.innerWidth < 600 && list) W = window.innerWidth - 32; // phones: edge to edge, so it never leaves half-covered words beside it
     hint = el("div", "tmcsc tmcsc-peek", '<div class="lab' + (list ? ' w' : '') + '" aria-hidden="true">' + SYM + (list ? "<span>" + LABEL + "</span>" : "") + '</div><div class="in"><button type="button" class="t">' + SYM + "<span>" +
-      (list ? "What are you trying to do?" : "Have a question? I can answer it or pull up the right calculator.") + "</span></button>" +
+      (list ? "What are you trying to do?" : "Have a question? Tap here and ask us.") + "</span></button>" +
       (list ? '<div class="c">' + ["See what I can afford", "Rent or buy?", "Use my equity", "Something else"].map(function (t) { return '<button type="button">' + t + "</button>"; }).join("") + "</div>" : "") +
       '<button type="button" class="x" aria-label="Close">\u00d7</button></div>');
     hint.setAttribute("role", "region"); hint.setAttribute("aria-label", "Help choosing a calculator");
@@ -169,7 +169,7 @@
     if (document.body.hasAttribute("data-no-site-chat")) return;
     var css = document.createElement("style"); css.textContent = CSS; document.head.appendChild(css);
     btn = el("button", "tmcsc tmcsc-btn " + (at === "list" ? "list" : "sym"), SYM + '<span class="l">' + LABEL + "</span>");
-    btn.type = "button"; btn.setAttribute("aria-label", at === "list" ? "Help me find the right calculator" : "Ask us a question or find a calculator"); btn.setAttribute("aria-haspopup", "dialog"); btn.setAttribute("aria-expanded", "false");
+    btn.type = "button"; btn.setAttribute("aria-label", at === "list" ? "Help me find the right calculator" : "Ask us a question"); btn.setAttribute("aria-haspopup", "dialog"); btn.setAttribute("aria-expanded", "false");
     btn.addEventListener("click", open);
     // Seen the hello already, or a single calculator: the small button from the start
     var seen = at === "calc"; try { seen = seen || (at === "list" ? localStorage.getItem("tmcScPeek") : sessionStorage.getItem("tmcScHello")); } catch (e) {}
