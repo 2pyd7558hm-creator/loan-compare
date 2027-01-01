@@ -276,7 +276,7 @@ html.site .msg.t { background: #fff; color: #55606a; border: 1px solid #e6ded1 }
 html.site .msg.a.q.join { margin-left: 0 } html.site .msg.a.q.join::before, html.site .msg.a.q.join .qk { display: none }
 html.site .chips { gap: 8px; margin-top: 12px }
 html.site .chips button { min-height: 44px; padding: 8px 17px; font-size: 16px; line-height: 1.2; background: #fff; border: 1.5px solid #1b2a3a; color: #1b2a3a } @media (hover: hover) { html.site .chips button:hover { background: #1b2a3a; color: #fff } } html.site .chips button:active { background: #e6f7f7; color: #1b2a3a }
-html.site .msg.a.q.greet { background: none; border: 0; padding: 0; max-width: 100% } html.site .greet .qt { display: block; font: 500 25px/1.28 Lora, Georgia, serif } html.site .greet .sub { display: block; margin-top: 6px; font-size: 17px; line-height: 1.5; font-weight: 400; color: #55606a } html.site .greet .chips { margin-top: 16px } html.site .msg.greet.done { opacity: 1 }
+html.site .msg.a.q { font-weight: 400 } html.site .msg.a.q.greet { background: none; border: 0; padding: 0; max-width: 100% } html.site .greet .qt { display: block; font: 500 25px/1.28 Lora, Georgia, serif } html.site .greet .sub { display: block; margin-top: 6px; font-size: 17px; line-height: 1.5; font-weight: 400; color: #55606a } html.site .greet .chips { margin-top: 16px } html.site .msg.greet.done { opacity: 1 }
 html.site .rec { background: #fff; border: 1px solid #e6ded1; border-left: 4px solid #3cc0c1; border-radius: 16px }
 html.site a.fcard { background: #fff; border: 1px solid #e6ded1; border-radius: 16px; padding: 15px 16px; box-shadow: none; gap: 4px } html.site a.fcard b { font-size: 18px } html.site a.fcard span { font-size: 16px; color: #55606a }
 html.site a.fcard i { justify-self: start; margin-top: 10px; padding: 10px 18px; border-radius: 999px; background: #3cc0c1; color: #1b2a3a; font-size: 16px; font-weight: 600 } html.site a.fcard i span { color: inherit } html.site a.fcard.here i { background: none; padding: 0; color: #236f70 }
@@ -495,7 +495,7 @@ function tStepsFor(text) {
   let mid = tSteps(t); if (!mid.length) mid = tSteps(t + " \n" + lastQ());
   // A short reply with no question mark is an answer to our question: "Got it…", not "Good question…"
   const answer = !/\?/.test(t) && t.split(/\s+/).length <= 6 && !/^(what|how|can|do|does|is|are|should|will|why|when|which|who)\b/i.test(t);
-  if (answer && log.some((m) => m.ai)) return [{ t: tPick(T_OPEN_A, "open"), ms: 1300 }, { t: "Adding that to what you told me…", ms: 1800 }, { t: tPick(T_END, "end"), ms: 0 }];
+  if (answer && log.some((m) => m.ai)) return [{ t: "", ms: 3500 }, { t: "One moment…", ms: 0 }]; // just the dots, like someone typing (David 2027-01-01)
   const steps = [{ t: tPick(answer ? T_OPEN_A : T_OPEN_Q, "open"), ms: 1300 }, ...mid.map((x) => ({ t: x, ms: 1800 }))];
   if (tInvestors && mid.some((x) => T_PROGRAM.test(x))) steps.push({ count: tInvestors, ms: Math.min(3200, Math.max(1600, tInvestors * 70)) + 900 });
   if (!mid.length) steps.push({ t: answer ? "Looking at what's next…" : "Looking at our programs…", ms: 1800 });
@@ -541,7 +541,7 @@ const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.re
 function draw() {
   const el = $("log");
   el.innerHTML = drawMsgs([FIND_AT ? { who: "a", text: HELLO_FIND[FIND_AT], msg: "", q: HELLO_FIND[FIND_AT], quick: openPicks() } : embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
-  if (SITE_LOOK) { const g = el.querySelector(".msg"), t = g.querySelector(".qt"), w = OPENING ? [OPENING.h, OPENING.s] : GREET[FIND_AT]; g.classList.add("greet"); if (t) { t.textContent = w[0]; t.insertAdjacentHTML("afterend", `<span class="sub">${escH(w[1])}</span>`); } else g.innerHTML = `<span class="qt">${escH(w[0])}</span>`; }
+  if (SITE_LOOK) { const g = el.querySelector(".msg"), t = g.querySelector(".qt"), w = OPENING ? [OPENING.h, OPENING.s] : GREET[FIND_AT]; g.classList.add("greet"); if (t) { t.textContent = w[0]; if (!log.length) t.insertAdjacentHTML("afterend", `<span class="sub">${escH(w[1])}</span>`); } else g.innerHTML = `<span class="qt">${escH(w[0])}</span>`; }
   const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? (isFull && phoneSized() ? "Type your answer" : "Type your answer, or tap one above") : (log[log.length - 1] || {}).soft ? "Type your answer" : ($("in").dataset.ph || $("in").placeholder);
   $("f").classList.toggle("has", !!$("in").value.trim());
   keepInView(); requestAnimationFrame(() => { sizeLog(); keepInView(); holdFloor(); });
@@ -769,7 +769,9 @@ async function turn(text, opts) {
     profile = { ...p, first_name: name ? "(known)" : "" };
     lastRes = d; lastLic = String(d.licensing || "");
     const calc = d.ended || d.scope === "small_talk" ? null : calcPick(o.note || text, d.suggest_calc);
-    log.push(followReady({ who: "a", ai: true, text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies, ...(calc ? { calc } : {}) })); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
+    // One offer at a time: with Stephanie's question, the calculator waits for "Not yet"
+    const offer = STEPH_OFFER.test(d.question || "") && STEPH_ASKS.test(d.question || ""); calcLater = offer ? calc : null; if (offer && calc) calcOffered.delete(calc.kind);
+    log.push(followReady({ who: "a", ai: true, text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies, ...(calc && !offer ? { calc } : {}) })); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
     // The form opens only after the borrower says yes (or shares contact details), a moment after the reply, so it reads as the next step
     if (d.ended) closeChat();
     return d;
@@ -808,7 +810,7 @@ $("f").addEventListener("submit", (e) => {
   // still gets its ready-made card, with no AI (David 2026-12-13: "should have been quick and not run through AI")
   if (starterCardQ && v === starterCardQ && !log.length) { const c = cardFor(v); starterCardQ = ""; if (c) { $("in").value = ""; counter(); showCard(v, c); return; } }
   if (softAnswer(v)) { $("in").value = ""; counter(); return; }
-  if (followAnswer(v, false)) { $("in").value = ""; counter(); return; }
+  if (followAnswer(v, false) || openGoal(v)) { $("in").value = ""; counter(); return; }
   if (FIND_AT) { $("in").value = ""; if (findAnswer(v)) { counter(); return; } $("in").value = v; if (TURNSTILE_SITE_KEY && !verified && !tsToken) { $("in").value = ""; counter(); aiTurn(v, null); return; } }
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) { tsWaitSince = 0; tsWait(); tsShowBox(); say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
@@ -953,11 +955,11 @@ function calcFacts() {
 function intakeSkip() {
   const facts = { ...textFacts(), ...calcFacts() }, steps = INTAKE[intake.path].steps;
   for (const [k, v] of Object.entries(facts)) if (!(k in intake.set)) intake.set[k] = v;
-  while (intake.i < steps.length && ((steps[intake.i].field && steps[intake.i].field in intake.set) || (steps[intake.i].skip && steps[intake.i].skip(intake.set)) || (intake.f && followKnown(steps[intake.i].topic)))) intake.i++;
+  while (intake.i < steps.length && ((steps[intake.i].field && steps[intake.i].field in intake.set) || (steps[intake.i].skip && steps[intake.i].skip(intake.set)) || (intake.f && steps[intake.i].topic && followKnown(steps[intake.i].topic)))) intake.i++;
 }
 const DPA_ASK = /down payment (help|assistance)|\bchfa\b|\bmma\b|metro ?dpa|metro down payment assistance|metro mortgage assistance|first-time home ?buyer program/i;
 const INTAKE = {
-  "buy a home": { msg: "Exciting! We can help with that.", steps: [
+  "buy a home": { msg: "We'd love to help with that.", steps: [
     { topic: "first", field: "first_time_buyer", q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
       take: pick({ "My first home": ["I'm buying my first home.", { goal: "buy_first_home", first_time_buyer: 1 }], "I've bought before": ["I'm buying a home, and I've bought before.", { goal: "buy_home", first_time_buyer: 0 }] }) },
     Q_STATE,
@@ -1154,6 +1156,7 @@ function followAck(topic, set) {
   if (topic === "career") return "Great, thanks.";
   return ["Got it.", "Thanks, that helps.", "Okay, good to know."][(intake ? intake.n || 0 : 0) % 3];
 }
+let calcLater = null;
 const FOLLOW_MAX = 4; // this many of our questions in a row, then the AI weighs it all
 const STEPH_OFFER = /\b(Stephanie|teammate)\b/, STEPH_ASKS = /^(so,? |and )?(would you like|want|do you want|should|shall|can|could|how about|ready|are you ready)\b/i;
 const stephOffered = () => log.some((m) => m.who === "a" && STEPH_OFFER.test(askedQ(m)));
@@ -1163,8 +1166,9 @@ function followNext(topic, set) {
   // Outside Colorado, the AI says who can help there before anything else is asked
   if (set.state && set.state !== "CO") { intakeToAI(null); return; }
   if (intake.path === "doctor loan" && /^(under_580|580_619|620_679)$/.test(intake.set.credit)) intake.path = "buy a home";
-  intake.i = 0; intakeSkip();
-  if (n < FOLLOW_MAX && intake.i < INTAKE[intake.path].steps.length) { intake.n = n + 1; intakeAsk(undefined, ack); return; }
+  if (intake.full) intake.i++; else intake.i = 0;
+  intakeSkip();
+  if ((intake.full || n < FOLLOW_MAX) && intake.i < INTAKE[intake.path].steps.length) { intake.n = n + 1; intakeAsk(undefined, ack); return; }
   // The AI already weighed the basics and this was its last detail: the next step is Stephanie, offered once
   const p = { ...profile, ...intake.set };
   if (!n && p.state === "CO" && p.credit && p.credit !== "unknown" && (followKnown("price") || followKnown("value")) && log.filter((m) => m.ai).length > 1 && !leadSent && !p.contact_given && !stephOffered()) {
@@ -1189,7 +1193,7 @@ function followAnswer(t, tapped) {
       log.push({ who: "a", text: mate ? "Great! Fill in the short form below and we'll connect you with a teammate licensed in your state." : "Great! Fill in the short form below and Stephanie will reach out. Or call or text her at (303) 931-6776." });
       draw(); openLead(true); return true;
     }
-    if (no) { log.push({ who: "u", text, raw: text }); const k = "What else would you like to know?"; log.push({ who: "a", text: "No problem at all. " + k, msg: "No problem at all.", q: k }); draw(); return true; }
+    if (no) { log.push({ who: "u", text, raw: text }); const c = calcLater, k = "What else would you like to know?", m2 = c ? "No problem at all. You can also run the numbers yourself whenever you like." : "No problem at all."; calcLater = null; if (c) calcOffered.add(c.kind); log.push({ who: "a", text: m2 + " " + k, msg: m2, q: k, ...(c ? { calc: c } : {}) }); draw(); return true; }
     return false;
   }
   const topic = followTopic(q), st = topic && FOLLOW_STEPS[topic], path = st ? followPath(topic) : "";
@@ -1205,6 +1209,35 @@ function followAnswer(t, tapped) {
   if (got.again) { intakeAsk(got.again); return true; }
   intake.said.push(scrub(got.say)); Object.assign(intake.set, got.set || {});
   followNext(topic, got.set || {}); return true;
+}
+/* ---- A goal in their own words (David 2027-01-01: "I'm thinking about buying in the spring" sat through the AI, "should've been a
+   pretty quick answer"). A short opener with one clear goal starts that goal's quick questions at once, like its button, and keeps
+   what they said (when, where, numbers). Questions, and anything with more going on, still go to the AI. */
+const OPEN_GOALS = [["refinance", /\brefinanc\w*|\brefi\b/i], ["pay off debt", /\b(pay(ing)? off|consolidat\w*)\b.*\b(debts?|credit cards?)\b/i], ["tap my home's equity", /\b(use|using|tap|tapping|pull|pulling|access)\b.*\bequity\b/i],
+  ["buy a home", /\b(buy|buying|purchas(e|ing))\b|\b(house|home)[- ]hunting\b|\blooking for (a|our|my)( first| next)? (house|home|place|condo)\b/i]];
+const OPEN_NOT = /\b(fha|va|usda|conventional|jumbo|dscr|heloc|physician|doctor|dentist|self[- ]?employed|1099|veteran|military|investment|rental|airbnb|land|lot|build(ing)?|manufactured|mobile|sell(ing)?|buy(ing)? (out|down)|points|score|credit score|late|denied|declined|afraid|scared|worried|nervous|afford|rates?|assistance|grant|parents?|friend|son|daughter)\b/i;
+const OPEN_WHEN = /\b(?:(?:in|this|next|by|around|before) )?(?:the )?(?:early |late )?(?:spring|summer|fall|autumn|winter)\b|\bnext year\b|\b(?:in|within) (?:about |a )?(?:couple(?: of)?|few|\d+|two|three|six) (?:months?|years?)\b|\b(?:in|by|this|next) (?:january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
+function openGoal(t) {
+  const s = String(t).trim();
+  if (log.length || intake || !s || /\?/.test(s) || s.split(/\s+/).length > 16 || /^(what|how|can|could|do|does|is|are|should|would|will|why|when|which|who|tell|explain)\b/i.test(s)) return false;
+  if (FOLLOW_NOT.test(s) || OPEN_NOT.test(s) || /\b(not|don't|don’t|never)\b/i.test(s)) return false;
+  const hits = OPEN_GOALS.filter((g) => g[1].test(s)); if (hits.length !== 1) return false;
+  const path = hits[0][0], when = (s.match(OPEN_WHEN) || [""])[0].trim().toLowerCase().replace(/\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/, (m) => m[0].toUpperCase() + m.slice(1)), at = s.match(new RegExp("\\bin (" + T_STATES + ")\\b", "i")), st = at && stateOf(at[1]);
+  if (st && st.code !== "CO") return false; // the AI says who can help there
+  log.push({ who: "u", text: s, raw: s, scr: true });
+  intake = { path, i: 0, said: [scrub(s).replace(/[.!]*$/, ".")], set: { ...(path === "buy a home" ? { goal: "buy_home" } : {}), ...(st ? { state: "CO" } : {}), ...(when ? { timeline: when.slice(0, 40) } : {}) }, f: 1, full: 1 };
+  const soon = when && !/\bthis winter\b/.test(when) && path === "buy a home";
+  intakeSkip(); intakeAsk(undefined, soon ? `${/^(in|this|next|by|around|before|within)\b/.test(when) ? when[0].toUpperCase() + when.slice(1) : "In the " + when.replace(/^the /, "")}, got it. That gives you some time to get ready.` : INTAKE[path].msg);
+  return true;
+}
+// "Buy a home", "Refinance"... tapped under the AI's question, in the middle of a chat: the same quick questions, without starting over
+function goalTap(t) {
+  const key = String(t).trim().toLowerCase(), last = log[log.length - 1];
+  if (!last || last.who !== "a" || !last.ai || !(last.quick || []).includes(t) || !INTAKE[key] || !INTAKE[key].steps.length || ["doctor loan", "self-employed loan", "rental loan"].includes(key)) return false;
+  log.push({ who: "u", text: t, raw: t, scr: true });
+  intake = { path: key, i: 0, said: [], set: Object.fromEntries(Object.entries({ state: profile.state }).filter((x) => x[1])), f: 1, full: 1 };
+  intakeSkip(); if (intake.i >= INTAKE[key].steps.length) { intakeToAI(null); return true; }
+  intakeAsk(undefined, "Sure, happy to."); return true;
 }
 // An AI turn, once the "I'm human" check allows. shown = text to show as their message (null when it's already on screen)
 function aiTurn(shown, note) {
@@ -1231,6 +1264,7 @@ function sendChip(t) {
   if (busy || ended) return;
   if (!log.length && openPick(t)) return;
   if (intake ? intakeAnswer(t) : followAnswer(t, true)) return;
+  if (goalTap(t)) return;
   if (findAnswer(t)) return;
   const key = String(t).trim().toLowerCase();
   // Every greeting button starts its quick questions right away, with no wait for the AI (David 2026-12-10)
@@ -1238,7 +1272,7 @@ function sendChip(t) {
     const path = INTAKE[key];
     log.push({ who: "u", text: t, raw: t, scr: !!path.steps.length });
     if (!path.steps.length) { log.push({ who: "a", text: path.q, msg: "", q: path.q }); draw(); try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } return; }
-    intake = { path: key, i: 0, said: [], set: {} };
+    intake = { path: key, i: 0, said: [], set: {}, f: 1, full: 1 };
     intakeSkip(); if (intake.i >= path.steps.length) { intakeToAI(null); return; }
     intakeAsk();
     return;
@@ -1257,7 +1291,7 @@ function openPick(t) {
   if (to.calc) { findShow(p[0], [to.calc], true); return true; }
   if (to.start) {
     log.push({ who: "u", text: p[0], raw: p[0], scr: true });
-    intake = { path: to.start, i: 0, said: [], set: OPENING.co ? { state: "CO" } : {} };
+    intake = { path: to.start, i: 0, said: [], set: OPENING.co ? { state: "CO" } : {}, f: 1, full: 1 };
     intakeSkip(); if (intake.i >= INTAKE[to.start].steps.length) { intakeToAI(null); return true; }
     intakeAsk(); return true;
   }
@@ -1314,7 +1348,7 @@ function cardChip(t) {
   // A region card's choice (Colorado page, David 2026-12-13): start that path, with the area and their pick as what they said
   if (ch && ch.path) {
     const asked = [...log].reverse().find((m) => m.who === "u" && !m.scr);
-    intake = { path: ch.path, i: 0, said: [[asked ? scrub(asked.raw || asked.text) : "", ch.say].join(" ").trim()], set: { state: "CO", ...(ch.set || {}) } };
+    intake = { path: ch.path, i: 0, said: [[asked ? scrub(asked.raw || asked.text) : "", ch.say].join(" ").trim()], set: { state: "CO", ...(ch.set || {}) }, f: 1, full: 1 };
     intakeSkip(); if (intake.i >= INTAKE[ch.path].steps.length) { intakeToAI(null); return true; }
     intakeAsk(undefined, "Great, a few quick questions.");
     return true;
@@ -1322,7 +1356,7 @@ function cardChip(t) {
   if (g && !ch) {
     // What they asked rides along with their answers, so the AI's first reply knows why they're here
     const asked = [...log].reverse().find((m) => m.who === "u" && !m.scr);
-    intake = { path: g.path, i: 0, said: asked ? [scrub(asked.raw || asked.text)] : [], set: {} };
+    intake = { path: g.path, i: 0, said: asked ? [scrub(asked.raw || asked.text)] : [], set: {}, f: 1, full: 1 };
     intakeSkip(); if (intake.i >= INTAKE[g.path].steps.length) { intakeToAI(null); return true; }
     intakeAsk(undefined, "Great, a few quick questions.");
     return true;
@@ -1652,7 +1686,7 @@ if (SOLO_FULL || FIND_AT) {
     lastLic = txt(st.lc, 20);
     const ik = st.ik;
     if (ik && typeof ik === "object" && INTAKE[ik.path] && ik.path !== "just a question" && Number.isInteger(ik.i) && ik.i >= 0 && ik.i < INTAKE[ik.path].steps.length && Array.isArray(ik.said))
-      intake = { path: ik.path, i: ik.i, said: ik.said.slice(0, 12).map((x) => txt(x, 200)), ...(ik.f ? { f: 1, n: Number(ik.n) || 0 } : {}), set: ik.set && typeof ik.set === "object" ? Object.fromEntries(Object.entries(ik.set).filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && ["string", "number"].includes(typeof v)).map(([k, v]) => [k, typeof v === "string" ? txt(v, 40) : v])) : {} };
+      intake = { path: ik.path, i: ik.i, said: ik.said.slice(0, 12).map((x) => txt(x, 200)), ...(ik.f ? { f: 1, n: Number(ik.n) || 0, ...(ik.full ? { full: 1 } : {}) } : {}), set: ik.set && typeof ik.set === "object" ? Object.fromEntries(Object.entries(ik.set).filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && ["string", "number"].includes(typeof v)).map(([k, v]) => [k, typeof v === "string" ? txt(v, 40) : v])) : {} };
     if (txt(st.i, 2000)) { $("in").value = txt(st.i, 2000); }
     if (/^https:\/\/([\w-]+\.)*thatmortgagecouple\.(com|pages\.dev)\//.test(txt(st.u, 300))) pageFrom = txt(st.u, 300);
     // The calculator's numbers, when the chat came from inside a calculator (same clean-up as when the calculator sends them)
