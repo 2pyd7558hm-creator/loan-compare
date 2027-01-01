@@ -9,6 +9,7 @@ const LONG = "A HELOC is a credit line on your home that you draw from when you 
 const AI = { kind: "customer", reply: LONG + " Do you own your home now?", message: LONG, question: "Do you own your home now?", quick_replies: ["Yes", "No"], recommendation: { headline: "", details: "" }, profile: {} };
 // Taps are sent by script: the imitated visible part confuses the browser driver's own tapping
 const press = (e) => { if (e.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })) || e.id === "in") e.focus(); e.click(); };
+const SHORT = { ...AI, reply: "Happy to help. What price are you looking at?", message: "Happy to help.", question: "What price are you looking at?", quick_replies: [] };
 let fail = 0; const ok = (c, m) => { if (!c) fail++; console.log(c ? "ok  " : "FAIL", m); };
 const words = "<p style='font:20px sans-serif;color:#b00'>" + "The page behind the chat. ".repeat(400) + "</p>";
 const PAGES = { "/look/": `<body style="background:#f5f0e8">${words}<script src="${C}/site-chat.js" data-look="site"></script>`, "/corner/": `<body>${words}<script src="${C}/site-chat.js"></script>`, "/framed/": `<body>${words.slice(0, 900)}</p><iframe src="${C}/chat.html?embed=1" style="width:100%;height:600px;border:0"></iframe>${words}<script src="${C}/chat-fullscreen.js"></script>` };
@@ -23,7 +24,7 @@ const PAGES = { "/look/": `<body style="background:#f5f0e8">${words}<script src=
       if (u.origin === C) { const f = path.join(ROOT, u.pathname); return fs.existsSync(f) ? r.fulfill({ contentType: TYPES[path.extname(f)], body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); }
       if (u.origin === W) return r.fulfill({ contentType: "text/html", body: `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">` + (PAGES[u.pathname] || "") });
       if (/challenges\.cloudflare/.test(u.host)) return r.fulfill({ contentType: "application/javascript", body: "window.turnstile={render:function(e,o){setTimeout(function(){o.callback('t')},20);return 1},reset:function(){},remove:function(){}};setTimeout(function(){tmcTsLoaded()},0)" });
-      if (/draft-reader/.test(u.pathname)) return setTimeout(() => r.fulfill({ contentType: "application/json", body: JSON.stringify(AI), headers: { "access-control-allow-origin": "*" } }), 400);
+      if (/draft-reader/.test(u.pathname)) return setTimeout(() => r.fulfill({ contentType: "application/json", body: JSON.stringify(/short/.test(JSON.parse(r.request().postData()).note) ? SHORT : AI), headers: { "access-control-allow-origin": "*" } }), 400);
       return r.abort();
     });
     const shot = async (k) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `kb-${n.replace(/\W+/g, "-")}${k}.png`) }); };
@@ -40,7 +41,14 @@ const PAGES = { "/look/": `<body style="background:#f5f0e8">${words}<script src=
     ok(v.log.h >= kb * 0.42, `${n}: room to read while typing: ${v.log.h} of ${kb}`); ok(!v.cta && v.send.bottom <= kb && v.hello, `${n}: call button tucked away, Send in view, greeting not cut off`);
     ok((await Promise.all([2, slide - 3, slide + kb + 4, h - 3].map(behind))).every(Boolean), `${n}: no page showing around the chat`);
     ok(await page.evaluate((c) => [document.documentElement, document.body].every((e) => getComputedStyle(e).backgroundColor === c), p === "/look/" ? "rgb(27, 42, 58)" : "rgb(255, 255, 255)"), `${n}: and the page's own color matches the chat, for the strips iPhones leave`);
-    await chat.locator("#in").fill("what is a heloc?"); await chat.locator("#send").evaluate(press); await page.waitForTimeout(250); v = await look(); ok(!v.typing, `${n}: Send closes the keyboard`);
+    if (p === "/look/") {
+      await chat.locator("#in").fill("short one"); await chat.locator("#send").evaluate(press); await page.waitForTimeout(200); v = await look(); ok(v.typing && !v.cta, `${n}: Send leaves the keyboard open while it thinks`);
+      await chat.locator(".msg.q", { hasText: "What price" }).waitFor({ timeout: 15000 }); await page.waitForTimeout(900); v = await look(); await shot("-1b-short");
+      ok(v.typing && v.h === kb && v.answer >= 0 && await chat.locator(".msg.q.live").evaluate((e) => e.getBoundingClientRect().bottom <= document.querySelector("#log").getBoundingClientRect().bottom + 1), `${n}: a short question to answer keeps it open, all in view`);
+      await chat.locator("#in").fill("I want to remodel my kitchen"); await chat.locator("#send").evaluate(press); await page.waitForTimeout(300); v = await look(); ok(!v.typing, `${n}: a calculator card that does not fit closes it`);
+      await chat.locator("#in").evaluate(press);
+      await chat.locator("#in").fill("what is a heloc?"); await chat.locator("#send").evaluate(press); await chat.locator(".msg.a", { hasText: "credit line" }).first().waitFor();
+    } else { await chat.locator("#in").fill("what is a heloc?"); await chat.locator("#send").evaluate(press); } await page.waitForTimeout(250); v = await look(); ok(!v.typing, `${n}: ${p === "/look/" ? "a long answer" : "Send"} closes the keyboard`);
     await page.evaluate((hh) => window.keyboard(hh, 0), h); await chat.locator(".msg.a", { hasText: "credit line" }).first().waitFor(); await page.waitForTimeout(700); v = await look();
     ok(v.h === h && v.cta && v.answer >= 0 && v.answer <= 16, `${n}: the answer shows from its first line (${v.answer}px), button back`); await shot("-2-answer");
     await chat.locator(".chips button", { hasText: "Yes" }).waitFor({ timeout: 15000 }); await page.waitForTimeout(400); v = await look(); ok(v.answer >= 0 && v.answer <= 16, `${n}: and stays there when the next question comes (${v.answer}px)`);
