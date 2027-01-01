@@ -108,7 +108,7 @@ Deno.test("asks for the two small permissions and nothing else", () => assertEqu
 Deno.test("the invite goes to all guests, shows busy, and reads as the plan says", async () => {
   const g = google(() => [200, {}]); await g.c.insert("tmc1", B);
   assert(g.calls[0].u.endsWith("sendUpdates=all")); const e = event("tmc1", B);
-  assertEquals([e.summary, e.transparency, e.attendees], ["Website chat: Pat Example", "opaque", [{ email: "pat@example.com" }]]); assert(e.description.includes("3035550199"));
+  assertEquals([e.summary, e.transparency, e.attendees], ["Website chat: Pat Example", "opaque", [{ email: "pat@example.com" }]]); assert(e.description.includes("call 303-555-0199.")); assert(/ at \d+:\d\d\s[AP]M Mountain Time, 15 minutes/.test(e.description), e.description);
 });
 Deno.test("an unreadable calendar is never treated as free", async () => {
   assert(await fails(google(() => [200, { calendars: { primary: { busy: [] }, c: { errors: [{ reason: "notFound" }] } } }]).c.busy("a", "b")));
