@@ -43,11 +43,13 @@
     ".tmcsc-load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f5f5f7;color:#1B2A3A;font:600 16px/1.4 'Source Sans 3',-apple-system,'Segoe UI',sans-serif;text-align:center;padding:24px}" +
     ".tmcsc-load[hidden]{display:none}.tmcsc-load a{color:#1f7f80}" +
     ".tmcsc-load button{position:absolute;top:8px;right:12px;width:38px;height:38px;border-radius:50%;border:0;background:#3CC0C1;color:#1B2A3A;font-size:17px;font-weight:700;cursor:pointer}" +
-    ".tmcsc-box.full{inset:0 0 auto 0;right:0;bottom:auto;width:100%;height:100%;border:0;border-radius:0;z-index:2147483000}" +
+    // Behind the full-screen chat on phones: the page never shows through around the keyboard (David 2027-01-01, iPhone)
+    ".tmcsc-cover{position:fixed;left:0;right:0;top:-60vh;height:220vh;background:#fff;z-index:2147482999}" +
+    ".tmcsc-box.full{inset:0 0 auto 0;right:0;bottom:auto;width:100%;height:100%;border:0;border-radius:0;box-shadow:none;z-index:2147483000}" +
     "@media (prefers-reduced-motion:reduce){.tmcsc-btn,.tmcsc-btn.slide,.tmcsc-peek,.tmcsc-peek *{transition:none!important}.tmcsc-box.in{animation:none}}" +
     "@media print{.tmcsc{display:none!important}}";
 
-  var btn, box, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", isFull = false, waiting = false, picked = "";
+  var btn, box, cover, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", isFull = false, waiting = false, picked = "";
 
   function el(tag, cls, html) { var e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; }
   function away() {
@@ -61,14 +63,17 @@
     var v = window.visualViewport;
     box.style.top = (v ? v.offsetTop : 0) + "px"; box.style.height = (v ? v.height : window.innerHeight) + "px";
   }
+  // iPhones report the final size a moment after the keyboard has finished moving, so measure again then
+  var refitT = []; function refit() { fit(); refitT.forEach(clearTimeout); refitT = [150, 400, 800].map(function (t) { return setTimeout(fit, t); }); }
   function pin(yes) {
     var b = document.body;
     if (yes && !isFull) {
-      isFull = true; scrollY0 = window.pageYOffset || 0; bodyStyle = b.getAttribute("style") || "";
+      if (!cover) { cover = el("div", "tmcsc tmcsc-cover"); cover.setAttribute("aria-hidden", "true"); }
+      b.appendChild(cover); isFull = true; scrollY0 = window.pageYOffset || 0; bodyStyle = b.getAttribute("style") || "";
       b.style.position = "fixed"; b.style.top = -scrollY0 + "px"; b.style.left = "0"; b.style.right = "0"; b.style.width = "100%"; b.style.overflow = "hidden";
       box.classList.add("full"); box.setAttribute("aria-modal", "true");
     } else if (!yes && isFull) {
-      isFull = false; if (bodyStyle) b.setAttribute("style", bodyStyle); else b.removeAttribute("style");
+      isFull = false; cover.remove(); if (bodyStyle) b.setAttribute("style", bodyStyle); else b.removeAttribute("style");
       box.classList.remove("full"); box.removeAttribute("aria-modal"); box.style.top = box.style.height = "";
       var h = document.documentElement, sb = h.style.scrollBehavior; h.style.scrollBehavior = "auto"; window.scrollTo(0, scrollY0); h.style.scrollBehavior = sb;
     }
@@ -182,6 +187,6 @@
   window.addEventListener("resize", function () { if (isOpen) { pin(small()); fit(); } });
   // Back button: the page may come back from memory with the chat still open over it
   window.addEventListener("pageshow", function (e) { if (e.persisted && isOpen) close(); });
-  if (window.visualViewport) { visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit); }
+  if (window.visualViewport) { visualViewport.addEventListener("resize", refit); visualViewport.addEventListener("scroll", fit); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
