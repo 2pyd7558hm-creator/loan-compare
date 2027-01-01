@@ -107,7 +107,7 @@
       <label>Name<input id="agName" type="text" list="agList" autocomplete="off" placeholder="e.g. Jenna Ruiz"></label>
       <label>Brokerage<input id="agBroker" type="text" autocomplete="off" placeholder="e.g. Front Range Realty"></label>
       <label>Email<input id="agEmail" type="email" autocomplete="off" placeholder="for homes updates"></label>
-      <label>Mobile<input id="agPhone" type="tel" autocomplete="off" placeholder="(303) 555-0142"></label>
+      <label>Mobile<input id="agPhone" type="tel" autocomplete="off" placeholder="303-555-0142"></label>
       <label>License #<input id="agLic" type="text" autocomplete="off" placeholder="e.g. FA.100012345"></label>
     </div>
     <datalist id="agList"></datalist>
@@ -181,7 +181,7 @@
   box.addEventListener("input", (e) => {
     if (e.target.id === "agName" && known) {
       const k = known.find((a) => a.name.toLowerCase() === e.target.value.trim().toLowerCase());
-      if (k && !el("agEmail").value && !el("agPhone").value) { for (const [f, id] of Object.entries(F)) if (f !== "name" && k[f]) el(id).value = k[f]; if (k.photo) photo = k.photo; }
+      if (k && !el("agEmail").value && !el("agPhone").value) { for (const [f, id] of Object.entries(F)) if (f !== "name" && k[f]) el(id).value = f === "phone" ? dashPhone(k[f]) : k[f]; if (k.photo) photo = k.photo; }
     }
     write();
   });
@@ -191,7 +191,7 @@
     if (e.target.closest("#agAv")) { el("agPhoto").click(); return; }
     if (e.target.id === "agPhotoRm") { photo = ""; write(); return; }
     if (e.target.id === "agUseArive" && ariveAg) {
-      el("agName").value = ariveAg.name || ""; el("agBroker").value = ariveAg.company || ""; el("agEmail").value = ariveAg.email || ""; el("agPhone").value = ariveAg.phone || "";
+      el("agName").value = ariveAg.name || ""; el("agBroker").value = ariveAg.company || ""; el("agEmail").value = ariveAg.email || ""; el("agPhone").value = dashPhone(ariveAg.phone);
       write();
     }
   });

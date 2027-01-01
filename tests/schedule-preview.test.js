@@ -21,6 +21,7 @@ const times = () => { const o = [], t = new Date(Date.now() - 7 * 36e5); for (le
         return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(a) });
       }
       if (/challenges/.test(u.host)) return r.fulfill({ contentType: "application/javascript", body: "window.turnstile={render:function(e,o){setTimeout(function(){o.callback('tok')},20);return 1},reset:function(){}};tmcHuman()" });
+      if (u.pathname === "/phone-dash.js") return r.fulfill({ path: path.join(__dirname, "..", "phone-dash.js") });
       if (u.origin === C) return r.fulfill({ contentType: "text/html", body: PAGE });
       if (u.origin === W || /evil/.test(u.host)) return r.fulfill({ contentType: "text/html", headers: { "content-security-policy": CSP }, body: `<!doctype html><meta name="viewport" content="width=device-width"><h1>Our page</h1><a id="go" href="https://calendar.google.com/calendar/appointments/x">Schedule</a>${/evil/.test(u.host) ? `<iframe src="${C}/schedule-preview.html"></iframe>` : `<script>${OPEN}</script>`}` });
       if (/fonts\.g/.test(u.host) && SHOTS) return r.continue().catch(() => {});

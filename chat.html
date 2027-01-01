@@ -333,7 +333,7 @@ html:not(.site) .nh, html:not(.site) .greet .sub { display: none }
     </fieldset>
     <div class="fields">
       <label>First name<input type="text" id="lName" autocomplete="given-name" maxlength="60"></label>
-      <label>Mobile phone<input type="tel" id="lPhone" autocomplete="tel" maxlength="30" placeholder="(303) 555-0123"></label>
+      <label>Mobile phone<input type="tel" id="lPhone" autocomplete="tel" maxlength="30" placeholder="303-555-0123"></label>
       <label>Email<input type="email" id="lEmail" autocomplete="email" maxlength="120"></label>
       <label>Best time to reach you (optional)<input type="text" id="lTime" maxlength="90" placeholder="e.g. weekdays after 5"></label>
     </div>
@@ -351,6 +351,7 @@ html:not(.site) .nh, html:not(.site) .greet .sub { display: none }
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
   </footer>
 </div>
+<script src="phone-dash.js?v=20270101a"></script>
 <script src="chat-cards.js?v=20270101b"></script>
 <script src="calc-finder.js?v=20270101b"></script>
 <script src="chat-openings.js?v=20270101b"></script>
@@ -1431,7 +1432,7 @@ function openLead(scroll) {
   kbClose();
   if (leadSent) return;
   if (!verified) tsLoad();
-  if (contact.phone && !$("lPhone").value) $("lPhone").value = contact.phone;
+  if (contact.phone && !$("lPhone").value) $("lPhone").value = window.dashPhone ? dashPhone(contact.phone) : contact.phone;
   if (contact.email && !$("lEmail").value) $("lEmail").value = contact.email;
   if (name && !$("lName").value) $("lName").value = name;
   const was = $("lead").hidden; $("lead").hidden = false; leadReady();
