@@ -12,7 +12,7 @@ const press = (e) => { if (e.dispatchEvent(new MouseEvent("mousedown", { bubbles
 const SHORT = { ...AI, reply: "Happy to help. What price are you looking at?", message: "Happy to help.", question: "What price are you looking at?", quick_replies: [] };
 let fail = 0; const ok = (c, m) => { if (!c) fail++; console.log(c ? "ok  " : "FAIL", m); };
 const words = "<p style='font:20px sans-serif;color:#b00'>" + "The page behind the chat. ".repeat(400) + "</p>";
-const PAGES = { "/look/": `<body style="background:#f5f0e8">${words}<script src="${C}/site-chat.js" data-look="site"></script>`, "/corner/": `<body>${words}<script src="${C}/site-chat.js"></script>`, "/framed/": `<body>${words.slice(0, 900)}</p><iframe src="${C}/chat.html?embed=1" style="width:100%;height:600px;border:0"></iframe>${words}<script src="${C}/chat-fullscreen.js"></script>` };
+const PAGES = { "/look/": `<body style="background:#f5f0e8">${words}<script src="${C}/site-chat.js"></script>`, "/corner/": `<body>${words}<script src="${C}/site-chat.js" data-look="old"></script>`, "/framed/": `<body>${words.slice(0, 900)}</p><iframe src="${C}/chat.html?embed=1" style="width:100%;height:600px;border:0"></iframe>${words}<script src="${C}/chat-fullscreen.js"></script>` };
 (async () => {
   const browser = await chromium.launch();
   await Promise.all([["iPhone", 390, 664, 345, 60], ["small iPhone", 375, 553, 265, 90]].flatMap(([name, w, h, kb, slide]) => Object.keys(PAGES).map(async (p) => {
