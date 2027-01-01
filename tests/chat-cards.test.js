@@ -3,6 +3,11 @@
 const assert = require("assert");
 const { cardFor, cardMessage, CARDS } = require("../chat-cards.js");
 const want = {
+  // corner chat openings (chat-openings.js, 2027-01-01)
+  "Who can get a VA loan?": "va-who", "Can I buy with no money down on a VA loan?": "va-zero", "Can I lower the rate on my VA loan?": "va-rate", "What would a HELOC cost a month?": "heloc-payment",
+  "Can I borrow against the equity in my rental?": "rental-equity", "Can I live in one unit and rent the others?": "house-hack", "How do I buy out the other owner?": "buyout", "Could I keep the house on my own?": "keep-alone",
+  "How does buying a home together work?": "together", "How do I get rid of mortgage insurance?": "drop-pmi", "I'm behind on my mortgage. What should I do first?": "behind", "I got a letter about my mortgage. Is it real?": "letter",
+  "Would I still own my home with a reverse mortgage?": "reverse-own", "Can I use a reverse mortgage to buy a home?": "reverse-buy",
   // thatmortgagecouple.com/loan-programs/ "Is this right for you? Ask us" links (2026-12-11)
   "Is a conventional loan right for me?": "conventional", "Should I look at an FHA loan?": "fha", "Can I use my VA loan benefit?": "va",
   "Could a USDA loan work for me?": "usda", "Can I get down payment assistance?": "dpa", "I need a jumbo loan. What are my options?": "jumbo",
