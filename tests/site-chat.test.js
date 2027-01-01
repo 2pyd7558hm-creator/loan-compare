@@ -70,6 +70,9 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
     await chat.locator("#in").fill("yes"); await chat.locator("#send").click(); await page.waitForTimeout(500); ok(calls.length === 2, `${name}: an answer to the AI's question goes to the AI`);
     await chat.locator("#fOver").click(); await page.waitForTimeout(700); await chat.locator(".chips button", { hasText: "I own a home" }).click(); await chat.locator(".chips button", { hasText: "Pay off debt" }).waitFor(); await page.waitForTimeout(300); await shot(name + "-5-choices");
     await chat.locator(".chips button", { hasText: "Pay off debt" }).click(); ok(await chat.locator("a.fcard").getAttribute("href") === W + "/calculators/debt-consolidation/", `${name}: tap answers find it too`);
+    await chat.locator("#infoOpen").click(); const about = await chat.locator(".disclosure").innerText();
+    ok(["2179191", "565968", "243972", "EQUAL HOUSING", "Equal Housing Lender"].every((x) => about.includes(x)) && await chat.locator(".disclosure .firm").isVisible() && await chat.locator(".disclosure .ehl svg").isVisible(), `${name}: About shows the company, NMLS numbers and Equal Housing Lender`);
+    await chat.locator("#infoClose").click();
     // Keyboard: Escape closes from inside the chat and the focus goes back to the button
     await chat.locator("#in").press("Escape"); await page.waitForTimeout(150); ok(!(await box(page).isVisible()) && await btn(page).evaluate((e) => e === document.activeElement), `${name}: Escape closes, focus back on the button`);
     // Same spot on the page after closing; footer left clear; a calculator's own chat hides the button
