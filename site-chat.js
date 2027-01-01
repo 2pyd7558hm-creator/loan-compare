@@ -4,7 +4,7 @@
      <script src="https://compare.thatmortgagecouple.com/site-chat.js" defer></script>
    - The chat itself is chat.html?find=1 in a frame from compare.thatmortgagecouple.com. It loads only when someone opens it.
    - Calculators open in the main window. Only the page's path is passed to the chat, never what follows the "?".
-   - Wording follows the page: the calculator list, a single calculator, or any other page. No button on /ask/ (it is the full chat).
+   - The greeting and choices follow the page: see chat-openings.js (edit the wording there). No button on /ask/ (it is the full chat).
    - Steps aside for the footer (NMLS, Equal Housing and legal links), for a calculator's own chat, and in print.
    - Closed button z-index 50: above the site header (20), below its "Call or text" menu (60). Motion is off for reduced motion.
    To leave it off a page: put data-no-site-chat on <body>. */
@@ -12,9 +12,9 @@
   var FROM = "https://compare.thatmortgagecouple.com", me = document.currentScript;
   if (window.tmcSiteChat || window.top !== window.self) return;
   window.tmcSiteChat = true;
-  var path = location.pathname.replace(/\/index\.html$/, "/"), OPEN = !!(me && me.hasAttribute("data-openings")); // data-openings: greeting and choices that fit the page, in the previews until David says yes
-  // Our preview copies of website pages live at another address: go by the page they copy
-  if (OPEN && location.origin === FROM) try { path = new URL(document.querySelector("link[rel=canonical]").href).pathname; } catch (e) {}
+  var path = location.pathname.replace(/\/index\.html$/, "/");
+  // Preview copies of website pages live at another address: go by the page they copy
+  if (location.origin === FROM) try { path = new URL(document.querySelector("link[rel=canonical]").href).pathname; } catch (e) {}
   var m = /^\/calculators\/(?:([a-z0-9-]+)\/?)?$/.exec(path);
   var at = (me && me.getAttribute("data-at")) || (m ? (m[1] ? "calc" : "list") : "site"), on = m && m[1] || "";
   var base = me && me.getAttribute("data-base") || FROM; // data-base: tests only
@@ -98,7 +98,7 @@
     if (!box) {
       box = el("div", "tmcsc tmcsc-box"); box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Chat with That Mortgage Couple\u2019s AI assistant");
       frame = document.createElement("iframe"); frame.title = "Chat with That Mortgage Couple"; frame.setAttribute("allow", "clipboard-write");
-      frame.src = base + "/chat.html?embed=1&find=1" + (LOOK ? "&look=site" : "") + (OPEN ? "&open=page" : "") + "&at=" + at + (on ? "&on=" + on : "") + "&pg=" + encodeURIComponent(path);
+      frame.src = base + "/chat.html?embed=1&find=1" + (LOOK ? "&look=site" : "") + "&open=page" + "&at=" + at + (on ? "&on=" + on : "") + "&pg=" + encodeURIComponent(path);
       load = el("div", "tmcsc-load", '<button type="button" aria-label="Close chat">\u2715</button><span role="status">Opening the chat\u2026</span>');
       load.querySelector("button").addEventListener("click", close);
       box.appendChild(frame); box.appendChild(load); document.body.appendChild(box); if (LOOK) { box.style.background = frame.style.background = load.style.background = SHELL; load.style.color = "#fff"; }

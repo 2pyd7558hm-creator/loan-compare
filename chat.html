@@ -379,7 +379,7 @@ if (SITE_LOOK) {
   const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;1,500&family=Source+Sans+3:wght@400;600;700&display=swap"; document.head.appendChild(l);
 }
 const GREET = { list: ["Not sure which calculator to use?", "Tell me what you're trying to do and I'll pull it up."], calc: ["Need something else?", "Ask a question, or tell me what you're trying to do."], site: ["What are you trying to do?", "Tap one, or just type your question."] };
-// The greeting and choices for the page they're on (chat-openings.js, David 2027-01-01). open=page: in the preview until David says yes
+// The greeting and choices for the page they're on (chat-openings.js, David 2027-01-01). open=page comes from site-chat.js; live since David's yes
 const OPENING = SITE_LOOK && FIND_AT === "site" && new URLSearchParams(location.search).get("open") === "page" ? openingFor(new URLSearchParams(location.search).get("pg")) : null;
 const openPicks = () => OPENING && OPENING.picks ? OPENING.picks.map((p) => p[0]) : [...Object.keys(CALC_FINDER.GROUPS), F_ASK];
 const HELLO_PICKS = ["Buy a home", "Refinance", "Tap my home's equity", "Pay off debt", "Just a question"];
