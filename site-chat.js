@@ -103,8 +103,9 @@
   }
   function endHint() { if (!hint) return; var h = hint; hint = null; btn.classList.remove("glow"); btn.classList.add("tuck"); h.classList.remove("on"); setTimeout(function () { h.remove(); }, calm ? 0 : 400); }
   /* The calculator list, the first time someone comes (David 2027-01-01: "open a little bit if they're on the Calculator page
-     at least the first time"): a small piece of the chat opens by itself, with the first choices to tap. It stays until they
-     close it, use it or scroll well past it, covers only the corner, never takes the cursor, and comes once per visitor. */
+     at least the first time"): a small piece of the chat opens by itself, with the first choices to tap. It closes back
+     down to the button by itself after 10 seconds (David, same day), or when they close it or scroll well past it. The clock
+     waits while the mouse or keyboard is on it or the tab is in the background. Tapping it opens the chat, which stays. It covers only the corner, never takes the cursor, and comes once per visitor. */
   function peek() {
     hint = el("div", "tmcsc tmcsc-hint peek", '<button type="button" class="x" aria-label="Close">\u00d7</button><p><b>Not sure which calculator to use?</b><br>Tell me what you\u2019re trying to do and I\u2019ll pull it up.</p>' +
       '<div class="c">' + ["I'm buying", "I own a home", "I'm investing", "I have a question"].map(function (t) { return '<button type="button">' + t + "</button>"; }).join("") + '</div><button type="button" class="w">Type what you\u2019re trying to do\u2026</button>');
@@ -117,6 +118,14 @@
     var from = window.pageYOffset, h = hint;
     window.addEventListener("scroll", function gone() { if (hint !== h) return window.removeEventListener("scroll", gone); if (Math.abs(window.pageYOffset - from) > window.innerHeight * 0.8) endHint(); }, { passive: true });
     document.body.appendChild(hint); void hint.offsetWidth; hint.classList.add("on");
+    var over = false;
+    h.addEventListener("pointerenter", function (e) { over = e.pointerType === "mouse"; }); h.addEventListener("pointerleave", function () { over = false; });
+    var left = 10000, tick = setInterval(function () {
+      if (hint !== h) { clearInterval(tick); return; }
+      if (document.hidden) return;
+      if (h.matches(":focus-within") || over) { left = Math.max(left, 3000); return; }
+      if ((left -= 250) <= 0) endHint();
+    }, 250);
   }
   // On other pages: a short hello once a visit; never on a single calculator
   function hello() {
