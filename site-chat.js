@@ -12,7 +12,10 @@
   var FROM = "https://compare.thatmortgagecouple.com", me = document.currentScript;
   if (window.tmcSiteChat || window.top !== window.self) return;
   window.tmcSiteChat = true;
-  var path = location.pathname.replace(/\/index\.html$/, "/"), m = /^\/calculators\/(?:([a-z0-9-]+)\/?)?$/.exec(path);
+  var path = location.pathname.replace(/\/index\.html$/, "/"), OPEN = !!(me && me.hasAttribute("data-openings")); // data-openings: greeting and choices that fit the page, in the previews until David says yes
+  // Our preview copies of website pages live at another address: go by the page they copy
+  if (OPEN && location.origin === FROM) try { path = new URL(document.querySelector("link[rel=canonical]").href).pathname; } catch (e) {}
+  var m = /^\/calculators\/(?:([a-z0-9-]+)\/?)?$/.exec(path);
   var at = (me && me.getAttribute("data-at")) || (m ? (m[1] ? "calc" : "list") : "site"), on = m && m[1] || "";
   var base = me && me.getAttribute("data-base") || FROM; // data-base: tests only
   if (/^\/ask(\/|$)/.test(path)) return;
@@ -95,7 +98,7 @@
     if (!box) {
       box = el("div", "tmcsc tmcsc-box"); box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Chat with That Mortgage Couple\u2019s AI assistant");
       frame = document.createElement("iframe"); frame.title = "Chat with That Mortgage Couple"; frame.setAttribute("allow", "clipboard-write");
-      frame.src = base + "/chat.html?embed=1&find=1" + (LOOK ? "&look=site" : "") + "&at=" + at + (on ? "&on=" + on : "") + "&pg=" + encodeURIComponent(path);
+      frame.src = base + "/chat.html?embed=1&find=1" + (LOOK ? "&look=site" : "") + (OPEN ? "&open=page" : "") + "&at=" + at + (on ? "&on=" + on : "") + "&pg=" + encodeURIComponent(path);
       load = el("div", "tmcsc-load", '<button type="button" aria-label="Close chat">\u2715</button><span role="status">Opening the chat\u2026</span>');
       load.querySelector("button").addEventListener("click", close);
       box.appendChild(frame); box.appendChild(load); document.body.appendChild(box); if (LOOK) { box.style.background = frame.style.background = load.style.background = SHELL; load.style.color = "#fff"; }

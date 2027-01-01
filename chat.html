@@ -351,8 +351,9 @@ html:not(.site) .nh, html:not(.site) .greet .sub { display: none }
     <p><a href="https://www.nmlsconsumeraccess.org/" target="_blank" rel="noopener">NMLS Consumer Access</a> · <a href="https://bit.ly/TexasRecoveryFundNotice" target="_blank" rel="noopener">Texas Recovery Fund Notice</a> · <a href="https://www.thatmortgagecouple.com/legal" target="_blank" rel="noopener">Legal</a> · <a href="https://www.thatmortgagecouple.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a> · <a href="https://www.thatmortgagecouple.com/accessibility-statement" target="_blank" rel="noopener">Accessibility</a></p>
   </footer>
 </div>
-<script src="chat-cards.js?v=20261231c"></script>
+<script src="chat-cards.js?v=20270101b"></script>
 <script src="calc-finder.js?v=20270101b"></script>
+<script src="chat-openings.js?v=20270101a"></script>
 <script>
 /* ===== Settings ===== */
 const FN_URL = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
@@ -378,6 +379,9 @@ if (SITE_LOOK) {
   const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;1,500&family=Source+Sans+3:wght@400;600;700&display=swap"; document.head.appendChild(l);
 }
 const GREET = { list: ["Not sure which calculator to use?", "Tell me what you're trying to do and I'll pull it up."], calc: ["Need something else?", "Ask a question, or tell me what you're trying to do."], site: ["What are you trying to do?", "Tap one, or just type your question."] };
+// The greeting and choices for the page they're on (chat-openings.js, David 2027-01-01). open=page: in the preview until David says yes
+const OPENING = SITE_LOOK && FIND_AT === "site" && new URLSearchParams(location.search).get("open") === "page" ? openingFor(new URLSearchParams(location.search).get("pg")) : null;
+const openPicks = () => OPENING && OPENING.picks ? OPENING.picks.map((p) => p[0]) : [...Object.keys(CALC_FINDER.GROUPS), F_ASK];
 const HELLO_PICKS = ["Buy a home", "Refinance", "Tap my home's equity", "Pay off debt", "Just a question"];
 const HELLO = "Hi! I'm the virtual assistant for That Mortgage Couple. Whether you're buying your first home, thinking about a refinance or just curious, ask me anything. What are you hoping to do?";
 
@@ -536,8 +540,8 @@ function drawMsgs(list) {
 const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.rec.headline}. ${m.rec.details || ""}] ` : "") + m.text;
 function draw() {
   const el = $("log");
-  el.innerHTML = drawMsgs([FIND_AT ? { who: "a", text: HELLO_FIND[FIND_AT], msg: "", q: HELLO_FIND[FIND_AT], quick: [...Object.keys(CALC_FINDER.GROUPS), F_ASK] } : embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
-  if (SITE_LOOK) { const g = el.querySelector(".msg"), t = g.querySelector(".qt"), w = GREET[FIND_AT]; g.classList.add("greet"); if (t) { t.textContent = w[0]; t.insertAdjacentHTML("afterend", `<span class="sub">${escH(w[1])}</span>`); } else g.innerHTML = `<span class="qt">${escH(w[0])}</span>`; }
+  el.innerHTML = drawMsgs([FIND_AT ? { who: "a", text: HELLO_FIND[FIND_AT], msg: "", q: HELLO_FIND[FIND_AT], quick: openPicks() } : embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
+  if (SITE_LOOK) { const g = el.querySelector(".msg"), t = g.querySelector(".qt"), w = OPENING ? [OPENING.h, OPENING.s] : GREET[FIND_AT]; g.classList.add("greet"); if (t) { t.textContent = w[0]; t.insertAdjacentHTML("afterend", `<span class="sub">${escH(w[1])}</span>`); } else g.innerHTML = `<span class="qt">${escH(w[0])}</span>`; }
   const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? (isFull && phoneSized() ? "Type your answer" : "Type your answer, or tap one above") : (log[log.length - 1] || {}).soft ? "Type your answer" : ($("in").dataset.ph || $("in").placeholder);
   $("f").classList.toggle("has", !!$("in").value.trim());
   keepInView(); requestAnimationFrame(() => { sizeLog(); keepInView(); holdFloor(); });
@@ -588,7 +592,7 @@ function keepInView() {
   const q = el.querySelector(".msg.q.live");
   // Phones, full screen: the answer shows from its first line; the round arrow leads down to the question (David 2027-01-01)
   if (q && s && !(isFull && phoneSized() && !document.documentElement.classList.contains("typing"))) top = Math.max(top, q.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + 10 - el.clientHeight);
-  el.scrollTop = Math.max(0, Math.min(bottom, top));
+  el.scrollTop = SITE_LOOK && !log.length ? 0 : Math.max(0, Math.min(bottom, top)); // small phones: the greeting stays in view, and the choices scroll
   pillCheck();
   // No page-scroll hint to the website any more: the chat card fits the phone screen and scrolls inside, so the page stays still
 }
@@ -1225,6 +1229,7 @@ function aiTurn(shown, note) {
 }
 function sendChip(t) {
   if (busy || ended) return;
+  if (!log.length && openPick(t)) return;
   if (intake ? intakeAnswer(t) : followAnswer(t, true)) return;
   if (findAnswer(t)) return;
   const key = String(t).trim().toLowerCase();
@@ -1245,9 +1250,23 @@ function sendChip(t) {
 /* ---- Ready-made answers (chat-cards.js, David 2026-12-11): a question that comes from a button (a website link with
    send=1, or our calculator's buttons) gets its card at once, with no AI call and no "I'm human" wait. The card stays in
    the conversation, so anything they type afterward goes to the AI knowing what the card said. */
-function showCard(q, c) {
+// A choice in this page's opening (chat-openings.js). All answered here, with no AI and no "I'm human" wait; raw keeps the full question for the assistant
+function openPick(t) {
+  const p = OPENING && OPENING.picks && OPENING.picks.find((x) => x[0] === String(t).trim()); if (!p) return false;
+  const to = p[1];
+  if (to.calc) { findShow(p[0], [to.calc], true); return true; }
+  if (to.start) {
+    log.push({ who: "u", text: p[0], raw: p[0], scr: true });
+    intake = { path: to.start, i: 0, said: [], set: OPENING.co ? { state: "CO" } : {} };
+    intakeSkip(); if (intake.i >= INTAKE[to.start].steps.length) { intakeToAI(null); return true; }
+    intakeAsk(); return true;
+  }
+  const c = cardFor(to); if (!c) return false;
+  showCard(to, { ...c, calc: false }, p[0]); return true;
+}
+function showCard(q, c, label) {
   intake = null;
-  log.push({ who: "u", text: q, raw: q });
+  log.push({ who: "u", text: label || q, raw: q });
   if (c.id === "ask-numbers") { log.push({ who: "a", text: "Sure! What would you like to know about your numbers?", msg: "", q: "Sure! What would you like to know about your numbers?", scr: true }); draw(); try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } return; }
   const m = cardMessage(c); if (!c.calc && !c.noCalc) { const k = calcPick(q, null); if (k) m.calc = k; } log.push(m); holdQ(m, m.soft ? () => softWait(m, SOFT_MS) : undefined); draw();
 }
@@ -1321,7 +1340,8 @@ $("in").dataset.ph = $("in").placeholder;
 /* ---- The empty typing box "types" example questions so it feels alive (David, 2026-12-03) ----
    Only before the first message, only while the box is empty and not being used. It stops for good once the visitor clicks
    or taps into the box, a link fills in a starting question (?q=), or the chat starts. Off for people who ask for less motion. */
-const PH_EXAMPLES = FIND_AT ? [
+const openQs = OPENING && OPENING.picks && OPENING.id !== "behind" ? OPENING.picks.map((p) => p[1]).filter((q) => typeof q === "string" && q.length < 62) : [];
+const PH_EXAMPLES = openQs.length > 1 ? openQs : FIND_AT ? [
   "How much house can I afford?",
   "I'm tired of renting",
   "I want to remodel my kitchen",
