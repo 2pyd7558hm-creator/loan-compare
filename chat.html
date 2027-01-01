@@ -387,7 +387,7 @@ const embedded = new URLSearchParams(location.search).get("embed") === "1";
 if (embedded) document.body.classList.add("embed");
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
 let session = newId();
-let log = [], profile = {}, name = "", contact = { phone: "", email: "" }, busy = false, lastRes = null, tsToken = "", tsWidget = null, verified = false, ended = false;
+let log = [], profile = {}, name = "", contact = { phone: "", email: "" }, busy = false, lastRes = null, tsToken = "", tsWidget = null, verified = false, ended = false, lastLic = "";
 
 // Phone numbers, emails and SSNs never go to the AI; the first name is sent once, then replaced with {name}
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.]+/g, PHONE = /\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
@@ -491,6 +491,7 @@ function tStepsFor(text) {
   let mid = tSteps(t); if (!mid.length) mid = tSteps(t + " \n" + lastQ());
   // A short reply with no question mark is an answer to our question: "Got it…", not "Good question…"
   const answer = !/\?/.test(t) && t.split(/\s+/).length <= 6 && !/^(what|how|can|do|does|is|are|should|will|why|when|which|who)\b/i.test(t);
+  if (answer && log.some((m) => m.ai)) return [{ t: tPick(T_OPEN_A, "open"), ms: 1300 }, { t: "Adding that to what you told me…", ms: 1800 }, { t: tPick(T_END, "end"), ms: 0 }];
   const steps = [{ t: tPick(answer ? T_OPEN_A : T_OPEN_Q, "open"), ms: 1300 }, ...mid.map((x) => ({ t: x, ms: 1800 }))];
   if (tInvestors && mid.some((x) => T_PROGRAM.test(x))) steps.push({ count: tInvestors, ms: Math.min(3200, Math.max(1600, tInvestors * 70)) + 900 });
   if (!mid.length) steps.push({ t: answer ? "Looking at what's next…" : "Looking at our programs…", ms: 1800 });
@@ -762,9 +763,9 @@ async function turn(text, opts) {
     const p = d.profile || {};
     if (p.first_name && p.first_name !== "(known)" && !name) name = p.first_name.trim().split(/\s+/)[0];
     profile = { ...p, first_name: name ? "(known)" : "" };
-    lastRes = d;
+    lastRes = d; lastLic = String(d.licensing || "");
     const calc = d.ended || d.scope === "small_talk" ? null : calcPick(o.note || text, d.suggest_calc);
-    log.push({ who: "a", ai: true, text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies, ...(calc ? { calc } : {}) }); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
+    log.push(followReady({ who: "a", ai: true, text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies, ...(calc ? { calc } : {}) })); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
     // The form opens only after the borrower says yes (or shares contact details), a moment after the reply, so it reads as the next step
     if (d.ended) closeChat();
     return d;
@@ -803,6 +804,7 @@ $("f").addEventListener("submit", (e) => {
   // still gets its ready-made card, with no AI (David 2026-12-13: "should have been quick and not run through AI")
   if (starterCardQ && v === starterCardQ && !log.length) { const c = cardFor(v); starterCardQ = ""; if (c) { $("in").value = ""; counter(); showCard(v, c); return; } }
   if (softAnswer(v)) { $("in").value = ""; counter(); return; }
+  if (followAnswer(v, false)) { $("in").value = ""; counter(); return; }
   if (FIND_AT) { $("in").value = ""; if (findAnswer(v)) { counter(); return; } $("in").value = v; if (TURNSTILE_SITE_KEY && !verified && !tsToken) { $("in").value = ""; counter(); aiTurn(v, null); return; } }
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) { tsWaitSince = 0; tsWait(); tsShowBox(); say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
@@ -843,12 +845,12 @@ function creditOf(t) {
 const pick = (map) => (t) => { const k = Object.keys(map).find((x) => x.toLowerCase() === String(t).trim().toLowerCase()); return k ? { say: map[k][0], set: map[k][1] || {} } : null; };
 // Any other short answer is kept in their own words (the AI reads it); a question or a long message goes to the AI
 const plain = (label) => (t) => ({ say: label + " " + String(t).trim().replace(/[.!]+$/, "") + "." });
-const Q_STATE = { field: "state", q: "Which state is the home in?", chips: ["Colorado", "Another state"],
+const Q_STATE = { topic: "state", field: "state", q: "Which state is the home in?", chips: ["Colorado", "Another state"],
   take: (t) => {
     if (/^another state$/i.test(String(t).trim())) return { again: "Which state is it in?" };
     const s = stateOf(t); return s ? { say: `The home is in ${s.name}.`, set: { state: s.code } } : null;
   } };
-const Q_CREDIT = { q: "Roughly where's your credit score?", chips: ["740+", "680 to 739", "620 to 679", "580 to 619", "Under 580", "Not sure"],
+const Q_CREDIT = { topic: "credit", q: "Roughly where's your credit score?", chips: ["740+", "680 to 739", "620 to 679", "580 to 619", "Under 580", "Not sure"],
   take: (t) => {
     const p = pick({ "740+": ["My credit score is about 740 or higher.", { credit: "740_plus" }], "680 to 739": ["My credit score is about 680 to 739.", { credit: "680_739" }],
       "620 to 679": ["My credit score is about 620 to 679.", { credit: "620_679" }], "580 to 619": ["My credit score is about 580 to 619.", { credit: "580_619" }],
@@ -861,10 +863,10 @@ const money = (field, sayIt, opts) => (t) => {
   const n = moneyOf(t, o.raw); if (n === null) return plain(o.label || "About that:")(t);
   return { say: sayIt(n), set: { [field]: n } };
 };
-const Q_VALUE = { field: "home_value", q: "Roughly what's your home worth? A ballpark is fine.", take: money("home_value", (n) => `My home is worth about ${fmtUsd(n)}.`, { label: "My home's value:" }) };
-const Q_OWE = { field: "current_balance", q: "About how much do you still owe on your mortgage?", chips: ["It's paid off"],
+const Q_VALUE = { topic: "value", field: "home_value", q: "Roughly what's your home worth? A ballpark is fine.", take: money("home_value", (n) => `My home is worth about ${fmtUsd(n)}.`, { label: "My home's value:" }) };
+const Q_OWE = { topic: "owe", field: "current_balance", q: "About how much do you still owe on your mortgage?", chips: ["It's paid off"],
   take: money("current_balance", (n) => n ? `I owe about ${fmtUsd(n)} on my mortgage.` : "My home is paid off.", { label: "What I owe:", chips: { "It's paid off": ["My home is paid off, no mortgage.", { current_balance: 0 }] } }) };
-const Q_RATE = { field: "current_rate", q: "What's the interest rate on your current mortgage?", chips: ["Under 4%", "4% to 6%", "Over 6%", "Not sure"],
+const Q_RATE = { topic: "rate", field: "current_rate", q: "What's the interest rate on your current mortgage?", chips: ["Under 4%", "4% to 6%", "Over 6%", "Not sure"],
   skip: (a) => a.current_balance === 0,
   take: (t) => {
     const p = pick({ "Under 4%": ["My current rate is under 4%."], "4% to 6%": ["My current rate is between 4% and 6%."], "Over 6%": ["My current rate is over 6%."], "Not sure": ["I'm not sure of my current rate."] })(t);
@@ -872,11 +874,11 @@ const Q_RATE = { field: "current_rate", q: "What's the interest rate on your cur
     const m = String(t).match(/(\d{1,2}(?:\.\d{1,3})?)\s*%?/), n = m ? Number(m[1]) : 0;
     return n >= 1 && n <= 15 ? { say: `My current rate is ${n}%.`, set: { current_rate: n } } : plain("My current rate:")(t);
   } };
-const Q_SINCE = { q: "About how long have you had your current loan?", chips: ["Under 2 years", "2 to 5 years", "Over 5 years"],
+const Q_SINCE = { topic: "since", q: "About how long have you had your current loan?", chips: ["Under 2 years", "2 to 5 years", "Over 5 years"],
   skip: (a) => a.current_balance === 0, take: (t) => ({ say: `I've had my current loan ${/^under|^over/i.test(t.trim()) ? t.trim().toLowerCase() : "about " + t.trim().replace(/[.!]+$/, "")}.` }) };
-const Q_PAYMENT = { field: "payment_now", q: "About what's your monthly mortgage payment now?", skip: (a) => a.current_balance === 0, take: money("payment_now", (n) => `My mortgage payment is about ${fmtUsd(n)} a month.`, { raw: true, label: "My payment now:" }) };
-const Q_CASH = { field: "cash_out", q: "Roughly how much would you like to take out?", take: money("cash_out", (n) => `I'd like to take out about ${fmtUsd(n)}.`, { label: "Cash I'd like:" }) };
-const Q_RENT = { field: "rent", q: "About what could it rent for each month?", take: money("rent", (n) => `It could rent for about ${fmtUsd(n)} a month.`, { raw: true, label: "Rent it could get:" }) };
+const Q_PAYMENT = { topic: "payment", field: "payment_now", q: "About what's your monthly mortgage payment now?", skip: (a) => a.current_balance === 0, take: money("payment_now", (n) => `My mortgage payment is about ${fmtUsd(n)} a month.`, { raw: true, label: "My payment now:" }) };
+const Q_CASH = { topic: "cash", field: "cash_out", q: "Roughly how much would you like to take out?", take: money("cash_out", (n) => `I'd like to take out about ${fmtUsd(n)}.`, { label: "Cash I'd like:" }) };
+const Q_RENT = { topic: "rent", field: "rent", q: "About what could it rent for each month?", take: money("rent", (n) => `It could rent for about ${fmtUsd(n)} a month.`, { raw: true, label: "Rent it could get:" }) };
 const Q_DEBT = { q: "About how much debt would you like to pay off?", take: money("cash_out", (n) => `I'd like to pay off about ${fmtUsd(n)} of debt.`, { label: "Debt to pay off:" }) };
 /* ---- Numbers the calculator around this chat already has (David 2026-12-12: the HELOC calculator passed the home's value,
    then the quick questions asked for it anyway). Read from the calculator's "What they entered" lines; blank boxes don't count.
@@ -947,30 +949,30 @@ function calcFacts() {
 function intakeSkip() {
   const facts = { ...textFacts(), ...calcFacts() }, steps = INTAKE[intake.path].steps;
   for (const [k, v] of Object.entries(facts)) if (!(k in intake.set)) intake.set[k] = v;
-  while (intake.i < steps.length && ((steps[intake.i].field && steps[intake.i].field in intake.set) || (steps[intake.i].skip && steps[intake.i].skip(intake.set)))) intake.i++;
+  while (intake.i < steps.length && ((steps[intake.i].field && steps[intake.i].field in intake.set) || (steps[intake.i].skip && steps[intake.i].skip(intake.set)) || (intake.f && followKnown(steps[intake.i].topic)))) intake.i++;
 }
 const DPA_ASK = /down payment (help|assistance)|\bchfa\b|\bmma\b|metro ?dpa|metro down payment assistance|metro mortgage assistance|first-time home ?buyer program/i;
 const INTAKE = {
   "buy a home": { msg: "Exciting! We can help with that.", steps: [
-    { field: "first_time_buyer", q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
+    { topic: "first", field: "first_time_buyer", q: "Is this your first home, or have you bought before?", chips: ["My first home", "I've bought before"],
       take: pick({ "My first home": ["I'm buying my first home.", { goal: "buy_first_home", first_time_buyer: 1 }], "I've bought before": ["I'm buying a home, and I've bought before.", { goal: "buy_home", first_time_buyer: 0 }] }) },
     Q_STATE,
-    { field: "price", q: "About what price range are you thinking?", chips: ["Under $300k", "$300k to $500k", "$500k to $750k", "Over $750k", "Not sure yet"],
+    { topic: "price", field: "price", q: "About what price range are you thinking?", chips: ["Under $300k", "$300k to $500k", "$500k to $750k", "Over $750k", "Not sure yet"],
       take: money("price", (n) => `I'm thinking about a ${fmtUsd(n)} home.`, { label: "Price range:", chips: { "Under $300k": ["Price range: under $300k."], "$300k to $500k": ["Price range: $300k to $500k."],
         "$500k to $750k": ["Price range: $500k to $750k."], "Over $750k": ["Price range: over $750k."], "Not sure yet": ["I'm not sure about the price yet."] } }) },
-    { field: "savings", q: "About how much do you have saved for the down payment and closing costs?", chips: ["Under $10k", "$10k to $25k", "$25k to $50k", "Over $50k", "Not sure"],
+    { topic: "savings", field: "savings", q: "About how much do you have saved for the down payment and closing costs?", chips: ["Under $10k", "$10k to $25k", "$25k to $50k", "Over $50k", "Not sure"],
       take: money("savings", (n) => `I have about ${fmtUsd(n)} saved for the down payment and closing costs.`, { label: "Saved:", chips: { "Under $10k": ["I have under $10k saved for the down payment and closing costs."],
         "$10k to $25k": ["I have about $10k to $25k saved for the down payment and closing costs."], "$25k to $50k": ["I have about $25k to $50k saved for the down payment and closing costs."],
         "Over $50k": ["I have over $50k saved for the down payment and closing costs."], "Not sure": ["I'm not sure yet how much I'll have for the down payment."] } }) },
     // Down payment help (CHFA, metro DPA...) has household income limits, so a buyer who asked about it also gets the income question (David 2026-12-12)
-    { field: "income_yearly", q: "Assistance programs have income limits. About what's your household's yearly income before taxes?", chips: ["Under $75k", "$75k to $100k", "$100k to $150k", "Over $150k", "Not sure"],
-      skip: () => !(intake && DPA_ASK.test(intake.said.join(" "))),
+    { topic: "income", field: "income_yearly", q: "Assistance programs have income limits. About what's your household's yearly income before taxes?", chips: ["Under $75k", "$75k to $100k", "$100k to $150k", "Over $150k", "Not sure"],
+      skip: () => !(intake && DPA_ASK.test(intake.said.join(" ") + (intake.f ? " " + userSaid() : ""))),
       take: money("income_yearly", (n) => `Our household income is about ${fmtUsd(n)} a year before taxes.`, { label: "Household income:", chips: { "Under $75k": ["Our household income is under $75k a year."],
         "$75k to $100k": ["Our household income is about $75k to $100k a year."], "$100k to $150k": ["Our household income is about $100k to $150k a year."],
         "Over $150k": ["Our household income is over $150k a year."], "Not sure": ["I'm not sure of our household income."] } }) },
     Q_CREDIT] },
   "refinance": { msg: "We can help with that.", steps: [
-    { q: "What would you like a refinance to do for you?", chips: ["Lower my payment", "Take cash out", "Pay it off sooner", "Not sure yet"],
+    { topic: "goal", q: "What would you like a refinance to do for you?", chips: ["Lower my payment", "Take cash out", "Pay it off sooner", "Not sure yet"],
       take: pick({ "Lower my payment": ["I want to refinance to lower my payment.", { goal: "refi_lower_payment" }], "Take cash out": ["I want to refinance and take cash out.", { goal: "cash_out" }],
         "Pay it off sooner": ["I want to refinance to pay my home off sooner."], "Not sure yet": ["I'm thinking about refinancing but not sure what I want it to do yet."] }) },
     Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_SINCE,
@@ -978,7 +980,7 @@ const INTAKE = {
     { ...Q_CASH, skip: (a) => a.goal !== "cash_out" },
     Q_CREDIT] },
   "tap my home's equity": { msg: "We can help with that.", steps: [
-    { q: "What would you like to use the money for?", chips: ["Home projects", "Pay off debt", "Something else"],
+    { topic: "use", q: "What would you like to use the money for?", chips: ["Home projects", "Pay off debt", "Something else"],
       take: pick({ "Home projects": ["I'd like to use my home's equity for home projects."], "Pay off debt": ["I'd like to use my home's equity to pay off debt."], "Something else": ["I'd like to use my home's equity for something else."] }) },
     Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_SINCE, Q_CASH, Q_CREDIT] },
   "pay off debt": { msg: "We can help with that.", steps: [
@@ -992,6 +994,8 @@ const INTAKE = {
       take: pick({ "Yes, buying my next home": ["I'm deciding whether to keep my home as a rental or sell it, and I'm buying my next home.", { buying_next: 1, goal: "buy_home", first_time_buyer: 0 }],
         "Not right now": ["I'm deciding whether to keep my home as a rental or sell it. I'm not buying another home right now.", { buying_next: 0 }] }) },
     Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_RENT, Q_CREDIT] },
+  // Only reached after the AI's first answer (followPath), never from a greeting button
+  "doctor loan": { msg: "", steps: [] }, "self-employed loan": { msg: "", steps: [] }, "rental loan": { msg: "", steps: [] },
   "just a question": { msg: "", q: "Welcome! What's your question?", steps: [] },
 };
 // The script in progress: which path, which step, what they've said (for the AI) and the profile fields gathered
@@ -1024,12 +1028,179 @@ function intakeAnswer(t) {
   const set = { ...(got.set || {}) }, toAI = set._ai; delete set._ai;
   intake.said.push(scrub(got.say)); Object.assign(intake.set, set);
   if (toAI) { intakeToAI(null); return true; }
+  if (intake.f) { followNext(st.topic, set); return true; }
   // Next question that applies (skips ones that don't fit, like the rate when the home is paid off)
   const steps = INTAKE[intake.path].steps;
   intake.i++; intakeSkip();
   if (intake.i >= steps.length) { intakeToAI(null); return true; }
   intakeAsk();
   return true;
+}
+/* ---- Instant next questions after the AI has answered (David 2027-01-01: "if we have quick answers, we should have quick
+   responses... if they pick one of those three, this is the path we're gonna go") ----
+   When the AI's closing question is one we know (credit, first home, state, price, savings...), its tap answers are our standard
+   ones, and a tap gets a short reply and the next question still missing for their path at once: no AI, no chat limit used.
+   Nothing already asked or known is asked again. When the basics are in, or they type a question, the AI gets all the answers
+   together in one message, as with the greeting buttons. "Yes" to Stephanie opens her form at once.
+   Left to the AI on purpose: agents and helpers, states Stephanie doesn't cover, someone asking about rates or what they can
+   afford, life events, and unusual programs. Free to run. tests/chat-follow.test.js */
+const Q_PAID = { topic: "paid", field: "payment_history", q: "Have your mortgage or rent payments been on time the last 12 months?", chips: ["Yes, all on time", "A late one or two", "Not sure"],
+  take: pick({ "Yes, all on time": ["My payments have all been on time the last 12 months.", { payment_history: "on_time" }], "A late one or two": ["I've had a late payment or two in the last 12 months.", { payment_history: "some_late" }],
+    "Not sure": ["I'm not sure if all my payments were on time the last 12 months.", { payment_history: "not_sure" }] }) };
+const Q_CAREER = { topic: "career", q: "Where are you in your career?", chips: ["In practice", "Resident or fellow", "New contract signed"],
+  take: pick({ "In practice": ["I'm a practicing medical professional."], "Resident or fellow": ["I'm a resident or fellow."], "New contract signed": ["I've signed a contract for a new position."] }) };
+const Q_SELF = { topic: "self", q: "About how long have you been self-employed?", chips: ["Under 1 year", "1 to 2 years", "Over 2 years"],
+  take: pick({ "Under 1 year": ["I've been self-employed under a year."], "1 to 2 years": ["I've been self-employed 1 to 2 years."], "Over 2 years": ["I've been self-employed over 2 years."] }) };
+const BUY_STEP = (topic) => INTAKE["buy a home"].steps.find((s) => s.topic === topic);
+INTAKE["doctor loan"].steps = [Q_CAREER, Q_STATE, BUY_STEP("price"), BUY_STEP("savings"), Q_CREDIT];
+INTAKE["self-employed loan"].steps = [Q_SELF, BUY_STEP("first"), Q_STATE, BUY_STEP("price"), BUY_STEP("savings"), Q_CREDIT];
+INTAKE["rental loan"].steps = [Q_STATE, BUY_STEP("price"), BUY_STEP("savings"), Q_RENT, Q_CREDIT];
+const FOLLOW_STEPS = Object.fromEntries([...Object.values(INTAKE).flatMap((p) => p.steps), Q_PAID].filter((s) => s.topic && s.topic !== "income").map((s) => [s.topic, s])); // income: the AI works it out with them
+// Which of our questions is this? The first match wins
+const FOLLOW_Q = [
+  ["career", /\b(residen(t|cy)|fellow(ship)?|attending|in practice|your career)\b/i],
+  ["self", /how long\b.*\b(self-employed|in business|your business|1099|for yourself)\b/i],
+  ["since", /how long\b.*\b(loan|mortgage)\b/i],
+  ["paid", /\bon time\b|late payments?/i],
+  ["", /\b(investment|rental|vacation|second home)\b.*\bor\b|\bor\b.*\b(investment|rental|vacation|second home)\b/i], // asking which kind of home: the AI's
+  ["first", /\bfirst (home|house)\b|first[- ]time (home ?)?buyer|\b(owned|bought)( a (home|house)| one)? before\b/i],
+  ["state", /\b(what|which) state\b/i],
+  ["credit", /\bcredit (score|range)\b|\bscore\b/i],
+  ["income", /\b(income|earn|salary)\b/i],
+  ["goal", /\brefinanc\w*\b.*\b(do for you|accomplish|help you|goal)\b|\b(goal|hoping|want)\b.*\brefinanc/i],
+  ["use", /\b(use|using) the (money|cash|funds)\b|\b(money|cash|funds) for\b/i],
+  ["rent", /\brent\b.*\bmonth|monthly rent|\brent for\b/i],
+  ["savings", /\bsaved\b|\bset aside\b|\b(have|much)\b.*\bfor (the|a|your) down payment\b/i],
+  ["price", /price range|\bwhat price\b|home price|purchase price/i],
+  ["owe", /\bowe\b|(mortgage|loan) balance/i],
+  ["rate", /\bcurrent (interest |mortgage )?rate\b|\brate (on|for) (your|the) (current |existing )?(mortgage|loan)\b|\brate (do you have|are you paying)\b/i],
+  ["payment", /\bwhat\b.*monthly (mortgage |house )?payment/i],
+  ["value", /\bworth\b|home'?s value|value of (your|the) home/i],
+  ["cash", /how much\b.*\b(take out|pull out|borrow|cash)\b/i],
+];
+const followTopic = (q) => { const t = String(q || ""); if (!t || t.length > 180) return ""; const f = FOLLOW_Q.find((x) => x[1].test(t)); return f ? f[0] : ""; };
+// What they said in their own words (and the gathered answers), for facts that have no field of their own
+const userSaid = () => log.filter((m) => m.who === "u").map((m) => m.hist || m.raw || m.text || "").join(" \n ");
+const askedQ = (m) => m.q || (String(m.text || "").match(/[^.!?]*\?\s*$/) || [""])[0];
+// Already asked in this chat (by us or the AI), or already known: never asked again
+function followKnown(topic) {
+  if (!topic) return true;
+  if (log.some((m) => m.who === "a" && followTopic(askedQ(m)) === topic)) return true;
+  const p = { ...profile, ...(intake ? intake.set : {}) }, said = userSaid();
+  switch (topic) {
+    case "first": return [0, 1].includes(p.first_time_buyer) || p.goal === "buy_first_home" || p.home_value > 0 || p.current_balance > 0;
+    case "state": return !!p.state;
+    case "price": return p.price > 0;
+    case "savings": return p.savings > 0 || p.down_payment > 0 || /\bdown\b/i.test(said) && /\d\s*%/.test(said);
+    case "income": return p.income_yearly > 0;
+    case "credit": return !!p.credit && p.credit !== "unknown";
+    case "goal": return /^(refi_lower_payment|cash_out|heloc|va_refi)$/.test(p.goal || "");
+    case "use": return /\b(remodel\w*|renovat\w*|projects?|kitchen|bath\w*|roof|pool|addition|debts?|cards?|college|tuition|business|invest\w*|repairs?|emergency|down payment)\b/i.test(said);
+    case "value": return p.home_value > 0;
+    case "owe": return p.current_balance > 0 || /paid off|own it outright|no mortgage/i.test(said);
+    case "rate": return p.current_rate > 0 || /\d\s*%|\bin the (low |mid |high )?\w+s\b/i.test(said);
+    case "since": return /\b(years?|months?) ago\b|\b(had|bought|closed)\b.*\b(years?|months?|20\d\d)\b/i.test(said);
+    case "payment": return /\bpayments? (is|are|of)\b|\$?\d[\d,]* (a|per) month/i.test(said);
+    case "cash": return p.cash_out > 0;
+    case "self": return /\b(years?|months?)\b/i.test(said);
+    case "career": return /\b(residen(t|cy)|fellow|attending|practic\w*|contract)\b/i.test(said);
+    case "paid": return !!p.payment_history && p.payment_history !== "unknown";
+  }
+  return false;
+}
+// The path their questions follow, or "" when this is one for the AI
+const FOLLOW_TAGS = { doctor: "doctor loan", bank_stmt: "self-employed loan", "1099": "self-employed loan", pnl: "self-employed loan", dscr: "rental loan", str: "rental loan", dpa: "", low_fico: "", jumbo: "", second: "" };
+const FOLLOW_NOT = /\b(divorc\w*|separat(ed|ion|ing)|inherit\w*|probate|passed away|widow\w*|1031|trust|bankrupt\w*|foreclos\w*|short sale|itin|visa|green card|reverse mortgage|construction|commercial|client|buyer'?s agent|realtor)\b/i;
+function followPath(topic) {
+  const p = profile || {}, said = userSaid(), tags = Array.isArray(p.product_tags) ? p.product_tags : [], g = p.goal || "";
+  const lastU = [...log].reverse().find((m) => m.who === "u" && !m.scr), now = lastU ? String(lastU.hist || lastU.raw || "") : "";
+  if (ended || ["realtor", "helper"].includes(p.role) || ["teammate", "not_licensed"].includes(lastLic)) return "";
+  if (FOLLOW_NOT.test(said) || tags.some((t) => !(t in FOLLOW_TAGS))) return "";
+  // They just asked about rates, or what they can afford (its own steps, then the estimate)
+  if (/\b(rates?|apr)\b/i.test(now) && !/\b(my|current) (current )?(interest |mortgage )?rate\b/i.test(now)) return "";
+  if (/\bafford\b|how much (house|home)|qualify for/i.test(said) && !(p.income_yearly > 0 && p.debts_known && (p.savings > 0 || p.down_payment > 0))) return "";
+  const own = /^(refi_lower_payment|va_refi|cash_out|heloc)$/.test(g) || p.home_value > 0 || p.current_balance > 0;
+  if (p.occupancy === "investment" || g === "investment" || tags.includes("dscr") || tags.includes("str")) return own ? "" : "rental loan";
+  if (g === "heloc" || tags.includes("second")) return "tap my home's equity";
+  if (/^(refi_lower_payment|va_refi|cash_out)$/.test(g)) return "refinance";
+  if (own && !/^buy|^va_purchase/.test(g)) return "";
+  const t = tags.find((x) => FOLLOW_TAGS[x]);
+  if (t) return t === "doctor" && /^(under_580|580_619|620_679)$/.test(p.credit) ? "buy a home" : FOLLOW_TAGS[t];
+  if (/^(buy_home|buy_first_home|va_purchase)$/.test(g) || topic === "first" || /\b(buy(ing)?|purchas\w+|down payment|pre-?approv\w*)\b/i.test(said)) return "buy a home";
+  return /\brefinanc\w*|\brefi\b/i.test(said) ? "refinance" : "";
+}
+// The AI's closing question, when it's one of ours: our wording and tap answers, so a tap always has its next step ready
+function followReady(m) {
+  const topic = m.q ? followTopic(m.q) : "", st = topic && FOLLOW_STEPS[topic];
+  if (!st || !st.chips || !((m.quick || []).length || topic === "state") || !followPath(topic)) return m;
+  if (st.q !== m.q) { m.q = st.q; m.text = [m.msg, st.q].filter(Boolean).join(" "); }
+  m.quick = st.chips; return m;
+}
+// A few words back about what they picked. General only: no rates, no limits, no promises
+function followAck(topic, set) {
+  const c = set.credit, doc = (profile.product_tags || []).includes("doctor");
+  if (topic === "credit" && /^(under_580|580_619|620_679)$/.test(c) && doc) return c === "under_580" ? "Thanks for sharing that. Physician loans usually look for a higher score, but we have programs that consider lower ones."
+    : "Thanks for sharing that. Physician loans usually look for a higher score, but other loan types may still fit.";
+  if (topic === "credit") return { "740_plus": "That's a strong score.", "680_739": "That's a solid score to work with.", "620_679": "Thanks. Several loan types consider scores in that range.", "580_619": "Thanks for sharing that. Some loan types consider scores in that range.",
+    under_580: "Thanks for sharing that. Some of our programs consider lower scores, and a few small changes can often help.", not_sure: "No problem, we can work with that." }[c] || "Thanks, that helps.";
+  if (topic === "first") return set.first_time_buyer === 1 ? "Exciting, your first home!" : "Great, you've done this before.";
+  if (topic === "state") return set.state === "CO" ? "Great, Colorado is home for us too." : "Got it.";
+  if (topic === "paid") return { on_time: "Great, that helps.", some_late: "Thanks for telling me. It's good to know up front." }[set.payment_history] || "No problem.";
+  if (topic === "savings") return "Thanks, that helps.";
+  if (topic === "career") return "Great, thanks.";
+  return ["Got it.", "Thanks, that helps.", "Okay, good to know."][(intake ? intake.n || 0 : 0) % 3];
+}
+const FOLLOW_MAX = 4; // this many of our questions in a row, then the AI weighs it all
+const STEPH_OFFER = /\b(Stephanie|teammate)\b/, STEPH_ASKS = /^(so,? |and )?(would you like|want|do you want|should|shall|can|could|how about|ready|are you ready)\b/i;
+const stephOffered = () => log.some((m) => m.who === "a" && STEPH_OFFER.test(askedQ(m)));
+function followNext(topic, set) {
+  const ack = followAck(topic, set), n = intake.n || 0;
+  if (topic === "first" && profile.goal && profile.goal !== "unknown") intake.set.goal = profile.goal; // keep what the AI knew (a VA purchase)
+  // Outside Colorado, the AI says who can help there before anything else is asked
+  if (set.state && set.state !== "CO") { intakeToAI(null); return; }
+  if (intake.path === "doctor loan" && /^(under_580|580_619|620_679)$/.test(intake.set.credit)) intake.path = "buy a home";
+  intake.i = 0; intakeSkip();
+  if (n < FOLLOW_MAX && intake.i < INTAKE[intake.path].steps.length) { intake.n = n + 1; intakeAsk(undefined, ack); return; }
+  // The AI already weighed the basics and this was its last detail: the next step is Stephanie, offered once
+  const p = { ...profile, ...intake.set };
+  if (!n && p.state === "CO" && p.credit && p.credit !== "unknown" && (followKnown("price") || followKnown("value")) && log.filter((m) => m.ai).length > 1 && !leadSent && !p.contact_given && !stephOffered()) {
+    const u = [...log].reverse().find((m) => m.who === "u"); u.scr = false; u.hist = intake.said.join(" ");
+    profile = p; intake = null;
+    const q = "Would you like Stephanie to go over your exact numbers with you?", a = { who: "a", ai: true, text: ack + " " + q, msg: ack, q, quick: ["Yes, please", "Not yet"] };
+    log.push(a); draw(); setTimeout(nudgeLead, 600); return;
+  }
+  intakeToAI(null);
+}
+// Their answer to the AI's closing question. true = handled here, at once (or gathered and handed to the AI)
+function followAnswer(t, tapped) {
+  const m = log[log.length - 1], text = String(t).trim();
+  if (!m || m.who !== "a" || !m.ai || !text) return false;
+  const q = askedQ(m);
+  // Yes or not yet to Stephanie
+  if (tapped && STEPH_OFFER.test(q) && STEPH_ASKS.test(q) && !/\bor (would|do|want|keep|should|are)\b/i.test(q)) {
+    const yes = /^(yes|sure|ok|okay)\b/i.test(text) && text.split(/\s+/).length <= 4, no = /^(not (yet|now|right now)|no|no,? thanks?( you)?|maybe later)[.!]*$/i.test(text);
+    if (yes && !leadSent && !profile.contact_given && !contact.phone && !contact.email) {
+      const mate = lastLic === "teammate";
+      log.push({ who: "u", text, raw: text });
+      log.push({ who: "a", text: mate ? "Great! Fill in the short form below and we'll connect you with a teammate licensed in your state." : "Great! Fill in the short form below and Stephanie will reach out. Or call or text her at (303) 931-6776." });
+      draw(); openLead(true); return true;
+    }
+    if (no) { log.push({ who: "u", text, raw: text }); const k = "What else would you like to know?"; log.push({ who: "a", text: "No problem at all. " + k, msg: "No problem at all.", q: k }); draw(); return true; }
+    return false;
+  }
+  const topic = followTopic(q), st = topic && FOLLOW_STEPS[topic], path = st ? followPath(topic) : "";
+  if (!path) return false;
+  if (!tapped && (/\?/.test(text) || text.split(/\s+/).length > 8 || /^(what|how|can|could|do|does|is|are|should|would|will|why|when|which|who|tell|explain)\b/i.test(text))) return false;
+  const got = st.take(text);
+  // An answer only counts when it's one of our tap answers or we can read it for sure; anything else is the AI's
+  if (!got || (!got.again && !Object.keys(got.set || {}).length && !(tapped && (st.chips || []).includes(text)))) return false;
+  const i = INTAKE[path].steps.findIndex((s) => s.topic === topic);
+  if (got.again && i < 0) return false;
+  intake = { path, i: Math.max(0, i), said: [], set: Object.fromEntries(Object.entries({ goal: profile.goal !== "unknown" && profile.goal, state: profile.state }).filter((x) => x[1])), f: 1, n: 0 };
+  log.push({ who: "u", text, raw: text, scr: true });
+  if (got.again) { intakeAsk(got.again); return true; }
+  intake.said.push(scrub(got.say)); Object.assign(intake.set, got.set || {});
+  followNext(topic, got.set || {}); return true;
 }
 // An AI turn, once the "I'm human" check allows. shown = text to show as their message (null when it's already on screen)
 function aiTurn(shown, note) {
@@ -1054,6 +1225,7 @@ function aiTurn(shown, note) {
 }
 function sendChip(t) {
   if (busy || ended) return;
+  if (intake ? intakeAnswer(t) : followAnswer(t, true)) return;
   if (findAnswer(t)) return;
   const key = String(t).trim().toLowerCase();
   // Every greeting button starts its quick questions right away, with no wait for the AI (David 2026-12-10)
@@ -1066,7 +1238,6 @@ function sendChip(t) {
     intakeAsk();
     return;
   }
-  if (intakeAnswer(t)) return;
   if (cardChip(t)) return;
   if (softAnswer(t)) return;
   aiTurn(t, null);
@@ -1419,7 +1590,7 @@ function packState(extra) {
   const clean = (t) => noSsn(String(t || ""), "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
   const l = log.filter((m) => m.who === "u" || m.who === "a").slice(-40).map((m) => ({ ...(m.who === "u" ? { w: "u", t: clean(m.raw || m.text), h: m.hist ? clean(m.hist) : undefined }
     : { w: "a", t: clean(m.text), m: m.msg ? clean(m.msg) : undefined, q: m.q ? clean(m.q) : undefined, r: m.rec || undefined, k: m.quick || undefined, f: m.find || undefined, ai: m.ai ? 1 : undefined }), s: m.scr ? 1 : undefined }));
-  const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, ik: intake || undefined, i: clean($("in").value), u: txt(document.referrer, 300), x: typeof calcCtx === "string" && calcCtx ? calcCtx : undefined, ...extra };
+  const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, ik: intake || undefined, lc: lastLic || undefined, i: clean($("in").value), u: txt(document.referrer, 300), x: typeof calcCtx === "string" && calcCtx ? calcCtx : undefined, ...extra };
   return st;
 }
 function packChat(extra) {
@@ -1458,9 +1629,10 @@ if (SOLO_FULL || FIND_AT) {
           quick: Array.isArray(x.k) ? x.k.slice(0, 9).map((c) => txt(c, 80)) : undefined });
     // Quick questions in progress carry on where they were (scr: asked by the script; hist: their gathered answers)
     if (Array.isArray(st.l)) st.l.slice(-40).filter((x) => x && (x.w === "u" || x.w === "a")).forEach((x, i) => { if (!log[i]) return; if (x.ai) log[i].ai = true; if (Array.isArray(x.f)) { const f = x.f.filter((s) => CALC_FINDER.BY[s]).slice(0, 3); if (f.length) { log[i].find = f; log[i].say = log[i].text.split(":")[0] + ":"; } } if (x.s) log[i].scr = true; if (x.w === "u" && x.h) log[i].hist = txt(x.h, MAX_CHARS); });
+    lastLic = txt(st.lc, 20);
     const ik = st.ik;
     if (ik && typeof ik === "object" && INTAKE[ik.path] && ik.path !== "just a question" && Number.isInteger(ik.i) && ik.i >= 0 && ik.i < INTAKE[ik.path].steps.length && Array.isArray(ik.said))
-      intake = { path: ik.path, i: ik.i, said: ik.said.slice(0, 12).map((x) => txt(x, 200)), set: ik.set && typeof ik.set === "object" ? Object.fromEntries(Object.entries(ik.set).filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && ["string", "number"].includes(typeof v)).map(([k, v]) => [k, typeof v === "string" ? txt(v, 40) : v])) : {} };
+      intake = { path: ik.path, i: ik.i, said: ik.said.slice(0, 12).map((x) => txt(x, 200)), ...(ik.f ? { f: 1, n: Number(ik.n) || 0 } : {}), set: ik.set && typeof ik.set === "object" ? Object.fromEntries(Object.entries(ik.set).filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && ["string", "number"].includes(typeof v)).map(([k, v]) => [k, typeof v === "string" ? txt(v, 40) : v])) : {} };
     if (txt(st.i, 2000)) { $("in").value = txt(st.i, 2000); }
     if (/^https:\/\/([\w-]+\.)*thatmortgagecouple\.(com|pages\.dev)\//.test(txt(st.u, 300))) pageFrom = txt(st.u, 300);
     // The calculator's numbers, when the chat came from inside a calculator (same clean-up as when the calculator sends them)
