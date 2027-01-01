@@ -6872,7 +6872,7 @@ function openChat(q) {
     const url = new URL("chat.html", location.href); url.search = "?embed=1&full=1&q=" + encodeURIComponent(text) + "&send=1"; url.hash = "c=" + b;
     try { window.top.location.href = url.toString(); return; } catch (e) { /* the website doesn't allow it: open it here as before */ }
   }
-  box.hidden = false; $("askBtn").setAttribute("aria-expanded", "true");
+  box.hidden = false; $("askBtn").setAttribute("aria-expanded", "true"); tellCalcChat("open");
   const full = isPhone() ? "&go=full" : ""; // on a phone, the chat fills the screen as soon as it can
   if (!chatLoaded) {
     chatLoaded = true;
@@ -6883,6 +6883,8 @@ function openChat(q) {
   }
   setTimeout(() => tmcScrollTo(box), 30);
 }
+// The website's corner chat (site-chat.js) steps aside while this calculator's own chat is open, so there are never two
+function tellCalcChat(v) { if (window.parent !== window) try { window.parent.postMessage({ tmcCalcChat: v }, "*"); } catch (e) { /* keep going */ } }
 window.tmcOpenChat = openChat;
 /* The calculator's numbers go to the chat too (Stephanie 2026-12-09: the chat asked for a home price she had already typed).
    Plain text from the page: what they typed (blank boxes say so) and, once every box is filled in, the results.
@@ -6911,7 +6913,7 @@ $("askBtn").addEventListener("click", () => {
   if (!$("chatBox").hidden) { tmcScrollTo($("chatBox")); return; }
   openChat(chatLoaded ? "" : calcQuestion());
 });
-$("chatClose").addEventListener("click", () => { $("chatBox").hidden = true; $("askBtn").setAttribute("aria-expanded", "false"); $("askBtn").focus({ preventScroll: true }); });
+$("chatClose").addEventListener("click", () => { $("chatBox").hidden = true; tellCalcChat("closed"); $("askBtn").setAttribute("aria-expanded", "false"); $("askBtn").focus({ preventScroll: true }); });
 // The chat frame says how tall it is; the frame follows it (with room to spare on a phone screen)
 addEventListener("message", (e) => {
   const fr = $("chatFrame");

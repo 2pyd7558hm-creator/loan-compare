@@ -233,6 +233,18 @@ html.full.opening .fullx { animation: xPulse .9s ease-out .35s 2 }
 html.full .fullhint { display: block; position: absolute; right: 0; top: calc(100% + 2px); z-index: 4; padding: 6px 10px; border-radius: 10px; background: #1b2a3a; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; box-shadow: 0 6px 16px -6px rgba(27,42,58,.5); pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity .3s, transform .3s }
 html.full .fullhint::before { content: ""; position: absolute; right: 16px; top: -5px; width: 10px; height: 10px; background: #1b2a3a; transform: rotate(45deg) }
 html.full.hint .fullhint { opacity: 1; transform: none }
+/* The corner chat on the website (find=1, site-chat.js, David 2027-01-01): fills its own small window the same way full screen does */
+html.find .wrap { padding-top: 0 }
+html.find .fullx { width: 38px; height: 38px; font-size: 17px }
+html.find .chat-head .short { font-size: 12px }
+.fcards { display: grid; gap: 8px; justify-self: stretch; max-width: 96% }
+a.fcard { display: grid; gap: 3px; padding: 12px 14px; border-radius: 14px; background: #fff; border: 2px solid #3cc0c1; color: #1b2a3a; text-decoration: none; box-shadow: 0 3px 10px -6px rgba(46,143,144,.6) }
+a.fcard:hover { background: #eef9f9 } a.fcard:focus-visible { outline: 3px solid #1b2a3a; outline-offset: 2px }
+a.fcard b { font-size: 16px; line-height: 1.3 } a.fcard span { font-size: 14px; line-height: 1.4; color: #55606a }
+a.fcard i { font-style: normal; font-weight: 700; font-size: 14.5px; color: #1f7f80; margin-top: 3px }
+a.fcard.here { border-style: dashed; box-shadow: none }
+.fover { font-size: 12.5px; font-weight: 600; color: var(--brand-deep); background: none; border: 0; padding: 0; text-decoration: underline }
+html:not(.find) .fover, .fover[hidden] { display: none }
 @media (prefers-reduced-motion: reduce) { html.full.opening .panel:not(.lead) { animation: fullGlow 1.6s ease-out both } html.full.opening .fullx { animation: none } html.full .fullhint { transition: none } }
 </style>
 </head>
@@ -251,7 +263,7 @@ html.full.hint .fullhint { opacity: 1; transform: none }
     <form class="send" id="f"><textarea id="in" rows="2" maxlength="2000" aria-label="Your message" aria-describedby="noIds" placeholder="Type your question…"></textarea><button class="primary" id="send">Send</button></form>
     <div class="under"><span class="noids" id="noIds">Please don't enter Social Security or account numbers.</span><div class="count" id="count"></div></div>
     <button type="button" id="leadOpen" class="cta"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg><span>Have Stephanie text or call me</span></button>
-    <div class="row cta-alt"><span class="muted">Sends her this chat. Or call/text <a href="tel:+13039316776">(303) 931-6776</a></span><button type="button" class="infolink" id="infoOpen">About this assistant &amp; privacy</button></div>
+    <div class="row cta-alt"><span class="muted">Sends her this chat. Or call/text <a href="tel:+13039316776">(303) 931-6776</a></span><button type="button" class="infolink" id="infoOpen">About this assistant &amp; privacy</button><button type="button" class="fover" id="fOver" hidden>Start over</button></div>
   </div>
 
   <form class="panel lead" id="lead" hidden novalidate>
@@ -284,6 +296,7 @@ html.full.hint .fullhint { opacity: 1; transform: none }
   </footer>
 </div>
 <script src="chat-cards.js?v=20261231c"></script>
+<script src="calc-finder.js?v=20270101a"></script>
 <script>
 /* ===== Settings ===== */
 const FN_URL = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
@@ -295,6 +308,13 @@ const MAX_CHARS = 500; // keep in step with CHAT_MAX_CHARS in the function
 const EXAMPLES = { heloc_rate: 8.5, cashout_rate: 7.375 };
 // Inside the website (embed=1) the page already introduces the assistant, so the greeting is one short line with tap answers
 const HELLO_EMBED = "Hi! What can we help you with?";
+/* The corner chat on every website page (site-chat.js opens chat.html?embed=1&find=1&at=list|calc|site). It helps people find the
+   right calculator first (calc-finder.js, instant, no AI), and answers questions like the full chat does. */
+const FIND_AT = window.parent !== window && new URLSearchParams(location.search).get("find") === "1" ? (["list", "calc"].find((x) => x === new URLSearchParams(location.search).get("at")) || "site") : "";
+const F_ASK = "I have a question", F_ELSE = "Something else", F_BACK = "Show me the choices";
+const HELLO_FIND = { list: "Not sure which calculator to use? Tell me what you're trying to do and I'll pull it up for you.",
+  calc: "Need a different calculator, or have a question? Tell me what you're trying to do.",
+  site: "Hi! Tell me what you're trying to do. I can answer a question or pull up the right calculator for you." };
 const HELLO_PICKS = ["Buy a home", "Refinance", "Tap my home's equity", "Pay off debt", "Just a question"];
 const HELLO = "Hi! I'm the virtual assistant for That Mortgage Couple. Whether you're buying your first home, thinking about a refinance or just curious, ask me anything. What are you hoping to do?";
 
@@ -436,6 +456,7 @@ function drawMsgs(list) {
   const lastA = list.map((m) => m.who).lastIndexOf("a"), lastU = list.map((m) => m.who).lastIndexOf("u");
   return list.map((m, i) => {
     if (m.who === "t") return `<div class="msg t" role="status"><span class="tdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="tlab" aria-hidden="true">${tLabel(m)}</span><span class="sr">Thinking about your question</span></div>`;
+    if (m.find) return `<div class="msg a${i < lastU ? " done" : ""}">${escH(m.say)}</div>` + findCards(m);
     if (m.who !== "a" || (!m.rec && !m.quick && !m.q && !/\?\s*$/.test(m.text))) return `<div class="msg ${m.who}${m.who === "a" && i < lastU ? " done" : ""}">${escH(m.who === "u" ? m.text : show(m.text))}</div>` + (m.who === "a" ? calcGoHtml(m, i < lastU ? " done" : "") : "");
     const p = parts(m), done = i < lastU ? " done" : "", live = i === lastA && i > lastU, rec = m.rec && m.rec.headline;
     // The follow-up question comes a beat after the answer (dots first), joined to it by a teal line so it reads as "and next..."
@@ -451,9 +472,10 @@ function drawMsgs(list) {
 const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.rec.headline}. ${m.rec.details || ""}] ` : "") + m.text;
 function draw() {
   const el = $("log");
-  el.innerHTML = drawMsgs([embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
+  el.innerHTML = drawMsgs([FIND_AT ? { who: "a", text: HELLO_FIND[FIND_AT], msg: "", q: HELLO_FIND[FIND_AT], quick: [...Object.keys(CALC_FINDER.GROUPS), F_ASK] } : embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
   const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? "Type your answer, or tap one above" : (log[log.length - 1] || {}).soft ? "Type your answer" : ($("in").dataset.ph || $("in").placeholder);
   keepInView(); requestAnimationFrame(() => { sizeLog(); keepInView(); holdFloor(); });
+  if (FIND_AT) findSave();
 }
 // When a long answer pushes the question below the box, a small "Question for you" button at the bottom takes them to it when they're ready
 const QPILL = `<button type="button" class="qpill" id="qPill" hidden aria-label="Go to the question for you" title="Question for you"><span aria-hidden="true">↓</span></button>`;
@@ -563,6 +585,7 @@ const calcOffered = new Set();
 const SITE_NEW = new URLSearchParams(location.search).get("site") === "new";
 // Our website's calculator pages: the page around the chat (the new site), else the calculator itself on compare.thatmortgagecouple.com
 function calcHref(kind, params) {
+  if (FIND_AT) return findHref(CALC_PAGES[kind][0]); // the corner chat: just the page, no numbers in the address
   const q = new URLSearchParams(params).toString();
   let from = ""; try { from = new URL(pageFrom || document.referrer || "").origin; } catch (e) { /* none */ }
   const preview = /^https:\/\/([\w-]+\.)*thatmortgagecouple\.pages\.dev$/.test(from);
@@ -596,10 +619,54 @@ function calcPick(text, ai) {
   const all = calcParams(profile || {}), use = CALC_USES[k] || [];
   return { kind: k, href: calcHref(k, Object.fromEntries(Object.entries(all).filter(([n]) => use.includes(n)))), label: CALC_PAGES[k][1] };
 }
-let inCalcPage = false; try { inCalcPage = window.parent !== window && new URL(document.referrer).origin === location.origin; } catch (e) { /* not in our calculator */ }
+/* ---- The corner chat's calculator finder (David 2027-01-01) ---- */
+// Our website's own calculator pages, on whichever of our addresses the visitor is on
+function findHref(slug) {
+  let from = ""; try { from = new URL(document.referrer).origin; } catch (e) { /* none */ }
+  return (from === "https://thatmortgagecouple.pages.dev" ? from : "https://www.thatmortgagecouple.com") + "/calculators/" + slug + "/";
+}
+const findHere = () => { const s = new URLSearchParams(location.search).get("on") || ""; return CALC_FINDER.BY[s] ? s : ""; };
+function findCards(m) {
+  return `<div class="fcards">` + m.find.map((s) => CALC_FINDER.BY[s]).filter(Boolean).map((c) => `<a class="fcard${c.s === findHere() ? " here" : ""}" href="${findHref(c.s)}" target="_top"${c.s === findHere() ? " data-here" : ""}><b>${escH(c.t)}</b><span>${escH(c.d)}</span><i>${c.s === findHere() ? "You're on this one now" : 'Open this calculator <span aria-hidden="true">→</span>'}</i></a>`).join("") + `</div>`;
+}
+function findShow(typed, slugs, tapped) {
+  const names = slugs.map((s) => CALC_FINDER.BY[s].t).join(" / ");
+  const say = (slugs.length > 1 ? "A few could help. Start with the one that sounds most like you:" : tapped ? "Here's the one for that:" : "This one should help:");
+  log.push({ who: "u", text: typed, raw: typed });
+  log.push({ who: "a", text: say + " " + names, say, find: slugs }); draw();
+}
+function findAskBack(typed, q, quick) { log.push({ who: "u", text: typed, raw: typed }); log.push({ who: "a", text: q, msg: "", q, quick }); draw(); if (!quick) try { $("in").focus({ preventScroll: true }); } catch (e) { /* keep going */ } }
+// A tap answer or typed words in the corner chat. true = handled here, with no AI
+function findAnswer(t) {
+  if (!FIND_AT) return false;
+  const G = CALC_FINDER.GROUPS, s = String(t).trim();
+  if (G[s]) { findAskBack(s, G[s].q, [...G[s].picks.map((p) => p[0]), F_ELSE]); return true; }
+  if (s === F_ASK) { findAskBack(s, "Sure! What's your question?"); return true; }
+  if (s === F_ELSE) { findAskBack(s, "No problem. Tell me in your own words what you're trying to do."); return true; }
+  for (const g of Object.values(G)) { const p = g.picks.find((x) => x[0] === s); if (p) { findShow(s, p[1], true); return true; } }
+  // An answer to something the AI just asked ("yes", "about 450k") belongs to the AI
+  const last = [...log].reverse().find((m) => m.who === "a");
+  if (last && last.ai && last.q && s.split(/\s+/).length < 5) return false;
+  const hit = CALC_FINDER.find(s); if (!hit.length) return false;
+  findShow(s, hit); return true;
+}
+// Opening a calculator loads a new page: the conversation waits in this browser tab (contact details taken out) and is still there
+const F_KEY = "tmcFindChat";
+let findReady = false;
+function findSave() {
+  $("fOver").hidden = !log.length;
+  if (!findReady) return;
+  try { if (log.length) sessionStorage.setItem(F_KEY, JSON.stringify({ at: Date.now(), st: packState() })); else sessionStorage.removeItem(F_KEY); } catch (e) { /* storage off: starts fresh on the next page */ }
+}
+// Already on that calculator: just close the chat, so the numbers they typed stay put
+$("log").addEventListener("click", (e) => { if (!e.target.closest("[data-here]")) return; e.preventDefault(); closeFull(); });
+// The website opened our window: put the cursor in the typing box on a computer (on a phone that would pop up the keyboard)
+addEventListener("message", (e) => { if (FIND_AT && e.source === window.parent && e.data && e.data.tmcFind === "focus" && !phoneSized()) try { $("in").focus({ preventScroll: true }); } catch (er) { /* keep going */ } });
+$("fOver").addEventListener("click", () => { try { sessionStorage.removeItem(F_KEY); } catch (e) { /* keep going */ } findReady = false; location.reload(); });
+let inCalcPage = false; try { inCalcPage = window.parent !== window && !FIND_AT && new URL(document.referrer).origin === location.origin; } catch (e) { /* not in our calculator */ }
 function calcGoHtml(m, done) {
   if (!m.calc || m.hold) return "";
-  const solo = phoneSized() ? (FRAMED ? "_top" : "_self") : "_blank";
+  const solo = FIND_AT ? "_top" : phoneSized() ? (FRAMED ? "_top" : "_self") : "_blank";
   return `<a class="calcgo${done}" href="${escH(m.calc.href).replace(/"/g, "&quot;")}" target="${solo}"${solo === "_blank" ? ' rel="noopener"' : ""}>Run the numbers: ${escH(m.calc.label)} <span class="ar" aria-hidden="true">→</span></a>`;
 }
 // opts.note: what the AI gets instead of what's shown (the quick questions' answers, gathered into one message); with text null,
@@ -625,7 +692,7 @@ async function turn(text, opts) {
     profile = { ...p, first_name: name ? "(known)" : "" };
     lastRes = d;
     const calc = d.ended || d.scope === "small_talk" ? null : calcPick(o.note || text, d.suggest_calc);
-    log.push({ who: "a", text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies, ...(calc ? { calc } : {}) }); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
+    log.push({ who: "a", ai: true, text: d.reply, msg: d.message, q: d.question, rec: d.recommendation, quick: d.quick_replies, ...(calc ? { calc } : {}) }); holdQ(log[log.length - 1], () => { if (d.show_form || ph || em) openLead(true); else if (/Stephanie/i.test((d.question || "") + " " + (d.message || d.reply || ""))) nudgeLead(); }); draw();
     // The form opens only after the borrower says yes (or shares contact details), a moment after the reply, so it reads as the next step
     if (d.ended) closeChat();
     return d;
@@ -664,6 +731,7 @@ $("f").addEventListener("submit", (e) => {
   // still gets its ready-made card, with no AI (David 2026-12-13: "should have been quick and not run through AI")
   if (starterCardQ && v === starterCardQ && !log.length) { const c = cardFor(v); starterCardQ = ""; if (c) { $("in").value = ""; counter(); showCard(v, c); return; } }
   if (softAnswer(v)) { $("in").value = ""; counter(); return; }
+  if (FIND_AT) { $("in").value = ""; if (findAnswer(v)) { counter(); return; } $("in").value = v; }
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) { tsWaitSince = 0; tsWait(); tsShowBox(); say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
 });
@@ -913,6 +981,7 @@ function aiTurn(shown, note) {
 }
 function sendChip(t) {
   if (busy || ended) return;
+  if (findAnswer(t)) return;
   const key = String(t).trim().toLowerCase();
   // Every greeting button starts its quick questions right away, with no wait for the AI (David 2026-12-10)
   if (!log.length && INTAKE[key]) {
@@ -1008,7 +1077,14 @@ $("in").dataset.ph = $("in").placeholder;
 /* ---- The empty typing box "types" example questions so it feels alive (David, 2026-12-03) ----
    Only before the first message, only while the box is empty and not being used. It stops for good once the visitor clicks
    or taps into the box, a link fills in a starting question (?q=), or the chat starts. Off for people who ask for less motion. */
-const PH_EXAMPLES = [
+const PH_EXAMPLES = FIND_AT ? [
+  "How much house can I afford?",
+  "I'm tired of renting",
+  "I want to remodel my kitchen",
+  "Pay off my credit cards",
+  "Should I keep my house or sell it?",
+  "Which of these two homes costs less?",
+] : [
   "Can I afford a home in Castle Rock?",
   "Should I get a HELOC or a cash-out refi?",
   "Can I use my equity to pay off credit cards?",
@@ -1217,6 +1293,7 @@ function closeFull() {
     if (history.length > 1) history.back(); else location.href = "https://www.thatmortgagecouple.com/";
     return;
   }
+  if (FIND_AT) { try { window.parent.postMessage({ tmcFind: "close" }, "*"); } catch (e) { /* keep going */ } return; } // the website hides our window; the chat stays as it is
   isFull = false; document.documentElement.classList.remove("full", "opening", "hint"); fitViewport();
   try { window.parent.postMessage({ tmcFull: "close" }, "*"); } catch (e) { /* keep going */ }
   // Back inside the website frame: size the chat for the frame again and tell the page its height
@@ -1236,11 +1313,15 @@ addEventListener("message", (e) => {
   if (first && GO_FULL && embedded && !isFull && !noFull && phoneSized()) goFull();
 });
 // The conversation so far, packed into the address of the full-screen page (contact details taken out)
-function packChat(extra) {
+function packState(extra) {
   const clean = (t) => noSsn(String(t || ""), "[removed]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
   const l = log.filter((m) => m.who === "u" || m.who === "a").slice(-40).map((m) => ({ ...(m.who === "u" ? { w: "u", t: clean(m.raw || m.text), h: m.hist ? clean(m.hist) : undefined }
-    : { w: "a", t: clean(m.text), m: m.msg ? clean(m.msg) : undefined, q: m.q ? clean(m.q) : undefined, r: m.rec || undefined, k: m.quick || undefined }), s: m.scr ? 1 : undefined }));
+    : { w: "a", t: clean(m.text), m: m.msg ? clean(m.msg) : undefined, q: m.q ? clean(m.q) : undefined, r: m.rec || undefined, k: m.quick || undefined, f: m.find || undefined, ai: m.ai ? 1 : undefined }), s: m.scr ? 1 : undefined }));
   const st = { s: session, v: verified ? 1 : 0, n: name, p: profile, l, ik: intake || undefined, i: clean($("in").value), u: txt(document.referrer, 300), x: typeof calcCtx === "string" && calcCtx ? calcCtx : undefined, ...extra };
+  return st;
+}
+function packChat(extra) {
+  const st = packState(extra);
   const b = btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const u = new URL("chat.html", location.href); u.search = "?embed=1&full=1"; u.hash = "c=" + b;
   return u.toString();
@@ -1250,10 +1331,18 @@ function unpackChat() {
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* keep going */ }
   try { return JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) { return null; }
 }
-if (SOLO_FULL) {
-  document.documentElement.classList.add("solo");
-  goFull(); // on a computer this page simply shows the normal chat
-  const st = unpackChat();
+if (SOLO_FULL || FIND_AT) {
+  let st = null;
+  if (SOLO_FULL) {
+    document.documentElement.classList.add("solo");
+    goFull(); // on a computer this page simply shows the normal chat
+    st = unpackChat();
+  } else {
+    isFull = true; document.documentElement.classList.add("full", "find"); // fills its own window on every device (site-chat.js sizes it)
+    try { const s = JSON.parse(sessionStorage.getItem(F_KEY) || "null"); if (s && Date.now() - s.at < 7200000) st = s.st; } catch (e) { /* start fresh */ }
+    addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (document.documentElement.classList.contains("info")) document.documentElement.classList.remove("info"); else if (!$("lead").hidden) $("lead").hidden = true; else closeFull(); });
+    setTimeout(() => { findReady = true; draw(); }, 0);
+  }
   if (st && typeof st === "object") {
     if (typeof st.s === "string" && /^[\w-]{8,64}$/.test(st.s)) session = st.s;
     if (st.v && session === st.s) { verified = true; $("ts").hidden = true; }
@@ -1262,9 +1351,9 @@ if (SOLO_FULL) {
     if (Array.isArray(st.l)) log = st.l.slice(-40).filter((x) => x && (x.w === "u" || x.w === "a")).map((x) => x.w === "u" ? { who: "u", text: txt(x.t, 2000), raw: txt(x.t, 2000) }
       : { who: "a", text: txt(x.t, 4000), msg: x.m === undefined ? undefined : txt(x.m, 4000), q: x.q === undefined ? undefined : txt(x.q, 600),
           rec: x.r && typeof x.r === "object" ? { headline: txt(x.r.headline, 300), details: txt(x.r.details, 1500), ...(x.r.k ? { k: txt(x.r.k, 40) } : {}) } : undefined,
-          quick: Array.isArray(x.k) ? x.k.slice(0, 8).map((c) => txt(c, 80)) : undefined });
+          quick: Array.isArray(x.k) ? x.k.slice(0, 9).map((c) => txt(c, 80)) : undefined });
     // Quick questions in progress carry on where they were (scr: asked by the script; hist: their gathered answers)
-    if (Array.isArray(st.l)) st.l.slice(-40).filter((x) => x && (x.w === "u" || x.w === "a")).forEach((x, i) => { if (!log[i]) return; if (x.s) log[i].scr = true; if (x.w === "u" && x.h) log[i].hist = txt(x.h, MAX_CHARS); });
+    if (Array.isArray(st.l)) st.l.slice(-40).filter((x) => x && (x.w === "u" || x.w === "a")).forEach((x, i) => { if (!log[i]) return; if (x.ai) log[i].ai = true; if (Array.isArray(x.f)) { const f = x.f.filter((s) => CALC_FINDER.BY[s]).slice(0, 3); if (f.length) { log[i].find = f; log[i].say = log[i].text.split(":")[0] + ":"; } } if (x.s) log[i].scr = true; if (x.w === "u" && x.h) log[i].hist = txt(x.h, MAX_CHARS); });
     const ik = st.ik;
     if (ik && typeof ik === "object" && INTAKE[ik.path] && ik.path !== "just a question" && Number.isInteger(ik.i) && ik.i >= 0 && ik.i < INTAKE[ik.path].steps.length && Array.isArray(ik.said))
       intake = { path: ik.path, i: ik.i, said: ik.said.slice(0, 12).map((x) => txt(x, 200)), set: ik.set && typeof ik.set === "object" ? Object.fromEntries(Object.entries(ik.set).filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && ["string", "number"].includes(typeof v)).map(([k, v]) => [k, typeof v === "string" ? txt(v, 40) : v])) : {} };
