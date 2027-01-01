@@ -296,7 +296,7 @@ html:not(.find) .fover, .fover[hidden] { display: none }
   </footer>
 </div>
 <script src="chat-cards.js?v=20261231c"></script>
-<script src="calc-finder.js?v=20270101a"></script>
+<script src="calc-finder.js?v=20270101b"></script>
 <script>
 /* ===== Settings ===== */
 const FN_URL = "https://qrtyewmkarwtphcoqlko.supabase.co/functions/v1/draft-reader";
@@ -585,7 +585,7 @@ const calcOffered = new Set();
 const SITE_NEW = new URLSearchParams(location.search).get("site") === "new";
 // Our website's calculator pages: the page around the chat (the new site), else the calculator itself on compare.thatmortgagecouple.com
 function calcHref(kind, params) {
-  if (FIND_AT) return findHref(CALC_PAGES[kind][0]); // the corner chat: just the page, no numbers in the address
+  if (FIND_AT) { const n = new URLSearchParams(params).toString(); return findHref(CALC_PAGES[kind][0]) + (n ? "?" + n : ""); } // the numbers they gave go along, as in the full chat
   const q = new URLSearchParams(params).toString();
   let from = ""; try { from = new URL(pageFrom || document.referrer || "").origin; } catch (e) { /* none */ }
   const preview = /^https:\/\/([\w-]+\.)*thatmortgagecouple\.pages\.dev$/.test(from);
@@ -731,7 +731,7 @@ $("f").addEventListener("submit", (e) => {
   // still gets its ready-made card, with no AI (David 2026-12-13: "should have been quick and not run through AI")
   if (starterCardQ && v === starterCardQ && !log.length) { const c = cardFor(v); starterCardQ = ""; if (c) { $("in").value = ""; counter(); showCard(v, c); return; } }
   if (softAnswer(v)) { $("in").value = ""; counter(); return; }
-  if (FIND_AT) { $("in").value = ""; if (findAnswer(v)) { counter(); return; } $("in").value = v; }
+  if (FIND_AT) { $("in").value = ""; if (findAnswer(v)) { counter(); return; } $("in").value = v; if (TURNSTILE_SITE_KEY && !verified && !tsToken) { $("in").value = ""; counter(); aiTurn(v, null); return; } }
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) { tsWaitSince = 0; tsWait(); tsShowBox(); say("One moment: please finish the quick \"I'm human\" check above, then press Send."); return; }
   $("in").value = ""; counter(); turn(v);
 });
@@ -961,6 +961,7 @@ function intakeAnswer(t) {
 }
 // An AI turn, once the "I'm human" check allows. shown = text to show as their message (null when it's already on screen)
 function aiTurn(shown, note) {
+  if (!verified) tsLoad();
   if (TURNSTILE_SITE_KEY && !verified && !tsToken) {
     // The "I'm human" check isn't done yet: the chat starts at once (their answer and the thinking dots),
     // and the question goes to the assistant as soon as the check passes (David 2026-12-10)
@@ -1131,6 +1132,7 @@ function transcript() {
 let leadSent = false;
 function openLead(scroll) {
   if (leadSent) return;
+  if (!verified) tsLoad();
   if (contact.phone && !$("lPhone").value) $("lPhone").value = contact.phone;
   if (contact.email && !$("lEmail").value) $("lEmail").value = contact.email;
   if (name && !$("lName").value) $("lName").value = name;
@@ -1239,10 +1241,14 @@ function resetTs(always) {
   try { $("ts").scrollIntoView({ block: "nearest" }); } catch (_) { /* old browser */ }
 }
 window.tmcTsLoaded = () => tsRender();
-if (TURNSTILE_SITE_KEY) {
+// The corner chat finds calculators without the AI, so its check loads only when a question or Stephanie's form needs it (David 2027-01-01)
+let tsLoaded = false;
+function tsLoad() {
+  if (!TURNSTILE_SITE_KEY || tsLoaded) return; tsLoaded = true;
   const s = document.createElement("script");
   s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=tmcTsLoaded&render=explicit"; s.async = true; document.head.appendChild(s);
 }
+if (!FIND_AT) tsLoad();
 
 /* ---- Full screen on phones (David 2026-12-09) ----
    On a phone, the chat inside the website felt stuck: scrolling the page and scrolling the chat fought each other.
@@ -1341,6 +1347,8 @@ if (SOLO_FULL || FIND_AT) {
     isFull = true; document.documentElement.classList.add("full", "find"); // fills its own window on every device (site-chat.js sizes it)
     try { const s = JSON.parse(sessionStorage.getItem(F_KEY) || "null"); if (s && Date.now() - s.at < 7200000) st = s.st; } catch (e) { /* start fresh */ }
     addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (document.documentElement.classList.contains("info")) document.documentElement.classList.remove("info"); else if (!$("lead").hidden) $("lead").hidden = true; else closeFull(); });
+    const pg = new URLSearchParams(location.search).get("pg") || ""; // the page they're on (path only), for Stephanie's note
+    if (/^\/[a-z0-9\/-]{0,120}$/i.test(pg)) pageFrom = new URL(pg, findHref("x")).href;
     setTimeout(() => { findReady = true; draw(); }, 0);
   }
   if (st && typeof st === "object") {
