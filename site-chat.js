@@ -17,6 +17,8 @@
   var base = me && me.getAttribute("data-base") || FROM; // data-base: tests only
   if (/^\/ask(\/|$)/.test(path)) return;
   var LABEL = at === "list" ? "Which calculator?" : "Ask us";
+  // Our one-line house (as in the logo) inside a chat bubble, so it reads as "talk to us" and not "home page"
+  var SYM = '<svg class="sy" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3C10.800 3 2.500 10.200 2.500 19.500c0 5.300 2.700 9.800 7 12.800L8 41l9.300-5.400c1.500.300 3.100.400 4.700.400 11.200 0 19.500-7.200 19.500-16.500S33.200 3 22 3Z" stroke="#fff" stroke-width="2.300"/><path d="M11.500 19.500 22 10l3.800 3.400V10.500h3.400v6l3.300 3M14.700 17v11.200h14.600V17" stroke="#3CC0C1" stroke-width="2.300"/><rect x="19.500" y="18.800" width="5" height="5" rx=".6" fill="#3CC0C1"/></svg>';
   var calm = false; try { calm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
   var small = function () { return window.innerWidth < 600 || window.innerHeight < 480; };
 
@@ -24,9 +26,10 @@
     ".tmcsc-btn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;display:flex;align-items:center;min-height:48px;margin:0;border:1.5px solid #3CC0C1;background:#1B2A3A;color:#fff;border-radius:999px;padding:11px 19px;font:600 16px/1.3 'Source Sans 3',-apple-system,'Segoe UI',sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;transition:opacity .25s,transform .25s}" +
     ".tmcsc-btn:hover{background:#24384d}.tmcsc-btn:focus-visible{outline:3px solid #3CC0C1;outline-offset:3px}" +
     ".tmcsc-btn i{color:#3CC0C1;font-style:normal;margin-right:7px}" +
-    ".tmcsc-btn .s{display:none}" +
+    ".tmcsc-btn .s{display:none}.tmcsc .sy{display:block;width:40px;height:40px;flex:none}.tmcsc .sy+.l,.tmcsc-peek .lab .sy+span{margin-left:9px}" +
+    ".tmcsc-btn.sym{width:60px;height:60px;padding:0;justify-content:center}.tmcsc-btn.sym .l{display:none}.tmcsc-btn.list:not(.tuck) .sy,.tmcsc-peek .lab.w .sy{width:32px;height:32px}.tmcsc-btn.list{padding:6px 19px 6px 13px}.tmcsc-peek{border-radius:30px}.tmcsc-peek .in .t{display:flex;align-items:center;gap:10px}.tmcsc-peek .t .sy{width:34px;height:34px}" +
     ".tmcsc-btn.away{opacity:0;transform:translateY(12px);pointer-events:none;visibility:hidden;transition:opacity .25s,transform .25s,visibility 0s .25s}" +
-    "@media (max-width:599px){.tmcsc-btn.tuck{padding:11px 16px}.tmcsc-btn.tuck .l{display:none}.tmcsc-btn.tuck .s{display:inline}}" +
+    "@media (max-width:599px){.tmcsc-btn.tuck{width:60px;height:60px;padding:0;justify-content:center}.tmcsc-btn.tuck .l{display:none}}" +
     ".tmcsc-btn.pre{opacity:0;transform:translateY(90px);visibility:hidden}.tmcsc-btn.slide{transition:opacity .4s,transform .6s cubic-bezier(.22,1,.36,1)}.tmcsc-btn.under{opacity:0;transition:none;pointer-events:none}" +
     // The opened card is the button itself, grown: same corner, same navy, same teal edge, no second box or pointer
     ".tmcsc-peek{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:51;overflow:hidden;background:#1B2A3A;color:#fff;border:1.5px solid #3CC0C1;border-radius:25px;box-shadow:0 6px 20px rgba(0,0,0,.28);font:400 16px/1.35 'Source Sans 3',-apple-system,'Segoe UI',sans-serif;transition:width .55s cubic-bezier(.22,1,.36,1),height .55s cubic-bezier(.22,1,.36,1),border-radius .55s,box-shadow .55s}" +
@@ -116,17 +119,17 @@
     // The real button comes back underneath first, so nothing blinks
     var done = function () { btn.classList.remove("under"); setTimeout(function () { h.remove(); }, now || calm ? 0 : 300); if (held && !isOpen) btn.focus({ preventScroll: true }); };
     if (now || calm) { hint = null; done(); return; }
-    // Fold into the button at the size it has now (on phones the small "Ask")
+    // Fold into the button at the size it has now (on phones just the symbol)
     var r = btn.getBoundingClientRect(), lab = h.querySelector(".lab");
     lab.innerHTML = btn.innerHTML.replace(/<span class="(l|s)">(.*?)<\/span>/g, function (m0, k, t) { return (getComputedStyle(btn.querySelector("." + k)).display === "none") ? "" : "<span>" + t + "</span>"; });
-    lab.style.width = r.width - 3 + "px"; lab.style.height = r.height - 3 + "px";
+    lab.classList.toggle("w", r.width > 70); lab.style.width = r.width - 3 + "px"; lab.style.height = r.height - 3 + "px";
     size(r.width, r.height); h.classList.remove("on"); hint = null; setTimeout(done, 560);
   }
   function grow(list) {
     var r = btn.getBoundingClientRect(), W = Math.min(list ? 384 : 310, window.innerWidth - 32);
     if (window.innerWidth < 600 && list) W = window.innerWidth - 32; // phones: edge to edge, so it never leaves half-covered words beside it
-    hint = el("div", "tmcsc tmcsc-peek", '<div class="lab" aria-hidden="true"><i>\u2726</i><span>' + LABEL + '</span></div><div class="in"><button type="button" class="t"><i aria-hidden="true">\u2726</i>' +
-      (list ? "What are you trying to do?" : "Have a question? I can answer it or pull up the right calculator.") + "</button>" +
+    hint = el("div", "tmcsc tmcsc-peek", '<div class="lab' + (list ? ' w' : '') + '" aria-hidden="true">' + SYM + (list ? "<span>" + LABEL + "</span>" : "") + '</div><div class="in"><button type="button" class="t">' + SYM + "<span>" +
+      (list ? "What are you trying to do?" : "Have a question? I can answer it or pull up the right calculator.") + "</span></button>" +
       (list ? '<div class="c">' + ["See what I can afford", "Rent or buy?", "Use my equity", "Something else"].map(function (t) { return '<button type="button">' + t + "</button>"; }).join("") + "</div>" : "") +
       '<button type="button" class="x" aria-label="Close">\u00d7</button></div>');
     hint.setAttribute("role", "region"); hint.setAttribute("aria-label", "Help choosing a calculator");
@@ -161,7 +164,7 @@
   function start() {
     if (document.body.hasAttribute("data-no-site-chat")) return;
     var css = document.createElement("style"); css.textContent = CSS; document.head.appendChild(css);
-    btn = el("button", "tmcsc tmcsc-btn", '<i aria-hidden="true">\u2726</i><span class="l">' + LABEL + '</span><span class="s">Ask</span>');
+    btn = el("button", "tmcsc tmcsc-btn " + (at === "list" ? "list" : "sym"), SYM + '<span class="l">' + LABEL + "</span>");
     btn.type = "button"; btn.setAttribute("aria-label", at === "list" ? "Help me find the right calculator" : "Ask us a question or find a calculator"); btn.setAttribute("aria-haspopup", "dialog"); btn.setAttribute("aria-expanded", "false");
     btn.addEventListener("click", open);
     // Seen the hello already, or a single calculator: the small button from the start
