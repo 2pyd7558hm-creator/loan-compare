@@ -660,6 +660,11 @@ function findSave() {
 }
 // Already on that calculator: just close the chat, so the numbers they typed stay put
 $("log").addEventListener("click", (e) => { if (!e.target.closest("[data-here]")) return; e.preventDefault(); closeFull(); });
+// The website's "opened a little" card (calculator list, first visit): the choice they tapped there is answered as the chat opens
+addEventListener("message", (e) => {
+  if (!FIND_AT || e.source !== window.parent || !e.data || e.data.tmcFind !== "pick" || busy || ended) return;
+  const t = String(e.data.text || ""); if (CALC_FINDER.GROUPS[t] || t === F_ASK) findAnswer(t);
+});
 // The website opened our window: put the cursor in the typing box on a computer (on a phone that would pop up the keyboard)
 addEventListener("message", (e) => { if (FIND_AT && e.source === window.parent && e.data && e.data.tmcFind === "focus" && !phoneSized()) try { $("in").focus({ preventScroll: true }); } catch (er) { /* keep going */ } });
 $("fOver").addEventListener("click", () => { try { sessionStorage.removeItem(F_KEY); } catch (e) { /* keep going */ } findReady = false; location.reload(); });

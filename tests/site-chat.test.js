@@ -38,6 +38,12 @@ const AI = { kind: "customer", reply: "A HELOC is a credit line on your home. Do
     const { ctx, page, calls, checks, errs, chat, shot } = await open(opts), phone = name === "phone";
     await page.goto(W + "/calculators/"); await page.waitForSelector(".tmcsc-hint.on"); await page.waitForTimeout(700); await shot(name + "-1-button");
     ok(await page.locator("iframe").count() === 0, `${name}: the chat isn't loaded until it's opened`);
+    const pk = page.locator(".tmcsc-hint.peek"), pb = await pk.boundingBox(), vp = page.viewportSize();
+    ok(pb.x >= 0 && pb.x + pb.width <= vp.width && pb.height < 260, `${name}: first visit to the list opens a little by itself (${Math.round(pb.width)}x${Math.round(pb.height)})`);
+    ok(await page.evaluate(() => document.activeElement === document.body), `${name}: and doesn't take the cursor`);
+    await pk.locator("button", { hasText: "I own a home" }).click(); await chat.locator(".chips button", { hasText: "Pay off debt" }).waitFor(); ok(true, `${name}: a choice tapped there is answered as the chat opens`);
+    await chat.locator("#fOver").click(); await chat.locator(".chips button", { hasText: "I'm buying" }).waitFor(); await chat.locator("#fullX").click(); await page.waitForTimeout(200);
+    await page.reload(); await page.waitForTimeout(2500); ok(await page.locator(".tmcsc-hint").count() === 0, `${name}: only the first time`);
     await page.evaluate(() => scrollTo(0, 300)); await btn(page).click(); await chat.locator(".chips button").first().waitFor(); await page.waitForTimeout(600); await shot(name + "-2-open");
     const b = await box(page).boundingBox();
     ok(phone ? b.width === 390 && b.height === 760 : b.width === 400 && b.x + b.width <= 1280 && b.y >= 0, `${name}: window size ${Math.round(b.width)}x${Math.round(b.height)}`);
