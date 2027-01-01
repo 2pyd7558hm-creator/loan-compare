@@ -10,7 +10,7 @@
    While the chat is full screen, the page's <html> has the class "tmc-chat-full" (handy for hiding a sticky header or a chat bubble). */
 (function () {
   var FROM = "https://compare.thatmortgagecouple.com";
-  var open = null, frameStyle = "", bodyStyle = "", y = 0;
+  var open = null, cover = null, frameStyle = "", bodyStyle = "", y = 0;
   function ours(f) { try { return new URL(f.src, location.href).origin === FROM; } catch (e) { return false; } }
   function frameOf(win) {
     var fs = document.getElementsByTagName("iframe");
@@ -31,6 +31,8 @@
     set(open, "height", (v ? v.height : window.innerHeight) + "px");
   }
   // Phones only: a computer or tablet never stretches the chat over the page
+  // iPhones report the final size a moment after the keyboard has finished moving, so measure again then
+  var later = []; function refit() { fit(); later.forEach(clearTimeout); later = [150, 400, 800].map(function (t) { return setTimeout(fit, t); }); }
   function phone() { try { return (window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) && Math.min(screen.width || 9999, screen.height || 9999) < 600; } catch (e) { return false; } }
   function openFull(f) {
     if (open || !phone()) return;
@@ -42,11 +44,15 @@
     var b = document.body;
     set(b, "position", "fixed"); set(b, "top", -y + "px"); set(b, "left", "0"); set(b, "right", "0"); set(b, "width", "100%"); set(b, "overflow", "hidden");
     document.documentElement.classList.add("tmc-chat-full");
+    // Behind the chat: the page never shows through around the keyboard (David 2027-01-01, iPhone)
+    cover = document.createElement("div"); cover.setAttribute("aria-hidden", "true");
+    cover.style.cssText = "position:fixed;left:0;right:0;top:-60vh;height:220vh;margin:0;background:#fff;z-index:2147483646";
+    b.appendChild(cover);
     fit();
   }
   function closeFull() {
     if (!open) return;
-    var f = open; open = null;
+    var f = open; open = null; if (cover) { cover.remove(); cover = null; }
     if (frameStyle) f.setAttribute("style", frameStyle); else f.removeAttribute("style");
     if (bodyStyle) document.body.setAttribute("style", bodyStyle); else document.body.removeAttribute("style");
     document.documentElement.classList.remove("tmc-chat-full");
@@ -58,7 +64,7 @@
     if (e.data.tmcFull === "open") { var f = frameOf(e.source); if (f) openFull(f); }
     else if (e.data.tmcFull === "close") closeFull();
   });
-  if (window.visualViewport) { window.visualViewport.addEventListener("resize", fit); window.visualViewport.addEventListener("scroll", fit); }
+  if (window.visualViewport) { window.visualViewport.addEventListener("resize", refit); window.visualViewport.addEventListener("scroll", fit); }
   window.addEventListener("resize", fit);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hello); else hello();
   window.addEventListener("load", hello);

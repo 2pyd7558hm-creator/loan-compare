@@ -245,6 +245,14 @@ a.fcard i { font-style: normal; font-weight: 700; font-size: 14.5px; color: #1f7
 a.fcard.here { border-style: dashed; box-shadow: none }
 .fover { font-size: 12.5px; font-weight: 600; color: var(--brand-deep); background: none; border: 0; padding: 0; text-decoration: underline }
 html:not(.find) .fover, .fover[hidden] { display: none }
+/* Typing on a phone (David 2027-01-01, iPhone): the keyboard takes half the screen, so the Stephanie button and links tuck away,
+   the header is one line and the box starts at one line. They come back when the keyboard closes. */
+html.full.typing button.cta, html.full.typing .cta-alt, html.full.typing .fullhint, html.full.typing .chat-head .more { display: none }
+html.full.typing .chat-head { padding-bottom: 5px; margin-bottom: 5px } html.full.typing .fullx { width: 34px; height: 34px; font-size: 16px }
+html.full.typing .panel:not(.lead) { padding-top: 5px; padding-bottom: 5px } html.full.typing form.send { margin-top: 6px; align-items: flex-end }
+html.full.typing #in { height: 48px; max-height: 116px; field-sizing: content; min-height: 48px } html.full.typing #send { min-height: 48px }
+@supports (field-sizing: content) { html.full.typing #in { height: auto } }
+html.full.typing.fresh .log .chips { display: none } /* nothing said yet: the greeting stays readable, its buttons are back once the keyboard closes */
 @media (prefers-reduced-motion: reduce) { html.full.opening .panel:not(.lead) { animation: fullGlow 1.6s ease-out both } html.full.opening .fullx { animation: none } html.full .fullhint { transition: none } }
 </style>
 </head>
@@ -256,7 +264,7 @@ html:not(.find) .fover, .fover[hidden] { display: none }
     <p class="note">Buying, refinancing or just curious? Ask anything about home loans. Our virtual assistant answers right away, and Stephanie can take it from there whenever you like.</p>
   </div>
   <div class="panel">
-    <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant · Stephanie can take over anytime</div><button type="button" class="fullx" id="fullX" aria-label="Close chat">✕</button><span class="fullhint" id="fullHint" aria-hidden="true">Tap ✕ to go back to the website</span></div>
+    <div class="chat-head"><img class="dot" src="https://thatmortgagecouple.pages.dev/assets/logo/icon-navy-512.png" alt="" aria-hidden="true"><div class="long"><b>That Mortgage Couple</b><span>Virtual assistant (AI) · Stephanie is a real person and can take it from here anytime</span></div><div class="short">That Mortgage Couple · AI assistant<span class="more"> · Stephanie can take over anytime</span></div><button type="button" class="fullx" id="fullX" aria-label="Close chat">✕</button><span class="fullhint" id="fullHint" aria-hidden="true">Tap ✕ to go back to the website</span></div>
     <div class="log" id="log" aria-live="polite"></div>
     <div id="tsMsg" role="status" hidden></div>
     <div id="ts"></div>
@@ -473,7 +481,7 @@ const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.re
 function draw() {
   const el = $("log");
   el.innerHTML = drawMsgs([FIND_AT ? { who: "a", text: HELLO_FIND[FIND_AT], msg: "", q: HELLO_FIND[FIND_AT], quick: [...Object.keys(CALC_FINDER.GROUPS), F_ASK] } : embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
-  const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? "Type your answer, or tap one above" : (log[log.length - 1] || {}).soft ? "Type your answer" : ($("in").dataset.ph || $("in").placeholder);
+  const q = [...el.querySelectorAll(".chips")].length; $("in").placeholder = q && log.length ? (isFull && phoneSized() ? "Type your answer" : "Type your answer, or tap one above") : (log[log.length - 1] || {}).soft ? "Type your answer" : ($("in").dataset.ph || $("in").placeholder);
   keepInView(); requestAnimationFrame(() => { sizeLog(); keepInView(); holdFloor(); });
   if (FIND_AT) findSave();
 }
@@ -519,7 +527,8 @@ function keepInView() {
   let top = s ? s.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 10 : bottom;
   // Once the question shows up (after the reading pause), scroll just far enough that the whole question card is in view, even if the start of a long answer moves up
   const q = el.querySelector(".msg.q.live");
-  if (q && s) top = Math.max(top, q.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + 10 - el.clientHeight);
+  // Phones, full screen: the answer shows from its first line; the round arrow leads down to the question (David 2027-01-01)
+  if (q && s && !(isFull && phoneSized() && !document.documentElement.classList.contains("typing"))) top = Math.max(top, q.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + 10 - el.clientHeight);
   el.scrollTop = Math.max(0, Math.min(bottom, top));
   pillCheck();
   // No page-scroll hint to the website any more: the chat card fits the phone screen and scrolls inside, so the page stays still
@@ -1280,6 +1289,17 @@ function fitViewport() {
 }
 if (window.visualViewport) { visualViewport.addEventListener("resize", () => { fitViewport(); if (isFull) keepInView(); }); visualViewport.addEventListener("scroll", fitViewport); }
 // The grow-in, glow and X pulse each time it opens; the "Tap ✕ to go back" tag only the first time (about 3.5 seconds)
+// A phone's keyboard opening or closing changes our height, so keep the newest message in place
+addEventListener("resize", () => { if (isFull && phoneSized()) { keepInView(); requestAnimationFrame(keepInView); } });
+let typeT = null;
+function typing(on) {
+  clearTimeout(typeT); const c = document.documentElement.classList, set = () => { c.toggle("typing", on); c.toggle("fresh", on && !log.length); if (isFull) keepInView(); };
+  if (on) { if (isFull && phoneSized()) set(); } else if (c.contains("typing")) typeT = setTimeout(set, 180); // after the tap that closed the keyboard has landed, so nothing moves under the finger
+}
+$("in").addEventListener("focus", () => typing(true)); $("in").addEventListener("blur", () => typing(false));
+$("send").addEventListener("mousedown", (e) => { if (isFull && phoneSized()) e.preventDefault(); }); // the keyboard stays until Send has done its work
+// Sent: the keyboard closes, so the answer has the whole screen
+$("f").addEventListener("submit", () => { if (isFull && phoneSized() && (!$("in").value.trim() || tsWaiting())) { typing(false); $("in").blur(); } });
 let hintShown = false, openT = null, hintT = null;
 function showOpening() {
   const r = document.documentElement; clearTimeout(openT); clearTimeout(hintT);
@@ -1292,7 +1312,7 @@ function goFull() {
   // Report the height once more first, so a page that is still waiting for it knows the chat is alive (and doesn't reload it)
   if (FRAMED && window.tmcTellHeight) try { window.tmcTellHeight(); } catch (e) { /* keep going */ }
   isFull = true; document.documentElement.classList.add("full");
-  showOpening();
+  showOpening(); if (document.activeElement === $("in")) typing(true); // the tap that opened it was on the typing box
   if (FRAMED) try { window.parent.postMessage({ tmcFull: "open" }, "*"); } catch (e) { /* keep going */ }
   fitViewport(); requestAnimationFrame(() => { keepInView(); setTimeout(keepInView, 350); });
 }
