@@ -58,7 +58,7 @@
     "@media (prefers-reduced-motion:reduce){.tmcsc-btn,.tmcsc-btn.slide,.tmcsc-peek,.tmcsc-peek *{transition:none!important}.tmcsc-box.in{animation:none}}" +
     "@media print{.tmcsc{display:none!important}}";
 
-  var btn, box, cover, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", htmlStyle = "", isFull = false, waiting = false, picked = "";
+  var btn, box, cover, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", htmlStyle = "", isFull = false, waiting = false, opener = null, picked = "";
 
   function el(tag, cls, html) { var e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; }
   function away() {
@@ -91,6 +91,7 @@
   }
   function open() {
     if (isOpen) return;
+    opener = LOOK && document.activeElement !== document.body ? document.activeElement : null; // a link on the page (the header's "Ask us") may have opened it
     if (!box) {
       box = el("div", "tmcsc tmcsc-box"); box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Chat with That Mortgage Couple\u2019s AI assistant");
       frame = document.createElement("iframe"); frame.title = "Chat with That Mortgage Couple"; frame.setAttribute("allow", "clipboard-write");
@@ -109,7 +110,7 @@
   function close() {
     if (!isOpen) return;
     isOpen = false; box.hidden = true; pin(false); btn.setAttribute("aria-expanded", "false"); btn.classList.add("tuck"); away();
-    try { btn.focus({ preventScroll: true }); } catch (e) {}
+    try { (opener && opener.isConnected && !opener.closest(".tmcsc") ? opener : btn).focus({ preventScroll: true }); } catch (e) {}
   }
   /* The hello (David 2027-01-01: "reveal the button, open the options and then hide it", one clean motion). The button slides in,
      grows into a small card, and after about 6 seconds fully open folds back into the button. The clock waits while the mouse or keyboard is on it
