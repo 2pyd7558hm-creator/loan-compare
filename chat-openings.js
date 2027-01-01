@@ -111,7 +111,7 @@ const OPENINGS = [
   { id: "colorado", on: /^\/colorado\/|^\/blog\/(what-500k|overlooked)/, co: true, h: "Buying or refinancing in Colorado?", picks: [
     ["I'm buying", { start: "buy a home" }], ["I'm refinancing", { start: "refinance" }], ["Use my equity", { start: "tap my home's equity" }], ["Down payment help", "Can I get down payment assistance?"]] },
   // ---- Agents: they ask for a buyer, not for themselves, so nothing to tap ----
-  { id: "agents", on: /^\/for-real-estate-agents\//, h: "How can we help you and your buyers?", s: "Type your question, or call or text Stephanie below.", picks: [] },
+  { id: "agents", on: /^\/for-real-estate-agents\//, h: "How can we help you and your buyers?", s: "Type your question, or tap below to have Stephanie reach out.", picks: [] },
 ];
 // Every other page, the home page included: the same four choices as always (buying, owning, investing, a question)
 const DEFAULT_OPENING = { id: "general", h: "What are you trying to do?", s: LINE, picks: null };
