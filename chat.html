@@ -291,12 +291,13 @@ html.site #send:disabled, html.site form.send:not(.has) #send { opacity: 1; back
 html.site .under { padding: 0 20px } html.site .noids, html.site .count { font-size: 16px; line-height: 22px; color: #c9d3dc; padding: 0; margin-top: 6px } html.site .count.over { color: #ffb4a8 }
 html.site button.cta { margin: 12px auto 0; min-height: 44px; padding: 6px 20px; background: none; border: 1.5px solid #3cc0c1; color: #e6f7f7; box-shadow: none; font-size: 16px } html.site button.cta:hover { background: rgba(60,192,193,.14); box-shadow: none; transform: none } html.site button.cta svg { display: none } html.site button.cta.sent { background: none; color: #c9d3dc }
 html.site .cta-alt { margin: 8px 14px calc(12px + env(safe-area-inset-bottom)); gap: 4px 20px } html.site .cta-alt .muted { display: none } html.site .cta-alt .muted, html.site .cta-alt a, html.site .cta-alt button { font-size: 16px; font-weight: 400; color: #c9d3dc } html.site .cta-alt a, html.site .cta-alt button { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(201,211,220,.45) }
-html.site.full.typing .panel:not(.lead) { padding: 0 0 6px } html.site.full.typing .noids { margin-top: 4px; line-height: 20px } html.site.full.typing .chat-head { height: 44px; padding: 3px 8px 3px 16px; margin: 0 } html.site.full.typing .nh svg { width: 28px; height: 28px } html.site.full.typing .nh b { font-size: 17px; display: inline } html.site.full.typing .nh span { display: inline; margin-left: 8px } html.site.full.typing .nh > div { white-space: nowrap } html.site.full.typing .fullx { width: 36px; height: 36px } html.site.full.typing #in { min-height: 46px; padding-top: 11px; padding-bottom: 11px } html.site.full.typing #send { width: 38px; height: 38px; right: 4px; bottom: 4px } html.site.full.typing form.send { margin-top: 9px } html.site.full.typing .log { padding: 12px 16px }
+html.site.full.typing .panel:not(.lead) { padding: 0 0 6px } html.site.full.typing .noids .pl { display: none } html.site.full.typing .noids { margin-top: 4px; line-height: 20px } html.site.full.typing .chat-head { height: 44px; padding: 3px 8px 3px 16px; margin: 0 } html.site.full.typing .nh svg { width: 28px; height: 28px } html.site.full.typing .nh b { font-size: 17px; display: inline } html.site.full.typing .nh span { display: inline; margin-left: 8px } html.site.full.typing .nh > div { white-space: nowrap } html.site.full.typing .fullx { width: 36px; height: 36px } html.site.full.typing #in { min-height: 46px; padding-top: 11px; padding-bottom: 11px } html.site.full.typing #send { width: 38px; height: 38px; right: 4px; bottom: 4px } html.site.full.typing form.send { margin-top: 9px } html.site.full.typing .log { padding: 12px 16px }
 html.site .lead:not([hidden]), html.site.info .disclosure { background: #f5f0e8; top: 70px; padding-top: 20px }
 html.site #lClose, html.site .infoclose { background: none; border: 1.5px solid #1b2a3a; color: #1b2a3a; font-size: 16px; min-height: 44px; padding: 8px 20px }
 html.site .fields input { font-weight: 400 } html.site .fields label, html.site .consent, html.site .pref legend, html.site .pref span { font-size: 16px } html.site .pref { gap: 6px } html.site .pref span { padding: 8px 11px } html.site .lead .orcall a { color: #236f70; font-weight: 600 }
 html:not(.site) .orcall, html:not(.site) .noids .n2, html:not(.site) .infolink .n2, html.site .noids .n1, html.site .infolink .n1 { display: none } html.site .lead h2 { font: 500 24px/1.25 Lora, Georgia, serif } html.site .lead p { font-size: 16px } html.site .lead button.primary { background: #3cc0c1; border-color: #3cc0c1; color: #1b2a3a; min-height: 46px; padding: 8px 26px } html.site .disclosure { font-size: 16px }
 html:not(.site) .nh, html:not(.site) .greet .sub { display: none }
+@media (max-width: 389px) { html.site .noids .pl { display: none } }
 @media (max-width: 374px) { html.site.full.typing .nh svg { display: none } html.site.full.typing .nh b { font-size: 16px } html.site .noids .pl { display: none } html.site .greet .qt { font-size: 21px } html.site .nh { gap: 9px } html.site .nh b { font-size: 17px; white-space: nowrap } }
 @media (max-height: 620px) { html.site button.cta { margin-top: 8px } html.site .cta-alt { margin-top: 5px; margin-bottom: 8px } html.site form.send { margin-top: 10px } html.site .log { padding-top: 16px } }
 @media (prefers-reduced-motion: reduce) { html.full.opening .panel:not(.lead) { animation: fullGlow 1.6s ease-out both } html.full.opening .fullx { animation: none } html.full .fullhint { transition: none } }
@@ -540,6 +541,7 @@ function draw() {
   $("f").classList.toggle("has", !!$("in").value.trim());
   keepInView(); requestAnimationFrame(() => { sizeLog(); keepInView(); holdFloor(); });
   if (FIND_AT) findSave();
+  if (kbSent) kbDecide();
 }
 // When a long answer pushes the question below the box, a small "Question for you" button at the bottom takes them to it when they're ready
 const QPILL = `<button type="button" class="qpill" id="qPill" hidden aria-label="Go to the question for you" title="Question for you"><span aria-hidden="true">↓</span></button>`;
@@ -575,7 +577,7 @@ function sizeLog() {
 }
 sizeLog(); addEventListener("resize", sizeLog); addEventListener("load", sizeLog);
 // The message area only grows during a chat: while "Typing" replaces a question it keeps its height, so the chat doesn't shrink and jump on the page
-let logFloor = 0;
+let logFloor = 0, kbSent = false;
 function holdFloor() { const el = $("log"); if (!log.length) return; logFloor = Math.max(logFloor, el.offsetHeight); document.documentElement.style.setProperty("--log-floor", logFloor + "px"); }
 function keepInView() {
   const el = $("log"), us = el.querySelectorAll(".msg.u"), u = us[us.length - 1], s = u && u.nextElementSibling;
@@ -1201,6 +1203,7 @@ function transcript() {
 }
 let leadSent = false;
 function openLead(scroll) {
+  kbClose();
   if (leadSent) return;
   if (!verified) tsLoad();
   if (contact.phone && !$("lPhone").value) $("lPhone").value = contact.phone;
@@ -1285,7 +1288,7 @@ function tsSay(text, retry) {
   }
   tsResized();
 }
-function tsShowBox() { $("ts").hidden = false; tsResized(); requestAnimationFrame(() => { try { $("tsMsg").scrollIntoView({ block: "nearest" }); } catch (_) { /* old browser */ } if (isFull) keepInView(); }); }
+function tsShowBox() { kbClose(); $("ts").hidden = false; tsResized(); requestAnimationFrame(() => { try { $("tsMsg").scrollIntoView({ block: "nearest" }); } catch (_) { /* old browser */ } if (isFull) keepInView(); }); }
 // The box or the line appeared or went away: fit the chat again and tell the website frame the new height
 function tsResized() { try { sizeLog(); if (window.tmcTellHeight) window.tmcTellHeight(); } catch (_) { /* keep going */ } }
 function tsTrouble() {
@@ -1348,6 +1351,18 @@ if (window.visualViewport) { visualViewport.addEventListener("resize", () => { f
 // A phone's keyboard opening or closing changes our height, so keep the newest message in place
 addEventListener("resize", () => { if (isFull && phoneSized()) { keepInView(); requestAnimationFrame(keepInView); } });
 let typeT = null;
+/* The new look (David 2027-01-01: best way to handle the keyboard after Send?): Send leaves the keyboard alone, and the reply decides.
+   It measures the room really left above the keyboard (any keyboard, Apple's or an app's) and the whole answer with its choices.
+   Fits: the keyboard stays. Doesn't fit, or there is a check or form to fill in: it closes. iPhones don't let a page bring it back without a tap, so it is never closed "for now". */
+function kbClose() { kbSent = false; if (SITE_LOOK && phoneSized() && document.activeElement === $("in")) { typing(false); $("in").blur(); } }
+function kbDecide() {
+  const m = log[log.length - 1]; if (!kbSent || !m || m.who !== "a") return; // still thinking
+  kbSent = false; if (document.activeElement !== $("in") || $("in").value.trim()) return; // closed already, or they're typing the next one
+  if (ended) { kbClose(); return; }
+  const el = $("log"), us = el.querySelectorAll(".msg.u"), u = us[us.length - 1], a = u && u.nextElementSibling; if (!a) return;
+  const end = [...el.children].filter((x) => !x.hidden && !x.matches(".qpill")).pop();
+  if (end.getBoundingClientRect().bottom - a.getBoundingClientRect().top + (m.hold ? (m.quick && m.quick.length ? 70 : 10) : 0) + 4 > el.clientHeight) kbClose();
+}
 function typing(on) {
   clearTimeout(typeT); const c = document.documentElement.classList, set = () => { c.toggle("typing", on); c.toggle("fresh", on && !log.length); if (isFull) keepInView(); };
   if (on) { if (isFull && phoneSized()) set(); } else if (c.contains("typing")) typeT = setTimeout(set, 180); // after the tap that closed the keyboard has landed, so nothing moves under the finger
@@ -1355,7 +1370,7 @@ function typing(on) {
 $("in").addEventListener("focus", () => typing(true)); $("in").addEventListener("blur", () => typing(false));
 $("send").addEventListener("mousedown", (e) => { if (isFull && phoneSized()) e.preventDefault(); }); // the keyboard stays until Send has done its work
 // Sent: the keyboard closes, so the answer has the whole screen
-$("f").addEventListener("submit", () => { if (isFull && phoneSized() && (!$("in").value.trim() || tsWaiting())) { typing(false); $("in").blur(); } });
+$("f").addEventListener("submit", () => { if (SITE_LOOK) { if (phoneSized() && !$("in").value.trim()) { kbSent = true; kbDecide(); } return; } if (isFull && phoneSized() && (!$("in").value.trim() || tsWaiting())) { typing(false); $("in").blur(); } });
 let hintShown = false, openT = null, hintT = null;
 function showOpening() {
   const r = document.documentElement; clearTimeout(openT); clearTimeout(hintT);
