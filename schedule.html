@@ -35,6 +35,7 @@ label{display:block;font-weight:600;margin-bottom:10px}input{display:block;width
 .foot{flex:none;border-top:1px solid #C9D3DC;padding:8px 16px;text-align:center}.foot a{color:#1B2A3A;font-weight:700}.foot small{display:block;font-size:13px;color:#43566a}
 @media(max-width:700px){dialog{width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;margin:0}.top{padding-left:18px}.body{padding:18px}.two{display:block}.two>section:last-child{display:none}.two.s2>section:first-child{display:none}.two.s2>section:last-child{display:block}.back{display:inline-block}}
 h3:focus{outline:none;box-shadow:none}@media(max-width:360px){.times{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:374px){.foot{padding:6px 3px}.foot small{line-height:1.3}.body{padding-top:14px;padding-bottom:10px}}@media(max-width:350px){.foot small{font-size:12px;letter-spacing:-.1px}}
 @media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}
 html.fr,html.fr body{background:#F5F0E8}html.fr main{display:none}html.fr dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;box-shadow:none}html.fr dialog[open]{animation:none}html.fr dialog::backdrop{background:none}
 </style></head><body>
@@ -43,7 +44,7 @@ html.fr,html.fr body{background:#F5F0E8}html.fr main{display:none}html.fr dialog
 <div class="body"><div class="two" id="two"><section><h3 tabindex="-1" id="h1">Pick a time</h3><div class="nav"><button id="prev" aria-label="Earlier days">&lsaquo;</button><div class="days" id="days"></div><button id="next" aria-label="Later days">&rsaquo;</button></div><div class="part" id="part"></div><div class="times" id="times"></div><p class="z" id="zone"></p></section>
 <section><button class="back" id="back">&lsaquo; Change the time</button><h3 tabindex="-1" id="h2">How do we reach you?</h3><p class="pick" id="pick" aria-live="polite"></p><form id="f" novalidate><div class="names"><label>First name<input id="first" autocomplete="given-name"></label><label>Last name<input id="last" autocomplete="family-name"></label></div><label>Phone<input id="phone" type="tel" autocomplete="tel"></label><label>Email<input id="email" type="email" autocomplete="email"></label><div id="human"></div><p class="err" id="err" role="alert" hidden></p><button class="cta go">Schedule my chat</button></form></section></div>
 <div class="done" id="done" hidden><h3 tabindex="-1" id="h3">You&rsquo;re on the calendar</h3><p id="sum"></p><p>We&rsquo;ll email you a calendar invite. Need to change it? Just call or text us.</p><button class="cta" id="fin">Back to the page</button></div></div>
-<div class="foot">Rather call or text? <a href="tel:+13039316776">(303) 931-6776</a><small>Equal Housing Lender &middot; Xpert Home Lending NMLS 2179191 &middot; Stephanie 243972 &middot; David 565968</small></div></dialog>
+<div class="foot">Rather call or text? <a href="tel:+13039316776">(303) 931-6776</a><small>Equal Housing Lender &middot; Xpert Home Lending NMLS #2179191<br>David Cramm NMLS #565968 &middot; Stephanie Cramm NMLS #243972</small></div></dialog>
 <script>{
 const $=i=>document.getElementById(i),TZ='America/Denver',PARTS=[['Morning',8,12],['Afternoon',12,17],['Evening',17,20]];
 const ymd=new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date()).split('-').map(Number);
