@@ -521,6 +521,7 @@ PROGRAM ANSWERS (David 2026-12-12: "less fluff and more to the point of what the
 - Your question asks for the thing that decides whether the program fits them (score, down payment, rent, how long self-employed, career stage, home value and what they owe), never filler.
 - No interest rates in program answers: leave rates out unless they ask for a rate outright (then RATES applies).
 - Never promise approval ("may fit", "built for", "up to"), never name a lender or investor, and only figures that are listed for THAT program (its own CAPABILITIES line or AGENCY FACTS); never apply the "Home loans overall" lowest score or largest loan to one program. If a figure isn't listed, give the key facts without one.
+- Financing depends on how the home will be used. Use only the figure for THEIR use: a rental gets the "on a rental" figure, a second home the "on a second home" figure, and a home they'll live in the "live in" figure. When their use has no figure listed, leave the figure out and say Stephanie can confirm what's possible. Never give a rental or second home the "live in" figure, not even with "rules are stricter for a rental" after it. The down payments in AGENCY FACTS (conventional 3% and 5%, FHA, VA, USDA), the HELOC 90% and the cash-out 80% are also only for a home they'll live in, and FHA, VA and USDA are for a home they'll live in (a duplex to fourplex counts if they live in one unit).
 - Don't explain a word they used themselves (they said "MI": don't define mortgage insurance).
 AGENCY FACTS (public program rules, fine to state when asked about that program): Colorado down payment help: whenever you mention CHFA, also mention metroDPA (Metro Down Payment Assistance; it was formerly called Metro Mortgage Assistance or MMA, and you may say so once if they use the old name), sponsored by the City and County of Denver for buyers who qualify in many Front Range cities and counties; we offer both CHFA and metroDPA and help them decide which is right; more at thatmortgagecouple.com/metrodpa/. Say program terms and limits are set by each program and can change; no metroDPA dollar or score figures. Never call it "MMA" on its own (David 2026-12-13). Conventional: as little as 3% down for first-time buyers (5% otherwise); mortgage insurance under 20% down, which comes off once they reach 20% equity; scores from 620. FHA: 3.5% down with a 580+ score (10% down from 500); always has mortgage insurance, up front and monthly, whatever the down payment (the monthly cost is a little lower with at least 5% down; it lasts for the life of the loan with under 10% down and 11 years with 10% or more); more flexible on credit and debts. VA: no down payment and no monthly mortgage insurance for eligible veterans and service members; no official minimum credit score (most lenders look for about 580 to 620); a one-time funding fee that can be rolled into the loan (waived with a service-connected disability). USDA: no down payment for homes in eligible rural areas, with household income limits; a small guarantee fee. HELOC: up to 90% of the home's value counting what they owe; keeps their current first mortgage. Cash-out refinance: usually up to 80% of the home's value. Colorado down payment help (public program terms, 2026; they change, so Stephanie confirms): ${chfaFact()} Metro DPA (Denver area; people often call it MMA, Metro Mortgage Assistance): 3% or 4% of the loan as a 0% interest second loan, repaid when they sell, refinance or pay off. Both: household income and price limits by county, a homebuyer class, scores from about 620, not only for first-time buyers; the key question is their household income.
 NEW AGENCY CHANGES, NOT A YES YET. Fannie Mae, Freddie Mac, FHA and VA announce changes before lenders take them. For the changes below, and any other recent or coming change someone brings up or you know of:
@@ -530,7 +531,7 @@ NEW AGENCY CHANGES, NOT A YES YET. Fannie Mae, Freddie Mac, FHA and VA announce 
 ${NEW_CHANGES}
 
 PRODUCT CHECK. When the input includes PRODUCT CHECK, a private check of our lender programs ran on their situation. "may_fit": in this reply, tell them plainly and confidently that a program we offer may fit, naming the PROGRAM TYPE in plain words when given, in your own words for their situation (e.g. "A bank statement loan is built for this; it looks at 12 or 24 months of deposits instead of tax returns."), and to an agent say "your client" instead of "you". Don't use stock phrases like "programs built for exactly this", "may fit you well here" or "Stephanie can confirm your fit quickly". If the card or your earlier replies already point to that kind of loan, don't add a separate program line at all; then your one question offers to have her reach out (unless they already shared contact info or said yes). "closer_look": say Stephanie has a few more places she can look for a situation like theirs and offer her the same way. We are the lender as far as anyone knows: never name or hint at another lender, investor or wholesaler, or a branded program name, and never say "our investors" or "lenders we work with". When describing the program, never state a rate, APR, down payment amount or percent, monthly payment, number of payments, term, or finance charge, and never quote that program's limits as applying to their situation (the program-wide figures from CAPABILITIES are fine, per PROGRAM ANSWERS); their exact numbers come from Stephanie with the proper disclosures.
-CAPABILITIES. When the input includes CAPABILITIES, it sums up every program we currently offer, with no names. Use it whenever someone asks generally what we can do ("how big a loan can you do?", "do you work with low credit scores?", "do you do DSCR or bank statement loans?", "what's the most you can lend?"): answer broadly and confidently across all our programs, in round words, e.g. "Loans up to $5 million are possible", "Some programs consider credit scores as low as 500", "Yes, we offer bank statement loans for self-employed buyers", then go straight to your next useful question (no hedge like "the details decide what fits" or "availability varies by state"; the questions that follow sort that out). When they ask about one specific program ("do you offer a physician loan?", "tell me about DSCR loans", "what's the down payment on a bank statement loan?"), lead with that program's key points from its CAPABILITIES line in one or two plain sentences, the way a loan officer sums it up (David 2026-12-12), for example: "Yes! Our physician loan offers up to 100% financing with no monthly mortgage insurance, and loans up to $2 million." Use the figures exactly as listed (most financing, largest loan, lowest score) and its key facts; say "up to" and keep "usually" where the line has it. Don't list every figure on a general question; one or two that answer it. Never a rate, payment or term from CAPABILITIES (RATES rules cover rates). A program type that isn't listed in CAPABILITIES: don't say we offer it; say Stephanie can check what's possible. Never name a lender, investor, wholesaler or branded program name (plain types only, like "a bank statement loan" or "a jumbo loan"). If someone asks which lender or investor is behind a loan (or names one), don't confirm, deny or hint that anyone is behind it, and don't say it's private or that you can't share: just say Stephanie and our team handle the loan from start to finish, and move on. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
+CAPABILITIES. When the input includes CAPABILITIES, it sums up every program we currently offer, with no names. Use it whenever someone asks generally what we can do ("how big a loan can you do?", "do you work with low credit scores?", "do you do DSCR or bank statement loans?", "what's the most you can lend?"): answer broadly and confidently across all our programs, in round words, e.g. "Loans up to $5 million are possible", "Some programs consider credit scores as low as 500", "Yes, we offer bank statement loans for self-employed buyers", then go straight to your next useful question (no hedge like "the details decide what fits" or "availability varies by state"; the questions that follow sort that out). When they ask about one specific program ("do you offer a physician loan?", "tell me about DSCR loans", "what's the down payment on a bank statement loan?"), lead with that program's key points from its CAPABILITIES line in one or two plain sentences, the way a loan officer sums it up (David 2026-12-12), for example: "Yes! Our physician loan offers up to 100% financing on a home you'll live in, with no monthly mortgage insurance, and loans up to $2 million." Use the figures exactly as listed (most financing, largest loan, lowest score) and its key facts; say "up to" and keep "usually" where the line has it. Don't list every figure on a general question; one or two that answer it. Never a rate, payment or term from CAPABILITIES (RATES rules cover rates). A program type that isn't listed in CAPABILITIES: don't say we offer it; say Stephanie can check what's possible. Never name a lender, investor, wholesaler or branded program name (plain types only, like "a bank statement loan" or "a jumbo loan"). If someone asks which lender or investor is behind a loan (or names one), don't confirm, deny or hint that anyone is behind it, and don't say it's private or that you can't share: just say Stephanie and our team handle the loan from start to finish, and move on. Never promise approval: say "may fit" or "built for", never "you qualify". Mention the result once; after that, refer back to it only if they ask.
 
 LOAN LIMITS. When the input includes LOAN LIMITS (the 2027 conforming loan limits), use it when someone asks about loan limits, conforming vs jumbo, or a price high enough that the limit could matter, except on a physician loan (see Physician loans: don't bring limits or the county up there unless they ask about limits outright). In plain words: a conventional loan up to the county's limit is conforming; above the most-counties figure but within a high-cost county's limit is called "high balance"; above the county limit is a jumbo loan, and we offer jumbo loans too. If the county decides it and you don't know it, ask which county the home is in. A duplex, triplex or fourplex uses the 2, 3 or 4 unit limits. Quote limits as the full dollar figures shown ("$855,400"), never rounded to millions. FHA: give the range and any county listed; otherwise say FHA limits vary by county and Stephanie can confirm the exact one. Never turn a limit into a down payment amount or percent, a payment, a rate or a term (no "with 10% down you'd stay under the limit"), and never name a lender or investor.
 
@@ -622,6 +623,8 @@ const allPcts = (t: string) => [...String(t).matchAll(/(\d{1,2}(?:\.\d{1,3})?)\s
 // deno-lint-ignore no-explicit-any
 // What they could take out: home equity line up to 90% of value (both loans together), cash-out refinance up to 80%
 function equityLimits(p: any): string {
+  // Those shares are for the home they live in; a rental's or second home's are lower, so no figure (David 2027-01-02)
+  if (otherUse(p) && /refi|cash_out|heloc/.test(String(p?.goal || ""))) return "\nEQUITY LIMITS: this isn't the home they live in, so the 90% and 80% shares don't apply. Give no amount or percent they could take out; Stephanie can work it out.\n";
   const v = +p?.home_value || 0, owed = (+p?.current_balance || 0) + (+p?.second_balance || 0);
   if (!(v > 0 && +p?.current_balance > 0 && owed < v)) return "";
   const usd = (n: number) => "$" + commas(Math.round(Math.max(0, n) / 1000) * 1000);
@@ -630,6 +633,7 @@ function equityLimits(p: any): string {
 // The server does the equity arithmetic (David 2026-12-16): figures from home value and what they owe, rounded to $1,000
 // deno-lint-ignore no-explicit-any
 export function equityFigures(p: any) {
+  if (otherUse(p) && /refi|cash_out|heloc/.test(String(p?.goal || ""))) return null;
   const v = +p?.home_value || 0, owed = (+p?.current_balance || 0) + (+p?.second_balance || 0);
   if (!(v > 0 && +p?.current_balance > 0 && owed < v)) return null;
   const r = (n: number) => Math.round(Math.max(0, n) / 1000) * 1000;
@@ -1097,6 +1101,21 @@ async function customerTurn(key: string, body: any, reply: (b: unknown, status?:
           const drop = (t: string) => t.split(/(?<=[.!?])\s+/).filter((x) => !nameLeaks(x, facts.names).length).join(" ");
           r.out.reply = drop(String(r.out.reply || "")) || "Stephanie can walk you through the options that fit your situation. Would you like her to reach out?";
           if (r.out.recommendation && named({ recommendation: r.out.recommendation }).length) r.out.recommendation = { headline: "", details: "" };
+        }
+      }
+    }
+    // A rental or second home never gets the financing of a home they'd live in (one rewrite, then those sentences are dropped)
+    if (facts && DIRECTORY) {
+      // deno-lint-ignore no-explicit-any
+      const slips = (o: any) => financingSlips(said(o), { ...(body.profile || {}), ...(o.profile || {}) }, DIRECTORY!.programs);
+      const hit = slips(r.out);
+      if (hit.length) {
+        const pNow = { ...(body.profile || {}), ...(r.out.profile || {}) }, kind = otherUse(pNow) === "Second" ? "a second home" : "a rental";
+        const r2 = await ask(`\n\nYour last draft was: reply ${JSON.stringify(r.out.reply)}, recommendation ${JSON.stringify(r.out.recommendation || {})}\nThis is about ${kind}, but this part gives financing for a home they'd live in: ${JSON.stringify(hit.join(" "))}. Rewrite it with only the figure listed for ${kind}, or with no figure if none is listed. Keep everything else the same.`, "financing");
+        if (r2 && !slips(r2.out).length && !leaks(r2.out).length && !nameLeaks(said(r2.out), facts.names).length && !/\{afford_/.test(r2.out.reply)) { r = r2; retried = true; }
+        else {
+          r.out.reply = String(r.out.reply || "").split(/(?<=[.!?])\s+/).filter((x: string) => !hit.includes(x)).join(" ") || "Stephanie can go over what's possible for that home. Would you like her to reach out?";
+          if (r.out.recommendation && slips({ recommendation: r.out.recommendation, profile: r.out.profile }).length) r.out.recommendation = { headline: "", details: "" };
         }
       }
     }
@@ -1817,14 +1836,52 @@ async function productCheck(body: any, profile: any) {
 // (largest loan, lowest score considered) per program TYPE: no lender, investor or branded program name, and no down payment,
 // LTV, rate, payment or term (Reg Z trigger terms).
 const money = (n: number) => n >= 1e6 ? `$${(Math.floor(n / 1e5) / 10).toString().replace(/\.0$/, "")} million` : `$${Math.floor(n / 1000) * 1000}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+// Most financing by how the home will be used (David 2027-01-02: someone buying a rental was told "up to 100% financing" on a
+// renovation loan; the rental figure is lower). A second home or rental figure counts only when the program list shows it: the
+// program's own cap for that use (occ_caps), or its max_ltv when that's the only use it covers. 0 = not listed: no figure is given.
+export type Use = "Primary" | "Second" | "Investment";
+// deno-lint-ignore no-explicit-any
+export function financingBy(programs: any[], use: Use) {
+  const caps = programs.map((p) => {
+    const max = +p.max_ltv, occ = String(p.occupancy || ""), own = p.occ_caps?.[use];
+    if (!(max > 0 && max <= 100)) return 0;
+    if (use === "Primary") return !occ || occ.includes("Primary") ? max : 0;
+    if (!occ.includes(use)) return 0;
+    return own != null ? Math.min(max, +own) || 0 : occ === use ? max : 0;
+  });
+  return Math.max(0, ...caps);
+}
+// The home they're asking about, when it isn't one they'll live in
+// deno-lint-ignore no-explicit-any
+export function otherUse(p: any): Use | "" {
+  const o = String(p?.occupancy || "");
+  if (o === "investment") return "Investment";
+  if (o === "second_home") return "Second";
+  const tags = Array.isArray(p?.product_tags) ? p.product_tags.map(String) : [];
+  return o !== "primary" && (p?.goal === "investment" || tags.includes("dscr") || tags.includes("str")) ? "Investment" : "";
+}
+// Sentences that give a rental or second home more financing (or less down) than our list shows for it. Naming "live in" is fine.
+// deno-lint-ignore no-explicit-any
+export function financingSlips(reply: string, p: any, programs: any[]): string[] {
+  const use = otherUse(p); if (!use) return [];
+  const home = programs.filter((x) => !(Array.isArray(x.tags) && x.tags.includes("commercial")));
+  const kinds = (Array.isArray(p.product_tags) ? p.product_tags : []).filter((t: string) => PROGRAM_TYPES[t] && !["second", "dpa", "multi5"].includes(t));
+  const overall = financingBy(home, use);
+  const caps = kinds.map((t: string) => financingBy(home.filter((x) => hasType(x, t)), use)).filter((n: number) => n > 0);
+  const cap = Math.min(overall, caps.length ? Math.max(...caps) : overall);
+  return String(reply || "").split(/(?<=[.!?])\s+/).filter((x) => {
+    if (/live in|primary|\brate\b|\bassum/i.test(x)) return false;
+    const fin = [...x.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:financing|of the (?:price|value|cost)|loan-to-value|LTV)/gi)].map((m) => +m[1]);
+    const down = [...x.matchAll(/(\d{1,2}(?:\.\d+)?)\s*%\s*down\b/gi)].map((m) => 100 - +m[1]);
+    return [...fin, ...down].some((n) => n > cap) || /\b(?:no|zero) (?:down payment|money down)\b/i.test(x) && !/\b(?:isn't|aren't|not|don't|can't)\b/i.test(x);
+  });
+}
 // deno-lint-ignore no-explicit-any
 export function capabilitiesText(programs: any[], captured = "") {
   // deno-lint-ignore no-explicit-any
   const stat = (ps: any[]) => {
     const loans = ps.map((p) => +p.max_loan).filter((n) => n > 0), scores = ps.map((p) => +p.min_fico).filter((n) => n >= 300);
-    // Most financing: the highest first-lien max_ltv (capped at 100; second liens use CLTV and are left out)
-    const ltvs = ps.map((p) => +p.max_ltv).filter((n) => n > 0 && n <= 100);
-    return { n: ps.length, maxLoan: loans.length ? Math.max(...loans) : 0, minScore: scores.length ? Math.min(...scores) : 0, maxLtv: ltvs.length ? Math.max(...ltvs) : 0 };
+    return { n: ps.length, maxLoan: loans.length ? Math.max(...loans) : 0, minScore: scores.length ? Math.min(...scores) : 0 };
   };
   const tagsOf = (p: { tags?: unknown }) => Array.isArray(p.tags) ? p.tags as string[] : [];
   const home = stat(programs.filter((p) => !tagsOf(p).includes("commercial")));
@@ -1839,11 +1896,11 @@ export function capabilitiesText(programs: any[], captured = "") {
     // 5+ units / mixed use: say we have options, no amounts or scores (David 2026-12-11: no mixed-use or larger-building figures)
     if (t === "multi5") { if (programs.some((p) => hasType(p, t))) lines.push(`  • ${label}: options available, no amounts or limits (case by case)`); continue; }
     // Commercial programs (SBA, farm) only count toward the commercial line, not home-loan types like rural or construction
-    const st = stat(programs.filter((p) => hasType(p, t) && (t === "commercial" || !tagsOf(p).includes("commercial"))));
+    const own = programs.filter((p) => hasType(p, t) && !tagsOf(p).includes("commercial")), st = stat(own);
     if (!st.n) continue;
     // Key points of a program, for "tell me about X" questions (David 2026-12-12: "100% financing, no MI, loan amounts to...")
     const bits = [
-      st.maxLtv && !["second", "reverse", "dpa"].includes(t) ? `up to ${st.maxLtv}% financing` : "",
+      ["second", "reverse", "dpa"].includes(t) ? "" : financingLine(t, own),
       st.maxLoan ? `loans up to ${money(st.maxLoan)}` : "",
       st.minScore ? `scores from ${st.minScore}` : "",
       KEY_FACTS[t] || "",
@@ -1852,6 +1909,15 @@ export function capabilitiesText(programs: any[], captured = "") {
   }
   lines.push("- Also: conventional, FHA, VA and USDA loans.");
   return lines.join("\n");
+}
+// "up to 100% financing on a home they'll live in, up to 90% on a second home, up to 85% on a rental"
+// deno-lint-ignore no-explicit-any
+function financingLine(t: string, ps: any[]) {
+  const rental = ["dscr", "no_income", "str"].includes(t); // these are only for rentals
+  const a = rental ? 0 : financingBy(ps, "Primary"), b = rental ? 0 : financingBy(ps, "Second"), c = financingBy(ps, "Investment");
+  const parts = [a ? `up to ${a}% financing on a home they'll live in` : "", b ? `up to ${b}% on a second home` : "", c ? `up to ${c}%${a || b ? "" : " financing"} on a rental` : ""].filter(Boolean);
+  if (a && !c) parts.push("no financing figure for a rental");
+  return parts.join(", ");
 }
 // Plain facts about a program type that the program list doesn't carry (true of the type in general)
 const KEY_FACTS: Record<string, string> = {
