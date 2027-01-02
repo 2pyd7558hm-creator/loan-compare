@@ -103,7 +103,7 @@ export class Calendar implements Google {
   async setUp(account: string): Promise<string | null> {
     let id = this.s.cal, made = false;
     if (!id || (await this.call("GET", `/calendars/${encodeURIComponent(id)}`)).status !== 200) {
-      const { status, j } = await this.call("POST", "/calendars", { summary: "That Mortgage Couple chats", timeZone: "America/Denver" });
+      const { status, j } = await this.call("POST", "/calendars", { summary: "Stephanie Cramm", timeZone: "America/Denver" });
       if (status !== 200 || !j.id) throw new Error("calendar " + status);
       id = j.id; made = true;
     }
