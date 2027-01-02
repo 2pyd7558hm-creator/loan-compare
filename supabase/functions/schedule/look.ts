@@ -18,11 +18,11 @@ ${p(`Hi ${esc(o.first)}, ${again ? "a quick reminder about your chat with Stepha
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td style="background:#E6F7F7;border-left:4px solid #3CC0C1;border-radius:6px;padding:14px 16px;${F}font-size:17px;line-height:1.5;color:#1B2A3A"><b style="font-size:19px">${esc(day)}</b><br><b style="font-size:19px">${esc(time)}</b> Mountain Time<br>${o.minutes} minutes by phone<br>Stephanie will call you at <b style="white-space:nowrap">${esc(o.phone)}</b>.</td></tr></table>
 ${p("There&rsquo;s nothing to get ready. Just bring your questions.")}
 ${p(`Need to change it? Reply to this email, or call or text <a href="tel:+13039316776" style="${A}white-space:nowrap">303-931-6776</a>.`)}
-${p("Talk soon,<br>Stephanie and David", "padding-top:2px;")}
+${p("Talk soon,", "margin:0;padding-top:2px;")}
 </td></tr>
-<tr><td style="padding:0 20px 22px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #C9D3DC"><tr>
-<td width="66" valign="middle" style="padding:18px 12px 0 0"><img src="${IMG}couple-circle-240.png" width="66" height="66" alt="" style="display:block;border:0"></td>
-<td valign="middle" style="padding:18px 0 0;${F}font-size:15px;line-height:1.5;color:#1B2A3A"><b style="font:600 18px/1.3 Lora,Georgia,serif">Stephanie Cramm</b><br>That Mortgage Couple<br><a href="tel:+13039316776" style="${A}">303-931-6776</a> (call or text)<br><a href="mailto:scramm@thatmortgagecouple.com" style="${A}font-size:14px">scramm@<wbr>thatmortgagecouple.com</a><br><a href="https://www.thatmortgagecouple.com" style="${A}">thatmortgagecouple.com</a></td>
+<tr><td style="padding:0 20px 22px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" ><tr>
+<td width="66" valign="middle" style="padding:8px 12px 0 0"><img src="${IMG}couple-circle-240.png" width="66" height="66" alt="" style="display:block;border:0"></td>
+<td valign="middle" style="padding:8px 0 0;${F}font-size:15px;line-height:1.5;color:#1B2A3A"><b style="font:600 18px/1.3 Lora,Georgia,serif">Stephanie Cramm</b><br>That Mortgage Couple<br><a href="tel:+13039316776" style="${A}">303-931-6776</a> (call or text)<br><a href="mailto:scramm@thatmortgagecouple.com" style="${A}font-size:14px">scramm@<wbr>thatmortgagecouple.com</a><br><a href="https://www.thatmortgagecouple.com" style="${A}">thatmortgagecouple.com</a></td>
 </tr></table></td></tr></table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:16px 2px 6px;${F}font-size:12px;line-height:1.5;color:#43566a">Equal Housing Lender &middot; ${COMPANY.name} NMLS&nbsp;#${COMPANY.nmls}<br>${PEOPLE}</td></tr></table>
 </td></tr></table></body></html>`;
