@@ -34,21 +34,22 @@
   // iPhones report the final size a moment after the keyboard has finished moving, so measure again then
   var later = []; function refit() { fit(); later.forEach(clearTimeout); later = [150, 400, 800].map(function (t) { return setTimeout(fit, t); }); }
   function phone() { try { return (window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) && Math.min(screen.width || 9999, screen.height || 9999) < 600; } catch (e) { return false; } }
-  function openFull(f) {
+  function openFull(f, look) {
+    var SHELL = look === "site" ? "#1B2A3A" : ""; // the navy chat (the Ask page): navy behind it too, so no white strips show on iPhones
     if (open || !phone()) return;
     open = f; frameStyle = f.getAttribute("style") || ""; bodyStyle = document.body.getAttribute("style") || ""; y = window.pageYOffset || 0;
     var props = { position: "fixed", left: "0", right: "auto", bottom: "auto", width: "100%", "max-width": "none", "max-height": "none", "min-height": "0",
-      margin: "0", border: "0", "border-radius": "0", transform: "none", "z-index": "2147483647", background: "#f5f5f7" };
+      margin: "0", border: "0", "border-radius": "0", transform: "none", "z-index": "2147483647", background: SHELL || "#f5f5f7" };
     for (var k in props) set(f, k, props[k]);
     // Hold the page still behind the chat (the iPhone way: pin the page where it is)
     var b = document.body;
     set(b, "position", "fixed"); set(b, "top", -y + "px"); set(b, "left", "0"); set(b, "right", "0"); set(b, "width", "100%"); set(b, "overflow", "hidden");
     // iPhones can leave a strip above and below the chat where only the page's own color shows: make it ours while open
-    htmlStyle = document.documentElement.getAttribute("style") || ""; set(document.documentElement, "background", "#fff"); set(b, "background", "#fff");
+    htmlStyle = document.documentElement.getAttribute("style") || ""; set(document.documentElement, "background", SHELL || "#fff"); set(b, "background", SHELL || "#fff");
     document.documentElement.classList.add("tmc-chat-full");
     // Behind the chat: the page never shows through around the keyboard (David 2027-01-01, iPhone)
     cover = document.createElement("div"); cover.setAttribute("aria-hidden", "true");
-    cover.style.cssText = "position:fixed;left:0;right:0;top:-60vh;height:220vh;margin:0;background:#fff;z-index:2147483646";
+    cover.style.cssText = "position:fixed;left:0;right:0;top:-60vh;height:220vh;margin:0;background:" + (SHELL || "#fff") + ";z-index:2147483646";
     b.appendChild(cover);
     fit();
   }
@@ -64,7 +65,7 @@
   window.addEventListener("message", function (e) {
     if (e.origin !== FROM || !e.data || typeof e.data !== "object") return;
     if (e.data.tmcEmbedReady) { sayOk(e.source); return; }
-    if (e.data.tmcFull === "open") { var f = frameOf(e.source); if (f) openFull(f); }
+    if (e.data.tmcFull === "open") { var f = frameOf(e.source); if (f) openFull(f, e.data.look); }
     else if (e.data.tmcFull === "close") closeFull();
   });
   if (window.visualViewport) { window.visualViewport.addEventListener("resize", refit); window.visualViewport.addEventListener("scroll", fit); }

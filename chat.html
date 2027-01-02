@@ -267,7 +267,7 @@ html.site .nh svg { width: 38px; height: 38px; flex: none } html.site .nh b { fo
 html.site .nh span { display: block; margin-top: 1px; font-size: 16px; line-height: 1.25; color: #c9d3dc }
 html.site .fullx { position: relative; width: 46px; height: 46px; background: rgba(255,255,255,.16); color: #fff; font-size: 0 } /* a bigger, bright white X, drawn so it is the same on every phone (David 2027-01-01) */
 html.site .fullx::before, html.site .fullx::after { content: ""; position: absolute; left: 50%; top: 50%; width: 25px; height: 3px; margin: -1.5px 0 0 -12.5px; border-radius: 2px; background: currentColor; transform: rotate(45deg) } html.site .fullx::after { transform: rotate(-45deg) } @media (hover: hover) { html.site .fullx:hover { background: #fff; color: #1b2a3a } } html.site .fullx:focus-visible { outline-color: #3cc0c1; outline-offset: -3px }
-html.site.opening .panel:not(.lead) { animation-name: fullIn } html.site.opening .fullx { animation: none }
+html.site.opening .panel:not(.lead) { animation-name: fullIn } html.site.opening .fullx { animation: none } html.site .fullhint { display: none } /* the big white X says it, and the note would cover the greeting */
 html.site .log { display: flex; flex-direction: column; gap: 10px; background: #f5f0e8; border: 0; border-radius: 0; padding: 24px 16px 18px }
 html.site .log > * { flex: none; align-self: flex-start } html.site .log > .msg.u { align-self: flex-end } html.site .log > .fcards, html.site .log > .rec { align-self: stretch; max-width: none } html.site .log > .qpill { align-self: flex-end }
 html.site .msg { padding: 11px 15px; line-height: 1.5; border-radius: 16px }
@@ -298,6 +298,9 @@ html.site #lClose, html.site .infoclose { background: none; border: 1.5px solid 
 html.site .fields input { font-weight: 400 } html.site .fields label, html.site .consent, html.site .pref legend, html.site .pref span { font-size: 16px } html.site .pref { gap: 6px } html.site .pref span { padding: 8px 11px } html.site .lead .orcall a { color: #236f70; font-weight: 600 }
 html:not(.site) .orcall, html:not(.site) .noids .n2, html:not(.site) .infolink .n2, html.site .noids .n1, html.site .infolink .n1 { display: none } html.site .lead h2 { font: 500 24px/1.25 Lora, Georgia, serif } html.site .lead p { font-size: 16px } html.site .lead button.primary { background: #3cc0c1; border-color: #3cc0c1; color: #1b2a3a; min-height: 46px; padding: 8px 26px } html.site .disclosure { font-size: 16px }
 html:not(.site) .nh, html:not(.site) .greet .sub { display: none }
+/* On the Ask us page (computers): one navy card edge to edge, and the small print readable on navy */
+html.site:not(.full) .wrap { padding: 0 } html.site:not(.full) .panel:not(.lead) { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding-bottom: 14px }
+html.site:not(.full) .disclosure { margin: 0; padding: 16px 20px 20px; border-top: 1px solid rgba(60,192,193,.25); color: #c9d3dc; font-size: 14px } html.site:not(.full) .disclosure * { color: inherit } html.site:not(.full) .disclosure b { color: #fff } html.site:not(.full) .disclosure a { color: #7fdcdc }
 @media (max-width: 389px) { html.site .noids .pl { display: none } }
 @media (max-width: 374px) { html.site.full.typing .nh svg { display: none } html.site.full.typing .nh b { font-size: 16px } html.site .noids .pl { display: none } html.site .greet .qt { font-size: 21px } html.site .nh { gap: 9px } html.site .nh b { font-size: 17px; white-space: nowrap } }
 @media (max-height: 620px) { html.site button.cta { margin-top: 8px } html.site .cta-alt { margin-top: 5px; margin-bottom: 8px } html.site form.send { margin-top: 10px } html.site .log { padding-top: 16px } }
@@ -375,12 +378,14 @@ const HELLO_FIND = { list: "Not sure which calculator to use? Tell me what you'r
   calc: "Need a different calculator, or have a question? Tell me what you're trying to do.",
   site: "Hi! Tell me what you're trying to do. I can answer a question or pull up the right calculator for you." };
 // look=site: the corner chat in the website's own style (in the preview until David says yes)
-const SITE_LOOK = !!FIND_AT && new URLSearchParams(location.search).get("look") === "site";
+// ASK_LOOK: the same look for the chat on the website's own Ask us page (ask-q.js opens it with site=new)
+const ASK_LOOK = !FIND_AT && window.parent !== window && ((p) => p.get("embed") === "1" && p.get("site") === "new")(new URLSearchParams(location.search));
+const SITE_LOOK = ASK_LOOK || (!!FIND_AT && new URLSearchParams(location.search).get("look") === "site");
 if (SITE_LOOK) {
   document.documentElement.classList.add("site");
   const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;1,500&family=Source+Sans+3:wght@400;600;700&display=swap"; document.head.appendChild(l);
 }
-const GREET = { list: ["Not sure which calculator to use?", "Tell me what you're trying to do and I'll pull it up."], calc: ["Need something else?", "Ask a question, or tell me what you're trying to do."], site: ["What are you trying to do?", "Tap one, or just type your question."] };
+const GREET = { "": ["What can we help you with?", "Tap one, or just type your question."], list: ["Not sure which calculator to use?", "Tell me what you're trying to do and I'll pull it up."], calc: ["Need something else?", "Ask a question, or tell me what you're trying to do."], site: ["What are you trying to do?", "Tap one, or just type your question."] };
 // The greeting and choices for the page they're on (chat-openings.js, David 2027-01-01). open=page comes from site-chat.js; live since David's yes
 const OPENING = SITE_LOOK && FIND_AT === "site" && new URLSearchParams(location.search).get("open") === "page" ? openingFor(new URLSearchParams(location.search).get("pg")) : null;
 const openPicks = () => OPENING && OPENING.picks ? OPENING.picks.map((p) => p[0]) : [...Object.keys(CALC_FINDER.GROUPS), F_ASK];
@@ -1612,7 +1617,7 @@ function goFull() {
   if (FRAMED && window.tmcTellHeight) try { window.tmcTellHeight(); } catch (e) { /* keep going */ }
   isFull = true; document.documentElement.classList.add("full");
   showOpening(); if (document.activeElement === $("in")) typing(true); // the tap that opened it was on the typing box
-  if (FRAMED) try { window.parent.postMessage({ tmcFull: "open" }, "*"); } catch (e) { /* keep going */ }
+  if (FRAMED) try { window.parent.postMessage({ tmcFull: "open", ...(SITE_LOOK ? { look: "site" } : {}) }, "*"); } catch (e) { /* keep going */ }
   fitViewport(); requestAnimationFrame(() => { keepInView(); setTimeout(keepInView, 350); });
 }
 function closeFull() {
