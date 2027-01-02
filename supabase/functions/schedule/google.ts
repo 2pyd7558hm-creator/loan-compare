@@ -67,6 +67,14 @@ export class Calendar implements Google {
     if (status === 404) return false;
     throw new Error("get " + status);
   }
+  // Asked right before a reminder goes out: is this chat still on, at this very time, with nobody's No? Throws when Google can't say.
+  async stands(id: string, b: { start_at: string; end_at: string }): Promise<boolean> {
+    const { status, j } = await this.call("GET", this.events("/" + id));
+    if (status === 404 || status === 410) return false;
+    if (status !== 200) throw new Error("get " + status);
+    return j.status !== "cancelled" && j.transparency !== "transparent" && Date.parse(j.start?.dateTime) === Date.parse(b.start_at) && Date.parse(j.end?.dateTime) === Date.parse(b.end_at) &&
+      !(j.attendees || []).some((a: { responseStatus?: string }) => a.responseStatus === "declined");
+  }
   async alert(text: string) {
     const s = new Date(Date.now() + 15 * 6e4), e = new Date(s.getTime() + 15 * 6e4);
     const { status } = await this.call("POST", this.events("?sendUpdates=all"), { summary: "Needs a look: scheduling window", description: text, transparency: "transparent",

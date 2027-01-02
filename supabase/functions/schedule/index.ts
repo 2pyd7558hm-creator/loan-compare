@@ -2,10 +2,10 @@
 // The page posts {action:"times"} or {action:"book", ...}; a timer posts {action:"tidy"} (supabase/046_schedule_timer.sql). Answers never
 // include anyone's details, and nothing a visitor types goes in a log. Off until SCHED_ON=true: the page then offers the Google booking page.
 // Connecting the calendar: a one-time code (only its hash is stored, in sched_google) opens ?connect=<code>, Google asks, and comes back here.
-// Secrets: SCHED_ON, GOOGLE_SCHED_CLIENT_ID, GOOGLE_SCHED_CLIENT_SECRET, SCHED_GUEST_EMAIL=true for our own confirmation to the visitor, optional SCHED_EMAIL_TO (else LEAD_EMAIL_TO, as the "text or call
+// Secrets: SCHED_ON, GOOGLE_SCHED_CLIENT_ID, GOOGLE_SCHED_CLIENT_SECRET, SCHED_GUEST_EMAIL=true for our own confirmation and reminder to the visitor, optional SCHED_EMAIL_TO (else LEAD_EMAIL_TO, as the "text or call
 // me" form) and SCHED_ALERT_TO (problems). Shared: GMAIL_APP_PASSWORD, TURNSTILE_SECRET_KEY. Deploy with "Verify JWT" off.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
-import { AccessLost, book, type Booking, type Deps, eventId, firstName, list, MINUTES, sendMail } from "./core.ts";
+import { AccessLost, book, type Booking, type Deps, eventId, firstName, getsReminder, list, MINUTES, REMIND, sendMail } from "./core.ts";
 import { Calendar, phone, SCOPES, token } from "./google.ts";
 
 const ORIGINS = ["https://compare.thatmortgagecouple.com", "http://localhost:8765"];
@@ -43,11 +43,12 @@ export function staffEmail(b: Booking, what: "booked" | "cancelled" = "booked") 
       off ? "The calendar entry now starts with \"Cancelled:\" and doesn't block the time." : "It's on your calendar, and they have an invite.", `Website leads: ${LEADS}`].join("\n") };
 }
 // Our own note to the visitor. Google lets people switch invite emails off, so the invite alone might never reach their inbox.
-export function guestEmail(b: Booking) {
-  const w = when(b.start_at);
-  return { subject: `Your chat with Stephanie: ${w}`, replyTo: "scramm@thatmortgagecouple.com",
-    text: [`Hi ${firstName(b.first_name)}, you're on the calendar.`, "", `${w} Mountain Time, ${MINUTES} minutes by phone. Stephanie will call you at ${phone(b.phone)}.`, "",
-      "Need to change it? Reply to this email, or call or text 303-931-6776.", "", "That Mortgage Couple", "Equal Housing Lender · Xpert Home Lending NMLS #2179191\nDavid Cramm NMLS #565968 · Stephanie Cramm NMLS #243972"].join("\n") };
+const REPLY_TO = "scramm@thatmortgagecouple.com", FOOTER = "Equal Housing Lender · Xpert Home Lending NMLS #2179191\nDavid Cramm NMLS #565968 · Stephanie Cramm NMLS #243972";
+export function guestEmail(b: Booking, kind: "booked" | "reminder" = "booked") {
+  const w = when(b.start_at), again = kind === "reminder";
+  return { subject: again ? `Reminder: your chat with Stephanie, ${w}` : `Your chat with Stephanie: ${w}`, replyTo: REPLY_TO,
+    text: [`Hi ${firstName(b.first_name)}, ${again ? "a quick reminder about your chat with Stephanie today" : "you're on the calendar"}.`, "", `${w} Mountain Time, ${MINUTES} minutes by phone. Stephanie will call you at ${phone(b.phone)}.`, "",
+      "There's nothing to get ready. Just bring your questions.", "", "Need to change it? Reply to this email, or call or text 303-931-6776.", "", "Talk soon,", "Stephanie and David, That Mortgage Couple", "", FOOTER].join("\n") };
 }
 // The same list as every other website lead. Its id is the booking's id, so saving twice can't make two.
 // They asked for this one call; the record says exactly that and no more.
@@ -88,7 +89,7 @@ async function handle(req: Request): Promise<Response> {
   let ip = "";
   const deps: Deps = {
     google: cal, now: () => new Date(), wait: sleep, mail: (b) => gmail(staffEmail(b)),
-    ...(env("SCHED_GUEST_EMAIL") === "true" ? { guest: (b: Booking) => gmail(guestEmail(b), b.email, "That Mortgage Couple") } : {}),
+    ...(env("SCHED_GUEST_EMAIL") === "true" ? { guest: (b: Booking) => gmail(guestEmail(b), b.email, "That Mortgage Couple"), remind: (b: Booking) => gmail(guestEmail(b, "reminder"), b.email, "That Mortgage Couple") } : {}),
     store: {
       hold: async (b) => {
         const { data, error } = await admin.rpc("sched_hold", { p_request: b.request_id, p_start: b.start_at, p_end: b.end_at, p_name: b.first_name, p_phone: b.phone, p_email: b.email, p_topic: b.topic, p_ip: ip });
@@ -145,7 +146,7 @@ async function handle(req: Request): Promise<Response> {
     if (r.ok) {
       const { data: row } = await admin.from("sched_bookings").select("*").eq("request_id", c.ok.request_id).eq("status", "booked").maybeSingle();
       if (row) later(finish(admin, deps, row));
-      return reply({ ok: true, start: r.start });
+      return reply({ ok: true, start: r.start, reminder: !!(deps.remind && row && getsReminder(row)) });
     }
     if (r.error === "unsure") later(gmail({ subject: "A scheduling request needs a look", text: "Google didn't confirm an appointment, so the visitor was told it didn't go through. It's being checked again automatically." }, alertTo()));
     return reply({ error: r.error }, r.error === "taken" ? 409 : 503);
@@ -179,7 +180,7 @@ export const idOf = (event: string) => { const h = event.slice(3); return [h.sli
 // a visitor's No gives the time back and Stephanie gets an email; an appointment our side moved or deleted moves here too;
 // bookings Google never confirmed get settled; missed leads and emails are caught up; old details are erased.
 // deno-lint-ignore no-explicit-any
-export async function tidy(admin: any, cal: Pick<Calendar, "changes" | "exists">, deps: Deps, mail = (b: Booking) => gmail(staffEmail(b, "cancelled"))) {
+export async function tidy(admin: any, cal: Pick<Calendar, "changes" | "exists" | "stands">, deps: Deps, mail = (b: Booking) => gmail(staffEmail(b, "cancelled"))) {
   const now = deps.now(), ago = (min: number) => new Date(now.getTime() - min * 6e4).toISOString(), T = () => admin.from("sched_bookings");
   const { data: turn } = await admin.from("sched_google").update({ swept_at: now.toISOString() }).eq("id", 1).lt("swept_at", ago(1)).select("id");
   if (!turn?.length) return false;
@@ -190,7 +191,7 @@ export async function tidy(admin: any, cal: Pick<Calendar, "changes" | "exists">
     if (e?.no) await T().update({ status: "cancelled" }).eq("id", b.id).eq("status", "booked");
     else if (!e) { if (!(await cal.exists(eventId(b.id)))) await T().update({ status: "released" }).eq("id", b.id).eq("status", "booked"); }
     else if (Date.parse(e.start) !== Date.parse(b.start_at) || Date.parse(e.end) !== Date.parse(b.end_at)) {
-      const { error } = await T().update({ start_at: e.start, end_at: e.end }).eq("id", b.id);
+      const { error } = await T().update({ start_at: e.start, end_at: e.end, remind_mail: "moved" }).eq("id", b.id);
       if (error) await T().update({ status: "released" }).eq("id", b.id); // moved next to another chat: the calendar itself still blocks it
     }
   }
@@ -212,10 +213,33 @@ export async function tidy(admin: any, cal: Pick<Calendar, "changes" | "exists">
     const { data: lead } = await admin.from("web_leads").select("profile").eq("id", b.id).maybeSingle();
     if (lead) await admin.from("web_leads").update({ best_time: `Cancelled: was ${when(b.start_at)} Mountain Time`, profile: { ...(lead.profile || {}), scheduled: { start: b.start_at, cancelled: true } } }).eq("id", b.id);
   }
+  if (deps.remind) await remind(admin, cal, deps.remind, now);
   // The lead is the lasting record. Holds that came to nothing go after a day, finished chats after 90.
   await T().delete().eq("status", "released").lt("created_at", ago(1440));
   await T().delete().lt("end_at", ago(129600));
   return true;
+}
+
+// The reminder. Claimed first and never tried again once an email might have gone, so nobody gets two. Cancelled, declined and moved
+// chats are left out, and the calendar is asked once more right before sending.
+// deno-lint-ignore no-explicit-any
+async function remind(admin: any, cal: Pick<Calendar, "stands">, send: (b: Booking) => Promise<void>, now: Date) {
+  const T = () => admin.from("sched_bookings"), inMin = (m: number) => new Date(now.getTime() + m * 6e4).toISOString();
+  const { data: due } = await T().select("*").eq("status", "booked").eq("remind_mail", "none").gt("start_at", inMin(REMIND.latest)).lt("start_at", inMin(REMIND.before)).limit(10);
+  for (const b of (due || []).filter(getsReminder)) {
+    const { data: mine } = await T().update({ remind_mail: "sending" }).eq("id", b.id).eq("status", "booked").eq("remind_mail", "none").eq("start_at", b.start_at).select("id");
+    if (!mine?.length) continue;
+    let out = "none"; // "none" = nothing was sent, so the next run may try again
+    try {
+      if (!(await cal.stands(eventId(b.id), b))) out = "skipped";
+      else { out = "failed"; await send(b); out = "sent"; }
+    } catch (e) {
+      // Never reached the mail server: safe to try again
+      if (/^(CONN|AUTH)/.test(String((e as { command?: string })?.command || ""))) out = "none";
+      console.error("reminder not sent", String(e).slice(0, 200));
+    }
+    await T().update({ remind_mail: out }).eq("id", b.id);
+  }
 }
 
 // deno-lint-ignore no-explicit-any

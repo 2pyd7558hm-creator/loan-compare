@@ -32,14 +32,15 @@ const times = () => { const o = [], t = new Date(Date.now() - 7 * 36e5); for (le
   }
   const fill = async (p) => { for (const [k, v] of [["first", "Pat"], ["last", "Example"], ["phone", "3035550199"], ["email", "pat@example.com"]]) await p.fill("#" + k, v); };
   for (const phone of [false, true]) {
-    const n = phone ? "phone" : "computer", x = await start({ phone, book: () => ({ ok: true, start: "x" }) }), p = x.page;
+    const n = phone ? "phone" : "computer", x = await start({ phone, book: () => ({ ok: true, start: "x", reminder: true }) }), p = x.page;
     await p.goto(C + "/" + NAME); await p.waitForSelector(".times button"); await x.shot(n + "-1-times");
     ok(await p.locator(".times button").count() === 12 && !(await p.locator(".times").innerText()).includes("9:"), n + ": busy times are gone, the rest show");
     await p.click(".times button >> nth=1"); await fill(p); await x.shot(n + "-2-details"); await p.click(".go"); await p.waitForSelector("#done:not([hidden])"); await x.shot(n + "-3-done");
     const k = x.calls.find((c) => c.action === "book");
     ok(/at 8:15am Mountain Time/.test(await p.innerText("#sum")) && new Date(k.start).toLocaleTimeString("en-US", { timeZone: "America/Denver" }).startsWith("8:15"), n + ": the time shown is the time booked");
-    ok(k.name === "Pat Example" && k.turnstile === "tok" && !p.url().includes("Pat"), n + ": details go to the service only, never the address"); ok(!x.errs.length, n + ": no errors " + x.errs); await x.ctx.close();
+    ok(k.name === "Pat Example" && k.turnstile === "tok" && !p.url().includes("Pat"), n + ": details go to the service only, never the address"); ok(!x.errs.length, n + ": no errors " + x.errs); if (REAL) ok(/email you a reminder about 2 hours before/.test(await p.innerText("#done")), n + ": says a reminder is coming"); await x.ctx.close();
   }
+  if (REAL) { const x = await start({ book: () => ({ ok: true, start: "x", reminder: false }) }), p = x.page; await p.goto(C + "/" + NAME); await p.click(".times button >> nth=0"); await fill(p); await p.click(".go"); await p.waitForSelector("#done:not([hidden])"); const t = await p.innerText("#done"); ok(/calendar invite/.test(t) && !/reminder/.test(t), "booked too late for a reminder: none is promised"); await x.ctx.close(); }
   { const x = await start({ book: (i) => i === 1 ? { error: "taken" } : i === 2 ? { error: "unsure" } : { ok: true } }), p = x.page; await p.goto(C + "/" + NAME); await p.click(".times button >> nth=0"); await fill(p); await p.click(".go");
     await p.waitForFunction(() => /just took/.test(document.getElementById("err").textContent)); ok(await p.inputValue("#first") === "Pat" && x.calls.filter((c) => c.action === "times").length === 2, "taken: says so, fresh times, details kept");
     await p.click(".times button >> nth=2"); await p.click(".go"); await p.waitForFunction(() => /didn.t go through/.test(document.getElementById("err").textContent)); await x.shot("not-sure");
