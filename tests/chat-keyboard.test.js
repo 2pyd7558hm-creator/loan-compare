@@ -9,9 +9,10 @@ const LONG = "A HELOC is a credit line on your home that you draw from when you 
 const AI = { kind: "customer", reply: LONG + " Do you own your home now?", message: LONG, question: "Do you own your home now?", quick_replies: ["Yes", "No"], recommendation: { headline: "", details: "" }, profile: {} };
 // Taps are sent by script: the imitated visible part confuses the browser driver's own tapping
 const press = (e) => { if (e.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })) || e.id === "in") e.focus(); e.click(); };
-const SHORT = { ...AI, reply: "Happy to help. What price are you looking at?", message: "Happy to help.", question: "What price are you looking at?", quick_replies: [] };
+const SHORT = { ...AI, reply: "Happy to help. What price are you looking at?", message: "Happy to help.", question: "What price are you looking at?", quick_replies: ["Not sure"] };
 let fail = 0; const ok = (c, m) => { if (!c) fail++; console.log(c ? "ok  " : "FAIL", m); };
 const words = "<p style='font:20px sans-serif;color:#b00'>" + "The page behind the chat. ".repeat(400) + "</p>";
+const LOOKS = ["/look/", "/ask/"], INLINE = ["/framed/", "/ask/"]; // /ask/: the website's Ask us page, the same look in a frame on the page
 const PAGES = { "/look/": `<body style="background:#f5f0e8">${words}<script src="${C}/site-chat.js"></script>`, "/corner/": `<body>${words}<script src="${C}/site-chat.js" data-look="old"></script>`, "/framed/": `<body>${words.slice(0, 900)}</p><iframe src="${C}/chat.html?embed=1" style="width:100%;height:600px;border:0"></iframe>${words}<script src="${C}/chat-fullscreen.js"></script>` };
 (async () => {
   const browser = await chromium.launch();
@@ -29,8 +30,8 @@ const PAGES = { "/look/": `<body style="background:#f5f0e8">${words}<script src=
     });
     const shot = async (k) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `kb-${n.replace(/\W+/g, "-")}${k}.png`) }); };
     await page.goto(W + p); const chat = page.frameLocator("iframe");
-    if (p !== "/framed/") { await page.waitForSelector(".tmcsc-btn:not(.pre)"); await page.waitForTimeout(900); await page.evaluate(() => document.querySelector(".tmcsc-btn").click()); }
-    await chat.locator("#in").waitFor(); await page.waitForTimeout(500); await chat.locator("#in").evaluate(press); await page.waitForTimeout(300); if (p === "/framed/") { await chat.locator("html.full").waitFor(); await chat.locator("#in").evaluate(press); }
+    if (!INLINE.includes(p)) { await page.waitForSelector(".tmcsc-btn:not(.pre)"); await page.waitForTimeout(900); await page.evaluate(() => document.querySelector(".tmcsc-btn").click()); }
+    await chat.locator("#in").waitFor(); await page.waitForTimeout(500); await chat.locator("#in").evaluate(press); await page.waitForTimeout(300); if (INLINE.includes(p)) { await chat.locator("html.full").waitFor(); await chat.locator("#in").evaluate(press); }
     const look = () => chat.locator("html").evaluate((d) => { const b = (q) => { const e = document.querySelector(q), r = e && e.getBoundingClientRect(); return r && r.height ? { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height) } : null; }; const a = [...document.querySelectorAll(".msg.u")].pop(), s = a && a.nextElementSibling, L = document.querySelector("#log").getBoundingClientRect();
       return { h: innerHeight, log: b("#log"), send: b("#send"), box: b("#in"), cta: b("#leadOpen"), typing: document.activeElement.id === "in", answer: s ? Math.round(s.getBoundingClientRect().top - L.top) : null, kind: s && s.className, hello: document.querySelector("#log .msg").getBoundingClientRect().top >= L.top - 1 }; });
     // What a person sees: nothing of the page (red words) anywhere on the screen, also in the gap above the keyboard
@@ -40,15 +41,15 @@ const PAGES = { "/look/": `<body style="background:#f5f0e8">${words}<script src=
     ok(v.h === kb && v.typing, `${n}: the chat fits exactly above the keyboard (${v.h})`);
     ok(v.log.h >= kb * 0.42, `${n}: room to read while typing: ${v.log.h} of ${kb}`); ok(!v.cta && v.send.bottom <= kb && v.hello, `${n}: call button tucked away, Send in view, greeting not cut off`);
     ok((await Promise.all([2, slide - 3, slide + kb + 4, h - 3].map(behind))).every(Boolean), `${n}: no page showing around the chat`);
-    ok(await page.evaluate((c) => [document.documentElement, document.body].every((e) => getComputedStyle(e).backgroundColor === c), p === "/look/" ? "rgb(27, 42, 58)" : "rgb(255, 255, 255)"), `${n}: and the page's own color matches the chat, for the strips iPhones leave`);
-    if (p === "/look/") {
+    ok(await page.evaluate((c) => [document.documentElement, document.body].every((e) => getComputedStyle(e).backgroundColor === c), LOOKS.includes(p) ? "rgb(27, 42, 58)" : "rgb(255, 255, 255)"), `${n}: and the page's own color matches the chat, for the strips iPhones leave`);
+    if (LOOKS.includes(p)) {
       await chat.locator("#in").fill("short one"); await chat.locator("#send").evaluate(press); await page.waitForTimeout(200); v = await look(); ok(v.typing && !v.cta, `${n}: Send leaves the keyboard open while it thinks`);
       await chat.locator(".msg.q", { hasText: "What price" }).waitFor({ timeout: 15000 }); await page.waitForTimeout(900); v = await look(); await shot("-1b-short");
-      ok(v.typing && v.h === kb && v.answer >= 0 && await chat.locator(".msg.q.live").evaluate((e) => e.getBoundingClientRect().bottom <= document.querySelector("#log").getBoundingClientRect().bottom + 1), `${n}: a short question to answer keeps it open, all in view`);
-      await chat.locator("#in").fill("I want to remodel my kitchen"); await chat.locator("#send").evaluate(press); await page.waitForTimeout(300); v = await look(); ok(!v.typing, `${n}: a calculator card that does not fit closes it`);
+      ok(await chat.locator(".chips button", { hasText: "Not sure" }).isVisible(), `${n}: and its choices show above the keyboard`); ok((h < 600 && !v.typing) || v.typing && v.h === kb && v.answer >= 0 && await chat.locator(".msg.q.live").evaluate((e) => e.getBoundingClientRect().bottom <= document.querySelector("#log").getBoundingClientRect().bottom + 1), `${n}: a short question to answer keeps it open if it all fits`);
+      if (p !== "/ask/") { await chat.locator("#in").evaluate(press); await chat.locator("#in").fill("I want to remodel my kitchen"); await chat.locator("#send").evaluate(press); await page.waitForTimeout(300); v = await look(); ok(!v.typing, `${n}: a calculator card that does not fit closes it`); }
       await chat.locator("#in").evaluate(press);
       await chat.locator("#in").fill("what is a heloc?"); await chat.locator("#send").evaluate(press); await chat.locator(".msg.a", { hasText: "credit line" }).first().waitFor();
-    } else { await chat.locator("#in").fill("what is a heloc?"); await chat.locator("#send").evaluate(press); } await page.waitForTimeout(250); v = await look(); ok(!v.typing, `${n}: ${p === "/look/" ? "a long answer" : "Send"} closes the keyboard`);
+    } else { await chat.locator("#in").fill("what is a heloc?"); await chat.locator("#send").evaluate(press); } await page.waitForTimeout(250); v = await look(); ok(!v.typing, `${n}: ${LOOKS.includes(p) ? "a long answer" : "Send"} closes the keyboard`);
     await page.evaluate((hh) => window.keyboard(hh, 0), h); await chat.locator(".msg.a", { hasText: "credit line" }).first().waitFor(); await page.waitForTimeout(700); v = await look();
     ok(v.h === h && v.cta && v.answer >= 0 && v.answer <= 16, `${n}: the answer shows from its first line (${v.answer}px), button back`); await shot("-2-answer");
     await chat.locator(".chips button", { hasText: "Yes" }).waitFor({ timeout: 15000 }); await page.waitForTimeout(400); v = await look(); ok(v.answer >= 0 && v.answer <= 16, `${n}: and stays there when the next question comes (${v.answer}px)`);
