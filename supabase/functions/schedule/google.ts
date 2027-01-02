@@ -1,5 +1,5 @@
 // Google Calendar with two permissions only: see busy times (never titles or guests) and manage calendars this system made.
-import { AccessLost, type Booking, type Busy, firstName, type Google, Refused } from "./core.ts";
+import { AccessLost, type Booking, type Busy, type Google, Refused } from "./core.ts";
 
 export const SCOPES = ["https://www.googleapis.com/auth/calendar.freebusy", "https://www.googleapis.com/auth/calendar.app.created"];
 const API = "https://www.googleapis.com/calendar/v3", OURS = /^tmc[0-9a-f]{32}$/;
@@ -23,7 +23,7 @@ export const phone = (v: string) => { const d = v.replace(/\D/g, "").replace(/^1
 // shows a visitor without a Google calendar whatever time zone the organizer's account has.
 export function event(id: string, b: Booking, staff = "") {
   const when = new Date(b.start_at).toLocaleString("en-US", { timeZone: "America/Denver", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
-  return { id, summary: `${firstName(b.first_name)} + Stephanie chat`, description: [`Stephanie will call ${b.first_name} at ${phone(b.phone)}.`, `${when} Mountain Time, 15 minutes.`, b.topic ? `About: ${b.topic}` : "", "Can't make it? Choose No on this invite, or call or text 303-931-6776."].filter(Boolean).join("\n"),
+  return { id, summary: "Chat with Stephanie", description: [`${b.first_name}, ${phone(b.phone)}`, "Stephanie will call this number.", `${when} Mountain Time, 15 minutes.`, b.topic ? `About: ${b.topic}` : "", "Can't make it? Choose No on this invite, or call or text 303-931-6776."].filter(Boolean).join("\n"),
     start: { dateTime: b.start_at, timeZone: "America/Denver" }, end: { dateTime: b.end_at, timeZone: "America/Denver" },
     // The guest list is hidden, so a visitor never sees our side's address there. Our side is put down as Yes: Google's own booking
     // page is only documented to respect invites that were answered.
