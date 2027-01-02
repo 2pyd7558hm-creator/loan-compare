@@ -54,6 +54,10 @@ const PAGES = { "/ask/": `<body style="background:#f5f0e8">${words.slice(0, 900)
     ok(v.h === h && v.cta && v.answer >= 0 && v.answer <= 16, `${n}: the answer shows from its first line (${v.answer}px), button back`); await shot("-2-answer");
     await chat.locator(".chips button", { hasText: "Yes" }).waitFor({ timeout: 15000 }); await page.waitForTimeout(400); v = await look(); ok(v.answer >= 0 && v.answer <= 16, `${n}: and stays there when the next question comes (${v.answer}px)`);
     await chat.locator("#in").evaluate(press); await page.evaluate(([k, s]) => window.keyboard(k, s), [kb, slide]); await page.waitForTimeout(600); await shot("-3-again"); v = await look(); ok(v.h === kb && v.log.h >= kb * 0.42, `${n}: same room the second time (${v.log.h})`);
+    if (LOOKS.includes(p)) { // an app keyboard closes but leaves the cursor in the box (David's phone)
+      await page.evaluate((hh) => window.keyboard(hh, 0), h); await page.waitForTimeout(500); v = await look(); ok(v.typing && v.cta && v.h === h, `${n}: keyboard gone but the cursor still in the box: the Stephanie button is back`);
+      await page.evaluate(([k, s]) => window.keyboard(k, s), [kb, slide]); await page.waitForTimeout(500); v = await look(); ok(v.typing && !v.cta && v.h === kb, `${n}: and tucked away again when that keyboard returns`);
+    }
     await chat.locator("#in").evaluate((e) => e.blur()); await page.evaluate((hh) => window.keyboard(hh, 0), h); await page.waitForTimeout(500); v = await look(); ok(v.cta && v.h === h, `${n}: everything back when the keyboard closes`);
     await chat.locator("#fullX").click(); await page.waitForTimeout(300); ok(await page.evaluate(() => getComputedStyle(document.body).position === "static" && !document.querySelector(".tmcsc-cover") && !document.documentElement.getAttribute("style") && ![...document.body.children].some((e) => e.style.height === "220vh")), `${n}: closing gives the page back`);
     ok(errs.filter((e) => !/supabase/.test(e)).length === 0, `${n}: no errors ${errs.join(" | ").slice(0, 200)}`); await ctx.close();

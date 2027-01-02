@@ -1617,6 +1617,20 @@ function typing(on) {
   if (on) { if (isFull && phoneSized()) set(); } else if (c.contains("typing")) typeT = setTimeout(set, 180); // after the tap that closed the keyboard has landed, so nothing moves under the finger
 }
 $("in").addEventListener("focus", () => typing(true)); $("in").addEventListener("blur", () => typing(false));
+/* Some keyboards (app keyboards, the iPhone's own "hide" key) close while the cursor stays in the box (David's phone, 2027-01-01):
+   the screen grows back but no blur comes. Then the normal layout returns, and the small one is back when the keyboard is. */
+let kbLow = 0; // the height while the keyboard was up; 0 = no keyboard seen since the box got the cursor
+$("in").addEventListener("focus", () => { kbLow = 0; });
+let kbTop = innerHeight;
+function kbWatch() {
+  const h = Math.min(innerHeight, window.visualViewport ? visualViewport.height : innerHeight);
+  if (document.activeElement !== $("in")) { kbTop = h; kbLow = 0; return; }
+  if (!SITE_LOOK || !isFull || !phoneSized()) return;
+  kbTop = Math.max(kbTop, h);
+  if (h < kbTop - 150) { if (!kbLow || h < kbLow) kbLow = h; if (!document.documentElement.classList.contains("typing")) typing(true); }
+  else if (kbLow && h > kbLow + 150 && document.documentElement.classList.contains("typing")) typing(false);
+}
+addEventListener("resize", kbWatch); if (window.visualViewport) visualViewport.addEventListener("resize", kbWatch);
 $("send").addEventListener("mousedown", (e) => { if (isFull && phoneSized()) e.preventDefault(); }); // the keyboard stays until Send has done its work
 // Sent: the keyboard closes, so the answer has the whole screen
 $("f").addEventListener("submit", () => { if (SITE_LOOK) { if (phoneSized() && !$("in").value.trim()) { kbSent = true; kbDecide(); } return; } if (isFull && phoneSized() && (!$("in").value.trim() || tsWaiting())) { typing(false); $("in").blur(); } });
