@@ -357,6 +357,7 @@ html.site:not(.full) .disclosure { margin: 0; padding: 16px 20px 20px; border-to
 </div>
 <script src="phone-dash.js?v=20270101a"></script>
 <script src="chat-cards.js?v=20270101b"></script>
+<script src="chat-yes.js?v=20270102"></script>
 <script src="calc-finder.js?v=20270101b"></script>
 <script src="chat-openings.js?v=20270101b"></script>
 <script>
@@ -829,6 +830,7 @@ $("f").addEventListener("submit", (e) => {
   e.preventDefault(); const v = $("in").value.trim();
   if (!v || busy || ended || v.length > MAX_CHARS) return;
   // An answer to a quick question needs no AI (and no "I'm human" check yet)
+  if (yesAnswer(v)) { $("in").value = ""; counter(); return; }
   if (intake) { $("in").value = ""; counter(); intakeAnswer(v); return; }
   // A button's question that was only filled in (sent once already this visit, or a link without send=1) and is sent unchanged
   // still gets its ready-made card, with no AI (David 2026-12-13: "should have been quick and not run through AI")
@@ -1026,6 +1028,8 @@ const INTAKE = {
     Q_STATE, Q_VALUE, Q_OWE, Q_RATE, Q_RENT, Q_CREDIT] },
   // Only reached after the AI's first answer (followPath), never from a greeting button
   "doctor loan": { msg: "", steps: [] }, "self-employed loan": { msg: "", steps: [] }, "rental loan": { msg: "", steps: [] },
+  // Only reached from a simple typed question (yesAnswer)
+  "second home loan": { msg: "", steps: [] }, "build a home": { msg: "", steps: [] }, "loan type": { msg: "", steps: [] },
   "just a question": { msg: "", q: "Welcome! What's your question?", steps: [] },
 };
 // The script in progress: which path, which step, what they've said (for the AI) and the profile fields gathered
@@ -1055,7 +1059,8 @@ function intakeAnswer(t) {
   if (!got) { log.push({ who: "u", text, raw: text, scr: true }); intakeToAI(null, scrub(text)); return true; }
   log.push({ who: "u", text, raw: text, scr: true });
   if (got.again) { intakeAsk(got.again); return true; }
-  const set = { ...(got.set || {}) }, toAI = set._ai; delete set._ai;
+  const set = { ...(got.set || {}) }, toAI = set._ai, to = set._path; delete set._ai; delete set._path;
+  if (to) { intake.path = to; intake.i = -1; } // the next question is the new path's first
   intake.said.push(scrub(got.say)); Object.assign(intake.set, set);
   if (toAI) { intakeToAI(null); return true; }
   if (intake.f) { followNext(st.topic, set); return true; }
@@ -1085,6 +1090,13 @@ const BUY_STEP = (topic) => INTAKE["buy a home"].steps.find((s) => s.topic === t
 INTAKE["doctor loan"].steps = [Q_CAREER, Q_STATE, BUY_STEP("price"), BUY_STEP("savings"), Q_CREDIT];
 INTAKE["self-employed loan"].steps = [Q_SELF, BUY_STEP("first"), Q_STATE, BUY_STEP("price"), BUY_STEP("savings"), Q_CREDIT];
 INTAKE["rental loan"].steps = [Q_STATE, BUY_STEP("price"), BUY_STEP("savings"), Q_RENT, Q_CREDIT];
+INTAKE["second home loan"].steps = [Q_STATE, BUY_STEP("price"), BUY_STEP("savings"), Q_CREDIT];
+INTAKE["build a home"].steps = [{ topic: "lot", q: "Do you already have the land?", chips: ["Yes, I own it", "Found a lot", "Not yet"],
+  take: pick({ "Yes, I own it": ["I want to build a home, and I already own the land."], "Found a lot": ["I want to build a home, and I've found a lot but don't own it yet."], "Not yet": ["I want to build a home, and I don't have the land yet."] }) },
+  Q_STATE, { ...BUY_STEP("price"), q: "About what would you like to spend, with the land and the build together?" }, BUY_STEP("savings"), Q_CREDIT];
+// "Do you do VA loans?": to buy, or to refinance? Each goes on to its own quick questions (_path)
+INTAKE["loan type"].steps = [{ topic: "want", q: "Are you looking to buy, or to refinance a home you own?", chips: ["Buy a home", "Refinance"],
+  take: pick({ "Buy a home": ["I'm looking to buy a home.", { goal: "buy_home", _path: "buy a home" }], "Refinance": ["I'm looking to refinance a home I own.", { first_time_buyer: 0, _path: "refinance" }] }) }];
 const FOLLOW_STEPS = Object.fromEntries([...Object.values(INTAKE).flatMap((p) => p.steps), Q_PAID].filter((s) => s.topic && s.topic !== "income").map((s) => [s.topic, s])); // income: the AI works it out with them
 // Which of our questions is this? The first match wins
 const FOLLOW_Q = [
@@ -1115,7 +1127,7 @@ const askedQ = (m) => m.q || (String(m.text || "").match(/[^.!?]*\?\s*$/) || [""
 // Already asked in this chat (by us or the AI), or already known: never asked again
 function followKnown(topic) {
   if (!topic) return true;
-  if (log.some((m) => m.who === "a" && followTopic(askedQ(m)) === topic)) return true;
+  if (log.some((m) => m.who === "a" && !m.yes && followTopic(askedQ(m)) === topic)) return true;
   const p = { ...profile, ...(intake ? intake.set : {}) }, said = userSaid();
   switch (topic) {
     case "first": return [0, 1].includes(p.first_time_buyer) || p.goal === "buy_first_home" || p.home_value > 0 || p.current_balance > 0;
@@ -1169,6 +1181,7 @@ function followReady(m) {
 // A few words back about what they picked. General only: no rates, no limits, no promises
 function followAck(topic, set) {
   const c = set.credit, doc = (profile.product_tags || []).includes("doctor");
+  if (topic === "want") return "Great.";
   if (topic === "credit" && /^(under_580|580_619|620_679)$/.test(c) && doc) return c === "under_580" ? "Thanks for sharing that. Physician loans usually look for a higher score, but we have programs that consider lower ones."
     : "Thanks for sharing that. Physician loans usually look for a higher score, but other loan types may still fit.";
   if (topic === "credit") return { "740_plus": "That's a strong score.", "680_739": "That's a solid score to work with.", "620_679": "Thanks. Several loan types consider scores in that range.", "580_619": "Thanks for sharing that. Some loan types consider scores in that range.",
@@ -1186,7 +1199,7 @@ const STEPH_OFFER = /\b(Stephanie|teammate)\b/, STEPH_ASKS = /^(so,? |and )?(wou
 const stephOffered = () => log.some((m) => m.who === "a" && STEPH_OFFER.test(askedQ(m)));
 function followNext(topic, set) {
   const ack = followAck(topic, set), n = intake.n || 0;
-  if (topic === "first" && profile.goal && profile.goal !== "unknown") intake.set.goal = profile.goal; // keep what the AI knew (a VA purchase)
+  if (topic === "first" && profile.goal && !["unknown", "buy_home"].includes(profile.goal)) intake.set.goal = profile.goal; // keep what the AI knew (a VA purchase)
   // Outside Colorado, the AI says who can help there before anything else is asked
   if (set.state && set.state !== "CO") { intakeToAI(null); return; }
   if (intake.path === "doctor loan" && /^(under_580|580_619|620_679)$/.test(intake.set.credit)) intake.path = "buy a home";
@@ -1254,10 +1267,28 @@ function openGoal(t) {
   intakeSkip(); intakeAsk(undefined, soon ? `${/^(in|this|next|by|around|before|within)\b/.test(when) ? when[0].toUpperCase() + when.slice(1) : "In the " + when.replace(/^the /, "")}, got it. That gives you some time to get ready.` : INTAKE[path].msg);
   return true;
 }
+/* A simple question in our wheelhouse, typed ("Can I buy a rental home?"): a short yes and that path's first quick question, at once
+   (David 2027-01-02). "What is an FHA loan?" gets its ready-made card. What counts is in chat-yes.js; anything it isn't sure of is the AI's.
+   Only as an opener, after we've asked what they'd like to know, or right after another one of these. true = handled here */
+function yesAnswer(t) {
+  const last = log[log.length - 1], p = profile || {}, s = String(t).trim();
+  if (last && !last.yes && !(last.who === "a" && /(what('s| is) your question|what else would you like to know)\?$/i.test(String(last.text || "")))) return false;
+  if ((intake && !(last && last.yes)) || ended || ["realtor", "helper"].includes(p.role) || ["teammate", "not_licensed"].includes(lastLic) || FOLLOW_NOT.test(userSaid())) return false;
+  const h = simpleYes(s); if (!h) return false;
+  const was = intake, wasP = profile;
+  if (h.info) { const c = CARDS.find((x) => x.id === h.topic.card); if (!c) return false; if (last && last.yes) profile = last.yes; showCard(s, { ...c, calc: false }); return true; }
+  const base = last && last.yes ? last.yes : p; // a second question before answering the first: start over from what we knew
+  const set = { ...(h.topic.set || {}), ...(h.co ? { state: "CO" } : {}), ...(h.when ? { timeline: h.when } : {}) };
+  profile = { ...base, ...set };
+  intake = { path: h.topic.path, i: 0, said: [...(last && last.yes && was ? was.said : []), [scrub(s), h.topic.say].filter(Boolean).join(" ")], set: { ...(profile.state ? { state: profile.state } : {}), ...set }, f: 1, full: 1 };
+  intakeSkip(); if (intake.i >= INTAKE[intake.path].steps.length) { intake = was; profile = wasP; return false; } // all known already: the AI weighs it
+  log.push({ who: "u", text: s, raw: s, scr: true });
+  intakeAsk(undefined, yesSay(h)); log[log.length - 1].yes = base; return true;
+}
 // "Buy a home", "Refinance"... tapped under the AI's question, in the middle of a chat: the same quick questions, without starting over
 function goalTap(t) {
   const key = String(t).trim().toLowerCase(), last = log[log.length - 1];
-  if (!last || last.who !== "a" || !last.ai || !(last.quick || []).includes(t) || !INTAKE[key] || !INTAKE[key].steps.length || ["doctor loan", "self-employed loan", "rental loan"].includes(key)) return false;
+  if (!last || last.who !== "a" || !last.ai || !(last.quick || []).includes(t) || !INTAKE[key] || !INTAKE[key].steps.length || ["doctor loan", "self-employed loan", "rental loan", "second home loan", "build a home", "loan type"].includes(key)) return false;
   log.push({ who: "u", text: t, raw: t, scr: true });
   intake = { path: key, i: 0, said: [], set: Object.fromEntries(Object.entries({ state: profile.state }).filter((x) => x[1])), f: 1, full: 1 };
   intakeSkip(); if (intake.i >= INTAKE[key].steps.length) { intakeToAI(null); return true; }
