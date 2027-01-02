@@ -11,7 +11,7 @@ export const RULES = { hours: { 0: DAY, 1: DAY, 2: DAY, 3: DAY, 4: DAY, 5: DAY, 
 export type Rules = typeof RULES;
 export type Busy = { start: string; end: string };
 export type Person = { first_name: string; phone: string; email: string; topic: string };
-export type Booking = Person & { id: string; request_id: string; start_at: string; end_at: string; status: "held" | "checking" | "booked" | "released" | "cancelled"; mail_status: string; lead_saved?: boolean; cancel_mail?: string; guest_mail?: string };
+export type Booking = Person & { id: string; request_id: string; start_at: string; end_at: string; status: "held" | "checking" | "booked" | "released" | "cancelled"; mail_status: string; lead_saved?: boolean; cancel_mail?: string; guest_mail?: string; remind_mail?: string; created_at?: string };
 
 // What the outside world has to provide. Every call throws when it can't be sure.
 export interface Google {
@@ -24,7 +24,7 @@ export interface Store {
   hold(b: Omit<Booking, "id" | "status" | "mail_status">): Promise<Booking | null>; // null = someone has it
   set(id: string, patch: Partial<Booking>): Promise<void>;
 }
-export type Deps = { google: Google; store: Store; mail(b: Booking): Promise<void>; guest?(b: Booking): Promise<void>; now(): Date; wait(ms: number): Promise<void>; rules?: Rules };
+export type Deps = { google: Google; store: Store; mail(b: Booking): Promise<void>; guest?(b: Booking): Promise<void>; remind?(b: Booking): Promise<void>; now(): Date; wait(ms: number): Promise<void>; rules?: Rules };
 export class AccessLost extends Error {} // the calendar permission was taken away or ran out
 export class Refused extends Error {} // Google said no outright, so no appointment was made
 
@@ -113,3 +113,8 @@ export async function sendMail(d: Deps, b: Booking, send = d.mail, field: "mail_
   await d.store.set(b.id, { [field]: out });
   return out;
 }
+
+// One short reminder about 2 hours before (David, 2027-01-01). Someone who books less than 4 hours ahead only just got the
+// confirmation, so they aren't promised one. If it couldn't go out by an hour before, it's too late to help.
+export const REMIND = { before: 120, latest: 60, bookedAhead: 240 };
+export const getsReminder = (b: { start_at: string; created_at?: string }) => !!b.created_at && Date.parse(b.start_at) - Date.parse(b.created_at) >= REMIND.bookedAhead * 6e4;

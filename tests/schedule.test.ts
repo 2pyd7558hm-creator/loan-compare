@@ -1,7 +1,7 @@
 // Run: deno test --no-check tests/schedule.test.ts
 // The scheduling window's rules with a stand-in Google, database and email. Made-up people only.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { book, type Booking, type Busy, type Deps, eventId, list, moment, openTimes, Refused, RULES, sendMail } from "../supabase/functions/schedule/core.ts";
+import { book, type Booking, type Busy, type Deps, eventId, getsReminder, list, moment, openTimes, Refused, RULES, sendMail } from "../supabase/functions/schedule/core.ts";
 
 const NOW = new Date("2027-01-04T15:00:00Z"); // Monday 8 AM Mountain
 const who = (start: string, request_id = "r1") => ({ first_name: "Pat Example", phone: "3035550199", email: "pat@example.com", topic: "Buying", request_id, start });
@@ -179,7 +179,7 @@ function db(bookings: any[], o: { leadFails?: boolean } = {}) {
   return { t, from };
 }
 const U = ["a", "b", "c", "d"].map((c) => idOf(EV(c)));
-const row = (i: number, o = {}) => ({ ...B, id: U[i], status: "booked", created_at: "2027-01-04T10:00:00Z", lead_saved: true, mail_status: "sent", cancel_mail: "none", ...o });
+const row = (i: number, o = {}) => ({ ...B, id: U[i], status: "booked", created_at: "2027-01-04T10:00:00Z", lead_saved: true, mail_status: "sent", cancel_mail: "none", remind_mail: "none", ...o });
 // deno-lint-ignore no-explicit-any
 const act = (d: any, events: { i: number; start?: string; end?: string; no?: boolean }[], exists = false) => { const w = world(), mails: string[] = [];
   w.d.store.set = (id, p) => { Object.assign(d.t.sched_bookings.find((r: Booking) => r.id === id), p); return Promise.resolve(); };
@@ -220,5 +220,38 @@ Deno.test("the visitor's own confirmation goes once, only when switched on, and 
   assertEquals(await run({}, true, true), [1, "sent", false]); assertEquals(await run({}, false), [0, "none", false]); assertEquals(await run({ status: "cancelled" }), [0, "none", false]);
   const late = async (min: number) => { const d = db([row(0, { guest_mail: "none", created_at: new Date(NOW.getTime() - min * 6e4).toISOString() })]), x = act(d, [{ i: 0 }]); let n = 0; x.w.d.guest = () => { n++; return Promise.resolve(); }; await x.go(); return n; };
   assertEquals([await late(10), await late(300)], [1, 0]);
-  const m = guestEmail(B); assertEquals([m.subject, m.replyTo], ["Your chat with Stephanie: Monday, January 4 at 10:00 AM", "scramm@thatmortgagecouple.com"]); assert(m.text.startsWith("Hi Pat, you're on the calendar.") && m.text.includes("at 303-555-0199.") && !m.text.includes("Buying") && m.text.endsWith("David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972"));
+  const m = guestEmail(B); assertEquals([m.subject, m.replyTo], ["Your chat with Stephanie: Monday, January 4 at 10:00 AM", "scramm@thatmortgagecouple.com"]); assert(m.text.startsWith("Hi Pat, you're on the calendar.") && m.text.includes("at 303-555-0199.") && m.text.includes("There's nothing to get ready. Just bring your questions.") && m.text.includes("Talk soon,\nStephanie and David, That Mortgage Couple") && !m.text.includes("Buying") && m.text.endsWith("David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972"));
+});
+Deno.test("the reminder: once, about 2 hours before, and never for a late, cancelled, declined, moved or deleted chat", async () => {
+  // NOW is 8 AM; the chat below is at 9:58, so it's due
+  const S = new Date(NOW.getTime() + 118 * 6e4).toISOString(), E = new Date(NOW.getTime() + 133 * 6e4).toISOString(), early = new Date(NOW.getTime() - 36e5 * 5).toISOString();
+  type O = { row?: object; ev?: object; stands?: () => Promise<boolean>; send?: () => void; off?: boolean; runs?: number };
+  const run = async (o: O = {}) => {
+    const d = db([row(0, { start_at: S, end_at: E, created_at: early, ...o.row })]), w = world(); let sent = 0;
+    w.d.store.set = (_, p) => { Object.assign(d.t.sched_bookings[0], p); return Promise.resolve(); };
+    if (!o.off) w.d.remind = async () => { await Promise.resolve(); o.send?.(); sent++; };
+    const cal = { changes: () => Promise.resolve([{ id: EV("a"), start: S, end: E, no: false, ...o.ev }]), exists: () => Promise.resolve(true), stands: o.stands || (() => Promise.resolve(true)) };
+    for (let i = 0; i < (o.runs || 2); i++) { d.t.sched_google[0].swept_at = "1970-01-01T00:00:00Z"; await tidy(d, cal, w.d, () => Promise.resolve()); }
+    return [sent, d.t.sched_bookings[0].remind_mail];
+  };
+  const min = (m: number) => new Date(NOW.getTime() + m * 6e4).toISOString(), at2 = (m: number) => ({ row: { start_at: min(m), end_at: min(m + 15) }, ev: { start: min(m), end: min(m + 15) } });
+  assertEquals(await run(), [1, "sent"]);
+  assertEquals(await run({ off: true }), [0, "none"]);
+  assertEquals(await run(at2(125)), [0, "none"]); assertEquals(await run(at2(55)), [0, "none"]); // too early, too late
+  assertEquals(await run({ row: { created_at: min(-60) } }), [0, "none"]); // booked under 4 hours ahead
+  assertEquals(await run({ row: { status: "cancelled" } }), [0, "none"]); assertEquals(await run({ ev: { no: true } }), [0, "none"]);
+  assertEquals(await run({ ev: { start: min(100), end: min(115) } }), [0, "moved"]);
+  assertEquals(await run({ stands: () => Promise.resolve(false) }), [0, "skipped"]);
+  let n = 0; assertEquals(await run({ stands: () => ++n < 2 ? Promise.reject(new Error("down")) : Promise.resolve(true) }), [1, "sent"]); // Google silent once: nothing sent until it answers
+  let k = 0; assertEquals(await run({ send: () => { k++; throw new Error("cut off"); } }), [0, "failed"]); assertEquals(k, 1); // might have gone: not again
+  let c = 0; assertEquals(await run({ send: () => { if (++c < 2) throw Object.assign(new Error("no line"), { command: "CONN" }); } }), [1, "sent"]);
+  assertEquals(await run({ row: { remind_mail: "sending" } }), [0, "sending"]);
+  assertEquals([getsReminder({ start_at: min(240), created_at: min(0) }), getsReminder({ start_at: min(239), created_at: min(0) }), getsReminder({ start_at: min(999) })], [true, false, false]);
+  const m = guestEmail(B, "reminder"); assertEquals(m.subject, "Reminder: your chat with Stephanie, Monday, January 4 at 10:00 AM"); assert(m.text.startsWith("Hi Pat, a quick reminder about your chat with Stephanie today.") && m.text.includes("Reply to this email"));
+});
+Deno.test("right before a reminder, the calendar itself is asked", async () => {
+  const b = { start_at: TEN, end_at: "2027-01-04T17:15:00.000Z" }, ev = (o = {}) => ({ status: "confirmed", start: at(TEN), end: at(b.end_at), attendees: [{ responseStatus: "needsAction" }], ...o });
+  const ask = (s: number, j: unknown) => google(() => [s, j]).c.stands("tmc1", b);
+  assertEquals([await ask(200, ev()), await ask(200, ev({ status: "cancelled" })), await ask(200, ev({ start: at("2027-01-04T18:00:00Z") })), await ask(200, ev({ attendees: [{ responseStatus: "declined" }] })), await ask(200, ev({ transparency: "transparent" })), await ask(404, {})], [true, false, false, false, false, false]);
+  assert(await fails(ask(500, {})));
 });
