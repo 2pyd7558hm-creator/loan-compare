@@ -23,6 +23,7 @@ const AI = { kind: "customer", reply: "Yes, often. Do you own your home now?", m
     await page.goto(W + "/"); await page.waitForSelector(".tmcsc-btn", { state: "attached" });
     await ask("Can I get CHFA or metroDPA down payment help?"); await ask("Can I get CHFA or metroDPA down payment help?"); await f.locator(".rec b").waitFor(); await wait(300); await ask("Can I get CHFA or metroDPA down payment help?"); await wait(4500); await shot(1);
     ok((await said()).length === 1 && await f.locator(".rec").count() === 1 && !calls.length && !human, `${n}: a question with a ready-made answer, pressed three times, is answered once, with no AI`);
+    ok(!/quick answer/i.test(await f.locator("#log").innerText()), `${n}: no "Quick answer" label (David 2027-01-01)`);
     const top = await f.locator(".rec").evaluate((e) => e.getBoundingClientRect().top - document.querySelector("#log").getBoundingClientRect().top); ok(top >= -1 && top < 90, `${n}: a long answer starts at its first line (${Math.round(top)}px)`);
     const Q = "Can I rent out my basement and call me at 303-555-0188 or a@b.co"; await ask(Q); await ask(Q); await wait(1500);
     ok(human === 1 && !calls.length, `${n}: a question for the AI waits for the human check`); await ask(Q); await f.locator("html").evaluate(() => { window.PASS = true; }); await f.locator(".chips button", { hasText: "Yes" }).waitFor(); await ask(Q); await wait(1200); await shot(2);

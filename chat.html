@@ -537,7 +537,7 @@ function drawMsgs(list) {
     // The follow-up question comes a beat after the answer (dots first), joined to it by a teal line so it reads as "and next..."
     const join = p.body || rec ? " join" : "", wait = live && m.hold && p.q && join;
     return (p.body ? `<div class="msg a${done}">${escH(p.body)}</div>` : "")
-      + (rec ? `<div class="rec${done}"><span class="k">${escH(m.rec.k || "Our take")}</span><b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
+      + (rec ? `<div class="rec${done}">${m.rec.k === "Quick answer" ? "" : `<span class="k">${escH(m.rec.k || "Our take")}</span>`}<b>${escH(show(m.rec.headline))}</b>${escH(show(m.rec.details || ""))}</div>` : "")
       + calcGoHtml(m, done)
       + (wait ? `<div class="msg a q join wait" aria-hidden="true"><span class="tdots"><i></i><i></i><i></i></span></div>`
         : p.q ? `<div class="msg a q${join}${done}${live ? " live" : ""}">${join ? `<span class="qk">Question for you</span>` : ""}<span class="qt">${escH(live && m.typing ? p.q.slice(0, m.typed || 0) : p.q)}</span>${live && m.typing ? `<span class="caret" aria-hidden="true"></span>` : ""}${live && !m.typing && m.quick && m.quick.length ? `<div class="chips${m.chipsIn ? " pop" : ""}">${m.quick.map((c, k) => `<button type="button" data-chip="${escH(c)}" style="--k:${k}">${escH(c)}</button>`).join("")}</div>` : ""}</div>` : "");
