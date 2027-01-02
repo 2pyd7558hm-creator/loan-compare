@@ -48,7 +48,7 @@ export function guestEmail(b: Booking, kind: "booked" | "reminder" = "booked") {
   const w = when(b.start_at), again = kind === "reminder";
   return { subject: again ? `Reminder: your chat with Stephanie, ${w}` : `Your chat with Stephanie: ${w}`, replyTo: REPLY_TO,
     text: [`Hi ${firstName(b.first_name)}, ${again ? "a quick reminder about your chat with Stephanie today" : "you're on the calendar"}.`, "", `${w} Mountain Time, ${MINUTES} minutes by phone. Stephanie will call you at ${phone(b.phone)}.`, "",
-      "There's nothing to get ready. Just bring your questions.", "", "Need to change it? Reply to this email, or call or text 303-931-6776.", "", "Talk soon,", "Stephanie and David, That Mortgage Couple", "", FOOTER].join("\n") };
+      "There's nothing to get ready. Just bring your questions.", "", "Need to change it? Reply to this email, or call or text 303-931-6776.", "", "Talk soon,", "Stephanie", "That Mortgage Couple", "", FOOTER].join("\n") };
 }
 // The same list as every other website lead. Its id is the booking's id, so saving twice can't make two.
 // They asked for this one call; the record says exactly that and no more.
