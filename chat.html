@@ -541,6 +541,7 @@ function drawMsgs(list) {
 // What the assistant said, as the AI sees it next turn (the recommendation card included)
 const histText = (m) => (m.rec && m.rec.headline ? `[Recommendation card: ${m.rec.headline}. ${m.rec.details || ""}] ` : "") + m.text;
 function draw() {
+  if (log.length) document.documentElement.classList.remove("fresh"); // the keyboard may still be up after the first Send: the answer's choices must show
   const el = $("log");
   el.innerHTML = drawMsgs([FIND_AT ? { who: "a", text: HELLO_FIND[FIND_AT], msg: "", q: HELLO_FIND[FIND_AT], quick: openPicks() } : embedded ? { who: "a", text: HELLO_EMBED, msg: "", q: HELLO_EMBED, quick: HELLO_PICKS } : { who: "a", text: HELLO }, ...log]) + QPILL;
   if (SITE_LOOK) { const g = el.querySelector(".msg"), t = g.querySelector(".qt"), w = OPENING ? [OPENING.h, OPENING.s] : GREET[FIND_AT]; g.classList.add("greet"); if (t) { t.textContent = w[0]; if (!log.length) t.insertAdjacentHTML("afterend", `<span class="sub">${escH(w[1])}</span>`); } else g.innerHTML = `<span class="qt">${escH(w[0])}</span>`; }
