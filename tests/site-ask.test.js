@@ -10,6 +10,7 @@ const AI = { kind: "customer", reply: "Yes, often. Do you own your home now?", m
     const ctx = await b.newContext({ ...o, screen: o.viewport }), page = await ctx.newPage(), calls = [], errs = []; let pass = false, human = 0;
     page.on("pageerror", (e) => errs.push(e.message));
     await ctx.route("**/*", (r) => { const u = new URL(r.request().url());
+      if (u.pathname === "/ask/") return r.fulfill({ contentType: "text/html", body: `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body><iframe id="chat" style="width:100%;height:600px;border:0" src="${C}/chat.html?embed=1&site=new&full=1&send=1&q=${encodeURIComponent("Can I get CHFA or metroDPA down payment help?")}"></iframe><script src="${C}/chat-fullscreen.js" defer></script>` });
       if (u.origin === W) return r.fulfill({ contentType: "text/html", body: `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="height:3000px"><script src="${C}/site-chat.js"></script>` });
       if (u.origin === C) { const f = path.join(ROOT, u.pathname); return fs.existsSync(f) ? r.fulfill({ contentType: /\.js$/.test(f) ? "application/javascript" : "text/html", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); }
       if (/jsdelivr/.test(u.host) && fs.existsSync("/tmp/sbjs/package/dist/umd/supabase.js")) return r.fulfill({ contentType: "application/javascript", body: fs.readFileSync("/tmp/sbjs/package/dist/umd/supabase.js") });
@@ -31,6 +32,9 @@ const AI = { kind: "customer", reply: "Yes, often. Do you own your home now?", m
     ok(calls.length === 2 && /basement/.test(await f.locator("#in").inputValue()), `${n}: asked earlier, next page: waits in the typing box instead of sending again`);
     await f.locator("#in").fill(""); await ask("Do you help with boats?"); await wait(1200); ok(calls.length === 2 && await f.locator("#in").inputValue() === "", `${n}: the latest one again: its answer is still there, nothing sent`);
     await f.locator("#fullX").click(); await wait(300); await ask(""); await wait(400); ok(await page.locator(".tmcsc-box").isVisible() && calls.length === 2, `${n}: an Ask button without a question just opens the chat`);
+    // The Ask us page, opened from a link that carries a question
+    await page.goto(W + "/ask/?q=x"); const g = page.frameLocator("#chat"); await g.locator(".rec b").waitFor(); await wait(4500); await shot(3);
+    const t2 = await g.locator(".rec").evaluate((e) => e.getBoundingClientRect().top - document.querySelector("#log").getBoundingClientRect().top); ok(t2 >= -1 && t2 < 160 && await g.locator("#leadOpen").isVisible(), `${n}: /ask/ with a question: a long answer starts at its first line (${Math.round(t2)}px), Stephanie's button in view`);
     ok(!errs.length, `${n}: no errors ${errs.join("|").slice(0, 200)}`); await ctx.close();
   })).catch((e) => { fail++; console.log("FAIL", e.message.slice(0, 400)); });
   await b.close(); console.log(fail ? fail + " failed" : "all passed"); process.exit(fail ? 1 : 0);

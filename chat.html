@@ -1824,7 +1824,8 @@ let starterCardQ = "";
   if (!/[a-z0-9]/i.test(q)) return;
   try { const u = new URL(location.href); u.searchParams.delete("q"); u.searchParams.delete("send"); history.replaceState(null, "", u); } catch (e) { /* keep going */ }
   $("in").value = q; counter();
-  try { $("in").focus({ preventScroll: true }); $("in").setSelectionRange(q.length, q.length); } catch (e) { /* keep going */ }
+  // On phones the question sends itself: with the cursor in the box the chat would make room for a keyboard and show the end of the answer
+  if (!(SITE_LOOK && autoSend && phoneSized())) try { $("in").focus({ preventScroll: true }); $("in").setSelectionRange(q.length, q.length); } catch (e) { /* keep going */ }
   const c = cardFor(q); if (c) starterCardQ = q;
   if (!autoSend) return;                                                         // fill in only
   // A button's question with a ready-made answer: shown at once, no AI and no human check (David 2026-12-11), even when the
