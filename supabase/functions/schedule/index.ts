@@ -2,11 +2,11 @@
 // The page posts {action:"times"} or {action:"book", ...}; a timer posts {action:"tidy"} (supabase/046_schedule_timer.sql). Answers never
 // include anyone's details, and nothing a visitor types goes in a log. Off until SCHED_ON=true: the page then offers the Google booking page.
 // Connecting the calendar: a one-time code (only its hash is stored, in sched_google) opens ?connect=<code>, Google asks, and comes back here.
-// Secrets: SCHED_ON, GOOGLE_SCHED_CLIENT_ID, GOOGLE_SCHED_CLIENT_SECRET, optional SCHED_EMAIL_TO (else LEAD_EMAIL_TO, as the "text or call
+// Secrets: SCHED_ON, GOOGLE_SCHED_CLIENT_ID, GOOGLE_SCHED_CLIENT_SECRET, SCHED_GUEST_EMAIL=true for our own confirmation to the visitor, optional SCHED_EMAIL_TO (else LEAD_EMAIL_TO, as the "text or call
 // me" form) and SCHED_ALERT_TO (problems). Shared: GMAIL_APP_PASSWORD, TURNSTILE_SECRET_KEY. Deploy with "Verify JWT" off.
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
-import { AccessLost, book, type Booking, type Deps, eventId, list, MINUTES, sendMail } from "./core.ts";
-import { Calendar, SCOPES, token } from "./google.ts";
+import { AccessLost, book, type Booking, type Deps, eventId, firstName, list, MINUTES, sendMail } from "./core.ts";
+import { Calendar, phone, SCOPES, token } from "./google.ts";
 
 const ORIGINS = ["https://compare.thatmortgagecouple.com", "http://localhost:8765"];
 const env = (k: string) => Deno.env.get(k) || "";
@@ -42,6 +42,13 @@ export function staffEmail(b: Booking, what: "booked" | "cancelled" = "booked") 
       `Phone: ${b.phone}`, `Email: ${b.email}`, ...(b.topic ? [`About: ${b.topic}`] : []), "",
       off ? "The calendar entry now starts with \"Cancelled:\" and doesn't block the time." : "It's on your calendar, and they have an invite.", `Website leads: ${LEADS}`].join("\n") };
 }
+// Our own note to the visitor. Google lets people switch invite emails off, so the invite alone might never reach their inbox.
+export function guestEmail(b: Booking) {
+  const w = when(b.start_at);
+  return { subject: `Your chat with Stephanie: ${w}`, replyTo: "scramm@thatmortgagecouple.com",
+    text: [`Hi ${firstName(b.first_name)}, you're on the calendar.`, "", `${w} Mountain Time, ${MINUTES} minutes by phone. Stephanie will call you at ${phone(b.phone)}.`, "",
+      "Need to change it? Reply to this email, or call or text 303-931-6776.", "", "That Mortgage Couple", "Equal Housing Lender · Xpert Home Lending NMLS 2179191 · Stephanie 243972 · David 565968"].join("\n") };
+}
 // The same list as every other website lead. Its id is the booking's id, so saving twice can't make two.
 // They asked for this one call; the record says exactly that and no more.
 export function leadRow(b: Booking & { ip_hash?: string }) {
@@ -49,11 +56,11 @@ export function leadRow(b: Booking & { ip_hash?: string }) {
     profile: { scheduled: { start: b.start_at } }, consent: true, page_url: "https://compare.thatmortgagecouple.com/schedule.html", ip_hash: b.ip_hash || null,
     consent_text: `Scheduled a phone chat in the website's "Schedule a time to chat" window, which says "15 minutes by phone with Stephanie" and "Stephanie will call you." They picked the time and gave this number for that call. No other calls or texts were agreed to here.` };
 }
-async function gmail(m: { subject: string; text: string }, to = staffTo()) {
+async function gmail(m: { subject: string; text: string; replyTo?: string }, to = staffTo(), name = "That Mortgage Couple website") {
   const pass = env("GMAIL_APP_PASSWORD"), from = env("LEAD_EMAIL_FROM") || "thecrammgroup@gmail.com";
   if (!pass) throw new Error("email not set up");
   const nodemailer = (await import("npm:nodemailer@10.5.0")).default;
-  await nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, connectionTimeout: 8000, auth: { user: from, pass: pass.replace(/\s+/g, "") } }).sendMail({ from: `That Mortgage Couple website <${from}>`, to, ...m });
+  await nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, connectionTimeout: 8000, auth: { user: from, pass: pass.replace(/\s+/g, "") } }).sendMail({ from: `${name} <${from}>`, to, ...m });
 }
 // deno-lint-ignore no-explicit-any
 const later = (p: Promise<unknown>) => { const q = p.catch((e) => console.error("after-reply step failed", String(e).slice(0, 200))); (globalThis as any).EdgeRuntime?.waitUntil?.(q); };
@@ -81,6 +88,7 @@ async function handle(req: Request): Promise<Response> {
   let ip = "";
   const deps: Deps = {
     google: cal, now: () => new Date(), wait: sleep, mail: (b) => gmail(staffEmail(b)),
+    ...(env("SCHED_GUEST_EMAIL") === "true" ? { guest: (b: Booking) => gmail(guestEmail(b), b.email, "That Mortgage Couple") } : {}),
     store: {
       hold: async (b) => {
         const { data, error } = await admin.rpc("sched_hold", { p_request: b.request_id, p_start: b.start_at, p_end: b.end_at, p_name: b.first_name, p_phone: b.phone, p_email: b.email, p_topic: b.topic, p_ip: ip });
@@ -156,6 +164,10 @@ export async function finish(admin: any, deps: Deps, b: Booking) {
     if (!error || error.code === "23505") await admin.from("sched_bookings").update({ lead_saved: true }).eq("id", b.id);
     else console.error("lead not saved yet", String(error.code || "").slice(0, 20));
   }
+  if (deps.guest && b.status === "booked" && (b.guest_mail === "none" || b.guest_mail === "sending")) {
+    const { data: ours } = await admin.from("sched_bookings").update({ guest_mail: "sending" }).eq("id", b.id).eq("guest_mail", b.guest_mail).select("id");
+    if (ours?.length) await sendMail(deps, b, deps.guest, "guest_mail");
+  }
   // Claim the email first, so two runs can't send two. An email cut off midway is tried again by the tidy-up.
   if (b.mail_status !== "none" && b.mail_status !== "sending") return;
   const { data: mine } = await admin.from("sched_bookings").update({ mail_status: "sending" }).eq("id", b.id).eq("mail_status", b.mail_status).select("id");
@@ -186,6 +198,9 @@ export async function tidy(admin: any, cal: Pick<Calendar, "changes" | "exists">
   for (const b of open || []) await deps.store.set(b.id, { status: (await cal.exists(eventId(b.id))) ? "booked" : "released" });
   const { data: noMail } = await T().select("*").in("status", ["booked", "cancelled"]).in("mail_status", ["none", "sending"]).lt("created_at", ago(5)).limit(10);
   for (const b of noMail || []) await finish(admin, deps, b);
+  // Only a recent booking: a confirmation that arrives hours late helps nobody
+  const { data: noGuest } = deps.guest ? await T().select("*").eq("status", "booked").in("guest_mail", ["none", "sending"]).lt("created_at", ago(5)).gt("created_at", ago(60)).limit(10) : { data: [] };
+  for (const b of noGuest || []) await finish(admin, deps, b);
   const { data: noLead } = await T().select("*").in("status", ["booked", "cancelled"]).eq("lead_saved", false).lt("created_at", ago(5)).limit(10);
   for (const b of noLead || []) await finish(admin, deps, b);
   const { data: off } = await T().select("*").eq("status", "cancelled").in("cancel_mail", ["none", "failed"]).limit(10);

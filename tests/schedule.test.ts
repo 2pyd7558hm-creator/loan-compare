@@ -100,7 +100,7 @@ Deno.test("David's rules", () => assertEquals([RULES.noticeMinutes, RULES.daysAh
 
 // ---- Google and the field checks ----
 import { Calendar, event, SCOPES } from "../supabase/functions/schedule/google.ts";
-import { clean, finish, idOf, leadRow, lock, staffEmail, tidy, unlock } from "../supabase/functions/schedule/index.ts";
+import { clean, finish, guestEmail, idOf, leadRow, lock, staffEmail, tidy, unlock } from "../supabase/functions/schedule/index.ts";
 const B = { id: "x", first_name: "Pat Example", phone: "3035550199", email: "pat@example.com", topic: "Buying", start_at: TEN, end_at: "2027-01-04T17:15:00.000Z", request_id: "r", status: "held", mail_status: "" } as Booking;
 function google(answer: (method: string, url: string) => [number, unknown]) {
   const calls: { m: string; u: string; body: string }[] = [];
@@ -113,7 +113,7 @@ Deno.test("asks for the two small permissions and nothing else", () => assertEqu
 Deno.test("the invite goes to all guests, shows busy, and reads as the plan says", async () => {
   const g = google(() => [200, {}]); await g.c.insert("tmc1", B);
   assert(g.calls[0].u.endsWith("sendUpdates=all")); const e = event("tmc1", B);
-  assertEquals([e.summary, e.transparency, e.attendees], ["Website chat: Pat Example", "opaque", [{ email: "pat@example.com" }]]); assert(e.description.includes("call 303-555-0199.")); assert(/ at \d+:\d\d\s[AP]M Mountain Time, 15 minutes/.test(e.description), e.description);
+  assertEquals([e.summary, e.transparency, e.attendees], ["Pat + Stephanie chat", "opaque", [{ email: "pat@example.com" }]]); assert(e.description.includes("Stephanie will call Pat Example at 303-555-0199.")); assert(/ at \d+:\d\d\s[AP]M Mountain Time, 15 minutes/.test(e.description), e.description);
 });
 Deno.test("an unreadable calendar is never treated as free", async () => {
   assert(await fails(google(() => [200, { calendars: { primary: { busy: [] }, c: { errors: [{ reason: "notFound" }] } } }]).c.busy("a", "b")));
@@ -147,11 +147,11 @@ Deno.test("no shared calendar set: refuses instead of guessing", async () => {
 const EV = (n: string) => "tmc" + n.repeat(32), at = (d: string) => ({ dateTime: d });
 Deno.test("the visitor's No is marked Cancelled and free; our side's No or an unanswered invite changes nothing", async () => {
   const g = google((m) => [200, m === "GET" ? { items: [
-    { id: EV("a"), start: at(TEN), end: at(TEN), summary: "Website chat: Pat Example", transparency: "opaque", attendees: [{ email: "pat@example.com", responseStatus: "declined" }] },
+    { id: EV("a"), start: at(TEN), end: at(TEN), summary: "Pat + Stephanie chat", transparency: "opaque", attendees: [{ email: "pat@example.com", responseStatus: "declined" }] },
     { id: EV("b"), start: at(TEN), end: at(TEN), attendees: [{ responseStatus: "needsAction" }, { email: "Staff@example.com", responseStatus: "declined" }] },
     { id: "other", start: at(TEN), end: at(TEN), attendees: [{ responseStatus: "declined" }] }] } : {}]);
   assertEquals((await g.c.changes(NOW)).map((e) => [e.id, e.no]), [[EV("a"), true], [EV("b"), false]]);
-  const p = g.calls.filter((c) => c.m === "PATCH"); assertEquals(p.length, 1); assert(p[0].body.includes("Cancelled: Website chat") && p[0].body.includes("transparent"));
+  const p = g.calls.filter((c) => c.m === "PATCH"); assertEquals(p.length, 1); assert(p[0].body.includes("Cancelled: Pat + Stephanie chat") && p[0].body.includes("transparent"));
 });
 Deno.test("only the expected Google account can be connected, and a wrong one leaves nothing behind", async () => {
   const api = (who: string) => google((m, u) => m === "POST" && u.endsWith("/calendars") ? [200, { id: "new" }] : m === "GET" ? [404, {}] : [200, { id: "e", creator: { email: who } }]);
@@ -213,4 +213,12 @@ Deno.test("old details are erased, the lead stays", async () => {
 Deno.test("the emails and the record say what happened, in Mountain Time", () => {
   const a = staffEmail(B), c = staffEmail(B, "cancelled"); assertEquals(a.subject, "Pat Example scheduled a chat: Monday, January 4 at 10:00 AM"); assert(c.subject.startsWith("Cancelled: Pat Example's chat, Monday") && /time is open again/.test(c.text));
   const l = leadRow(B); assert(l.best_time === "Scheduled: Monday, January 4 at 10:00 AM Mountain Time" && /No other calls or texts/.test(l.consent_text)); assertEquals(l.id, B.id);
+});
+Deno.test("the visitor's own confirmation goes once, only when switched on, and never for a cancelled or old booking", async () => {
+  const run = async (o: object, on = true, both = false) => { const d = db([row(0, { guest_mail: "none", ...o })]), x = act(d, [{ i: 0 }]), sent: string[] = [];
+    if (on) x.w.d.guest = (b) => { sent.push(b.email); return Promise.resolve(); }; await finish(d, x.w.d, { ...d.t.sched_bookings[0] }); if (both) await finish(d, x.w.d, { ...d.t.sched_bookings[0] }); return [sent.length, d.t.sched_bookings[0].guest_mail, x.w.log.includes("mail")]; };
+  assertEquals(await run({}, true, true), [1, "sent", false]); assertEquals(await run({}, false), [0, "none", false]); assertEquals(await run({ status: "cancelled" }), [0, "none", false]);
+  const late = async (min: number) => { const d = db([row(0, { guest_mail: "none", created_at: new Date(NOW.getTime() - min * 6e4).toISOString() })]), x = act(d, [{ i: 0 }]); let n = 0; x.w.d.guest = () => { n++; return Promise.resolve(); }; await x.go(); return n; };
+  assertEquals([await late(10), await late(300)], [1, 0]);
+  const m = guestEmail(B); assertEquals([m.subject, m.replyTo], ["Your chat with Stephanie: Monday, January 4 at 10:00 AM", "scramm@thatmortgagecouple.com"]); assert(m.text.startsWith("Hi Pat, you're on the calendar.") && m.text.includes("at 303-555-0199.") && !m.text.includes("Buying"));
 });
