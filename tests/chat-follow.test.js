@@ -31,7 +31,7 @@ const ok = (c, m) => { if (!c) fail++; console.log(c ? "ok  " : "FAIL", m); };
   const DONE = ai("Here's how that fits together.", "Have you started looking at homes yet?", ["Yes", "Not yet"], { state: "CO", credit: "620_679", first_time_buyer: 0 });
 
   // 1. David's chat: physician loan, low score, owned before
-  await start("Tell me about the physician loan", [ai("Our physician loan has no monthly mortgage insurance.", "Is your score 680 or higher?", ["680 or higher", "Under 680"], { product_tags: ["doctor"] }), DONE]);
+  await start("Tell me about the physician loan for a new dentist", [ai("Our physician loan has no monthly mortgage insurance.", "Is your score 680 or higher?", ["680 or higher", "Under 680"], { product_tags: ["doctor"] }), DONE]);
   ok((await chips()).includes("620 to 679"), "the AI's own score question gets our score ranges, so it's asked once");
   let ms = await tap("620 to 679");
   ok(calls.length === 1 && ms < 600, `score tapped: next question in ${ms} ms, no AI`);
@@ -93,11 +93,29 @@ const ok = (c, m) => { if (!c) fail++; console.log(c ? "ok  " : "FAIL", m); };
   await page.waitForTimeout(700); ok(calls.length === 1 && /spring/.test(calls[0].note) && /first home/.test(calls[0].note) && /740/.test(calls[0].note), "then one AI call that still knows about spring: " + (calls[0] || {}).note);
   tx = await open("We want to buy in Colorado next year"); ok(!calls.length && /Next year, got it/.test(tx), "next year");
   tx = await open("looking to refinance"); ok(!calls.length && /refinance to do for you/.test(tx), "refinance");
-  for (const t of ["Can I buy in the spring?", "I want to buy but my credit is late", "I want to buy an investment property", "I'm getting divorced and buying", "I want to buy in Texas", "Let's talk about churches", "I don't want to buy yet", "I want to buy an FHA home"]) { await open(t); await page.waitForTimeout(500); ok(calls.length === 1, "still the AI's: " + t); }
+  for (const t of ["Can I buy in the spring with bad credit?", "I want to buy but my credit is late", "I want to buy an investment property with my brother", "I'm getting divorced and buying", "I want to buy in Texas", "Let's talk about churches", "I don't want to buy yet", "I want to buy an FHA home"]) { await open(t); await page.waitForTimeout(500); ok(calls.length === 1, "still the AI's: " + t); }
   // 8. A goal tapped after the AI's question carries on, no wait and no fresh start; one offer at a time
   await start("Let's talk about churches", [ai("I'd be no help with that one, I just do home loans.", "Is there a home you're hoping to buy, or one you own now?", ["Buy a home", "Refinance"], { goal: "unknown" }, { scope: "off_topic" })]);
   await tap("Buy a home"); ok(calls.length === 1 && /Sure, happy to/.test(await page.textContent("#log")) && /first home/.test(await q()), "Buy a home, mid-chat: instant");
   await start("Can I buy?", [ai("It may fit you well.", "Would you like Stephanie to call or text you?", ["Yes, please", "Not yet"], {}, { suggest_calc: "affordability" })]);
   ok(!(await page.$(".calcgo")), "no calculator beside Stephanie's question"); await tap("Not yet"); ok(!!(await page.$(".calcgo")), "the calculator comes after Not yet");
+  // 9. A simple typed question gets its yes and the next question at once (David 2027-01-02: "Can I buy a rental home?" waited on the AI)
+  tx = await open("Can I buy a rental home?"); ok(!calls.length && /Yes, we help people buy rental homes all the time/.test(tx) && /Which state/.test(tx), "rental home: instant"); await shot("9-rental");
+  for (const c of ["Colorado", "$300k to $500k", "Over $50k"]) await tap(c);
+  ok(/rent for/.test(await q()) && !calls.length, "then the rent"); await page.fill("#in", "2400"); await page.click("#send"); await page.waitForTimeout(300); await tap("740+"); await page.waitForTimeout(700);
+  ok(calls.length === 1 && /rental home/.test(calls[0].note) && /2,400/.test(calls[0].note) && calls[0].profile.goal === "investment" && calls[0].profile.occupancy === "investment", "one AI call with all of it: " + (calls[0] || {}).note);
+  tx = await open("Do you do VA loans?"); ok(!calls.length && /Yes, we do VA loans/.test(tx) && /buy, or to refinance/.test(tx), "VA loans: instant"); await shot("9-va");
+  await page.fill("#in", "What about FHA?"); await page.click("#send"); await page.waitForTimeout(300); ok(!calls.length && /Yes, we do FHA loans/.test(await page.textContent("#log")), "a second simple question right after: instant too");
+  await tap("Buy a home"); ok(/first home/.test(await q()), "buy: the buyer questions"); await tap("My first home"); ok(/state/.test(await q()), "and on");
+  for (const c of ["Colorado", "$300k to $500k", "$10k to $25k", "620 to 679"]) await tap(c); await page.waitForTimeout(700);
+  ok(calls.length === 1 && /VA loans/.test(calls[0].note) && /FHA/.test(calls[0].note) && calls[0].profile.goal === "buy_first_home" && !("_path" in calls[0].profile), "the AI hears both questions: " + (calls[0] || {}).note);
+  tx = await open("Do you do VA loans?"); await tap("Refinance"); ok(/refinance to do for you/.test(await q()) && !calls.length, "refinance: its own questions");
+  tx = await open("Can I buy a rental?"); await page.fill("#in", "can I buy a second home"); await page.click("#send"); await page.waitForTimeout(300); ok(/Which state/.test(await q()) && !calls.length, "an unanswered question is asked again for the new topic");
+  tx = await open("Can I take cash out in Colorado?"); ok(!calls.length && /worth/.test(tx), "cash out in Colorado: goes straight to the home's value");
+  tx = await open("Do you have down payment assistance?"); for (const c of ["My first home", "Colorado", "$300k to $500k", "$10k to $25k"]) await tap(c); ok(/income/.test(await q()), "down payment help: also asks income");
+  tx = await open("What is an FHA loan?"); ok(!calls.length && /FHA is built for/.test(tx), "what is FHA: its ready-made answer"); await shot("9-what");
+  tx = await open("Can I build a home?"); ok(!calls.length && /have the land/.test(tx), "build a home");
+  for (const t of ["Can I buy a rental home with bad credit?", "Can I buy a rental home in Texas?"]) { await open(t); await page.waitForTimeout(500); ok(calls.length === 1, "left to the AI: " + t); }
+  await start("I'm an agent. Can you help my client?", [ai("Happy to.", "What do they need?", ["A loan"], { role: "realtor" }), DONE]); await page.fill("#in", "Do you do VA loans?"); await page.click("#send"); await page.waitForTimeout(600); ok(calls.length === 2, "mid-chat with an agent: the AI");
   await browser.close(); server.close(); console.log(fail ? `\n${fail} failed` : "\nall passed"); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
