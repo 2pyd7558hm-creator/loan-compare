@@ -61,7 +61,7 @@
     "@media (prefers-reduced-motion:reduce){.tmcsc-btn,.tmcsc-btn.slide,.tmcsc-peek,.tmcsc-peek *{transition:none!important}.tmcsc-box.in{animation:none}}" +
     "@media print{.tmcsc{display:none!important}}";
 
-  var btn, box, cover, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", htmlStyle = "", isFull = false, waiting = false, opener = null, picked = "";
+  var btn, box, cover, frame, load, hint, isOpen = false, ready = false, slow = 0, footSeen = false, calcChat = false, askSeen = false, scrollY0 = 0, bodyStyle = "", htmlStyle = "", isFull = false, waiting = false, opener = null, picked = "", asked = "";
 
   function el(tag, cls, html) { var e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; }
   function away() {
@@ -109,7 +109,7 @@
     if (!calm) { box.classList.add("in"); setTimeout(function () { box.classList.remove("in"); }, 400); }
     away(); focusIn();
   }
-  function focusIn() { if (!isOpen) return; try { if (ready) { if (picked) { frame.contentWindow.postMessage({ tmcFind: "pick", text: picked }, base); picked = ""; } frame.focus(); frame.contentWindow.postMessage({ tmcFind: "focus" }, base); } else load.querySelector("button").focus({ preventScroll: true }); } catch (e) {} }
+  function focusIn() { if (!isOpen) return; try { if (ready) { if (picked) { frame.contentWindow.postMessage({ tmcFind: "pick", text: picked }, base); picked = ""; } if (asked) { frame.contentWindow.postMessage({ tmcFind: "ask", text: asked }, base); asked = ""; } frame.focus(); frame.contentWindow.postMessage({ tmcFind: "focus" }, base); } else load.querySelector("button").focus({ preventScroll: true }); } catch (e) {} }
   function close() {
     if (!isOpen) return;
     isOpen = false; box.hidden = true; pin(false); btn.setAttribute("aria-expanded", "false"); btn.classList.add("tuck"); away();
@@ -174,6 +174,8 @@
     btn = el("button", "tmcsc tmcsc-btn " + (at === "list" ? "list" : "sym"), SYM + '<span class="l">' + LABEL + "</span>");
     btn.type = "button"; btn.setAttribute("aria-label", at === "list" ? "Help me find the right calculator" : "Ask us a question"); btn.setAttribute("aria-haspopup", "dialog"); btn.setAttribute("aria-expanded", "false");
     btn.addEventListener("click", open);
+    // The website's own Ask buttons, chips and Ask box: open here, with their question (if any) already sent
+    window.tmcSiteChatAsk = function (q) { asked = String(q || "").trim().slice(0, 200); if (isOpen) focusIn(); else open(); };
     // Seen the hello already, or a single calculator: the small button from the start
     var seen = at === "calc"; try { seen = seen || (at === "list" ? localStorage.getItem("tmcScPeek") : sessionStorage.getItem("tmcScHello")); } catch (e) {}
     if (seen && !(me && me.hasAttribute("data-always-peek"))) btn.classList.add("tuck");

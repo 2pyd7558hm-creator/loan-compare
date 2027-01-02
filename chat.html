@@ -598,8 +598,8 @@ function keepInView() {
   let top = s ? s.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 10 : bottom;
   // Once the question shows up (after the reading pause), scroll just far enough that the whole question card is in view, even if the start of a long answer moves up
   const q = el.querySelector(".msg.q.live");
-  // Phones, full screen: the answer shows from its first line; the round arrow leads down to the question (David 2027-01-01)
-  if (q && s && !(isFull && phoneSized() && !document.documentElement.classList.contains("typing"))) top = Math.max(top, q.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + 10 - el.clientHeight);
+  // Phones, full screen, and the website look on every screen: the answer shows from its first line; the round arrow leads down to the question (David 2027-01-01)
+  if (q && s && !((SITE_LOOK || (isFull && phoneSized())) && !document.documentElement.classList.contains("typing"))) top = Math.max(top, q.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + 10 - el.clientHeight);
   el.scrollTop = SITE_LOOK && !log.length ? 0 : Math.max(0, Math.min(bottom, top)); // small phones: the greeting stays in view, and the choices scroll
   pillCheck();
   // No page-scroll hint to the website any more: the chat card fits the phone screen and scrolls inside, so the page stays still
@@ -744,6 +744,22 @@ $("log").addEventListener("click", (e) => { if (!e.target.closest("[data-here]")
 addEventListener("message", (e) => {
   if (!FIND_AT || e.source !== window.parent || !e.data || e.data.tmcFind !== "pick" || busy || ended) return;
   const t = String(e.data.text || ""); if (t === F_ASK || t === F_ELSE || Object.values(CALC_FINDER.GROUPS).some((g) => g.picks.some((p) => p[0] === t))) findAnswer(t);
+});
+// A question from one of the website's own Ask buttons, or its Ask box (site-chat.js, tmcSiteChatAsk): a ready-made answer if there is one, else the AI
+addEventListener("message", (e) => {
+  if (!FIND_AT || e.source !== window.parent || !e.data || e.data.tmcFind !== "ask") return;
+  const q = noSsn(String(e.data.text || "").replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, " "), " ").replace(EMAIL, " ").replace(PHONE, " ").replace(/\s+/g, " ").trim().slice(0, STARTER_MAX);
+  if (!/[a-z0-9]/i.test(q)) return;
+  // Never the same question twice: a second press shows the answer that's there; one left unanswered (they changed pages) is sent again in its place
+  const same = (m) => m.who === "u" && String(m.raw || m.text).trim().toLowerCase() === q.toLowerCase(), at = log.map(same).lastIndexOf(true);
+  if (at >= 0 && (busy || log.slice(at + 1).some((m) => m.who === "a"))) {
+    if (busy || !log.slice(at + 1).some((m) => m.who === "u")) { keepInView(); return; }
+    if (!cardFor(q)) { $("in").value = q; counter(); return; } // asked earlier, and the talk has moved on: it waits in the typing box
+  }
+  if (busy || ended || !$("lead").hidden) { $("in").value = q; counter(); return; } // in the middle of something: it waits in the typing box
+  if (at >= 0 && at === log.length - 1) log.pop();
+  const c = cardFor(q); if (c) { showCard(q, c); return; }
+  intake = null; aiTurn(q, null);
 });
 // The website opened our window: put the cursor in the typing box on a computer (on a phone that would pop up the keyboard)
 addEventListener("message", (e) => { if (FIND_AT && e.source === window.parent && e.data && e.data.tmcFind === "focus" && !phoneSized()) try { $("in").focus({ preventScroll: true }); } catch (er) { /* keep going */ } });
