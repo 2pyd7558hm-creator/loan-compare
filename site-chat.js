@@ -96,7 +96,7 @@
     if (isOpen) return;
     opener = LOOK && document.activeElement !== document.body ? document.activeElement : null; // a link on the page (the header's "Ask us") may have opened it
     if (!box) {
-      box = el("div", "tmcsc tmcsc-box"); box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Chat with That Mortgage Couple\u2019s AI assistant");
+      box = el("div", "tmcsc tmcsc-box"); box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Chat with That Mortgage Couple\u2019s AI mortgage assistant");
       frame = document.createElement("iframe"); frame.title = "Chat with That Mortgage Couple"; frame.setAttribute("allow", "clipboard-write");
       frame.src = base + "/chat.html?embed=1&find=1" + (LOOK ? "&look=site" : "") + "&open=page" + "&at=" + at + (on ? "&on=" + on : "") + "&pg=" + encodeURIComponent(path);
       load = el("div", "tmcsc-load", '<button type="button" aria-label="Close chat">\u2715</button><span role="status">Opening the chat\u2026</span>');
