@@ -255,3 +255,10 @@ Deno.test("right before a reminder, the calendar itself is asked", async () => {
   assertEquals([await ask(200, ev()), await ask(200, ev({ status: "cancelled" })), await ask(200, ev({ start: at("2027-01-04T18:00:00Z") })), await ask(200, ev({ attendees: [{ responseStatus: "declined" }] })), await ask(200, ev({ transparency: "transparent" })), await ask(404, {})], [true, false, false, false, false, false]);
   assert(await fails(ask(500, {})));
 });
+Deno.test("the designed emails say the same as the plain ones, and a name can't add code", () => {
+  for (const k of ["booked", "reminder"] as const) {
+    const h = guestEmail({ ...B, first_name: '<b>"Pat' }, k).html, t = h.replace(/<(style|title)[^>]*>.*?<\/\1>/g, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&middot;/g, "·").replace(/&rsquo;/g, "'").replace(/\s+/g, " ");
+    assert(h.includes("&lt;b&gt;&quot;Pat") && !h.includes("<b>\"Pat")); assert(!/undefined|\$\{/.test(h));
+    for (const x of ["Monday, January 4 10:00 AM Mountain Time", "15 minutes by phone", "303-555-0199", "Just bring your questions.", "Talk soon,", "Equal Housing Lender · Xpert Home Lending NMLS #2179191", "David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972"]) assert(t.includes(x), k + ": " + x + " | " + t);
+  }
+});
