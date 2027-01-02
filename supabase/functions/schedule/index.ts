@@ -47,7 +47,7 @@ export function guestEmail(b: Booking) {
   const w = when(b.start_at);
   return { subject: `Your chat with Stephanie: ${w}`, replyTo: "scramm@thatmortgagecouple.com",
     text: [`Hi ${firstName(b.first_name)}, you're on the calendar.`, "", `${w} Mountain Time, ${MINUTES} minutes by phone. Stephanie will call you at ${phone(b.phone)}.`, "",
-      "Need to change it? Reply to this email, or call or text 303-931-6776.", "", "That Mortgage Couple", "Equal Housing Lender · Xpert Home Lending NMLS 2179191 · Stephanie 243972 · David 565968"].join("\n") };
+      "Need to change it? Reply to this email, or call or text 303-931-6776.", "", "That Mortgage Couple", "Equal Housing Lender · Xpert Home Lending NMLS #2179191\nDavid Cramm NMLS #565968 · Stephanie Cramm NMLS #243972"].join("\n") };
 }
 // The same list as every other website lead. Its id is the booking's id, so saving twice can't make two.
 // They asked for this one call; the record says exactly that and no more.

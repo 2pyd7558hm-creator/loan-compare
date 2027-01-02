@@ -220,5 +220,5 @@ Deno.test("the visitor's own confirmation goes once, only when switched on, and 
   assertEquals(await run({}, true, true), [1, "sent", false]); assertEquals(await run({}, false), [0, "none", false]); assertEquals(await run({ status: "cancelled" }), [0, "none", false]);
   const late = async (min: number) => { const d = db([row(0, { guest_mail: "none", created_at: new Date(NOW.getTime() - min * 6e4).toISOString() })]), x = act(d, [{ i: 0 }]); let n = 0; x.w.d.guest = () => { n++; return Promise.resolve(); }; await x.go(); return n; };
   assertEquals([await late(10), await late(300)], [1, 0]);
-  const m = guestEmail(B); assertEquals([m.subject, m.replyTo], ["Your chat with Stephanie: Monday, January 4 at 10:00 AM", "scramm@thatmortgagecouple.com"]); assert(m.text.startsWith("Hi Pat, you're on the calendar.") && m.text.includes("at 303-555-0199.") && !m.text.includes("Buying"));
+  const m = guestEmail(B); assertEquals([m.subject, m.replyTo], ["Your chat with Stephanie: Monday, January 4 at 10:00 AM", "scramm@thatmortgagecouple.com"]); assert(m.text.startsWith("Hi Pat, you're on the calendar.") && m.text.includes("at 303-555-0199.") && !m.text.includes("Buying") && m.text.endsWith("David Cramm NMLS #565968 · Stephanie Cramm NMLS #243972"));
 });
